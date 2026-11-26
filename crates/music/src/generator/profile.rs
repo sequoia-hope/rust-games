@@ -2104,7 +2104,7 @@ const CLASSICAL_MINIMAL_MINOR: &[(&str, f64)] = &[
     // (Glass, Richter, Frahm, Pärt).
     ("i–VI–III–VII", 0.28),
     ("i–iv–VI–V", 0.24),
-    ("vi–IV–I–V", 0.20),
+    ("i–VI–VII–i", 0.20),
     ("i–VII–VI–VII", 0.16),
     ("i–III–iv–i", 0.12),
 ];

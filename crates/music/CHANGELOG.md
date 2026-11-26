@@ -15,6 +15,9 @@ notable additions too. Newest first.
   are set), bringing `concertGrand`, `feltPiano`, and `harpsichord` into tune
   across registers at 44.1 kHz and 48 kHz while keeping all non-`inharm`
   patches and golden renders bit-for-bit identical.
+- **`CLASSICAL_MINIMAL_MINOR` (`generator/profile.rs`):** replaced the
+  major-key `vi–IV–I–V` progression with `i–VI–VII–i` so minimalist minor-mode
+  pieces stay in minor harmony.
 
 ### Classical & chamber genre, simulated acoustic instruments, and morphing synthesizers (2026-11-25)
 
