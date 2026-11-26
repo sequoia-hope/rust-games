@@ -733,11 +733,11 @@ pub fn multi_opts(s: &RaceStart) -> MultiOpts {
     }
 }
 
-/// Whether `id` is a raceable level (`level_by_id` falls back to the first for
-/// anything else, and endless cruise / open-world corridors have no finish in a
-/// multiplayer lobby).
+/// Whether `id` is a hostable lobby level (`level_by_id` falls back to the
+/// first for anything else, and streamed open-world corridors have no finish in
+/// a multiplayer lobby; `SimState::new_multi` treats `cruise` as a race loop).
 pub fn known_level(id: &str) -> bool {
-    mp_levels::race_levels().iter().any(|l| l.id == id)
+    mp_levels::lobby_levels().iter().any(|l| l.id == id)
 }
 
 /// A name as the lobby shows it: trimmed, at most 16 characters, never

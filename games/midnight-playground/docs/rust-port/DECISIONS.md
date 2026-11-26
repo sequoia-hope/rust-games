@@ -12424,3 +12424,15 @@ a level's own viaducts (the Harbor's, the City's) are drawn as before:
 Nothing the simulation reads changed (the ground under a deck is already
 the lower road's for a car held by it, D1249), and no material is new: the
 deck, the walls and the bents are the road kit's concrete.
+
+## D1256 (2026-11-26): Night City Cruise is hostable in multiplayer lobbies
+
+`MULTIPLAYER.md` §9 specifies that `SimState::new_multi` already treats the
+Night City Cruise loop (`"cruise"`) as a race level, whereas streamed
+open-world corridors (`"southcoast"`, `"peninsula"`) have no race finish.
+Filtering multiplayer lobby selection and `mp_net::host::known_level` through
+`mp_levels::race_levels()` (`l.mode == Mode::Race && !l.open`) had excluded
+`"cruise"` alongside the open world. `mp_levels::lobby_levels()` (`!l.open`)
+is added for multiplayer lobby cycling, tab hosting, and `known_level`, while
+keeping `mp_levels::race_levels()` unchanged for single-player race-mode
+callers.

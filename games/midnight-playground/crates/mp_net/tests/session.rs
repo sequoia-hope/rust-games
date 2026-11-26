@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use mp_net::client::{Client, ClientEvent};
-use mp_net::host::{Host, HostEvent, Levels, TICK_MS};
+use mp_net::host::{Host, HostEvent, Levels, TICK_MS, known_level};
 use mp_net::proto::{AiFill, GridRule, Settings, VERSION};
 use mp_net::transport::{Conditions, SimEnd, SimNet, Transport};
 use mp_sim::autopilot::autopilot;
@@ -327,7 +327,11 @@ fn a_dropped_player_is_driven_by_the_ai_and_can_come_back() {
 }
 
 #[test]
-fn lobby_accepts_all_garage_cars_and_rejects_non_race_levels() {
+fn lobby_accepts_all_garage_cars_and_rejects_open_world_levels() {
+    assert!(known_level("cruise"));
+    assert!(!known_level("southcoast"));
+    assert!(!known_level("peninsula"));
+
     let mut w = World::new(11, &[Conditions::LAN; 2]);
     w.run(400.0);
     let leader = (0..2).find(|&i| w.clients[i].is_leader()).unwrap();
@@ -347,24 +351,24 @@ fn lobby_accepts_all_garage_cars_and_rejects_non_race_levels() {
         assert_eq!(p.car, car, "host preserved car {car}");
     }
 
-    // Cruise and open-world corridors cannot be configured in a race lobby.
-    for non_race in ["cruise", "southcoast", "peninsula"] {
+    // Streamed open-world corridors cannot be configured in a multiplayer lobby.
+    for open_lvl in ["southcoast", "peninsula"] {
         let mut bad = settings("coast");
-        bad.level = non_race.into();
+        bad.level = open_lvl.into();
         w.clients[leader].configure(bad);
         w.run(120.0);
         assert_ne!(
-            w.host.settings.level, non_race,
-            "lobby rejected non-race level {non_race}"
+            w.host.settings.level, open_lvl,
+            "lobby rejected open-world level {open_lvl}"
         );
     }
 
-    // New race levels are accepted and build cleanly.
-    for race_lvl in ["redwoods", "bayfront", "ring"] {
-        let ok = settings(race_lvl);
+    // Cruise and curated race levels are accepted and build cleanly.
+    for lobby_lvl in ["cruise", "redwoods", "bayfront", "ring"] {
+        let ok = settings(lobby_lvl);
         w.clients[leader].configure(ok);
         w.run(120.0);
-        assert_eq!(w.host.settings.level, race_lvl);
+        assert_eq!(w.host.settings.level, lobby_lvl);
     }
 }
 
