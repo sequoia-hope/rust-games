@@ -1309,16 +1309,21 @@ impl StringVoice {
             self.cur
         };
         let damp = self.damp;
+        let d1 = if truthy(p.body2) && truthy(p.inharm) {
+            damp / (1.0 - damp)
+        } else {
+            damp
+        };
         let d2 = if truthy(p.body2) { damp * 0.38 } else { 0.0 };
         let ap_d = match tru(p.inharm) {
             Some(inh) => {
                 let a = -(inh * (0.12 + 0.28 * ((self.midi - 36.0) / 48.0).clamp(0.0, 1.2)))
                     .clamp(0.01, 0.42);
-                (1.0 + a) / (1.0 - a)
+                (1.0 - a) / (1.0 + a)
             }
             None => 0.0,
         };
-        let filt_d = damp + d2 + ap_d;
+        let filt_d = d1 + d2 + ap_d;
         self.d = (sr / hz - filt_d).max(2.0);
         let dec_s = match tru(p.decay_key) {
             Some(dk) => p.decay.unwrap_or(1.5) * 2f64.powf(-((self.midi - 60.0) / 12.0) * dk),
