@@ -100,6 +100,10 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 # Multiplayer natively: the WebSocket to an mp-host (`net::ws_native`).
 tungstenite = "0.30"
 
+[target.'cfg(unix)'.dependencies]
+# Local wall-clock UTC offset (`localtime_r` -> `tm_gmtoff`) for DJ dayparts.
+libc = "0.2"
+
 # The web backend is chosen at compile time (SPEC 2), one wasm file each,
 # picked by the page (roadmap WP 2.7; DECISIONS D391): WebGPU by default,
 # WebGL2 when built with `RUSTFLAGS="--cfg mp_webgl2"` (`cargo xtask web`

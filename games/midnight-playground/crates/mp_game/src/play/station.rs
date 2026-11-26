@@ -278,11 +278,16 @@ impl StationState {
         self.prefetched = Some(dj);
     }
 
-    fn pick_topic(&mut self, wall: f64, ident_only: bool) -> &'static str {
+    fn pick_topic_with_offset(
+        &mut self,
+        wall: f64,
+        utc_offset_s: i64,
+        ident_only: bool,
+    ) -> &'static str {
         if ident_only {
             return "ident";
         }
-        let local_hour = ((wall as i64 - 8 * 3600).rem_euclid(86_400) / 3600) as u32;
+        let hour = local_hour(wall, utc_offset_s);
         let mut weights: [(&'static str, f64); 14] = [
             ("music", 0.23),
             ("ident", 0.09),
@@ -299,9 +304,9 @@ impl StationState {
             ("morning", 0.0),
             ("night", 0.0),
         ];
-        if (5..10).contains(&local_hour) {
+        if is_morning(hour) {
             weights[12].1 = 0.10;
-        } else if !(10..20).contains(&local_hour) {
+        } else if is_night(hour) {
             weights[13].1 = 0.12;
         }
         let total: f64 = weights.iter().map(|(_, w)| *w).sum();
@@ -325,15 +330,19 @@ impl StationState {
         wall: f64,
         ident_only: bool,
     ) -> Option<(String, u32)> {
-        let wanted = self.pick_topic(wall, ident_only);
-        let local_hour = ((wall as i64 - 8 * 3600).rem_euclid(86_400) / 3600) as u32;
-        let allowed = |t: &str| match t {
-            // `player` clips are filled-in car/road examples, not generic chatter.
-            "player" => false,
-            "morning" => (5..10).contains(&local_hour),
-            "night" => !(10..20).contains(&local_hour),
-            _ => true,
-        };
+        self.pick_clip_with_offset(index, dj, wall, local_utc_offset_s(wall), ident_only)
+    }
+
+    fn pick_clip_with_offset(
+        &mut self,
+        index: &mp_audio::dj::Index,
+        dj: &str,
+        wall: f64,
+        utc_offset_s: i64,
+        ident_only: bool,
+    ) -> Option<(String, u32)> {
+        let wanted = self.pick_topic_with_offset(wall, utc_offset_s, ident_only);
+        let hour = local_hour(wall, utc_offset_s);
         let mut ids: Vec<(&String, u32)> = index
             .iter()
             .filter(|(id, _)| topic_of(id, dj) == Some(wanted))
@@ -343,7 +352,7 @@ impl StationState {
         if ids.is_empty() && !ident_only {
             ids = index
                 .iter()
-                .filter(|(id, _)| topic_of(id, dj).is_some_and(allowed))
+                .filter(|(id, _)| topic_of(id, dj).is_some_and(|t| topic_allowed_at_hour(t, hour)))
                 .filter(|(id, _)| !self.history.contains(id))
                 .map(|(id, n)| (id, *n))
                 .collect();
@@ -378,6 +387,66 @@ impl StationState {
             wall
         };
         audio.dj_say(&id, take);
+    }
+}
+
+/// Local hour of day (`0..24`) for a Unix timestamp (seconds) and UTC offset
+/// (seconds east of UTC, e.g. `-28_800` for PST, `+19_800` for IST).
+pub(crate) fn local_hour(wall_unix_s: f64, utc_offset_s: i64) -> u32 {
+    ((wall_unix_s.floor() as i64 + utc_offset_s).rem_euclid(86_400) / 3600) as u32
+}
+
+#[cfg(target_arch = "wasm32")]
+fn local_utc_offset_s(wall_unix_s: f64) -> i64 {
+    let mins = js_sys::Date::new(&wasm_bindgen::JsValue::from_f64(wall_unix_s * 1000.0))
+        .get_timezone_offset();
+    if mins.is_finite() {
+        -(mins.round() as i64) * 60
+    } else {
+        0
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), unix))]
+fn local_utc_offset_s(wall_unix_s: f64) -> i64 {
+    if !wall_unix_s.is_finite() {
+        return 0;
+    }
+    let t = wall_unix_s.floor() as libc::time_t;
+    let mut tm = std::mem::MaybeUninit::<libc::tm>::zeroed();
+    // SAFETY: `t` and `tm` are valid stack pointers; `localtime_r` is
+    // thread-safe and initializes `tm` when it returns non-null.
+    let ok = unsafe { !libc::localtime_r(&t, tm.as_mut_ptr()).is_null() };
+    if ok {
+        #[allow(clippy::unnecessary_cast)]
+        // SAFETY: `localtime_r` succeeded, so `tm` is initialized.
+        let off = unsafe { (*tm.as_ptr()).tm_gmtoff } as i64;
+        off
+    } else {
+        0
+    }
+}
+
+#[cfg(all(not(target_arch = "wasm32"), not(unix)))]
+fn local_utc_offset_s(_wall_unix_s: f64) -> i64 {
+    0
+}
+
+fn is_morning(hour: u32) -> bool {
+    (5..10).contains(&hour)
+}
+
+fn is_night(hour: u32) -> bool {
+    !(5..20).contains(&hour)
+}
+
+fn topic_allowed_at_hour(topic: &str, hour: u32) -> bool {
+    match topic {
+        // `player` clips are filled-in car/road examples, not generic chatter.
+        "player" => false,
+        "morning" => is_morning(hour),
+        "night" => is_night(hour),
+        _ => true,
     }
 }
 
@@ -453,13 +522,17 @@ mod tests {
         let mut s = StationState::new();
         // 01:00 local Pacific (09:00 UTC): night window, never morning or player.
         let night_wall = 9.0 * 3600.0;
-        let (first_id, _) = s.pick_clip(&index, "marisol", night_wall, true).unwrap();
+        let (first_id, _) = s
+            .pick_clip_with_offset(&index, "marisol", night_wall, -28_800, true)
+            .unwrap();
         assert_eq!(topic_of(&first_id, "marisol"), Some("ident"));
 
         let mut topics = std::collections::BTreeSet::new();
         let mut recent = std::collections::VecDeque::new();
         for _ in 0..80 {
-            let (id, take) = s.pick_clip(&index, "marisol", night_wall, false).unwrap();
+            let (id, take) = s
+                .pick_clip_with_offset(&index, "marisol", night_wall, -28_800, false)
+                .unwrap();
             assert_eq!(take, 1);
             let t = topic_of(&id, "marisol").unwrap().to_owned();
             assert_ne!(t, "player", "template player lines must not fire randomly");
@@ -474,6 +547,106 @@ mod tests {
         assert!(
             topics.len() >= 8 && topics.contains("night") && topics.contains("places"),
             "expected broad topic rotation, got {topics:?}"
+        );
+    }
+
+    #[test]
+    fn local_hour_handles_timezones_and_dst() {
+        // 2026-01-15 07:30:00 UTC:
+        // - PST (UTC-8, -28_800): previous day 23:30 -> hour 23
+        // - PDT (UTC-7, -25_200): same day 00:30 -> hour 0
+        // - UTC (0): 07:30 -> hour 7
+        // - IST (UTC+5:30, +19_800): 13:00 -> hour 13
+        let base = 1_768_462_200.0;
+        assert_eq!(local_hour(base, -28_800), 23);
+        assert_eq!(local_hour(base, -25_200), 0);
+        assert_eq!(local_hour(base, 0), 7);
+        assert_eq!(local_hour(base, 19_800), 13);
+
+        // Exact midnight boundaries and sub-second fractional timestamps.
+        assert_eq!(local_hour(8.0 * 3600.0 - 0.1, -28_800), 23);
+        assert_eq!(local_hour(8.0 * 3600.0, -28_800), 0);
+        assert_eq!(local_hour(18.5 * 3600.0, 19_800), 0);
+        assert_eq!(local_hour(18.5 * 3600.0 - 1.0, 19_800), 23);
+    }
+
+    #[test]
+    fn dj_time_windows_reject_night_in_morning_and_morning_at_night() {
+        // Local 08:00 (16:00 UTC at PST -28_800): morning allowed, night & player rejected.
+        let morning_wall = 16.0 * 3600.0;
+        let h_morning = local_hour(morning_wall, -28_800);
+        assert_eq!(h_morning, 8);
+        assert!(topic_allowed_at_hour("morning", h_morning));
+        assert!(!topic_allowed_at_hour("night", h_morning));
+        assert!(!topic_allowed_at_hour("player", h_morning));
+        assert!(topic_allowed_at_hour("music", h_morning));
+
+        // Local 01:00 (09:00 UTC at PST -28_800): night allowed, morning & player rejected.
+        let night_wall = 9.0 * 3600.0;
+        let h_night = local_hour(night_wall, -28_800);
+        assert_eq!(h_night, 1);
+        assert!(topic_allowed_at_hour("night", h_night));
+        assert!(!topic_allowed_at_hour("morning", h_night));
+        assert!(!topic_allowed_at_hour("player", h_night));
+
+        // Midday 14:00: neither morning nor night allowed.
+        assert!(!topic_allowed_at_hour("morning", 14));
+        assert!(!topic_allowed_at_hour("night", 14));
+
+        // Fallback path in `pick_clip_with_offset` when only disallowed clips exist:
+        // must return `None` rather than playing a night line at 08:00 or morning line at 01:00.
+        let mut only_night_and_player = mp_audio::dj::Index::new();
+        only_night_and_player.insert("marisol-night-1".into(), 1);
+        only_night_and_player.insert("marisol-player-1".into(), 1);
+        let mut s = StationState::new();
+        assert_eq!(
+            s.pick_clip_with_offset(
+                &only_night_and_player,
+                "marisol",
+                morning_wall,
+                -28_800,
+                false
+            ),
+            None,
+            "night/player clips must be rejected by fallback at 08:00"
+        );
+        assert_eq!(
+            s.pick_clip_with_offset(
+                &only_night_and_player,
+                "marisol",
+                night_wall,
+                -28_800,
+                false
+            ),
+            Some(("marisol-night-1".into(), 1)),
+            "night clip is accepted at 01:00"
+        );
+
+        let mut only_morning_and_player = mp_audio::dj::Index::new();
+        only_morning_and_player.insert("marisol-morning-1".into(), 1);
+        only_morning_and_player.insert("marisol-player-1".into(), 1);
+        let mut s2 = StationState::new();
+        assert_eq!(
+            s2.pick_clip_with_offset(
+                &only_morning_and_player,
+                "marisol",
+                night_wall,
+                -28_800,
+                false
+            ),
+            None,
+            "morning/player clips must be rejected by fallback at 01:00"
+        );
+        assert_eq!(
+            s2.pick_clip_with_offset(
+                &only_morning_and_player,
+                "marisol",
+                morning_wall,
+                -28_800,
+                false,
+            ),
+            Some(("marisol-morning-1".into(), 1)),
+            "morning clip is accepted at 08:00"
         );
     }
 }

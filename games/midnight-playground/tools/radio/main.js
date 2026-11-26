@@ -403,9 +403,24 @@ async function loadDj() {
   }
   $('dj').textContent = 'No DJ clips here (audio/dj/ is not in this build).';
 }
+const localHour = (wall) => new Date(wall * 1000).getHours();
+function topicAllowedAtHour(topic, hour) {
+  if (topic === 'player') return false;
+  if (topic === 'morning') return hour >= 5 && hour < 10;
+  if (topic === 'night') return hour >= 20 || hour < 5;
+  return true;
+}
+function djTopicOf(id, dj) {
+  const prefix = `${dj}-`;
+  if (!id.startsWith(prefix)) return null;
+  const rest = id.slice(prefix.length);
+  const dash = rest.lastIndexOf('-');
+  if (dash <= 0 || !/^\d+$/.test(rest.slice(dash + 1))) return null;
+  return rest.slice(0, dash);
+}
 function pickDjTopic(wall, identOnly = false) {
   if (identOnly) return 'ident';
-  const hour = (((Math.floor(wall) - 8 * 3600) % 86400) + 86400) % 86400 / 3600;
+  const hour = localHour(wall);
   const weights = [
     ['music', 0.23], ['ident', 0.09], ['places', 0.11], ['scene', 0.11],
     ['weather', 0.08], ['callers', 0.07], ['banter', 0.06], ['offair', 0.06],
@@ -430,10 +445,14 @@ async function sayDj(wall = wallNow(), identOnly = false) {
   const dj = info.stations[station].dj;
   if (!dj) return;
   const tuned = serial;
+  const hour = localHour(wall);
   const topic = pickDjTopic(wall, identOnly);
-  let ids = Object.keys(djIndex.clips).filter((id) => id.startsWith(`${dj}-${topic}-`) && !djHistory.includes(id));
+  let ids = Object.keys(djIndex.clips).filter((id) => djTopicOf(id, dj) === topic && !djHistory.includes(id));
   if (!ids.length && !identOnly) {
-    ids = Object.keys(djIndex.clips).filter((id) => id.startsWith(`${dj}-`) && !id.startsWith(`${dj}-player-`) && !djHistory.includes(id));
+    ids = Object.keys(djIndex.clips).filter((id) => {
+      const t = djTopicOf(id, dj);
+      return t !== null && topicAllowedAtHour(t, hour) && !djHistory.includes(id);
+    });
   }
   if (!ids.length) return;
   const id = ids[Math.floor(Math.random() * ids.length)];
