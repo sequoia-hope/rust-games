@@ -4500,6 +4500,7 @@ dependencies = [
  "flate2",
  "image",
  "js-sys",
+ "libc",
  "log",
  "mp_audio",
  "mp_levels",

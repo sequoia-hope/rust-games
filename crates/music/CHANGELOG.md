@@ -6,6 +6,19 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### String allpass and acoustic damping delay tuning (`instruments.rs`) (2026-11-26)
+
+- **`StringVoice::tune` (`instruments.rs`):** corrected the 1-pole allpass
+  dispersion phase-delay subtraction from `(1 + a) / (1 - a)` to
+  `(1 - a) / (1 + a)` and accounted for the acoustic 1-pole IIR damping filter's
+  low-frequency phase delay (`damp / (1 - damp)` when both `body2` and `inharm`
+  are set), bringing `concertGrand`, `feltPiano`, and `harpsichord` into tune
+  across registers at 44.1 kHz and 48 kHz while keeping all non-`inharm`
+  patches and golden renders bit-for-bit identical.
+- **`CLASSICAL_MINIMAL_MINOR` (`generator/profile.rs`):** replaced the
+  major-key `vi–IV–I–V` progression with `i–VI–VII–i` so minimalist minor-mode
+  pieces stay in minor harmony.
+
 ### Classical & chamber genre, simulated acoustic instruments, and morphing synthesizers (2026-11-25)
 
 - **New synthesis engines & opt-in DSP upgrades (`instruments.rs`, `track.rs`):**

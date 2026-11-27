@@ -137,6 +137,13 @@ pub fn race_levels() -> Vec<Level> {
         .collect()
 }
 
+/// Curated closed and sprint levels suitable for multiplayer lobbies
+/// (`SimState::new_multi` treats Night City Cruise as a race loop; streamed
+/// open-world levels are excluded).
+pub fn lobby_levels() -> Vec<Level> {
+    levels().into_iter().filter(|l| !l.open).collect()
+}
+
 /// The open world's levels, which the menu offers through the atlas
 /// (`?view=atlas`: the peninsula in 3D, each start a pin) rather than as
 /// tabs of their own.

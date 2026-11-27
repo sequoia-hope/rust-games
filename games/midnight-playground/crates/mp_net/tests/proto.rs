@@ -207,7 +207,7 @@ fn strings_longer_than_255_bytes_are_cut_on_a_char_boundary() {
 /// [`VERSION`].
 #[test]
 fn the_wire_format_is_pinned() {
-    assert_eq!(VERSION, 2);
+    assert_eq!(VERSION, 3);
     let cases: Vec<(Msg, Vec<u8>)> = vec![
         (
             Msg::Hello {

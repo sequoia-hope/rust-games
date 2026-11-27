@@ -1331,3 +1331,25 @@ fn a_set_number_of_races_ends_the_session() {
     assert!(!b.host.session_over());
     assert!(b.host.points().is_empty(), "a new session's table");
 }
+
+#[test]
+fn peer_on_protocol_2_is_rejected() {
+    let mut b = Bench::new(28);
+    let e = b.net.connect(Conditions::PERFECT);
+    b.ends.push(e);
+    b.got.push(Vec::new());
+    b.closed.push(false);
+    b.send(
+        0,
+        &Msg::Hello {
+            version: 2,
+            name: "Legacy".into(),
+            car: "sports".into(),
+            color: 0x123456,
+        },
+    );
+    b.pump(1.0);
+    assert!(b.rejected(0));
+    assert!(b.closed[0], "the host hangs up on protocol v2");
+    assert!(b.host.players().is_empty());
+}

@@ -92,22 +92,21 @@ fn note(t: f64, midis: &[f64], dur: f64) -> Note {
 }
 
 fn render_inst(lab: &Lab, notes: &[Note], secs: f64) -> (Vec<f32>, Vec<f32>) {
-    let mut inst = make_instrument(lab.clone(), 7, RATE);
-    let n = js_round(secs * RATE) as usize;
+    render_inst_at(lab, notes, secs, RATE)
+}
+
+fn render_inst_at(lab: &Lab, notes: &[Note], secs: f64, sr: f64) -> (Vec<f32>, Vec<f32>) {
+    let mut inst = make_instrument(lab.clone(), 7, sr);
+    let n = js_round(secs * sr) as usize;
     let mut l = vec![0.0f32; n];
     let mut r = vec![0.0f32; n];
     let mut o = [0.0; 2];
     let mut k = 0;
     for i in 0..n {
-        while k < notes.len() && js_round(notes[k].t * RATE) as usize == i {
+        while k < notes.len() && js_round(notes[k].t * sr) as usize == i {
             let e = &notes[k];
             k += 1;
-            inst.trigger(
-                &e.midis,
-                e.vel.unwrap_or(0.9),
-                js_round(e.dur * RATE),
-                &e.opt,
-            );
+            inst.trigger(&e.midis, e.vel.unwrap_or(0.9), js_round(e.dur * sr), &e.opt);
         }
         o[0] = 0.0;
         o[1] = 0.0;
@@ -734,4 +733,89 @@ fn classical_acoustic_and_morphing_synth_voices_sound_distinct_and_expressive() 
     );
     assert!(finite(&vibes) && peak(&vibes) > 0.02 && peak(&vibes) < 1.5);
     assert!(finite(&cs80) && peak(&cs80) > 0.02 && peak(&cs80) < 1.5);
+}
+
+fn fundamental_hz(l: &[f32], r: &[f32], sr: f64, expected_hz: f64) -> f64 {
+    let s0 = (0.10 * sr).round() as usize;
+    let s1 = ((0.30 * sr).round() as usize).min(l.len()).min(r.len());
+    // Zero-phase-in-autocorrelation band-isolation around the fundamental
+    // (HPF removes DC/thump shutoff steps; LPF suppresses stretched upper partials),
+    // warmed from t = 0 so `0.10..0.30` s is free of filter startup transients.
+    let hp_a = (-2.0 * std::f64::consts::PI * (expected_hz * 0.4) / sr).exp();
+    let lp_a = (-2.0 * std::f64::consts::PI * (expected_hz * 1.6) / sr).exp();
+    let mut hp_x1 = 0.0;
+    let mut hp_y1 = 0.0;
+    let mut lp_y1 = 0.0;
+    let mut seg = Vec::with_capacity(s1 - s0);
+    for i in 0..s1 {
+        let x = 0.5 * (l[i] as f64 + r[i] as f64);
+        let hp = hp_a * (hp_y1 + x - hp_x1);
+        hp_x1 = x;
+        hp_y1 = hp;
+        let lp = (1.0 - lp_a) * hp + lp_a * lp_y1;
+        lp_y1 = lp;
+        if i >= s0 {
+            seg.push(lp);
+        }
+    }
+    let expected_lag = sr / expected_hz;
+    let min_lag = ((expected_lag * 0.75).floor() as usize).max(2);
+    let max_lag = (expected_lag * 1.25).ceil() as usize;
+    let mut corr = vec![0.0; max_lag + 2];
+    for lag in (min_lag - 1)..=(max_lag + 1) {
+        let mut s = 0.0;
+        for i in 0..(seg.len() - lag) {
+            s += seg[i] * seg[i + lag];
+        }
+        corr[lag] = s;
+    }
+    let mut best_k = min_lag;
+    for k in (min_lag + 1)..=max_lag {
+        if corr[k] > corr[best_k] {
+            best_k = k;
+        }
+    }
+    let y0 = corr[best_k - 1];
+    let y1 = corr[best_k];
+    let y2 = corr[best_k + 1];
+    let denom = y0 - 2.0 * y1 + y2;
+    let delta = if denom.abs() > 1e-30 {
+        (0.5 * (y0 - y2) / denom).clamp(-0.5, 0.5)
+    } else {
+        0.0
+    };
+    sr / (best_k as f64 + delta)
+}
+
+#[test]
+fn string_voices_are_in_tune() {
+    println!("patch\tsr\tmidi\texpected_hz\tmeasured_hz\tcents\ttol_cents");
+    let mut failures = Vec::new();
+    for patch in ["concertGrand", "feltPiano", "harpsichord"] {
+        let lab = bpatch(patch).expect(patch);
+        for sr in [44100.0, 48000.0] {
+            for &midi in &[48.0, 60.0, 72.0, 84.0, 96.0] {
+                let mut n = note(0.0, &[midi], 0.5);
+                n.vel = Some(0.75);
+                let (l, r) = render_inst_at(&lab, &[n], 0.35, sr);
+                let expected_hz = 440.0 * 2f64.powf((midi - 69.0) / 12.0);
+                let measured_hz = fundamental_hz(&l, &r, sr, expected_hz);
+                let cents = 1200.0 * (measured_hz / expected_hz).log2();
+                let tol = if midi >= 96.0 { 10.0 } else { 5.0 };
+                println!(
+                    "{patch}\t{sr:.0}\t{midi:.0}\t{expected_hz:.3}\t{measured_hz:.3}\t{cents:+.2}\t±{tol:.0}"
+                );
+                if cents.abs() > tol {
+                    failures.push(format!(
+                        "{patch} @ {sr:.0} Hz MIDI {midi:.0}: {cents:+.2} cents (limit ±{tol:.0}c)"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "string voices out of tune:\n{}",
+        failures.join("\n")
+    );
 }

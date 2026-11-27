@@ -7,9 +7,10 @@
 
 use mp_sim::input::InputFrame;
 
-/// Bumped whenever a message changes shape. 2: an input frame carries the
-/// clutch byte (docs/vehicle-dynamics/SPEC.md 7.1).
-pub const VERSION: u16 = 2;
+/// Bumped whenever a message changes shape or simulation rules diverge. 2: an
+/// input frame carries the clutch byte (docs/vehicle-dynamics/SPEC.md 7.1).
+/// 3: 12-car list + class-matched rival grid (commit 32af3a9).
+pub const VERSION: u16 = 3;
 
 /// Bytes of one [`InputFrame`] on the wire.
 const FRAME_BYTES: usize = 6;

@@ -128,11 +128,18 @@ pub struct SkyState {
     pub branch_zones: Vec<(Vec<mp_track::TrackZone>, f64)>,
     /// The road the car is on and its place there, set each frame.
     pub on_road: Option<(usize, f64)>,
+    /// Directional sun/moon shadow frustum (`WIDE` on Desert Run, `SKY` elsewhere).
+    pub shadow: ShadowParams,
 }
 
 impl SkyState {
     pub fn new(level: &Level, is_loop: bool, length: f64) -> SkyState {
         let m = level.moon_dir.unwrap_or([-0.3, 0.55, 0.7]);
+        let shadow = if level.id == "desert" {
+            ShadowParams::WIDE
+        } else {
+            ShadowParams::SKY
+        };
         SkyState {
             keys: level.sky.iter().map(Key::from).collect(),
             sun_azimuth: level.sun_azimuth,
@@ -145,6 +152,7 @@ impl SkyState {
             zones: Vec::new(),
             branch_zones: Vec::new(),
             on_road: None,
+            shadow,
         }
     }
 
@@ -250,13 +258,13 @@ impl SkyState {
         light_dir.y = light_dir.y.max(0.12);
         light_dir += (self.moon_dir - light_dir) * to_moon;
         let light_dir = normalize(light_dir);
-        let shadow_focus = snap_shadow_focus(focus, light_dir, &ShadowParams::SKY);
+        let shadow_focus = snap_shadow_focus(focus, light_dir, &self.shadow);
         out.sun = Some(Sun {
             color: k.sun,
             intensity: k.sun_i,
             position: shadow_focus + light_dir * 300.0,
             target: shadow_focus,
-            shadow: Some(ShadowParams::SKY),
+            shadow: Some(self.shadow),
         });
         out.hemi = Some(Hemi {
             sky: k.hemi_s,
@@ -365,6 +373,42 @@ mod tests {
         assert_eq!(c, [1.0, 1.0, 1.0]);
         let c = hex_color(0x808080);
         assert!(c[0] == 0.21586050010324417, "{c:?}");
+    }
+
+    #[test]
+    fn only_desert_gets_the_wide_shadow_box() {
+        assert_eq!(
+            (
+                ShadowParams::SKY.left,
+                ShadowParams::SKY.right,
+                ShadowParams::SKY.top,
+                ShadowParams::SKY.bottom
+            ),
+            (-70.0, 70.0, 70.0, -70.0)
+        );
+        assert_eq!(
+            (
+                ShadowParams::WIDE.left,
+                ShadowParams::WIDE.right,
+                ShadowParams::WIDE.top,
+                ShadowParams::WIDE.bottom
+            ),
+            (-96.0, 96.0, 96.0, -96.0)
+        );
+        let mut saw_desert = false;
+        for level in mp_levels::levels() {
+            let mut sky = SkyState::new(&level, false, 1000.0);
+            let mut out = Lighting::default();
+            sky.update(0.0, 0.0, DVec3::ZERO, &mut out);
+            let want = if level.id == "desert" {
+                saw_desert = true;
+                Some(ShadowParams::WIDE)
+            } else {
+                Some(ShadowParams::SKY)
+            };
+            assert_eq!(out.sun.unwrap().shadow, want, "level {}", level.id);
+        }
+        assert!(saw_desert);
     }
 
     /// The sky at the start of each level against the export's dome

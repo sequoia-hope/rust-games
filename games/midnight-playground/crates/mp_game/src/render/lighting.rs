@@ -134,19 +134,28 @@ pub struct ShadowParams {
 }
 
 impl ShadowParams {
-    /// `Sky.js` directional shadow box, widened to ±96 m so corridor set-pieces
-    /// like Desert Run's parallel freight train (`RAIL_LAT = -64 m`) stay well
-    /// inside the shadow frustum across all highway lanes.
+    /// `Sky.js`: a ±70 m box, near 1, far 600, 2048², bias -0.0004, normal bias 0.6.
     pub const SKY: ShadowParams = ShadowParams {
-        left: -96.0,
-        right: 96.0,
-        top: 96.0,
-        bottom: -96.0,
+        left: -70.0,
+        right: 70.0,
+        top: 70.0,
+        bottom: -70.0,
         near: 1.0,
         far: 600.0,
         bias: -0.0004,
         normal_bias: 0.6,
         map_size: 2048,
+    };
+
+    /// Widened ±96 m box for Desert Run so its parallel freight train
+    /// (`RAIL_LAT = -64 m`) stays inside the shadow frustum across all highway
+    /// lanes without halving shadow texel density on every other level.
+    pub const WIDE: ShadowParams = ShadowParams {
+        left: -96.0,
+        right: 96.0,
+        top: 96.0,
+        bottom: -96.0,
+        ..ShadowParams::SKY
     };
 }
 
