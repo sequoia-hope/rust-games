@@ -736,11 +736,15 @@ fn classical_acoustic_and_morphing_synth_voices_sound_distinct_and_expressive() 
 }
 
 fn fundamental_hz(l: &[f32], r: &[f32], sr: f64, expected_hz: f64) -> f64 {
-    let s0 = (0.10 * sr).round() as usize;
-    let s1 = ((0.30 * sr).round() as usize).min(l.len()).min(r.len());
+    fundamental_hz_window(l, r, sr, expected_hz, 0.10, 0.30)
+}
+
+fn fundamental_hz_window(l: &[f32], r: &[f32], sr: f64, expected_hz: f64, t0: f64, t1: f64) -> f64 {
+    let s0 = (t0 * sr).round() as usize;
+    let s1 = ((t1 * sr).round() as usize).min(l.len()).min(r.len());
     // Zero-phase-in-autocorrelation band-isolation around the fundamental
     // (HPF removes DC/thump shutoff steps; LPF suppresses stretched upper partials),
-    // warmed from t = 0 so `0.10..0.30` s is free of filter startup transients.
+    // warmed from t = 0 so `t0..t1` s is free of filter startup transients.
     let hp_a = (-2.0 * std::f64::consts::PI * (expected_hz * 0.4) / sr).exp();
     let lp_a = (-2.0 * std::f64::consts::PI * (expected_hz * 1.6) / sr).exp();
     let mut hp_x1 = 0.0;
@@ -764,10 +768,17 @@ fn fundamental_hz(l: &[f32], r: &[f32], sr: f64, expected_hz: f64) -> f64 {
     let mut corr = vec![0.0; max_lag + 2];
     for lag in (min_lag - 1)..=(max_lag + 1) {
         let mut s = 0.0;
+        let mut e0 = 0.0;
+        let mut e1 = 0.0;
         for i in 0..(seg.len() - lag) {
-            s += seg[i] * seg[i + lag];
+            let a = seg[i];
+            let b = seg[i + lag];
+            s += a * b;
+            e0 += a * a;
+            e1 += b * b;
         }
-        corr[lag] = s;
+        let norm = (e0 * e1).sqrt();
+        corr[lag] = if norm > 1e-30 { s / norm } else { 0.0 };
     }
     let mut best_k = min_lag;
     for k in (min_lag + 1)..=max_lag {
@@ -789,9 +800,46 @@ fn fundamental_hz(l: &[f32], r: &[f32], sr: f64, expected_hz: f64) -> f64 {
 
 #[test]
 fn string_voices_are_in_tune() {
+    let inharm_patches = ["concertGrand", "feltPiano", "harpsichord"];
+    let plucked_patches: &[&str] = &[
+        "surfGuitar",
+        "wahGuitar",
+        "rhythmGuitar",
+        "fingerBass",
+        "telecaster",
+        "acousticGuitar",
+        "nylonGuitar",
+        "pedalSteel",
+        "banjo",
+        "mandolin",
+        "uprightBass",
+        "baritoneGuitar",
+        "leadGuitar",
+        "concertHarp",
+        "pizzicatoStrings",
+    ];
+
+    // Assert dynamically that every `kind == "string"` patch in `patches.rs` is covered.
+    let mut expected_strings: Vec<&str> = all()
+        .iter()
+        .filter(|(_, lab)| lab.kind == "string")
+        .map(|(name, _)| *name)
+        .collect();
+    expected_strings.sort();
+    let mut covered_strings: Vec<&str> = inharm_patches
+        .iter()
+        .copied()
+        .chain(plucked_patches.iter().copied())
+        .collect();
+    covered_strings.sort();
+    assert_eq!(
+        covered_strings, expected_strings,
+        "every kind==\"string\" patch must be covered by string_voices_are_in_tune"
+    );
+
     println!("patch\tsr\tmidi\texpected_hz\tmeasured_hz\tcents\ttol_cents");
     let mut failures = Vec::new();
-    for patch in ["concertGrand", "feltPiano", "harpsichord"] {
+    for patch in inharm_patches {
         let lab = bpatch(patch).expect(patch);
         for sr in [44100.0, 48000.0] {
             for &midi in &[48.0, 60.0, 72.0, 84.0, 96.0] {
@@ -813,6 +861,46 @@ fn string_voices_are_in_tune() {
             }
         }
     }
+
+    for &patch in plucked_patches {
+        let lab = bpatch(patch).expect(patch);
+        // Window selection:
+        // - pedalSteel has bend_t=0.24, vib_delay=0.32, vib_rate=4.8 Hz (ramp 0.25 s -> full at 0.57 s);
+        //   measure over 2 full vibrato cycles [0.57, 0.57 + 2/4.8] so vibrato averages to 0 and bend residual < 0.2c.
+        // - leadGuitar has bend_t=0.045, vib_delay=0.22; measure [0.10, 0.22] after bend settles and before vibrato starts.
+        // - wahGuitar has wah_rate=1.6 Hz; measure symmetrically around the sweep crest t=0.5/1.6=0.3125 s
+        //   where d(wah_hz)/dt = 0 so the sweeping bandpass phase shift cancels.
+        // - pizzicatoStrings has short decay (0.48 s with decay_key=0.20, ~0.36 s at MIDI 84) and 3-voice ±8c
+        //   unison spread; measure [0.04, 0.14] while all three voices are well above the voice-shutoff floor.
+        let (dur, render_s, t0, t1) = match patch {
+            "pedalSteel" => (1.2, 1.1, 0.57, 0.57 + 2.0 / 4.8),
+            "leadGuitar" => (0.5, 0.35, 0.10, 0.22),
+            "wahGuitar" => (0.6, 0.45, 0.25, 0.375),
+            "pizzicatoStrings" => (0.5, 0.35, 0.04, 0.14),
+            _ => (0.5, 0.35, 0.10, 0.30),
+        };
+        let oct_shift = 12.0 * lab.oct.unwrap_or(0.0);
+        for sr in [44100.0, 48000.0] {
+            for &midi in &[40.0, 48.0, 60.0, 72.0, 84.0] {
+                let mut n = note(0.0, &[midi], dur);
+                n.vel = Some(0.75);
+                let (l, r) = render_inst_at(&lab, &[n], render_s, sr);
+                let expected_hz = 440.0 * 2f64.powf((midi + oct_shift - 69.0) / 12.0);
+                let measured_hz = fundamental_hz_window(&l, &r, sr, expected_hz, t0, t1);
+                let cents = 1200.0 * (measured_hz / expected_hz).log2();
+                let tol = 5.0;
+                println!(
+                    "{patch}\t{sr:.0}\t{midi:.0}\t{expected_hz:.3}\t{measured_hz:.3}\t{cents:+.2}\t±{tol:.0}"
+                );
+                if cents.abs() > tol {
+                    failures.push(format!(
+                        "{patch} @ {sr:.0} Hz MIDI {midi:.0}: {cents:+.2} cents (limit ±{tol:.0}c)"
+                    ));
+                }
+            }
+        }
+    }
+
     assert!(
         failures.is_empty(),
         "string voices out of tune:\n{}",

@@ -1294,12 +1294,14 @@ impl StringVoice {
         self.tune(p);
     }
 
-    /// Loop delay: the period less the damping filter's own delay (`damp`
-    /// samples, at the low partials), read fractionally. Loss per period
-    /// from the decay time (RT60), and the release's extra loss once the
-    /// note has ended. `damp` is the one-zero's weight on the previous
-    /// sample: 0.5 is the most damping (the plain average), and past it the
-    /// filter only lengthens the loop, so it stops there.
+    /// Loop delay: the period less the damping filter's own low-frequency
+    /// phase delay, read fractionally. Non-acoustic strings run a one-zero
+    /// FIR (`damp` samples of delay); acoustic `body2` strings run a one-pole
+    /// IIR (`damp / (1 - damp)` samples) blended with `d2 = damp * 0.38`,
+    /// plus the allpass dispersion delay when `inharm` is set. Loss per
+    /// period comes from the decay time (RT60), and the release's extra loss
+    /// once the note has ended. `damp` is capped at 0.5 so the filter stays
+    /// stable and bounded.
     fn tune(&mut self, p: &Lab) {
         let sr = self.sr;
         let pitch_c = self.vib_c + self.bloom_c;
@@ -1309,7 +1311,7 @@ impl StringVoice {
             self.cur
         };
         let damp = self.damp;
-        let d1 = if truthy(p.body2) && truthy(p.inharm) {
+        let d1 = if truthy(p.body2) {
             damp / (1.0 - damp)
         } else {
             damp

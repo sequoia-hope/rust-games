@@ -6,6 +6,20 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### Acoustic plucked-string IIR damping delay tuning (`instruments.rs`) (2026-11-30)
+
+- **`StringVoice::tune` (`instruments.rs`):** applied the 1-pole IIR damping
+  phase-delay compensation (`damp / (1 - damp)` plus `d2 = damp * 0.38`) to all
+  acoustic `body2` string voices (previously gated on `inharm` as well),
+  bringing all 15 non-`inharm` plucked-string patches (`surfGuitar`,
+  `wahGuitar`, `rhythmGuitar`, `fingerBass`, `telecaster`, `acousticGuitar`,
+  `nylonGuitar`, `pedalSteel`, `banjo`, `mandolin`, `uprightBass`,
+  `baritoneGuitar`, `leadGuitar`, `concertHarp`, `pizzicatoStrings`) within
+  ±5 cents across registers at 44.1 kHz and 48 kHz while keeping `inharm`
+  keyboard patches and non-acoustic golden runs (0–9) unchanged. Regenerated
+  `tests/golden/renders.json` (only `chicha` runs 10–13 and `country` runs
+  14–18 changed).
+
 ### String allpass and acoustic damping delay tuning (`instruments.rs`) (2026-11-26)
 
 - **`StringVoice::tune` (`instruments.rs`):** corrected the 1-pole allpass
