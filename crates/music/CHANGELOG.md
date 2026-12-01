@@ -6,6 +6,20 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### Remove Dorian from classical modes and fix Baroque `♭VII` (`generator/profile.rs`) (2026-11-30)
+
+- **`CLASSICAL` & `resolve_profile` (`generator/profile.rs`):** removed
+  `DORIAN` from `CLASSICAL` and the Baroque (`seed % 3 == 0`) and Minimalist
+  (`seed % 3 == 2`) classical sub-style `modes` tables, shifting its weight to
+  `AEOLIAN` (`CLASSICAL`: `0.14 → 0.24`; Minimalist: `0.48 → 0.74`) and
+  `HARMONIC_MINOR` (Baroque: `0.50 → 0.62`), so classical pieces no longer draw
+  Dorian (where `VI` produced out-of-minor `[9, 1, 4]`).
+- **`CLASSICAL_BAROQUE_MINOR` (`generator/profile.rs`):** changed `VII` to
+  `♭VII` in `"i–iv–♭VII–III"` and `"i–♭VII–VI–V7"`. Previously `VII` resolved
+  to B major (`[11, 3, 6]`) under harmonic minor (which accounts for half of
+  Baroque minor pieces); `♭VII` resolves to the subtonic major triad
+  (`[10, 2, 5]`) in both Aeolian and harmonic minor.
+
 ### Zero `StringVoice` thump below decay threshold (`instruments.rs`) (2026-11-30)
 
 - **`StringVoice::run` (`instruments.rs`):** zeroed `self.thump` once it decays
