@@ -95,8 +95,8 @@ fn send(ws: &mut Ws, v: Value) {
 }
 
 /// The relay's whole conversation, on any server that runs it.
-fn conversation(port: u16, prefix: &str) {
-    let room = format!("{prefix}/room-A_1");
+fn conversation(port: u16, prefix: &str, tag: &str) {
+    let room = format!("{prefix}/room-A_{tag}");
     let mut a = join(port, &room);
     let ida = id(&mut a);
     quiet(&mut a);
@@ -109,7 +109,7 @@ fn conversation(port: u16, prefix: &str) {
     quiet(&mut b);
 
     // Another room is another world.
-    let mut x = join(port, &format!("{prefix}/room-B"));
+    let mut x = join(port, &format!("{prefix}/room-B_{tag}"));
     let idx = id(&mut x);
     quiet(&mut a);
 
@@ -156,9 +156,22 @@ fn conversation(port: u16, prefix: &str) {
 #[test]
 fn mp_signal_introduces_relays_and_says_goodbye() {
     let s = signal_server();
-    conversation(s.1, "");
-    // Any path: its last segment is the room.
-    conversation(s.1, "/deep/path");
+    conversation(s.1, "", "1");
+    // Any path: its last segment is the room (isolated from the first conversation).
+    conversation(s.1, "/deep/path", "2");
+    // Explicitly verify that two different path prefixes sharing the same final
+    // segment meet in the same room, while a different final segment stays isolated.
+    let mut p1 = join(s.1, "/same-room");
+    let _id1 = id(&mut p1);
+    quiet(&mut p1);
+    let mut p2 = join(s.1, "/deep/path/same-room");
+    let id2 = id(&mut p2);
+    assert_eq!(next(&mut p1), json!({ "NewPeer": id2 }));
+    quiet(&mut p2);
+    let mut other = join(s.1, "/deep/path/other-room");
+    let _id_other = id(&mut other);
+    quiet(&mut p1);
+    quiet(&mut p2);
 }
 
 #[test]
@@ -232,6 +245,6 @@ fn mp_host_relays_signalling_too() {
         c
     });
     let h = Proc(child, port);
-    conversation(h.1, "/signal");
-    conversation(h.1, "/midnight-racer/dist/next/signal");
+    conversation(h.1, "/signal", "1");
+    conversation(h.1, "/midnight-racer/dist/next/signal", "2");
 }
