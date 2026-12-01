@@ -6,6 +6,19 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### Fix `generator::mode_index` matching against `theory` mode constants (2026-11-30)
+
+- **`generator::mode_index` (`generator/mod.rs`):** matched `m.name` against
+  the `theory` mode constants (`PHRYGIAN`, `AEOLIAN`, `HARMONIC_MINOR`,
+  `DORIAN`, `MIXOLYDIAN`) instead of mismatched Title-Case literals that
+  previously caused every mode to fall through to `4` (Ionian).
+- **Lab default mode (`lab::tables_json`):** all 13 new-generator profiles in
+  `PROFILES` previously reported `mode: 4` (Ionian) and now report their first
+  mode's index: 12 genres changed from `4` to `1` (Aeolian / Harmonic minor:
+  `synthwave`, `outrun`, `chicago`, `deep`, `acid`, `detroit`, `uplifting`,
+  `liquid`, `dubstep`, `acoustic`, `orchestral`, `classical`) and `french`
+  changed from `4` to `2` (Dorian).
+
 ### Acoustic plucked-string IIR damping delay tuning (`instruments.rs`) (2026-11-30)
 
 - **`StringVoice::tune` (`instruments.rs`):** applied the 1-pole IIR damping
