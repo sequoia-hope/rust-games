@@ -117,9 +117,18 @@ pub fn engine_step(def: &EngineDef, st: &mut EngineState, throttle: f64, omega: 
     let g = def.ratio(st.gear);
     let throttle = if throttle > 0.0 { throttle } else { 0.0 };
     if g == 0.0 || st.shift_timer > 0.0 {
-        // Clutch open: the engine falls toward idle (or revs under throttle).
-        let free = def.idle + throttle * (def.launch_rpm - def.idle);
-        st.rpm += (free - st.rpm) * 0.05;
+        // Clutch open. In neutral the engine falls toward idle (or revs
+        // under throttle); mid-shift it matches the new gear's speed at the
+        // wheels, so the gearbox reads that gear's rpm when the shift ends.
+        // (Falling toward the launch speed instead, a car whose `down_rpm`
+        // is above its `launch_rpm` shifted back down the moment every
+        // upshift ended, and a lift mid-shift did the same at any car.)
+        let target = if g == 0.0 {
+            def.idle + throttle * (def.launch_rpm - def.idle)
+        } else {
+            (omega * g * RPM).max(def.idle)
+        };
+        st.rpm += (target - st.rpm) * 0.05;
         return EngineOut {
             wheel_torque: 0.0,
             wheel_inertia: 0.0,

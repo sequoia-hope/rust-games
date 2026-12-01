@@ -489,16 +489,9 @@ impl SimState {
         if pool.is_empty() {
             return;
         }
-        let ref_pi = car_spec("sports").map_or(760.0, |s| f64::from(s.pi()));
-        let class_pi: f64 = pool
-            .iter()
-            .filter_map(|k| car_spec(k))
-            .map(|s| f64::from(s.pi()))
-            .sum::<f64>()
-            / pool.len() as f64;
-        // Scale kinematic AI cornering skill and straight-line power to the
-        // class's performance index relative to the baseline GT field.
-        let pace = clamp(1.0 + (class_pi - ref_pi) / 950.0, 0.90, 1.09);
+        // Scale kinematic AI cornering skill to the class's measured pace
+        // (straight-line power comes from each rival's car below).
+        let pace = class.ai_pace();
         let t = &*lr.track;
         let physics = if self.race.sim_rivals {
             Physics::All

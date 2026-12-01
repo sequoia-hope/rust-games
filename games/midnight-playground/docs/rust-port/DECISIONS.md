@@ -12436,3 +12436,40 @@ Filtering multiplayer lobby selection and `mp_net::host::known_level` through
 is added for multiplayer lobby cycling, tab hosting, and `known_level`, while
 keeping `mp_levels::race_levels()` unchanged for single-player race-mode
 callers.
+
+## D1257 (2026-11-30): class-matched fields are paced from a survey, not the PI
+
+`match_rivals_to_class` scaled the AI's cornering skill by the class's mean
+performance index against the Vento GT's (`1 + ΔPI/950`). A headless
+survey (`mp_sim/examples/class_balance.rs`: every car, every race level, four
+seeds, the autopilot at paces 0.80–1.20 of the speed profile, the best
+finish over the sweep standing in for a good driver) showed that the PI does
+not predict pace: the supercars' best times are within 1–2 % of the Vento's,
+yet their field ran 6 % faster; the Hyper EVs gain far more than their PI
+says. The measure is the car's best time over the winning rival's at the
+same pace. Against the level's own field (the game before classes), the
+Vento GT trails by 1.3 %; with class matching the classes ranged from
+0.6 % (Muscle, too easy) to 2.7 % (Track & Rally and Supercars, which the
+autopilot never won at 0.93 or 1.0).
+
+`CarClass::ai_pace` now holds a calibrated factor per class (Muscle 0.996,
+90s & Street 1.016, Track & Rally 0.992, Supercars 1.005, Hyper EV 1.09).
+After two rounds every class trails by 0.7–1.6 %, inside the survey's noise
+(about ±0.4 %), and every class is won at a good driver's pace (win rate at
+paces 0.93 and 1.0: 6–20 %, against 0–20 % before). The rivals' skill
+clamp (1.04) blunts the factor for the strongest rivals, so a factor moves
+the measure by about a third of its own change: recalibrate with the
+survey, not by formula, when a car or class changes. The PI stays as the
+menu's badge.
+
+What the survey found but this change leaves alone, as character rather
+than pace: within a class the cars' mean spread is 0.3–2.7 %; the Kestrel
+RS's 256 km/h limiter costs it 6–13 % on Desert Run and the Ring, where it
+is otherwise the fastest Track & Rally car; the Phoenix GTA tops out at
+264 km/h to the Brawler's 272 on Desert Run. On Coast, Redwoods and
+Bayfront the autopilot does not win with any car at any pace, with classes
+or without: a property of those levels' fields, not of the classes.
+
+A multiplayer field that shares one class is matched the same way, so this
+changes a race's outcome between builds: it ships under protocol version 3
+with the 12-car garage, which had not been published when it landed.
