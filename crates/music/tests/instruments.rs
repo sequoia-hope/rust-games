@@ -907,3 +907,46 @@ fn string_voices_are_in_tune() {
         failures.join("\n")
     );
 }
+
+#[test]
+fn felt_piano_thump_decays_to_zero_without_dc_shelf() {
+    let lab = bpatch("feltPiano").expect("feltPiano");
+    let s0 = (1.0 * 48000.0) as usize;
+    let s1 = (1.5 * 48000.0) as usize;
+
+    // Verify unmodified feltPiano is still ringing at 1.0..1.5 s.
+    let mut n = note(0.0, &[60.0], 2.0);
+    n.vel = Some(0.9);
+    let (l_raw, r_raw) = render_inst_at(&lab, &[n], 1.6, 48000.0);
+    let rms_l = rms(&l_raw[s0..s1]);
+    let rms_r = rms(&r_raw[s0..s1]);
+    let dc_raw_l: f64 = l_raw[s0..s1].iter().map(|&v| v as f64).sum::<f64>() / (s1 - s0) as f64;
+    let dc_raw_r: f64 = r_raw[s0..s1].iter().map(|&v| v as f64).sum::<f64>() / (s1 - s0) as f64;
+    println!(
+        "feltPiano(unmodified) 1.0..1.5 s: rms_l={rms_l:.6e} rms_r={rms_r:.6e} dc_l={dc_raw_l:+.6e} dc_r={dc_raw_r:+.6e}"
+    );
+    assert!(
+        rms_l > 1e-3 && rms_r > 1e-3,
+        "feltPiano still ringing: rms_l={rms_l} rms_r={rms_r}"
+    );
+
+    // Isolate the bridge/hammer thump shelf from string-loop DC: shorten string
+    // decay so the Karplus-Strong loop dies before 1.0 s while boosting body
+    // gain enough that an unzeroed ~1e-4 thump keeps the voice awake past 2e-4
+    // and produces a persistent >1e-4 DC shelf in 1.0..1.5 s.
+    let mut iso = lab.clone();
+    iso.decay = Some(0.05);
+    iso.r = Some(0.05);
+    iso.body_mix = Some(3.0);
+    iso.body2_mix = Some(3.0);
+    let mut n_iso = note(0.0, &[60.0], 2.0);
+    n_iso.vel = Some(0.9);
+    let (l, r) = render_inst_at(&iso, &[n_iso], 1.6, 48000.0);
+    let dc_l: f64 = l[s0..s1].iter().map(|&v| v as f64).sum::<f64>() / (s1 - s0) as f64;
+    let dc_r: f64 = r[s0..s1].iter().map(|&v| v as f64).sum::<f64>() / (s1 - s0) as f64;
+    println!("feltPiano(thump-isolated) 1.0..1.5 s: dc_l={dc_l:+.6e} dc_r={dc_r:+.6e}");
+    assert!(
+        dc_l.abs() < 1e-6 && dc_r.abs() < 1e-6,
+        "feltPiano thump DC shelf detected: dc_l={dc_l:+.6e}, dc_r={dc_r:+.6e}"
+    );
+}

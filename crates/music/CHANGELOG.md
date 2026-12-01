@@ -6,6 +6,14 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### Zero `StringVoice` thump below decay threshold (`instruments.rs`) (2026-11-30)
+
+- **`StringVoice::run` (`instruments.rs`):** zeroed `self.thump` once it decays
+  at or below `1e-4` instead of leaving a persistent `~1e-4` DC offset feeding
+  into the acoustic body resonators for the remainder of the note's lifetime.
+  Regenerated `tests/golden/renders.json` (runs 0–9 bit-for-bit unchanged; only
+  thump-bearing `chicha` and `country` runs updated).
+
 ### Fix `generator::mode_index` matching against `theory` mode constants (2026-11-30)
 
 - **`generator::mode_index` (`generator/mod.rs`):** matched `m.name` against
