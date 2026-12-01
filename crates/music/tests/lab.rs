@@ -663,3 +663,38 @@ fn country_the_bass_in_two_walks_into_every_change_the_train_beat_the_shuffle_bl
     }
     assert_eq!(dts, vec![0.0, 0.3, 0.6, 0.3]);
 }
+
+#[test]
+fn mode_index_round_trips() {
+    use music::generator::profile::PROFILES;
+    use music::generator::theory::{AEOLIAN, DORIAN, HARMONIC_MINOR, IONIAN, MIXOLYDIAN, PHRYGIAN};
+    use music::generator::{mode_from_index, mode_index};
+
+    assert_eq!(mode_index(&PHRYGIAN), 0);
+    assert_eq!(mode_index(&AEOLIAN), 1);
+    assert_eq!(mode_index(&HARMONIC_MINOR), 1);
+    assert_eq!(mode_index(&DORIAN), 2);
+    assert_eq!(mode_index(&MIXOLYDIAN), 3);
+    assert_eq!(mode_index(&IONIAN), 4);
+    for i in 0..=4 {
+        assert_eq!(mode_index(&mode_from_index(i)), i, "round-trip mode {i}");
+    }
+
+    let catalog: serde_json::Value =
+        serde_json::from_str(&music::lab::tables_json()).expect("valid lab tables JSON");
+    let profiles = catalog["profiles"]
+        .as_array()
+        .expect("profiles array in lab tables");
+    assert_eq!(profiles.len(), PROFILES.len());
+    for (entry, profile) in profiles.iter().zip(PROFILES.iter()) {
+        let pair = entry.as_array().expect("profile [key, obj] pair");
+        assert_eq!(pair[0].as_str(), Some(profile.key));
+        let expected = profile.modes.first().map_or(1, |(m, _)| mode_index(m));
+        assert_eq!(
+            pair[1]["mode"].as_u64(),
+            Some(expected as u64),
+            "lab catalog default mode for {}",
+            profile.key
+        );
+    }
+}

@@ -6,6 +6,55 @@ notable additions too. Newest first.
 
 ## Unreleased
 
+### Remove Dorian from classical modes and fix Baroque `♭VII` (`generator/profile.rs`) (2026-11-30)
+
+- **`CLASSICAL` & `resolve_profile` (`generator/profile.rs`):** removed
+  `DORIAN` from `CLASSICAL` and the Baroque (`seed % 3 == 0`) and Minimalist
+  (`seed % 3 == 2`) classical sub-style `modes` tables, shifting its weight to
+  `AEOLIAN` (`CLASSICAL`: `0.14 → 0.24`; Minimalist: `0.48 → 0.74`) and
+  `HARMONIC_MINOR` (Baroque: `0.50 → 0.62`), so classical pieces no longer draw
+  Dorian (where `VI` produced out-of-minor `[9, 1, 4]`).
+- **`CLASSICAL_BAROQUE_MINOR` (`generator/profile.rs`):** changed `VII` to
+  `♭VII` in `"i–iv–♭VII–III"` and `"i–♭VII–VI–V7"`. Previously `VII` resolved
+  to B major (`[11, 3, 6]`) under harmonic minor (which accounts for half of
+  Baroque minor pieces); `♭VII` resolves to the subtonic major triad
+  (`[10, 2, 5]`) in both Aeolian and harmonic minor.
+
+### Zero `StringVoice` thump below decay threshold (`instruments.rs`) (2026-11-30)
+
+- **`StringVoice::run` (`instruments.rs`):** zeroed `self.thump` once it decays
+  at or below `1e-4` instead of leaving a persistent `~1e-4` DC offset feeding
+  into the acoustic body resonators for the remainder of the note's lifetime.
+  Regenerated `tests/golden/renders.json` (runs 0–9 bit-for-bit unchanged; only
+  thump-bearing `chicha` and `country` runs updated).
+
+### Fix `generator::mode_index` matching against `theory` mode constants (2026-11-30)
+
+- **`generator::mode_index` (`generator/mod.rs`):** matched `m.name` against
+  the `theory` mode constants (`PHRYGIAN`, `AEOLIAN`, `HARMONIC_MINOR`,
+  `DORIAN`, `MIXOLYDIAN`) instead of mismatched Title-Case literals that
+  previously caused every mode to fall through to `4` (Ionian).
+- **Lab default mode (`lab::tables_json`):** all 13 new-generator profiles in
+  `PROFILES` previously reported `mode: 4` (Ionian) and now report their first
+  mode's index: 12 genres changed from `4` to `1` (Aeolian / Harmonic minor:
+  `synthwave`, `outrun`, `chicago`, `deep`, `acid`, `detroit`, `uplifting`,
+  `liquid`, `dubstep`, `acoustic`, `orchestral`, `classical`) and `french`
+  changed from `4` to `2` (Dorian).
+
+### Acoustic plucked-string IIR damping delay tuning (`instruments.rs`) (2026-11-30)
+
+- **`StringVoice::tune` (`instruments.rs`):** applied the 1-pole IIR damping
+  phase-delay compensation (`damp / (1 - damp)` plus `d2 = damp * 0.38`) to all
+  acoustic `body2` string voices (previously gated on `inharm` as well),
+  bringing all 15 non-`inharm` plucked-string patches (`surfGuitar`,
+  `wahGuitar`, `rhythmGuitar`, `fingerBass`, `telecaster`, `acousticGuitar`,
+  `nylonGuitar`, `pedalSteel`, `banjo`, `mandolin`, `uprightBass`,
+  `baritoneGuitar`, `leadGuitar`, `concertHarp`, `pizzicatoStrings`) within
+  ±5 cents across registers at 44.1 kHz and 48 kHz while keeping `inharm`
+  keyboard patches and non-acoustic golden runs (0–9) unchanged. Regenerated
+  `tests/golden/renders.json` (only `chicha` runs 10–13 and `country` runs
+  14–18 changed).
+
 ### String allpass and acoustic damping delay tuning (`instruments.rs`) (2026-11-26)
 
 - **`StringVoice::tune` (`instruments.rs`):** corrected the 1-pole allpass

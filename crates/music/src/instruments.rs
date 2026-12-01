@@ -1294,12 +1294,14 @@ impl StringVoice {
         self.tune(p);
     }
 
-    /// Loop delay: the period less the damping filter's own delay (`damp`
-    /// samples, at the low partials), read fractionally. Loss per period
-    /// from the decay time (RT60), and the release's extra loss once the
-    /// note has ended. `damp` is the one-zero's weight on the previous
-    /// sample: 0.5 is the most damping (the plain average), and past it the
-    /// filter only lengthens the loop, so it stops there.
+    /// Loop delay: the period less the damping filter's own low-frequency
+    /// phase delay, read fractionally. Non-acoustic strings run a one-zero
+    /// FIR (`damp` samples of delay); acoustic `body2` strings run a one-pole
+    /// IIR (`damp / (1 - damp)` samples) blended with `d2 = damp * 0.38`,
+    /// plus the allpass dispersion delay when `inharm` is set. Loss per
+    /// period comes from the decay time (RT60), and the release's extra loss
+    /// once the note has ended. `damp` is capped at 0.5 so the filter stays
+    /// stable and bounded.
     fn tune(&mut self, p: &Lab) {
         let sr = self.sr;
         let pitch_c = self.vib_c + self.bloom_c;
@@ -1309,7 +1311,7 @@ impl StringVoice {
             self.cur
         };
         let damp = self.damp;
-        let d1 = if truthy(p.body2) && truthy(p.inharm) {
+        let d1 = if truthy(p.body2) {
             damp / (1.0 - damp)
         } else {
             damp
@@ -1476,6 +1478,8 @@ impl StringVoice {
             let mut acc = x * 0.56 + (b1 + b2 + b3) * 1.42;
             if self.thump > 1e-4 {
                 self.thump *= self.thump_d;
+            } else {
+                self.thump = 0.0;
             }
             if self.fret_nz > 1e-4 {
                 let fnz = self.exc_lp.lp(self.r.next() * 2.0 - 1.0) * self.fret_nz;
@@ -3424,5 +3428,29 @@ impl Instrument {
             Instrument::Tb303(i) => i.p = lab,
             Instrument::Poly(i) => i.set_patch(lab),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::patches::bpatch;
+
+    #[test]
+    fn string_voice_thump_zeroes_below_threshold() {
+        let p = bpatch("feltPiano").expect("feltPiano");
+        let sr = 48000.0;
+        let mut v = StringVoice::new(7, sr);
+        v.start(&p, 60.0, 0.9, 2.0 * sr, None, 0, 0);
+        assert!(v.thump > 0.1, "initial hammer thump should be set");
+        for _ in 0..(sr as usize) {
+            v.run(&p);
+        }
+        assert!(v.on, "feltPiano should still be ringing at 1.0 s");
+        assert_eq!(
+            v.thump, 0.0,
+            "thump must decay to 0.0 instead of freezing at ~1e-4 (got {:e})",
+            v.thump
+        );
     }
 }

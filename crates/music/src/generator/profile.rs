@@ -2066,11 +2066,11 @@ pub fn kit_tweak(kit: &str) -> Vec<(String, Vec<(String, f64)>)> {
 const CLASSICAL_BAROQUE_MINOR: &[(&str, f64)] = &[
     // Circle-of-fifths sequence, tonicized dominant, and authentic V7–i cadences
     // (Bach / Vivaldi / Corelli; Tymoczko 2011).
-    ("i–iv–VII–III", 0.24),
+    ("i–iv–♭VII–III", 0.24),
     ("i–iv–V7–i", 0.24),
     ("i–VI–ii°–V7", 0.20),
     ("i–V/V–V7–i", 0.18),
-    ("i–VII–VI–V7", 0.14),
+    ("i–♭VII–VI–V7", 0.14),
 ];
 const CLASSICAL_BAROQUE_MAJOR: &[(&str, f64)] = &[
     // Romanesca, circle-of-fifths, and secondary dominant cadences (Gjerdingen 2007).
@@ -2204,12 +2204,7 @@ pub const CLASSICAL: Profile = Profile {
     name: "Classical",
     tempo: (68.0, 132.0, 96.0),
     swing: (50.0, 52.0),
-    modes: &[
-        (HARMONIC_MINOR, 0.42),
-        (IONIAN, 0.34),
-        (AEOLIAN, 0.14),
-        (DORIAN, 0.10),
-    ],
+    modes: &[(HARMONIC_MINOR, 0.42), (IONIAN, 0.34), (AEOLIAN, 0.24)],
     minor_progs: CLASSICAL_CHAMBER_MINOR,
     major_progs: CLASSICAL_CHAMBER_MAJOR,
     ext: (0.35, 0.12, 0.0),
@@ -2278,7 +2273,7 @@ pub fn resolve_profile(p: &Profile, seed: u32) -> Profile {
         0 => Profile {
             tempo: (84.0, 116.0, 98.0),
             swing: (50.0, 50.0),
-            modes: &[(HARMONIC_MINOR, 0.50), (IONIAN, 0.38), (DORIAN, 0.12)],
+            modes: &[(HARMONIC_MINOR, 0.62), (IONIAN, 0.38)],
             minor_progs: CLASSICAL_BAROQUE_MINOR,
             major_progs: CLASSICAL_BAROQUE_MAJOR,
             ext: (0.25, 0.0, 0.0),
@@ -2328,7 +2323,7 @@ pub fn resolve_profile(p: &Profile, seed: u32) -> Profile {
         _ => Profile {
             tempo: (96.0, 132.0, 112.0),
             swing: (50.0, 50.0),
-            modes: &[(AEOLIAN, 0.48), (DORIAN, 0.26), (IONIAN, 0.26)],
+            modes: &[(AEOLIAN, 0.74), (IONIAN, 0.26)],
             minor_progs: CLASSICAL_MINIMAL_MINOR,
             major_progs: CLASSICAL_MINIMAL_MAJOR,
             ext: (0.45, 0.28, 0.0),

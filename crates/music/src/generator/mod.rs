@@ -26,7 +26,9 @@ use crate::track::Ch;
 use parts::Dice;
 use profile::{BassStyle, ChordStyle, PROFILES, Profile};
 use surprise::Ppm;
-use theory::{AEOLIAN, Chord, DORIAN, IONIAN, MIXOLYDIAN, Mode, NOTE_NAMES, PHRYGIAN};
+use theory::{
+    AEOLIAN, Chord, DORIAN, HARMONIC_MINOR, IONIAN, MIXOLYDIAN, Mode, NOTE_NAMES, PHRYGIAN,
+};
 
 /// The new generator's genres: `(key, name)`, in the lab's order.
 pub fn genres() -> Vec<(&'static str, &'static str)> {
@@ -92,10 +94,10 @@ impl Settings {
 
 pub fn mode_index(m: &Mode) -> u8 {
     match m.name {
-        "Phrygian" => 0,
-        "Aeolian" | "Harmonic minor" => 1,
-        "Dorian" => 2,
-        "Mixolydian" => 3,
+        n if n == PHRYGIAN.name => 0,
+        n if n == AEOLIAN.name || n == HARMONIC_MINOR.name => 1,
+        n if n == DORIAN.name => 2,
+        n if n == MIXOLYDIAN.name => 3,
         _ => 4,
     }
 }
