@@ -103,6 +103,21 @@ impl CarClass {
         }
     }
 
+    /// The AI field's pace for this class: scales the class-matched
+    /// rivals' cornering skill ([`crate::race::SimState::match_rivals_to_class`]).
+    /// Calibrated with `examples/class_balance.rs` (DECISIONS D1257) so the
+    /// autopilot's best finish in every class trails the winning rival by
+    /// about what the Vento GT's does against the original field.
+    pub const fn ai_pace(self) -> f64 {
+        match self {
+            CarClass::Muscle => 0.996,
+            CarClass::Touring => 1.016,
+            CarClass::Sports => 0.992,
+            CarClass::Super => 1.005,
+            CarClass::Electric => 1.09,
+        }
+    }
+
     pub const fn tier(self) -> &'static str {
         match self {
             CarClass::Muscle => "B",
