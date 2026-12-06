@@ -1,0 +1,9 @@
+{
+  "name": "rover",
+  "private": true,
+  "type": "module",
+  "description": "Dev tooling for Rover: headless browser screenshots (tools/shot.mjs)",
+  "devDependencies": {
+    "puppeteer-core": "^25.12.0"
+  }
+}

@@ -207,3 +207,21 @@ banned = []
 [crates.mw_xtask]
 allowed = ["pk_xtask"]
 banned = "no_bevy"
+
+# ---------------------------------------------------------------------------
+# games/rover: Rover, the crawler sim (VR game and RL environment).
+
+# The simulation: Rover on its world, Rapier, deterministic. No engine: it
+# runs headless for training and in the client alike.
+[crates.rv_sim]
+allowed = []
+banned = "sim"
+
+# The Bevy client.
+[crates.rv_game]
+allowed = ["rv_sim", "pk_shell"]
+banned = []
+
+[crates.rv_xtask]
+allowed = ["pk_xtask"]
+banned = "no_bevy"

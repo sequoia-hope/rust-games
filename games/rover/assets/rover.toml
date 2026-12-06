@@ -1,0 +1,90 @@
+# Rover: every number of the vehicle model, in one place.
+#
+# These are placeholder values for a box chassis on four driven wheels,
+# until the real robot's STEP file and measured numbers drop in
+# (docs/STEP-IMPORT.md). SI units throughout: metres, kilograms, seconds,
+# newtons, newton-metres, radians.
+#
+# Axes: +Y up, the rover faces -Z (forward), +X is its right.
+#
+# The game and the headless simulation both read this file; a change here
+# changes both. `rv_sim` embeds it as the default, and `--config <file>` (or
+# `Config::from_toml`) swaps in another.
+
+[sim]
+# Physics rate, Hz: fixed, so a run is the same every time.
+physics_hz = 240
+# Rapier solver iterations, fixed for the same reason.
+solver_iterations = 4
+
+[chassis]
+# Half the box: x (half width), y (half height), z (half length).
+half_extents = [0.30, 0.11, 0.42]
+mass = 38.0
+# The centre of mass, from the box's centre (a low battery tray pulls it down).
+com_offset = [0.0, -0.05, 0.0]
+
+[wheels]
+radius = 0.17
+width = 0.13
+mass = 2.2
+# Centre to centre, front axle to rear axle.
+wheelbase = 0.78
+# Centre to centre, left wheel to right wheel.
+track = 0.74
+# Where the suspension mounts, below the chassis centre, with the
+# suspension at its rest point (top of the wheel's travel = mount).
+mount_drop = 0.08
+
+[suspension]
+# Total travel, droop to bump. With the numbers below the rover sits about
+# a third of the way into it: (38 kg / 4 x 9.81 - preload) / stiffness = 5 cm.
+travel = 0.14
+# Spring rate per corner, N/m, and its damping, N·s/m.
+stiffness = 1100.0
+damping = 130.0
+# The force the spring makes at full droop, N, so the rover sits partway
+# into its travel instead of on the bump stop. Per corner.
+preload = 38.0
+# Mass of the moving strut and knuckle per corner (the unsprung part
+# that is not the wheel).
+upright_mass = 0.6
+
+[drive]
+# Per wheel: the motor's torque limit at the wheel, N·m, and the wheel
+# surface speed at full throttle, m/s.
+max_torque = 28.0
+max_speed = 2.2
+# How hard the speed controller tracks its target (N·m per rad/s of error,
+# before the torque limit). A real robot's ESC in velocity mode.
+speed_gain = 18.0
+# Seconds for the commanded speed to ramp from stop to full: the motor
+# controller's acceleration limit.
+ramp_time = 0.35
+# The motor and gearbox's inertia as the wheel feels it, kg·m² (the rotor's
+# own times the gear ratio squared). It also matters to the solver: a wheel
+# much lighter to spin than the rover is to push sideways makes Rapier's
+# friction favour one direction by heading (docs/DECISIONS.md, R2).
+armature = 0.05
+
+[steering]
+# How throttle and steer become wheel commands:
+#   "skid"       skid-steer: left and right sides at different speeds
+#   "front"      the front wheels steer, Ackermann-style
+#   "four_wheel" front and rear steer opposite ways (crab-free, tight turns)
+mode = "skid"
+# Steering lock for "front" and "four_wheel", rad.
+max_angle = 0.55
+# Steering servo: stiffness (N·m/rad), damping (N·m·s/rad), torque limit.
+servo_stiffness = 120.0
+servo_damping = 6.0
+servo_max_torque = 15.0
+# For "skid": how much of the speed range the steer input takes
+# (1.0: full steer spins the rover on the spot).
+skid_turn_share = 0.8
+
+[tire]
+# Coulomb friction of tire on ground, before the surface's own factor.
+friction = 1.1
+# A small rubbery rounding on the tire's edges, m.
+edge_radius = 0.02

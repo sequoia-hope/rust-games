@@ -1,0 +1,11 @@
+[package]
+name = "rv_sim"
+description = "Rover's simulation: the robot as a Rapier multibody on its test pad, stepped headless and deterministic for the game and for training"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rapier3d.workspace = true
+serde = { version = "1", features = ["derive"] }
+toml = "1"
