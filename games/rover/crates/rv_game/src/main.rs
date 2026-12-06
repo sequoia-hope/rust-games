@@ -3,7 +3,7 @@
 //! - `--config <rover.toml>`: the vehicle's numbers (F5 reads the file
 //!   again, keeping Rover where it is). Without it, `assets/rover.toml` is
 //!   read again on F5 when the client runs in `games/rover/`.
-//! - `--mode skid|front|four_wheel`, `--spawn start|ramp|ledges|rocks|bumps`,
+//! - `--mode skid|front|four_wheel`, `--spawn start|ramp|ledges|rocks|bumps|wall`,
 //!   `--camera chase|orbit|ride`
 //! - `--drive <throttle>,<steer>`: drive with fixed inputs (pictures, checks)
 //! - `--shot <png> [--after <secs>]`: save a screenshot and exit

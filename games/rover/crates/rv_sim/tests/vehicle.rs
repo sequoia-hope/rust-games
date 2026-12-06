@@ -204,3 +204,48 @@ fn it_never_rolls_over_on_flat_ground_under_any_input() {
         }
     }
 }
+
+/// The real Rover drives into a vertical wall and climbs it: the front
+/// tyres grip the face, the rears push them into it (and the weight moving
+/// onto the rears as it tips gives them the grip to), until it stands on
+/// its tail and goes over backward. The sim must do the same, on its
+/// wheels, not by snagging the chassis on the wall.
+#[test]
+fn it_climbs_a_vertical_wall_until_it_flips() {
+    let mut s = sim(SteerMode::Skid);
+    let cfg = s.config().clone();
+    let front = 0.5 * cfg.wheels.wheelbase + cfg.wheels.radius;
+    // From a standstill, the front tyres 2 cm off the face, at a crawl.
+    s.place(
+        rv_sim::pad::WALL[0],
+        rv_sim::pad::WALL[1] + front + 0.02,
+        0.0,
+    );
+    let mut highest: f32 = 0.0;
+    let mut flipped_at = None;
+    for k in 0..(8.0 * cfg.sim.physics_hz as f32 / 12.0) as usize {
+        let o = s.step_n(Action::drive(0.3, 0.0), 12);
+        if o.rolled_over() {
+            flipped_at.get_or_insert(o.time);
+            continue;
+        }
+        let p = s.pose();
+        let front_y = p.wheels[0].position[1].min(p.wheels[1].position[1]);
+        if o.wheel_contact[0] && o.wheel_contact[1] {
+            highest = highest.max(front_y);
+        }
+        // Climbing on its tyres: nothing else touches the wall on the way up.
+        assert!(!o.belly_contact, "the chassis touched at step {k}: {o:?}");
+    }
+    // Up the face until it stands on its rear wheels (front axle a wheelbase
+    // above the rear's), then over.
+    assert!(highest > 0.85, "front tyres climbed to {highest:.2} m");
+    let t = flipped_at.expect("it never went over");
+    let o = s.observe();
+    assert!(
+        o.tilt() > 2.5,
+        "it ended at tilt {:.2}, not on its roof",
+        o.tilt()
+    );
+    assert!(t < 6.0, "went over only at {t:.1} s");
+}

@@ -3,7 +3,7 @@
 //!
 //! Keys: W/S or ↑/↓ throttle (Shift: crawl at a third), A/D or ←/→ steer,
 //! Space holds still, M changes the steering mode, R back to the start,
-//! 1–5 the pad's spots, P pauses, F5 reads the config again (native).
+//! 1–6 the pad's spots, P pauses, F5 reads the config again (native).
 //! Gamepad: right trigger forward, left trigger reverse (or the left stick
 //! up and down), left stick steers, RB crawls; X changes the steering mode,
 //! Back/Select starts over, Start pauses.
@@ -16,7 +16,7 @@ use crate::Launch;
 
 /// The places on the pad worth starting from: name, (x, z), heading
 /// (positive turns right from -Z), and what is there.
-pub const SPAWNS: [(&str, [f32; 2], f32, &str); 5] = [
+pub const SPAWNS: [(&str, [f32; 2], f32, &str); 6] = [
     ("start", rv_sim::pad::START, 0.0, "the open pad"),
     ("ramp", [5.0, 1.8], 0.0, "the ramp up to the deck"),
     ("ledges", [0.8, -5.0], 0.0, "8 to 32 cm ledges"),
@@ -27,6 +27,12 @@ pub const SPAWNS: [(&str, [f32; 2], f32, &str); 5] = [
         "the rocks",
     ),
     ("bumps", [-6.0, 1.8], 0.0, "the bump field"),
+    (
+        "wall",
+        [rv_sim::pad::WALL[0], rv_sim::pad::WALL[1] + 2.5],
+        0.0,
+        "the wall: drive into it and climb",
+    ),
 ];
 
 /// The simulation and its clock.
@@ -151,6 +157,7 @@ fn keys_and_buttons(
         KeyCode::Digit3,
         KeyCode::Digit4,
         KeyCode::Digit5,
+        KeyCode::Digit6,
     ];
     for (i, k) in spots.iter().enumerate() {
         if keys.just_pressed(*k) {
