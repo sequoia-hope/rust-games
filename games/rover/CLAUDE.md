@@ -35,7 +35,7 @@ ends with something the owner can drive and look at.
 | `assets/rover.toml` | the vehicle model's numbers, embedded as the default config |
 | `crates/rv_sim` | the simulation: `sim.rs` (the Rapier world and Rover's bodies and joints), `drive.rs` (throttle and steer to wheel speeds and angles: skid, front, four-wheel), `pad.rs` (the test pad and surfaces), `obs.rs` (the observation), `config.rs` |
 | `crates/rv_sim/tests` | `vehicle.rs` (how it sits, drives, turns, climbs, stops), `headless.rs` (stepping, reset, determinism, observations) |
-| `crates/rv_sim/examples` | `probe` (the model's numbers and headless speed; run after changing `rover.toml`) |
+| `crates/rv_sim/examples` | `probe` (the model's numbers and headless speed; run after changing `rover.toml`), `wall` (a drive into the wall, step by step) |
 | `crates/rv_game` | the Bevy client: `drive.rs` (inputs, the fixed-rate stepping, spawns), `camera.rs` (chase, orbit, ride), `scene.rs` (what is drawn), `hud.rs`, `web.rs` (the page's glue, status global `__rover`); `web/` the kit's loader page |
 | `xtask/` | `cargo xtask` here: the web build (`pk_xtask`) |
 | `tools/` | `serve.py` (the registered server), `shot.mjs` (pictures of the web build, no server needed) |
@@ -46,7 +46,7 @@ ends with something the owner can drive and look at.
 |---|---|
 | Tests | `cargo nextest run -p rv_sim -p rv_game` |
 | The model's numbers | `cargo run --release -p rv_sim --example probe [-- other.toml]` |
-| Native client | `cargo run --release -p rv_game -- [--mode skid\|front\|four_wheel] [--spawn start\|ramp\|ledges\|rocks\|bumps] [--camera chase\|orbit\|ride] [--config file.toml]` |
+| Native client | `cargo run --release -p rv_game -- [--mode skid\|front\|four_wheel] [--spawn start\|ramp\|ledges\|rocks\|bumps\|wall] [--camera chase\|orbit\|ride] [--config file.toml]` |
 | Web build into `dist/web/` | `cargo xtask web --release` |
 | Pictures of the web build | `npm install` once, then `node tools/shot.mjs --query "spawn=ramp&drive=0.5,0" --name x` (into `shots/`) |
 | Serve | `./serve.sh` (registered as `rover`) |

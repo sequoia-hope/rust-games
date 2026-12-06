@@ -182,9 +182,13 @@ fn follow(
         *tf = Transform::from_translation(eye).with_rotation(rot * Quat::from_rotation_x(-0.12));
         return;
     }
-    // The heading, from the rover's forward projected flat.
+    // The heading, from the rover's forward projected flat. Not while it is
+    // standing on its tail or lying on its roof: a backflip (up a wall, say)
+    // turns its forward round, which would swing the camera to the far side
+    // of whatever it flipped off.
     let fwd = rot * Vec3::NEG_Z;
-    let heading = if fwd.x.abs() + fwd.z.abs() > 1e-3 {
+    let upright = (rot * Vec3::Y).y > 0.3;
+    let heading = if upright && fwd.x.abs() + fwd.z.abs() > 1e-3 {
         fwd.x.atan2(-fwd.z)
     } else {
         view.heading

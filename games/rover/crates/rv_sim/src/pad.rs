@@ -37,6 +37,10 @@ pub fn world_groups() -> InteractionGroups {
 /// Half the ground's side, m.
 pub const GROUND_HALF: f32 = 40.0;
 
+/// The wall's face: (x of its middle, z of the face facing +Z), and height.
+pub const WALL: [f32; 2] = [-7.0, -12.0];
+pub const WALL_HEIGHT: f32 = 1.5;
+
 /// Where the rover starts, (x, z), facing -Z.
 pub const START: [f32; 2] = [0.0, 6.0];
 
@@ -169,6 +173,16 @@ pub fn pieces() -> Vec<Piece> {
             Surface::Concrete,
         ));
     }
+
+    // A wall: concrete, 1.5 m high and square across the way, past the bump
+    // field. The real Rover drives into a wall like this and climbs it,
+    // front wheels on the face and rears pushing, until it flips over.
+    out.push(block(
+        [2.0, 0.5 * WALL_HEIGHT, 0.2],
+        [WALL[0], 0.0, WALL[1] - 0.2],
+        0.0,
+        Surface::Concrete,
+    ));
 
     // Rocks, to the right of the start: one to drive round, some to climb.
     let rocks: [(u64, [f32; 3], [f32; 3]); 6] = [

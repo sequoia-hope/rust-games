@@ -9,7 +9,7 @@ environment for training a driving policy.
     cargo run --release -p rv_sim --example probe   # the vehicle model's numbers
 
 Keys: W/S drive, A/D steer, Shift crawl, Space stop, M steering mode
-(skid, front, four-wheel), C camera, 1-5 the pad's spots, R back to the
+(skid, front, four-wheel), C camera, 1-6 the pad's spots, R back to the
 spot, F5 reads `assets/rover.toml` again. A gamepad works too (triggers
 drive, left stick steers).
 
