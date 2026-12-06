@@ -1,0 +1,2 @@
+[alias]
+xtask = "run --quiet --package rv_xtask --"

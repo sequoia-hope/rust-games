@@ -12,6 +12,8 @@
 //! - [`warmup`]: every pipeline a scene needs, compiled behind the loading
 //!   screen.
 //! - [`debug`]: the frame-time overlay.
+//! - [`gamepad`]: every pad merged into one frame's reading, gilrs natively
+//!   and the Gamepad API on the web.
 //! - [`recorder`]: the JSON-lines session log and the input log.
 //! - [`ui`]: a UI node's box in CSS pixels, clipped to what shows.
 //! - [`native`] (not wasm): the window's saved state, F11, Ctrl+Q, the
@@ -26,6 +28,7 @@
 //! a game's wasm target tables turn one on.
 
 pub mod debug;
+pub mod gamepad;
 pub mod params;
 pub mod plugins;
 pub mod recorder;

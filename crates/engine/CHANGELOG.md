@@ -6,6 +6,16 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_shell: gamepads (additive, 2026-12-05)
+
+- `pk_shell::gamepad`: [`GamepadPlugin`] reads every connected pad once a
+  frame into one `PadFrame` resource (sticks past a radial dead zone, both
+  triggers' values, the `standard` layout's buttons as bits, the frame
+  before's for `just_pressed`): gilrs natively, `navigator.getGamepads()`
+  on the web. Lifted from Mech Works' `mw_demo::gamepad` for Rover; the
+  one difference is the left trigger, read as `brake` (0..1) as well as
+  the `LT` bit.
+
 ### Moved into the rust-games monorepo (2026-10-18)
 
 - **Where:** the kit now lives at `rust-games/crates/engine/` (it was the

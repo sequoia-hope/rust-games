@@ -6639,6 +6639,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
+name = "rv_game"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "js-sys",
+ "log",
+ "pk_shell",
+ "rv_sim",
+ "serde_json",
+ "tracing",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
+name = "rv_sim"
+version = "0.1.0"
+dependencies = [
+ "rapier3d",
+ "serde",
+ "toml",
+]
+
+[[package]]
+name = "rv_xtask"
+version = "0.1.0"
+dependencies = [
+ "pk_xtask",
+]
+
+[[package]]
 name = "safe_arch"
 version = "1.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

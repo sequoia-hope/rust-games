@@ -1,0 +1,5 @@
+# The web build.
+/dist/
+# Screenshots from --shot and the js tools.
+/shots/
+/node_modules/
