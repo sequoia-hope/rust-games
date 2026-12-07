@@ -1,0 +1,10 @@
+[package]
+name = "vp_sim"
+description = "The VR Interaction Playground's simulation: hands as physics bodies, grabbing, throwing, the gravity-glove pull and catch, push buttons, on a Rapier world stepped headless at a fixed rate"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+rapier3d.workspace = true
+glam.workspace = true

@@ -1,0 +1,33 @@
+# Decisions
+
+**P1. Native on `pk_xr`, not Bevy or WebXR (2026-12-06).** A Quest 1's
+Adreno 540 holds 72 fps with a small multiview GLES renderer (about 1 ms of
+CPU a frame here) and not with Bevy; the Quest Browser's WebXR adds its own
+cost. Same path as Rover's and Midnight Playground's headset clients. The
+renderer is Rover's, adapted (premultiplied alpha for passthrough, a fade).
+
+**P2. Velocity-driven physics hands.** Each step a hand's dynamic body gets
+the velocity that reaches the controller in one step (clamped), so walls
+and benches stop it and it pushes props with its real speed. Held back past
+`hand_snap` it jumps to the controller, unless that would put it inside
+the level.
+
+**P3. Grab where touched.** A grab joins the prop to the hand where they
+are (a fixed joint, contacts off), with no snapping to a grip pose: every
+prop holds as it was picked up. Throws use the controller's velocity over
+the last `throw_window` seconds (plus spin × lever arm), not the hand
+body's, which lags.
+
+**P4. The gloves lock on the grip, not the trigger** (the plan said
+trigger). Touch has no finger curl, so the grip is the one "close the hand"
+there is; the flick then closes the loop the same hand started, and the
+trigger stays free for the index finger.
+
+**P5. Passthrough layer under the eyes.** `XR_FB_passthrough`'s
+reconstruction layer goes under the eyes' layer, which blends by its
+alpha: the renderer writes premultiplied colour and a hole writes zero. The
+cameras run only while something clear is in sight (the window near and
+ahead, the lens held, the orb's circle). On the Quest 1 the runtime offers
+the extension only with `com.oculus.feature.PASSTHROUGH` in the manifest,
+and aborts an app whose `supportedDevices` names a device it doesn't know
+("quest3"): the manifest says `quest|quest2`.

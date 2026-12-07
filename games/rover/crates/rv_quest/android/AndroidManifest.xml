@@ -15,7 +15,9 @@
         android:hasCode="false"
         android:allowBackup="false"
         android:extractNativeLibs="true">
-        <meta-data android:name="com.oculus.supportedDevices" android:value="quest|quest2|quest3|questpro" />
+        <!-- Only names a Quest 1 runtime knows: the owner's aborts the app
+             on "quest3" ("Unknown device to support"), tried 2026-12-06. -->
+        <meta-data android:name="com.oculus.supportedDevices" android:value="quest|quest2" />
         <meta-data android:name="com.samsung.android.vr.application.mode" android:value="vr_only" />
         <activity
             android:name="android.app.NativeActivity"

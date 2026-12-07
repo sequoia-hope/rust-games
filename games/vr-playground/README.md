@@ -1,0 +1,35 @@
+# VR Interaction Playground
+
+A room of stations for trying hand interactions in a standalone headset
+(Quest 1), each one a single kind of interaction to get right:
+
+| # | Station | What it proves |
+|---|---|---|
+| 1 | Hand bench | physical hands: they stop at the bench and the wall (a ghost shows where the controller is), and press three buttons that light their lamps |
+| 2 | Prop table | grab where you touch, carry, throw (the controller's recent velocity); squeeze a can hard to crush it; let go of the bucket over your head to wear it |
+| 3 | Gravity-glove range | point at a prop on the shelves (2, 4, 6 m), close the hand to lock it, flick the wrist or pull back: it flies to your palm on an arc; keep the hand closed to catch. Catch rate per metre is logged (menu button) |
+| 4 | Passthrough window | a window in the wall onto the real room, and a lens on a stand that shows the real room through it wherever you hold it |
+| 5 | Floating orb | walk into the circle: the room fades away and the orb floats alone in your real room; grab it, let go, it drifts home |
+
+The real room shows through the headset's cameras (`XR_FB_passthrough`;
+the Quest 1 has it), only where the picture is clear and only while it is
+wanted.
+
+## Controls
+
+Walk, or: **X** next station, **B** the one before, **right stick** a 30°
+turn, **its click** back to the station's spot, **Y** put the station's
+props back, **menu** log the gloves' catch rate. **Grip** grabs and locks
+the gloves; **trigger** curls the index finger.
+
+## Build and run
+
+```sh
+./quest.sh --install            # build, sign and install on the headset adb sees
+adb logcat -s Playground        # stations, catches, throws, frame times
+```
+
+`dev.txt` in `/sdcard/Android/data/games.vrplayground.quest/files/` sets
+options for a run, one `key=value` a line: `station=3`, `stats=1`,
+`passthrough=0`, `scale=`, `msaa=`, `ffr=`, and any `Tuning` number
+(`catch_radius=0.2`, `pull_time=0.5`, …).

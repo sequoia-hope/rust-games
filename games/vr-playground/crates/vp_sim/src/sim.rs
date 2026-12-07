@@ -1,0 +1,1404 @@
+//! The world and the hands in it.
+//!
+//! **Hands** are dynamic bodies chased by their controllers: every step each
+//! is given the velocity that would put it on its controller by the step's
+//! end, so it moves at once in open air but stops at a table or a wall (the
+//! solver won't let it in), and pushes props with its weight. A hand held
+//! back further than `Tuning::hand_snap` gives up and jumps to its
+//! controller; the renderer draws a ghost at the controller while it lags.
+//!
+//! **Grabbing**: closing the grip with a prop within `grab_radius` of the
+//! palm joins it to the hand with a fixed joint, where it was (no snapping to
+//! a grip pose: that is station 4's). Opening the grip lets go with the
+//! controller's velocity, averaged over `throw_window`, at the prop's centre.
+//!
+//! **Gravity gloves**: an open hand points; the prop nearest the middle of a
+//! cone (and in sight) is aimed at. Closing the grip locks it; a flick of the
+//! wrist (or a tug back) launches it on an arc that lands in the palm, and a
+//! hand still closed when it arrives catches it.
+//!
+//! Everything else is in the stations: push buttons (station 1), a can that
+//! crushes in a tight grip and a bucket that is worn if let go upside down
+//! over the head (station 2).
+
+use std::collections::VecDeque;
+
+use glam::{Quat, Vec3};
+use rapier3d::prelude::*;
+
+use crate::room::{self, PropKind, PropSpawn};
+use crate::{LEFT, Pose, RIGHT, Tuning};
+
+type RPose = rapier3d::prelude::Pose;
+
+fn rv(v: Vec3) -> Vector {
+    Vector::new(v.x, v.y, v.z)
+}
+fn gv(v: Vector) -> Vec3 {
+    Vec3::new(v.x, v.y, v.z)
+}
+fn rq(q: Quat) -> Rotation {
+    Rotation::from_xyzw(q.x, q.y, q.z, q.w)
+}
+fn gq(q: Rotation) -> Quat {
+    Quat::from_xyzw(q.x, q.y, q.z, q.w)
+}
+fn to_r(p: Pose) -> RPose {
+    RPose::from_parts(rv(p.position), rq(p.rotation))
+}
+fn to_g(p: &RPose) -> Pose {
+    Pose::new(gv(p.translation), gq(p.rotation))
+}
+
+const GRAVITY: Vec3 = Vec3::new(0.0, -9.81, 0.0);
+
+const G_WORLD: Group = Group::GROUP_1;
+const G_PROP: Group = Group::GROUP_2;
+const G_HAND: Group = Group::GROUP_3;
+const G_BUTTON: Group = Group::GROUP_4;
+
+fn groups(member: Group, filter: Group) -> InteractionGroups {
+    InteractionGroups::new(member, filter, InteractionTestMode::And)
+}
+fn world_groups() -> InteractionGroups {
+    groups(G_WORLD, G_PROP | G_HAND)
+}
+fn prop_groups(hands: bool) -> InteractionGroups {
+    let f = G_WORLD | G_PROP | G_BUTTON;
+    groups(G_PROP, if hands { f | G_HAND } else { f })
+}
+fn hand_groups() -> InteractionGroups {
+    groups(G_HAND, G_WORLD | G_PROP | G_BUTTON)
+}
+fn cap_groups() -> InteractionGroups {
+    groups(G_BUTTON, G_HAND | G_PROP)
+}
+
+/// The turn from a controller's grip pose to the hand's own frame, degrees
+/// about the grip's Z: the right hand's palm faces left (-X) holding a
+/// controller, the left's right, and the hand frame has its palm down.
+pub const HAND_ROLL_DEG: f32 = 90.0;
+
+fn side_sign(h: usize) -> f32 {
+    if h == RIGHT { 1.0 } else { -1.0 }
+}
+
+/// The grip pose to the hand frame.
+fn roll(h: usize) -> Quat {
+    Quat::from_rotation_z(-side_sign(h) * HAND_ROLL_DEG.to_radians())
+}
+
+/// In the hand frame (palm down, -Y; fingers ahead, -Z): the point a
+/// grabbed prop is held at, under the palm.
+pub const GRAB_POINT: Vec3 = Vec3::new(0.0, -0.025, -0.02);
+/// The fist's box (centre, half extents) and the pointing finger's capsule.
+const PALM_CENTER: Vec3 = Vec3::new(0.0, -0.002, -0.012);
+const PALM_HALF: Vec3 = Vec3::new(0.042, 0.03, 0.055);
+const FINGER_RADIUS: f32 = 0.011;
+/// The index finger's knuckle-to-tip, its x the hand's side times this.
+const FINGER_X: f32 = 0.028;
+const FINGER_FROM: f32 = -0.065;
+const FINGER_TO: f32 = -0.105;
+const HAND_MASS: f32 = 2.0;
+
+/// Where a worn bucket sits on the head: above the eyes, upside down.
+fn worn_offset() -> Pose {
+    Pose::new(
+        Vec3::new(0.0, 0.07, 0.0),
+        Quat::from_rotation_x(std::f32::consts::PI),
+    )
+}
+
+/// One controller this frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HandInput {
+    /// The controller's grip pose in the world; `None` while untracked.
+    pub pose: Option<Pose>,
+    /// 0..1.
+    pub grip: f32,
+    pub trigger: f32,
+}
+
+impl HandInput {
+    /// The controller pose that puts hand `h`'s own frame (palm down,
+    /// fingers ahead) at `hand`: for scripts and tests.
+    pub fn from_hand(h: usize, hand: Pose, grip: f32) -> Self {
+        Self {
+            pose: Some(Pose::new(
+                hand.position,
+                (hand.rotation * roll(h).inverse()).normalize(),
+            )),
+            grip,
+            trigger: 0.0,
+        }
+    }
+}
+
+/// Both controllers and the head, in the world.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Input {
+    pub hands: [HandInput; 2],
+    pub head: Pose,
+}
+
+impl Input {
+    fn lerp(&self, to: &Input, t: f32) -> Input {
+        let mut out = *to;
+        for h in 0..2 {
+            if let (Some(a), Some(b)) = (self.hands[h].pose, to.hands[h].pose) {
+                out.hands[h].pose = Some(a.lerp(b, t));
+            }
+        }
+        out.head = self.head.lerp(to.head, t);
+        out
+    }
+}
+
+/// Something that happened, for haptics, sound and the log.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Event {
+    Grab {
+        hand: usize,
+        prop: usize,
+    },
+    /// Let go, at this speed, m/s.
+    Release {
+        hand: usize,
+        prop: usize,
+        speed: f32,
+    },
+    /// The gloves launched a prop from this far.
+    Pull {
+        hand: usize,
+        prop: usize,
+        distance: f32,
+    },
+    Catch {
+        hand: usize,
+        prop: usize,
+        distance: f32,
+    },
+    /// A pulled prop that wasn't caught.
+    Miss {
+        hand: usize,
+        prop: usize,
+        distance: f32,
+    },
+    Button {
+        button: usize,
+        on: bool,
+    },
+    Crush {
+        prop: usize,
+    },
+    Wear {
+        prop: usize,
+    },
+    /// A hand met something at this speed.
+    Bump {
+        hand: usize,
+        speed: f32,
+    },
+}
+
+/// The gloves' record: pulls and catches by distance, a metre a bucket.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PullStats {
+    pub pulls: [u32; 10],
+    pub catches: [u32; 10],
+}
+
+impl PullStats {
+    fn bucket(d: f32) -> usize {
+        (d.max(0.0) as usize).min(9)
+    }
+
+    /// `2 m 3/4  4 m 1/2 …`: the metres with any pulls.
+    pub fn line(&self) -> String {
+        let mut s = Vec::new();
+        for m in 0..10 {
+            if self.pulls[m] > 0 {
+                s.push(format!("{m} m {}/{}", self.catches[m], self.pulls[m]));
+            }
+        }
+        if s.is_empty() {
+            "no pulls".into()
+        } else {
+            format!("catches: {}", s.join(", "))
+        }
+    }
+}
+
+struct Held {
+    prop: usize,
+    joint: ImpulseJointHandle,
+}
+
+struct Hand {
+    body: RigidBodyHandle,
+    colliders: [ColliderHandle; 2],
+    /// The controller, in the hand's own frame, this step.
+    target: Option<Pose>,
+    grip: f32,
+    trigger: f32,
+    closed: bool,
+    pressed: bool,
+    opened: bool,
+    held: Option<Held>,
+    /// The targets of the last steps, newest last.
+    history: VecDeque<Pose>,
+    /// A prop within reach of the palm, the one pointed at, and the one
+    /// locked by closing on it.
+    hover: Option<usize>,
+    aim: Option<usize>,
+    lock: Option<usize>,
+    touching: bool,
+    /// The strongest haptic of this frame, 0..1.
+    buzz: f32,
+}
+
+struct Flight {
+    hand: usize,
+    t: f32,
+    total: f32,
+    distance: f32,
+}
+
+struct Prop {
+    spawn: PropSpawn,
+    body: RigidBodyHandle,
+    collider: ColliderHandle,
+    held_by: Option<usize>,
+    worn: bool,
+    crushed: bool,
+    crush: f32,
+    flight: Option<Flight>,
+    /// Until this step, the hands pass through it (just let go of).
+    hands_off_until: u64,
+}
+
+struct Button {
+    spawn: room::ButtonSpawn,
+    cap: RigidBodyHandle,
+    rest_y: f32,
+    pressed: bool,
+    on: bool,
+}
+
+/// A prop as drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PropView {
+    pub kind: PropKind,
+    pub pose: Pose,
+    pub color: [u8; 3],
+    pub crushed: bool,
+    pub held: Option<usize>,
+    pub worn: bool,
+    /// Within reach of an open hand, pointed at, locked onto, in flight.
+    pub hover: bool,
+    pub aimed: bool,
+    pub locked: bool,
+    pub flying: bool,
+}
+
+/// A hand as drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HandView {
+    /// The hand body, in the hand frame (palm down, fingers -Z); `None`
+    /// untracked.
+    pub pose: Option<Pose>,
+    /// Where the controller is (the ghost, where the hand lags).
+    pub target: Option<Pose>,
+    pub grip: f32,
+    pub trigger: f32,
+    /// How far the hand is held back from its controller, m.
+    pub lag: f32,
+    /// The prop pointed at or locked, for the beam.
+    pub beam_to: Option<Vec3>,
+    pub locked: bool,
+    pub holding: bool,
+}
+
+/// A button as drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ButtonView {
+    pub cap: Pose,
+    pub base: Vec3,
+    pub lamp: Vec3,
+    pub color: [u8; 3],
+    pub on: bool,
+}
+
+/// The playground.
+pub struct Sim {
+    pub world: PhysicsWorld,
+    pub tuning: Tuning,
+    ground: RigidBodyHandle,
+    hands: [Hand; 2],
+    props: Vec<Prop>,
+    buttons: Vec<Button>,
+    head: Pose,
+    steps: u64,
+    acc: f32,
+    last: Option<Input>,
+    /// The bodies' poses before the last step and how far into the next
+    /// the frame's time is: what is drawn is between.
+    prev: Vec<Pose>,
+    alpha: f32,
+    /// What happened during the last `advance`.
+    pub events: Vec<Event>,
+    pub stats: PullStats,
+}
+
+impl Sim {
+    pub fn new(tuning: Tuning) -> Self {
+        let mut world = PhysicsWorld::new();
+        world.gravity = rv(GRAVITY);
+        world.integration_parameters.dt = tuning.dt();
+        let ground = world.insert_body(RigidBodyBuilder::fixed());
+        for p in room::pieces() {
+            world.insert_collider(
+                ColliderBuilder::cuboid(p.half.x, p.half.y, p.half.z)
+                    .translation(rv(p.center))
+                    .friction(0.8)
+                    .collision_groups(world_groups()),
+                Some(ground),
+            );
+        }
+        let hands = [LEFT, RIGHT].map(|h| Self::make_hand(&mut world, h));
+        let mut props = Vec::new();
+        for spawn in room::props() {
+            let body = world.insert_body(
+                RigidBodyBuilder::dynamic()
+                    .pose(RPose::from_parts(
+                        rv(spawn.at),
+                        Rotation::from_rotation_y(-spawn.yaw),
+                    ))
+                    .ccd_enabled(true)
+                    .angular_damping(0.2)
+                    .gravity_scale(if spawn.kind == PropKind::Orb {
+                        0.0
+                    } else {
+                        1.0
+                    })
+                    .can_sleep(spawn.kind != PropKind::Orb),
+            );
+            let collider = world.insert_collider(
+                prop_collider(spawn.kind, false).collision_groups(prop_groups(true)),
+                Some(body),
+            );
+            props.push(Prop {
+                spawn,
+                body,
+                collider,
+                held_by: None,
+                worn: false,
+                crushed: false,
+                crush: 0.0,
+                flight: None,
+                hands_off_until: 0,
+            });
+        }
+        let mut buttons = Vec::new();
+        for spawn in room::buttons() {
+            let b = room::BUTTON_BASE;
+            world.insert_collider(
+                ColliderBuilder::cuboid(b.x, b.y, b.z)
+                    .translation(rv(spawn.at - Vec3::Y * b.y))
+                    .collision_groups(world_groups()),
+                Some(ground),
+            );
+            let rest = spawn.at + Vec3::Y * room::BUTTON_CAP.y;
+            let cap = world.insert_body(
+                RigidBodyBuilder::dynamic()
+                    .translation(rv(rest))
+                    .gravity_scale(0.0)
+                    .can_sleep(false),
+            );
+            let c = room::BUTTON_CAP;
+            world.insert_collider(
+                ColliderBuilder::cuboid(c.x, c.y, c.z)
+                    .mass(0.03)
+                    .collision_groups(cap_groups()),
+                Some(cap),
+            );
+            let joint = PrismaticJointBuilder::new(Vector::Y)
+                .local_anchor1(rv(rest))
+                .local_anchor2(Vector::ZERO)
+                .limits([-room::BUTTON_TRAVEL, 0.0])
+                .motor_position(0.0, 3000.0, 80.0);
+            world.insert_impulse_joint(ground, cap, joint);
+            buttons.push(Button {
+                spawn,
+                cap,
+                rest_y: rest.y,
+                pressed: false,
+                on: false,
+            });
+        }
+        let mut sim = Self {
+            world,
+            tuning,
+            ground,
+            hands,
+            props,
+            buttons,
+            head: Pose::at(Vec3::new(0.0, 1.6, 0.0)),
+            steps: 0,
+            acc: 0.0,
+            last: None,
+            prev: Vec::new(),
+            alpha: 1.0,
+            events: Vec::new(),
+            stats: PullStats::default(),
+        };
+        sim.prev = sim.poses();
+        sim
+    }
+
+    fn make_hand(world: &mut PhysicsWorld, h: usize) -> Hand {
+        let s = side_sign(h);
+        let body = world.insert_body(
+            RigidBodyBuilder::dynamic()
+                .translation(Vector::new(0.25 * s, 1.0, -0.2))
+                .gravity_scale(0.0)
+                .ccd_enabled(true)
+                .can_sleep(false),
+        );
+        let palm = world.insert_collider(
+            ColliderBuilder::cuboid(PALM_HALF.x, PALM_HALF.y, PALM_HALF.z)
+                .translation(rv(PALM_CENTER))
+                .mass(HAND_MASS)
+                .friction(1.0)
+                .collision_groups(hand_groups()),
+            Some(body),
+        );
+        let x = -s * FINGER_X;
+        let finger = world.insert_collider(
+            ColliderBuilder::capsule_from_endpoints(
+                Vector::new(x, 0.015, FINGER_FROM),
+                Vector::new(x, 0.015, FINGER_TO),
+                FINGER_RADIUS,
+            )
+            .mass(0.1)
+            .friction(1.0)
+            .collision_groups(hand_groups()),
+            Some(body),
+        );
+        Hand {
+            body,
+            colliders: [palm, finger],
+            target: None,
+            grip: 0.0,
+            trigger: 0.0,
+            closed: false,
+            pressed: false,
+            opened: false,
+            held: None,
+            history: VecDeque::new(),
+            hover: None,
+            aim: None,
+            lock: None,
+            touching: false,
+            buzz: 0.0,
+        }
+    }
+
+    pub fn steps(&self) -> u64 {
+        self.steps
+    }
+
+    /// Seconds simulated.
+    pub fn time(&self) -> f32 {
+        self.steps as f32 * self.tuning.dt()
+    }
+
+    pub fn prop_count(&self) -> usize {
+        self.props.len()
+    }
+
+    /// This frame's strongest haptic for hand `h`, 0..1.
+    pub fn buzz(&self, h: usize) -> f32 {
+        self.hands[h].buzz
+    }
+
+    /// What hand `h` holds.
+    pub fn holding(&self, h: usize) -> Option<usize> {
+        self.hands[h].held.as_ref().map(|x| x.prop)
+    }
+
+    pub fn prop_pose(&self, i: usize) -> Pose {
+        to_g(self.world.bodies[self.props[i].body].position())
+    }
+
+    pub fn prop_velocity(&self, i: usize) -> Vec3 {
+        gv(self.world.bodies[self.props[i].body].linvel())
+    }
+
+    pub fn prop_kind(&self, i: usize) -> PropKind {
+        self.props[i].spawn.kind
+    }
+
+    /// The props that start at station `s`.
+    pub fn props_of(&self, s: usize) -> Vec<usize> {
+        (0..self.props.len())
+            .filter(|&i| self.props[i].spawn.station == s)
+            .collect()
+    }
+
+    pub fn hand_pose(&self, h: usize) -> Pose {
+        to_g(self.world.bodies[self.hands[h].body].position())
+    }
+
+    /// Where hand `h` catches and holds, in the world.
+    pub fn palm(&self, h: usize) -> Vec3 {
+        self.hand_pose(h).apply(GRAB_POINT)
+    }
+
+    pub fn button_on(&self, b: usize) -> bool {
+        self.buttons[b].on
+    }
+
+    pub fn button_depth(&self, b: usize) -> f32 {
+        let btn = &self.buttons[b];
+        btn.rest_y - self.world.bodies[btn.cap].translation().y
+    }
+
+    pub fn is_worn(&self, i: usize) -> bool {
+        self.props[i].worn
+    }
+
+    pub fn is_crushed(&self, i: usize) -> bool {
+        self.props[i].crushed
+    }
+
+    /// The prop hand `h` points at, and the one it has locked.
+    pub fn aim(&self, h: usize) -> Option<usize> {
+        self.hands[h].aim
+    }
+
+    pub fn lock(&self, h: usize) -> Option<usize> {
+        self.hands[h].lock
+    }
+
+    /// `dt` seconds of a frame whose controllers ended at `input`: as many
+    /// fixed steps as fit, the controllers moved evenly between the last
+    /// frame's input and this one's.
+    pub fn advance(&mut self, dt: f32, input: &Input) {
+        self.events.clear();
+        for h in &mut self.hands {
+            h.buzz = 0.0;
+        }
+        let step = self.tuning.dt();
+        self.acc += dt.clamp(0.0, 0.1);
+        let most = (0.1 / step) as usize;
+        let n = ((self.acc / step) as usize).min(most);
+        let from = self.last.unwrap_or(*input);
+        for k in 0..n {
+            if k + 1 == n {
+                self.prev = self.poses();
+            }
+            let i = from.lerp(input, (k + 1) as f32 / n as f32);
+            self.step(&i);
+        }
+        if n > 0 {
+            self.acc -= n as f32 * step;
+            self.last = Some(*input);
+        }
+        if n == most {
+            self.acc = self.acc.min(step);
+        }
+        self.alpha = (self.acc / step).clamp(0.0, 1.0);
+    }
+
+    /// Moves the hands, what they hold and the controllers' history by
+    /// `delta` (a pose in the world): the player was turned or moved, and
+    /// the hands go with them rather than being dragged.
+    pub fn shift(&mut self, delta: Pose) {
+        for h in 0..2 {
+            let mut bodies = vec![self.hands[h].body];
+            if let Some(held) = &self.hands[h].held {
+                bodies.push(self.props[held.prop].body);
+            }
+            for b in bodies {
+                let p = delta.then(to_g(self.world.bodies[b].position()));
+                let body = &mut self.world.bodies[b];
+                body.set_position(to_r(p), true);
+                let (v, w) = (gv(body.linvel()), gv(body.angvel()));
+                body.set_linvel(rv(delta.rotation * v), true);
+                body.set_angvel(rv(delta.rotation * w), true);
+            }
+            let hand = &mut self.hands[h];
+            for p in &mut hand.history {
+                *p = delta.then(*p);
+            }
+            if let Some(t) = &mut hand.target {
+                *t = delta.then(*t);
+            }
+        }
+        if let Some(last) = &mut self.last {
+            for hi in &mut last.hands {
+                if let Some(p) = &mut hi.pose {
+                    *p = delta.then(*p);
+                }
+            }
+            last.head = delta.then(last.head);
+        }
+        self.prev = self.poses();
+    }
+
+    /// Puts station `s`'s props back where they started.
+    pub fn reset_station(&mut self, s: usize) {
+        for i in self.props_of(s) {
+            if let Some(h) = self.props[i].held_by {
+                self.release(h, false);
+            }
+            for hand in &mut self.hands {
+                for slot in [&mut hand.aim, &mut hand.lock, &mut hand.hover] {
+                    if *slot == Some(i) {
+                        *slot = None;
+                    }
+                }
+            }
+            if self.props[i].crushed {
+                self.set_crushed(i, false);
+            }
+            let p = &mut self.props[i];
+            p.worn = false;
+            p.flight = None;
+            p.crush = 0.0;
+            let pose = RPose::from_parts(rv(p.spawn.at), Rotation::from_rotation_y(-p.spawn.yaw));
+            let (body, collider) = (p.body, p.collider);
+            let b = &mut self.world.bodies[body];
+            b.set_body_type(RigidBodyType::Dynamic, true);
+            b.set_position(pose, true);
+            b.set_linvel(Vector::ZERO, true);
+            b.set_angvel(Vector::ZERO, true);
+            self.world.colliders[collider].set_collision_groups(prop_groups(true));
+        }
+        self.prev = self.poses();
+    }
+
+    /// One fixed step with the controllers at `input`.
+    fn step(&mut self, input: &Input) {
+        self.head = input.head;
+        let dt = self.tuning.dt();
+        for h in 0..2 {
+            self.read_hand(h, &input.hands[h]);
+        }
+        for h in 0..2 {
+            self.hand_logic(h);
+        }
+        for h in 0..2 {
+            self.drive_hand(h, dt);
+        }
+        self.fly(dt);
+        self.float(dt);
+        self.follow_head();
+        self.crush(dt);
+        self.world.step();
+        self.steps += 1;
+        self.catch();
+        self.after_step();
+    }
+
+    fn read_hand(&mut self, h: usize, input: &HandInput) {
+        let (open, close) = (self.tuning.grip_open, self.tuning.grip_close);
+        let r = roll(h);
+        let hand = &mut self.hands[h];
+        hand.target = input
+            .pose
+            .map(|p| Pose::new(p.position, (p.rotation * r).normalize()));
+        match hand.target {
+            Some(t) => {
+                hand.history.push_back(t);
+                while hand.history.len() > 32 {
+                    hand.history.pop_front();
+                }
+            }
+            None => hand.history.clear(),
+        }
+        hand.grip = input.grip;
+        hand.trigger = input.trigger;
+        let was = hand.closed;
+        hand.closed = if was {
+            input.grip > open
+        } else {
+            input.grip > close
+        };
+        hand.pressed = hand.closed && !was;
+        hand.opened = !hand.closed && was;
+    }
+
+    /// The controller's velocity (linear at `point`, and angular) over the
+    /// last `n` steps of hand `h`'s history.
+    fn velocity(&self, h: usize, n: usize, point: Vec3) -> (Vec3, Vec3) {
+        let hist = &self.hands[h].history;
+        if hist.len() < 2 {
+            return (Vec3::ZERO, Vec3::ZERO);
+        }
+        let n = n.clamp(1, hist.len() - 1);
+        let (a, b) = (hist[hist.len() - 1 - n], hist[hist.len() - 1]);
+        let t = n as f32 * self.tuning.dt();
+        let v = (b.position - a.position) / t;
+        let w = spin(b.rotation * a.rotation.inverse()) / t;
+        (v + w.cross(point - b.position), w)
+    }
+
+    /// The prop nearest the palm within reach; a prop in flight counts
+    /// from the catch radius.
+    fn within_reach(&self, h: usize) -> Option<usize> {
+        let palm = self.palm(h);
+        let mut best: Option<(usize, f32)> = None;
+        for (i, p) in self.props.iter().enumerate() {
+            if p.held_by == Some(h) {
+                continue;
+            }
+            let c = &self.world.colliders[p.collider];
+            let d = c.shape().distance_to_point(c.position(), rv(palm), true);
+            let fast = gv(self.world.bodies[p.body].linvel()).length() > 1.5;
+            let reach = if p.flight.is_some() || fast {
+                self.tuning.catch_radius
+            } else {
+                self.tuning.grab_radius
+            };
+            if d <= reach && best.is_none_or(|(_, b)| d < b) {
+                best = Some((i, d));
+            }
+        }
+        best.map(|(i, _)| i)
+    }
+
+    /// The prop hand `h` points at: nearest the middle of the cone, in
+    /// range, and in sight.
+    fn find_aim(&self, h: usize) -> Option<usize> {
+        let t = self.hands[h].target?;
+        let from = t.apply(GRAB_POINT);
+        let dir = t.rotation * Vec3::NEG_Z;
+        let cone = self.tuning.pull_cone_deg.to_radians();
+        let current = self.hands[h].aim;
+        let mut best: Option<(usize, f32)> = None;
+        for (i, p) in self.props.iter().enumerate() {
+            if p.held_by.is_some() || p.worn || p.flight.is_some() {
+                continue;
+            }
+            let at = gv(self.world.bodies[p.body].translation());
+            let to = at - from;
+            let d = to.length();
+            if d < 0.25 || d > self.tuning.pull_range {
+                continue;
+            }
+            let angle = dir.angle_between(to / d);
+            // The one aimed at keeps it a little past the cone.
+            let limit = if current == Some(i) { 1.5 * cone } else { cone };
+            if angle > limit {
+                continue;
+            }
+            let score = angle + 0.005 * d;
+            if best.is_some_and(|(_, b)| b <= score) {
+                continue;
+            }
+            // In sight: the first thing on the way is this prop.
+            let ray = Ray::new(rv(from), rv(to / d));
+            let filter = QueryFilter::new().groups(groups(Group::ALL, Group::ALL ^ G_HAND));
+            let seen = match self.world.cast_ray(&ray, d, true, filter) {
+                Some((c, _)) => c == p.collider,
+                None => true,
+            };
+            if seen {
+                best = Some((i, score));
+            }
+        }
+        best.map(|(i, _)| i)
+    }
+
+    fn hand_logic(&mut self, h: usize) {
+        if self.hands[h].target.is_none() {
+            return;
+        }
+        if self.hands[h].opened {
+            self.hands[h].lock = None;
+            if self.hands[h].held.is_some() {
+                self.release(h, true);
+            }
+        }
+        if self.hands[h].held.is_some() {
+            let hand = &mut self.hands[h];
+            hand.hover = None;
+            hand.aim = None;
+            return;
+        }
+        let hover = self.within_reach(h);
+        self.hands[h].hover = hover;
+        if self.hands[h].pressed {
+            if let Some(p) = hover {
+                self.grab(h, p, false);
+                return;
+            }
+            if let Some(p) = self.hands[h].aim {
+                self.hands[h].lock = Some(p);
+            }
+        }
+        if !self.hands[h].closed {
+            self.hands[h].lock = None;
+            self.hands[h].aim = if hover.is_none() {
+                self.find_aim(h)
+            } else {
+                None
+            };
+            return;
+        }
+        // Closed on a locked prop: a flick launches it.
+        if let Some(p) = self.hands[h].lock {
+            let prop = &self.props[p];
+            if prop.held_by.is_some() || prop.worn || prop.flight.is_some() {
+                self.hands[h].lock = None;
+                return;
+            }
+            let t = self.hands[h].target.expect("tracked");
+            let (v, w) = self.velocity(h, 3, t.position);
+            let at = gv(self.world.bodies[prop.body].translation());
+            let back = (t.position - at).normalize_or_zero();
+            let wrist = w.dot(t.rotation * Vec3::X);
+            if wrist > self.tuning.flick_rate || v.dot(back) > self.tuning.flick_speed {
+                self.launch(h, p);
+                let hand = &mut self.hands[h];
+                hand.lock = None;
+                hand.aim = None;
+            }
+        }
+    }
+
+    /// Joins prop `p` to hand `h`. `snap` puts it in the palm (a catch);
+    /// otherwise it is held where it is.
+    fn grab(&mut self, h: usize, p: usize, snap: bool) {
+        if let Some(other) = self.props[p].held_by {
+            self.release(other, false);
+        }
+        let hand_pose = self.hand_pose(h);
+        let prop = &mut self.props[p];
+        prop.flight = None;
+        prop.crush = 0.0;
+        if prop.worn {
+            prop.worn = false;
+            self.world.bodies[prop.body].set_body_type(RigidBodyType::Dynamic, true);
+            self.world.colliders[prop.collider].set_collision_groups(prop_groups(true));
+        }
+        let body = &mut self.world.bodies[prop.body];
+        if snap {
+            let r = prop.spawn.kind.radius();
+            let at = hand_pose.apply(GRAB_POINT - Vec3::Y * 0.6 * r);
+            body.set_translation(rv(at), true);
+        }
+        body.set_linvel(Vector::ZERO, true);
+        body.set_angvel(Vector::ZERO, true);
+        let rel = hand_pose.inverse().then(to_g(body.position()));
+        let joint = FixedJointBuilder::new()
+            .local_frame1(to_r(rel))
+            .local_frame2(RPose::IDENTITY)
+            .contacts_enabled(false);
+        let prop_body = prop.body;
+        prop.held_by = Some(h);
+        let joint = self
+            .world
+            .insert_impulse_joint(self.hands[h].body, prop_body, joint);
+        let hand = &mut self.hands[h];
+        hand.held = Some(Held { prop: p, joint });
+        hand.hover = None;
+        hand.aim = None;
+        hand.lock = None;
+        hand.buzz = hand.buzz.max(if snap { 0.6 } else { 0.3 });
+        self.events.push(Event::Grab { hand: h, prop: p });
+    }
+
+    /// Lets go of what hand `h` holds; `throw` gives it the controller's
+    /// velocity.
+    fn release(&mut self, h: usize, throw: bool) {
+        let Some(held) = self.hands[h].held.take() else {
+            return;
+        };
+        self.world.remove_impulse_joint(held.joint);
+        let p = held.prop;
+        self.props[p].held_by = None;
+        self.props[p].crush = 0.0;
+        let body = self.props[p].body;
+        let centre = gv(self.world.bodies[body].translation());
+        let mut speed = 0.0;
+        if throw {
+            let n = (self.tuning.throw_window * self.tuning.physics_hz).round() as usize;
+            let (v, w) = self.velocity(h, n, centre);
+            let v = v * self.tuning.throw_scale;
+            speed = v.length();
+            let b = &mut self.world.bodies[body];
+            b.set_linvel(rv(v), true);
+            b.set_angvel(rv(w), true);
+        }
+        // The hand is in it: let it out before they collide again.
+        let prop = &mut self.props[p];
+        prop.hands_off_until = self.steps + (0.15 * self.tuning.physics_hz) as u64;
+        self.world.colliders[prop.collider].set_collision_groups(prop_groups(false));
+        self.events.push(Event::Release {
+            hand: h,
+            prop: p,
+            speed,
+        });
+        // A bucket let go upside down over the head is worn.
+        if prop.spawn.kind == PropKind::Bucket {
+            let pose = to_g(self.world.bodies[body].position());
+            let up = pose.rotation * Vec3::Y;
+            let on_head = self.head.then(worn_offset()).position;
+            if up.y < -0.6 && (pose.position - on_head).length() < 0.25 {
+                prop.worn = true;
+                self.world.bodies[body].set_body_type(RigidBodyType::KinematicPositionBased, true);
+                self.world.colliders[prop.collider].set_collision_groups(InteractionGroups::none());
+                self.events.push(Event::Wear { prop: p });
+            }
+        }
+    }
+
+    /// Launches prop `p` on an arc to hand `h`'s palm.
+    fn launch(&mut self, h: usize, p: usize) {
+        let to = self.target_palm(h);
+        let body = self.props[p].body;
+        let from = gv(self.world.bodies[body].translation());
+        let d = (to - from).length();
+        let t = (self.tuning.pull_time + self.tuning.pull_time_per_m * d).clamp(0.25, 1.5);
+        let b = &mut self.world.bodies[body];
+        b.set_linvel(rv(arc(from, to, t)), true);
+        b.set_angvel(Vector::new(0.0, 1.5, 0.0), true);
+        self.props[p].flight = Some(Flight {
+            hand: h,
+            t: 0.0,
+            total: t,
+            distance: d,
+        });
+        self.stats.pulls[PullStats::bucket(d)] += 1;
+        self.hands[h].buzz = self.hands[h].buzz.max(0.5);
+        self.events.push(Event::Pull {
+            hand: h,
+            prop: p,
+            distance: d,
+        });
+    }
+
+    /// Where the controller says hand `h`'s palm is (the body's, untracked).
+    fn target_palm(&self, h: usize) -> Vec3 {
+        match self.hands[h].target {
+            Some(t) => t.apply(GRAB_POINT),
+            None => self.palm(h),
+        }
+    }
+
+    /// Props in flight: steered to the palm, given up on after a while.
+    fn fly(&mut self, dt: f32) {
+        for i in 0..self.props.len() {
+            let Some(f) = &mut self.props[i].flight else {
+                continue;
+            };
+            f.t += dt;
+            let (hand, left, total, distance) = (f.hand, f.total - f.t, f.total, f.distance);
+            if f.t > total + 0.4 {
+                self.props[i].flight = None;
+                self.events.push(Event::Miss {
+                    hand,
+                    prop: i,
+                    distance,
+                });
+                continue;
+            }
+            if self.tuning.pull_homing && left > 0.06 {
+                let to = self.target_palm(hand);
+                let body = self.props[i].body;
+                let from = gv(self.world.bodies[body].translation());
+                self.world.bodies[body].set_linvel(rv(arc(from, to, left)), true);
+            }
+        }
+    }
+
+    /// A pulled prop at a closed, empty hand is caught.
+    fn catch(&mut self) {
+        for i in 0..self.props.len() {
+            let Some(f) = &self.props[i].flight else {
+                continue;
+            };
+            let (h, distance) = (f.hand, f.distance);
+            let hand = &self.hands[h];
+            if !hand.closed || hand.held.is_some() || hand.target.is_none() {
+                continue;
+            }
+            let at = gv(self.world.bodies[self.props[i].body].translation());
+            if (at - self.palm(h)).length() <= self.tuning.catch_radius {
+                self.grab(h, i, true);
+                self.stats.catches[PullStats::bucket(distance)] += 1;
+                self.events.push(Event::Catch {
+                    hand: h,
+                    prop: i,
+                    distance,
+                });
+            }
+        }
+    }
+
+    /// The orb, let be, drifts back to where it floats, turning slowly.
+    fn float(&mut self, dt: f32) {
+        for p in &self.props {
+            if p.spawn.kind != PropKind::Orb || p.held_by.is_some() || p.flight.is_some() {
+                continue;
+            }
+            let b = &mut self.world.bodies[p.body];
+            let at = gv(b.translation());
+            let v = gv(b.linvel());
+            let v = v * (1.0 - 1.2 * dt) + (room::ORB_HOME - at) * (3.0 * dt);
+            let w = gv(b.angvel()).lerp(Vec3::new(0.0, 0.5, 0.0), 0.5 * dt);
+            b.set_linvel(rv(v), true);
+            b.set_angvel(rv(w), true);
+        }
+    }
+
+    fn follow_head(&mut self) {
+        let on = to_r(self.head.then(worn_offset()));
+        for p in &self.props {
+            if p.worn {
+                self.world.bodies[p.body].set_next_kinematic_position(on);
+            }
+        }
+    }
+
+    fn crush(&mut self, dt: f32) {
+        for h in 0..2 {
+            let Some(p) = self.holding(h) else { continue };
+            if self.props[p].spawn.kind != PropKind::Can || self.props[p].crushed {
+                continue;
+            }
+            if self.hands[h].grip >= self.tuning.crush_grip {
+                self.props[p].crush += dt;
+                if self.props[p].crush >= self.tuning.crush_time {
+                    self.set_crushed(p, true);
+                    self.hands[h].buzz = 1.0;
+                    self.events.push(Event::Crush { prop: p });
+                }
+            } else {
+                self.props[p].crush = 0.0;
+            }
+        }
+    }
+
+    fn set_crushed(&mut self, p: usize, crushed: bool) {
+        let prop = &mut self.props[p];
+        prop.crushed = crushed;
+        let shape = if crushed {
+            SharedShape::cylinder(room::CAN_CRUSHED, room::CAN_RADIUS * 1.15)
+        } else {
+            SharedShape::cylinder(room::CAN_HALF_HEIGHT, room::CAN_RADIUS)
+        };
+        self.world.colliders[prop.collider].set_shape(shape);
+    }
+
+    /// Drives hand `h`'s body toward its controller.
+    fn drive_hand(&mut self, h: usize, dt: f32) {
+        let (max_v, max_w) = (self.tuning.hand_max_speed, self.tuning.hand_max_spin);
+        let hand = &self.hands[h];
+        let body = &mut self.world.bodies[hand.body];
+        let Some(t) = hand.target else {
+            body.set_linvel(Vector::ZERO, true);
+            body.set_angvel(Vector::ZERO, true);
+            return;
+        };
+        let p = to_g(body.position());
+        let v = ((t.position - p.position) / dt).clamp_length_max(max_v);
+        let w = (spin(t.rotation * p.rotation.inverse()) / dt).clamp_length_max(max_w);
+        body.set_linvel(rv(v), true);
+        body.set_angvel(rv(w), true);
+    }
+
+    fn after_step(&mut self) {
+        // Props let go of take the hands again.
+        for p in &mut self.props {
+            if p.hands_off_until != 0 && self.steps >= p.hands_off_until && !p.worn {
+                p.hands_off_until = 0;
+                self.world.colliders[p.collider].set_collision_groups(prop_groups(true));
+            }
+        }
+        // Buttons: down past 70 % of the travel presses, up past 30 % lets go.
+        for b in 0..self.buttons.len() {
+            let depth = self.button_depth(b);
+            let travel = room::BUTTON_TRAVEL;
+            let btn = &mut self.buttons[b];
+            if !btn.pressed && depth > 0.7 * travel {
+                btn.pressed = true;
+                btn.on = !btn.on;
+                let on = btn.on;
+                let at = btn.spawn.at;
+                self.events.push(Event::Button { button: b, on });
+                // The hand that pressed it feels the click.
+                let near = (0..2).min_by(|&a, &c| {
+                    let da = (self.palm(a) - at).length();
+                    let dc = (self.palm(c) - at).length();
+                    da.total_cmp(&dc)
+                });
+                if let Some(h) = near {
+                    self.hands[h].buzz = self.hands[h].buzz.max(0.7);
+                }
+            } else if btn.pressed && depth < 0.3 * travel {
+                btn.pressed = false;
+            }
+        }
+        for h in 0..2 {
+            // A hand meeting something feels it.
+            let hand = &self.hands[h];
+            let touching = hand.colliders.iter().any(|&c| {
+                self.world
+                    .narrow_phase
+                    .contact_pairs_with(c)
+                    .any(|pair| pair.has_any_active_contact())
+            });
+            let speed = gv(self.world.bodies[hand.body].linvel()).length();
+            if touching && !hand.touching && hand.target.is_some() {
+                let s = (0.15 + 0.25 * speed).min(0.6);
+                let hand = &mut self.hands[h];
+                hand.buzz = hand.buzz.max(s);
+                self.events.push(Event::Bump { hand: h, speed });
+            }
+            self.hands[h].touching = touching;
+            // Held back too far: give up and jump to the controller.
+            if let Some(t) = self.hands[h].target {
+                let at = gv(self.world.bodies[self.hands[h].body].translation());
+                // Never into the furniture: a controller inside the bench
+                // leaves the hand where it is, the ghost showing the gap.
+                if (t.position - at).length() > self.tuning.hand_snap && self.hand_fits(t) {
+                    self.release(h, false);
+                    let body = &mut self.world.bodies[self.hands[h].body];
+                    body.set_position(to_r(t), true);
+                    body.set_linvel(Vector::ZERO, true);
+                    body.set_angvel(Vector::ZERO, true);
+                }
+            }
+        }
+    }
+
+    /// Whether a hand at `pose` (its own frame) is clear of the fixed pieces.
+    fn hand_fits(&self, pose: Pose) -> bool {
+        let fist = Cuboid::new(rv(PALM_HALF));
+        let at = to_r(pose.then(Pose::at(PALM_CENTER)));
+        self.world
+            .intersect_shape(at, &fist, QueryFilter::only_fixed())
+            .next()
+            .is_none()
+    }
+
+    /// Every body's pose: the props, the hands, the buttons' caps.
+    fn poses(&self) -> Vec<Pose> {
+        let b = &self.world.bodies;
+        self.props
+            .iter()
+            .map(|p| p.body)
+            .chain(self.hands.iter().map(|h| h.body))
+            .chain(self.buttons.iter().map(|x| x.cap))
+            .map(|h| to_g(b[h].position()))
+            .collect()
+    }
+
+    /// Every body's pose as drawn: between the last two steps.
+    fn drawn(&self) -> Vec<Pose> {
+        let now = self.poses();
+        if self.prev.len() != now.len() {
+            return now;
+        }
+        self.prev
+            .iter()
+            .zip(&now)
+            .map(|(a, b)| a.lerp(*b, self.alpha))
+            .collect()
+    }
+
+    /// The props as drawn.
+    pub fn prop_views(&self) -> Vec<PropView> {
+        let drawn = self.drawn();
+        let head = self.head.then(worn_offset());
+        self.props
+            .iter()
+            .enumerate()
+            .map(|(i, p)| PropView {
+                kind: p.spawn.kind,
+                // A worn bucket goes with the head now, not a step behind.
+                pose: if p.worn { head } else { drawn[i] },
+                color: p.spawn.color,
+                crushed: p.crushed,
+                held: p.held_by,
+                worn: p.worn,
+                hover: self.hands.iter().any(|h| h.hover == Some(i)),
+                aimed: self.hands.iter().any(|h| h.aim == Some(i)),
+                locked: self.hands.iter().any(|h| h.lock == Some(i)),
+                flying: p.flight.is_some(),
+            })
+            .collect()
+    }
+
+    /// The hands as drawn.
+    pub fn hand_views(&self) -> [HandView; 2] {
+        let drawn = self.drawn();
+        let n = self.props.len();
+        [LEFT, RIGHT].map(|h| {
+            let hand = &self.hands[h];
+            let pose = hand.target.map(|_| drawn[n + h]);
+            let beam = hand.lock.or(hand.aim);
+            HandView {
+                pose,
+                target: hand.target,
+                grip: hand.grip,
+                trigger: hand.trigger,
+                lag: match (pose, hand.target) {
+                    (Some(p), Some(t)) => (p.position - t.position).length(),
+                    _ => 0.0,
+                },
+                beam_to: beam.map(|p| drawn[p].position),
+                locked: hand.lock.is_some(),
+                holding: hand.held.is_some(),
+            }
+        })
+    }
+
+    /// The buttons as drawn.
+    pub fn button_views(&self) -> Vec<ButtonView> {
+        let drawn = self.drawn();
+        let n = self.props.len() + 2;
+        self.buttons
+            .iter()
+            .enumerate()
+            .map(|(i, b)| ButtonView {
+                cap: drawn[n + i],
+                base: b.spawn.at - Vec3::Y * room::BUTTON_BASE.y,
+                lamp: b.spawn.lamp,
+                color: b.spawn.color,
+                on: b.on,
+            })
+            .collect()
+    }
+
+    /// A fingerprint of every body's pose and velocity, bit for bit.
+    pub fn state_hash(&self) -> u64 {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        let mut eat = |x: f32| {
+            for b in x.to_bits().to_le_bytes() {
+                h ^= b as u64;
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        };
+        let handles = self
+            .props
+            .iter()
+            .map(|p| p.body)
+            .chain(self.hands.iter().map(|x| x.body))
+            .chain(self.buttons.iter().map(|x| x.cap))
+            .chain([self.ground]);
+        for hd in handles {
+            let b = &self.world.bodies[hd];
+            let p = b.position();
+            for x in [
+                p.translation.x,
+                p.translation.y,
+                p.translation.z,
+                p.rotation.x,
+                p.rotation.y,
+                p.rotation.z,
+                p.rotation.w,
+            ] {
+                eat(x);
+            }
+            for v in [b.linvel(), b.angvel()] {
+                eat(v.x);
+                eat(v.y);
+                eat(v.z);
+            }
+        }
+        h
+    }
+}
+
+/// The rotation `q` as a rotation vector (axis times angle), the short way.
+fn spin(q: Quat) -> Vec3 {
+    let q = if q.w < 0.0 { -q } else { q };
+    let (axis, angle) = q.normalize().to_axis_angle();
+    if angle.is_finite() && axis.is_finite() {
+        axis * angle
+    } else {
+        Vec3::ZERO
+    }
+}
+
+/// The launch velocity that carries a body from `from` to `to` in `t`
+/// seconds under gravity.
+fn arc(from: Vec3, to: Vec3, t: f32) -> Vec3 {
+    (to - from) / t - 0.5 * GRAVITY * t
+}
+
+/// A prop's collider, with its mass.
+fn prop_collider(kind: PropKind, crushed: bool) -> ColliderBuilder {
+    let b = match kind {
+        PropKind::Bottle => ColliderBuilder::compound(vec![
+            (
+                RPose::translation(0.0, -0.03, 0.0),
+                SharedShape::cylinder(0.08, room::BOTTLE_RADIUS),
+            ),
+            (
+                RPose::translation(0.0, 0.09, 0.0),
+                SharedShape::cylinder(0.04, 0.014),
+            ),
+        ])
+        .mass(0.45),
+        PropKind::Can => {
+            let hh = if crushed {
+                room::CAN_CRUSHED
+            } else {
+                room::CAN_HALF_HEIGHT
+            };
+            ColliderBuilder::cylinder(hh, room::CAN_RADIUS).mass(0.35)
+        }
+        PropKind::Block(h) => ColliderBuilder::cuboid(h.x, h.y, h.z).density(600.0),
+        PropKind::Ball => ColliderBuilder::ball(room::BALL_RADIUS)
+            .mass(0.2)
+            .restitution(0.6),
+        PropKind::Bucket => {
+            let (r, hh, w) = (
+                room::BUCKET_RADIUS,
+                room::BUCKET_HALF_HEIGHT,
+                room::BUCKET_WALL,
+            );
+            let n = room::BUCKET_SIDES;
+            let half_side = r * (std::f32::consts::PI / n as f32).tan() + 0.004;
+            let mut parts = vec![(
+                RPose::translation(0.0, -hh + 0.5 * w, 0.0),
+                SharedShape::cylinder(0.5 * w, r),
+            )];
+            for k in 0..n {
+                let a = k as f32 / n as f32 * std::f32::consts::TAU;
+                let c = Vector::new(a.cos(), 0.0, a.sin()) * (r - 0.5 * w);
+                parts.push((
+                    RPose::from_parts(c, Rotation::from_rotation_y(-a)),
+                    SharedShape::cuboid(0.5 * w, hh, half_side),
+                ));
+            }
+            ColliderBuilder::compound(parts).mass(0.9)
+        }
+        PropKind::Lens => {
+            let r = room::LENS_RADIUS;
+            ColliderBuilder::compound(vec![
+                (
+                    RPose::IDENTITY,
+                    SharedShape::cylinder(room::LENS_HALF_THICK, r),
+                ),
+                (
+                    RPose::IDENTITY,
+                    SharedShape::capsule(
+                        Vector::new(0.0, 0.0, -r),
+                        Vector::new(0.0, 0.0, -r - room::LENS_HANDLE),
+                        room::LENS_HANDLE_RADIUS,
+                    ),
+                ),
+            ])
+            .mass(0.25)
+        }
+        PropKind::Orb => ColliderBuilder::ball(room::ORB_RADIUS).mass(0.3),
+    };
+    b.friction(0.7)
+}

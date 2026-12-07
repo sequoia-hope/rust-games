@@ -1,0 +1,241 @@
+//! The headset's frames on a Linux desktop, headless: pictures to look at
+//! without a headset.
+//!
+//! `playground-quest-shot <out.png> [station=1..5] [scene=hands|aim|pull|lens]
+//! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
+//! [h=960] [fov=90]`
+//!
+//! The head stands 1.6 m up at the station's spot, looking `look=` degrees
+//! right and up from the way it faces; the game runs at 72 frames a second
+//! with the scene's scripted controllers. Where the picture is clear (a
+//! hole onto the real room, or the room faded away round the orb) a grey
+//! stand-in for the headset's cameras is painted, with `passthrough=1`; a
+//! headset without passthrough is drawn otherwise.
+
+#[cfg(target_os = "linux")]
+mod shot {
+    use std::collections::HashMap;
+
+    use glam::{Quat, Vec3};
+    use glow::HasContext as _;
+    use pk_xr::headless::{Headless, Picture, save_png};
+    use pk_xr::touch::{RIGHT, Touch};
+    use pk_xr::view::{Eye, Fov};
+    use vp_quest::draw::Scene;
+    use vp_quest::play::{Controls, Play, head_pose, to_xr};
+    use vp_quest::render::{Frame, Light, Renderer};
+    use vp_quest::scene;
+    use vp_sim::room::{PropKind, STATIONS};
+    use vp_sim::script::{FRAME, at, hand};
+    use vp_sim::{HandInput, LEFT, Pose, Tuning};
+
+    fn pair(s: Option<&String>, d: [f32; 2]) -> [f32; 2] {
+        s.and_then(|s| {
+            let (a, b) = s.split_once(',')?;
+            Some([a.trim().parse().ok()?, b.trim().parse().ok()?])
+        })
+        .unwrap_or(d)
+    }
+
+    /// The controllers in the tracking space for hand poses (hand frame) in
+    /// the world.
+    fn touch(play: &Play, hands: [Option<(Pose, f32)>; 2]) -> Touch {
+        let mut t = Touch::default();
+        for (h, x) in hands.into_iter().enumerate() {
+            if let Some((p, grip)) = x {
+                let world = HandInput::from_hand(h, p, grip).pose.expect("posed");
+                t.hands[h].pose = Some(to_xr(play.rig.inverse().then(world)));
+                t.hands[h].squeeze = grip;
+            }
+        }
+        t
+    }
+
+    pub fn main() -> Result<(), String> {
+        let mut args = std::env::args().skip(1);
+        let out = args
+            .next()
+            .ok_or("usage: playground-quest-shot <out.png> [k=v…]")?;
+        let o: HashMap<String, String> = args
+            .filter_map(|a| a.split_once('=').map(|(k, v)| (k.into(), v.into())))
+            .collect();
+        let num = |k: &str, d: f32| o.get(k).and_then(|v| v.parse().ok()).unwrap_or(d);
+        let (w, h) = (num("w", 1280.0) as i32, num("h", 960.0) as i32);
+        let scene_name = o.get("scene").map_or("hands", |s| s.as_str());
+        let default_station = match scene_name {
+            "aim" | "pull" => 3,
+            "lens" => 4,
+            _ => 1,
+        };
+        let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
+
+        let mut play = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        play.go_to(s, head);
+        let grip = num("grip", 0.0);
+        let rest_l = hand(s, at(s, -0.22, 1.05, 0.38), 0.15, -0.2);
+        let rest_r = hand(s, at(s, 0.22, 1.05, 0.38), -0.15, -0.2);
+        // The gloves' target: the can on the 4 m shelf.
+        let can = play
+            .sim
+            .props_of(2)
+            .into_iter()
+            .find(|&i| {
+                let x = play.sim.prop_pose(i).position.x;
+                play.sim.prop_kind(i) == PropKind::Can && x < -4.0 && x > -5.0
+            })
+            .expect("the 4 m shelf's can");
+        let chest = at(2, 0.2, 1.25, 0.35);
+        let aim = Quat::from_rotation_arc(
+            Vec3::NEG_Z,
+            (play.sim.prop_pose(can).position - chest).normalize(),
+        );
+        let pointing = Pose::new(chest, aim);
+        let flicked = Pose::new(chest, aim * Quat::from_rotation_x(45f32.to_radians()));
+        let lens = play
+            .sim
+            .props_of(3)
+            .into_iter()
+            .find(|&i| play.sim.prop_kind(i) == PropKind::Lens);
+
+        let secs = num(
+            "secs",
+            match scene_name {
+                "pull" => 0.85,
+                "lens" => 2.5,
+                _ => 0.5,
+            },
+        );
+        let frames = (secs / FRAME).round().max(1.0) as usize;
+        for k in 0..frames {
+            let hands = match scene_name {
+                "aim" => [Some((rest_l, 0.0)), Some((pointing, 0.0))],
+                "pull" => {
+                    let p = match k {
+                        0..26 => pointing,
+                        26..30 => pointing.lerp(flicked, (k - 25) as f32 / 4.0),
+                        _ => flicked,
+                    };
+                    [
+                        Some((rest_l, 0.0)),
+                        Some((p, if k < 20 { 0.0 } else { 1.0 })),
+                    ]
+                }
+                "lens" => {
+                    // Reach to the lens's handle, close, and hold it up
+                    // before the eyes.
+                    let l = lens.ok_or("no lens")?;
+                    let lp = play.sim.prop_pose(l);
+                    let grab_at = lp.apply(Vec3::new(0.0, 0.04, -0.15));
+                    let reach = Pose::new(grab_at - lp.rotation * vp_sim::GRAB_POINT, lp.rotation);
+                    let up = hand(s, at(s, 0.36, 1.45, 0.4), 0.3, 75f32.to_radians());
+                    let held = 72.min(frames / 2);
+                    let (p, g) = match k {
+                        k if k < 30 => (reach, 0.0),
+                        k if k < 40 => (reach, 1.0),
+                        k if k < 40 + held => (reach.lerp(up, (k - 40) as f32 / held as f32), 1.0),
+                        _ => (up, 1.0),
+                    };
+                    [Some((rest_l, 0.0)), Some((p, g))]
+                }
+                _ => [Some((rest_l, grip)), Some((rest_r, grip))],
+            };
+            let t = touch(&play, hands);
+            play.update(FRAME, &Controls::default(), &t, head);
+        }
+        let _ = (LEFT, RIGHT);
+
+        let [yaw, pitch] = pair(
+            o.get("look"),
+            match scene_name {
+                "lens" => [0.0, 0.0],
+                _ => [0.0, -20.0],
+            },
+        );
+        let look =
+            Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians());
+        let eye = Eye {
+            pose: to_xr(play.rig).then(pk_xr::view::Pose::new(head.position, head.rotation * look)),
+            fov: Fov::symmetric(num("fov", 90.0).to_radians(), w as f32 / h as f32),
+        };
+        let passthrough = num("passthrough", 1.0) != 0.0;
+
+        let ctx = Headless::new()?;
+        // SAFETY: the context is current on this thread for the rest of it.
+        let mut r = unsafe { Renderer::new(ctx.gl, 1)? };
+        let sc = Scene::new(&mut r)?;
+        let (parts, blobs) = scene::parts(
+            &play.sim.prop_views(),
+            &play.sim.hand_views(),
+            &play.sim.button_views(),
+            play.head.position,
+            play.time,
+        );
+        let items = sc.items(&parts);
+        let light = Light::default();
+        // SAFETY: plain GL on the current context.
+        let mut px = unsafe {
+            let pic = Picture::new(&r.gl, w, h)?;
+            pic.bind(&r.gl);
+            r.draw(&Frame {
+                eyes: &[eye],
+                items: &items,
+                light: &light,
+                fade: play.fade(),
+                passthrough,
+                time: play.time,
+                blobs: &blobs,
+            });
+            pic.read(&r.gl)?
+        };
+        // The real room's stand-in under the clear parts (premultiplied
+        // over): grey, with a diagonal weave so it reads as "the cameras".
+        let mut clear = 0usize;
+        for (i, p) in px.chunks_mut(4).enumerate() {
+            let a = p[3] as f32 / 255.0;
+            if a < 0.999 {
+                clear += 1;
+                let (x, y) = ((i as i32 % w) as f32, (i as i32 / w) as f32);
+                let stripe = if ((x + y) / 24.0).floor() as i32 % 2 == 0 {
+                    120.0
+                } else {
+                    104.0
+                };
+                for (c, cam) in p[..3].iter_mut().zip([stripe, stripe + 4.0, stripe + 10.0]) {
+                    *c = (*c as f32 + cam * (1.0 - a)).min(255.0) as u8;
+                }
+                p[3] = 255;
+            }
+        }
+        save_png(std::path::Path::new(&out), w as u32, h as u32, &px)?;
+        let two = if r.gl.supported_extensions().contains("GL_OVR_multiview2") {
+            // SAFETY: as above.
+            match unsafe { Renderer::new(r.gl, 2) } {
+                Ok(_) => "the two-eye programs compile",
+                Err(e) => return Err(format!("the two-eye programs: {e}")),
+            }
+        } else {
+            "no GL_OVR_multiview2 here to check the two-eye programs"
+        };
+        println!(
+            "{out}: station {} ({}), {scene_name}, {:.0}% clear (passthrough), fade {:.2}; holding {:?}; {}; {two}",
+            s + 1,
+            STATIONS[s].name,
+            100.0 * clear as f32 / (w * h) as f32,
+            play.fade(),
+            play.sim
+                .holding(RIGHT)
+                .map(|p| play.sim.prop_kind(p).name()),
+            play.sim.stats.line(),
+        );
+        Ok(())
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn main() -> Result<(), String> {
+    shot::main()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn main() {}

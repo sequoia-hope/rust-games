@@ -6,6 +6,16 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: passthrough (additive, 2026-12-06)
+
+- `Headset::passthrough_offered()`, `start_passthrough()`,
+  `set_passthrough(on)`, `passthrough_on()`: `XR_FB_passthrough`'s
+  reconstruction layer under the eyes, which blend by their alpha while it
+  is on (`README.md`, *Passthrough*). `Headset::extensions`: the runtime's
+  extension names. Nothing existing changed; an app that never starts
+  passthrough submits the same layers as before. First user: the VR
+  Interaction Playground (`vp_quest`).
+
 ### pk_xr: the headset shell (new crate, 2026-12-06)
 
 - **`pk_xr`**, for a game that draws itself in a standalone Android headset

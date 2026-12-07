@@ -63,6 +63,14 @@ struct Controls {
 }
 
 pub struct Headset {
+    /// The passthrough feature and its layer, once started (dropped before
+    /// the session).
+    passthrough: Option<(xr::Passthrough, xr::PassthroughLayerFB)>,
+    /// Whether the layer is shown under the eyes now.
+    passthrough_on: bool,
+    /// Every extension the runtime offers, by name (`XR_FB_passthrough`…):
+    /// what this headset can do, for a game to log or test.
+    pub extensions: Vec<String>,
     pub instance: xr::Instance,
     pub session: xr::Session<xr::OpenGlEs>,
     pub waiter: xr::FrameWaiter,
@@ -173,8 +181,19 @@ impl Headset {
         if !have.khr_opengl_es_enable {
             return Err("the runtime can't show OpenGL ES".into());
         }
+        let extensions: Vec<String> = have
+            .names()
+            .iter()
+            .map(|n| {
+                String::from_utf8_lossy(n)
+                    .trim_end_matches('\0')
+                    .to_string()
+            })
+            .collect();
         let mut ext = xr::ExtensionSet::default();
         ext.khr_opengl_es_enable = true;
+        // Enabled where offered; it costs nothing until started.
+        ext.fb_passthrough = have.fb_passthrough;
         ext.khr_android_create_instance = true;
         ext.ext_performance_settings = have.ext_performance_settings;
         ext.fb_swapchain_update_state = have.fb_swapchain_update_state;
@@ -226,6 +245,9 @@ impl Headset {
         let controls = e("the controllers", controls(&instance, &session))?;
         Ok((
             Headset {
+                passthrough: None,
+                passthrough_on: false,
+                extensions,
                 instance,
                 session,
                 waiter,
@@ -375,16 +397,105 @@ impl Headset {
                     )
             })
             .collect();
-        e(
-            "xrEndFrame",
-            self.stream.end(
-                time,
-                xr::EnvironmentBlendMode::OPAQUE,
-                &[&xr::CompositionLayerProjection::new()
-                    .space(space)
-                    .views(&layers)],
+        let eyes_layer = xr::CompositionLayerProjection::new()
+            .space(space)
+            .views(&layers);
+        match (&self.passthrough, self.passthrough_on) {
+            // The room under the eyes, showing where their alpha is low
+            // (premultiplied: a hole is (0, 0, 0, 0)).
+            (Some((_, layer)), true) => {
+                // The crate's builder for this layer is private (0.22): the
+                // raw struct, seen as the layers' common header, as its own
+                // `Deref` does.
+                let raw = xr::sys::CompositionLayerPassthroughFB {
+                    ty: xr::sys::CompositionLayerPassthroughFB::TYPE,
+                    next: std::ptr::null(),
+                    flags: xr::CompositionLayerFlags::EMPTY,
+                    space: <xr::sys::Space as xr::sys::Handle>::NULL,
+                    layer_handle: layer.as_raw(),
+                };
+                // SAFETY: `CompositionLayerBase` is a transparent wrapper of
+                // the header every layer struct starts with; `raw` outlives
+                // the call.
+                let under: &xr::CompositionLayerBase<'_, xr::OpenGlEs> =
+                    unsafe { &*(&raw as *const _ as *const xr::CompositionLayerBase<'_, _>) };
+                let eyes_layer =
+                    eyes_layer.layer_flags(xr::CompositionLayerFlags::BLEND_TEXTURE_SOURCE_ALPHA);
+                e(
+                    "xrEndFrame",
+                    self.stream.end(
+                        time,
+                        xr::EnvironmentBlendMode::OPAQUE,
+                        &[under, &eyes_layer],
+                    ),
+                )
+            }
+            _ => e(
+                "xrEndFrame",
+                self.stream
+                    .end(time, xr::EnvironmentBlendMode::OPAQUE, &[&eyes_layer]),
             ),
-        )
+        }
+    }
+
+    /// Whether the runtime offers `XR_FB_passthrough` (the system may still
+    /// refuse it: [`Headset::start_passthrough`] says).
+    pub fn passthrough_offered(&self) -> bool {
+        self.instance.exts().fb_passthrough.is_some()
+    }
+
+    /// Starts the headset's cameras as a layer that [`Headset::end_frame`]
+    /// puts under the eyes while [`Headset::set_passthrough`] has it on (off
+    /// to begin with). The app's manifest needs the
+    /// `com.oculus.feature.PASSTHROUGH` feature. Calling it again does
+    /// nothing.
+    pub fn start_passthrough(&mut self) -> Result<(), String> {
+        if self.passthrough.is_some() {
+            return Ok(());
+        }
+        if !self.passthrough_offered() {
+            return Err("the runtime doesn't offer XR_FB_passthrough".into());
+        }
+        // Running from creation: the openxr crate's `Passthrough::start`
+        // pauses (0.22), so it is never called.
+        let feature = e(
+            "xrCreatePassthroughFB",
+            self.session
+                .create_passthrough(xr::PassthroughFlagsFB::IS_RUNNING_AT_CREATION),
+        )?;
+        let layer = e(
+            "xrCreatePassthroughLayerFB",
+            self.session.create_passthrough_layer(
+                &feature,
+                xr::PassthroughFlagsFB::EMPTY,
+                xr::PassthroughLayerPurposeFB::RECONSTRUCTION,
+            ),
+        )?;
+        self.passthrough = Some((feature, layer));
+        self.passthrough_on = false;
+        Ok(())
+    }
+
+    /// Shows the passthrough layer under the eyes, or not (its cameras
+    /// paused). Nothing until [`Headset::start_passthrough`] succeeded.
+    pub fn set_passthrough(&mut self, on: bool) -> Result<(), String> {
+        let Some((_, layer)) = &self.passthrough else {
+            return Ok(());
+        };
+        if on != self.passthrough_on {
+            if on {
+                e("xrPassthroughLayerResumeFB", layer.resume())?;
+            } else {
+                e("xrPassthroughLayerPauseFB", layer.pause())?;
+            }
+            self.passthrough_on = on;
+        }
+        Ok(())
+    }
+
+    /// Whether the passthrough layer is shown now.
+    pub fn passthrough_on(&self) -> bool {
+        self.passthrough_on
     }
 
     /// The controllers now, their hands located in `space` at `time`.

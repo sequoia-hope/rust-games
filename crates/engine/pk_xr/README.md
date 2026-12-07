@@ -37,4 +37,14 @@ mode; installed apps are in the library under *Unknown Sources*.
 
 ## Not covered
 
-PC headsets through a desktop OpenXR loader; hand tracking; passthrough.
+PC headsets through a desktop OpenXR loader; hand tracking.
+
+## Passthrough
+
+`Headset::passthrough_offered`, `start_passthrough` (once, after
+`Headset::new`) and `set_passthrough(on)` put the headset's cameras under
+the eyes' layer, which then blends by its alpha: draw premultiplied colour,
+and alpha 0 wherever the real room should show. `Headset::extensions` lists
+what the runtime offers. A Quest's runtime offers `XR_FB_passthrough` only
+to an app whose manifest has
+`<uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="false" />`.

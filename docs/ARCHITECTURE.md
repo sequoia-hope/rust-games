@@ -59,6 +59,10 @@ game passes in); its redesign is `crates/music/PLAN.md`.
   damage-tolerant locomotion policy (Rapier sim, PPO training through
   PyO3, a hand-rolled MLP in the browser). Spec only so far:
   `docs/SPEC.md` there; crates will be `mw_*`.
+- **games/vr-playground** — the VR Interaction Playground, stations for
+  hand interactions in a Quest: `vp_sim` (Rapier hands, props, gloves; no
+  engine) and `vp_quest` (the headset client on `pk_xr`, with
+  passthrough).
 
 ## One workspace
 
