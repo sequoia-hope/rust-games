@@ -33,11 +33,18 @@ impl Scene {
             (Shape::Eraser, p.eraser),
             (Shape::Ink, mesh::Mesh::default()),
             (Shape::TeleportMark, mesh::teleport_mark()),
+            (
+                Shape::Gauge,
+                mesh::Mesh::cuboid(glam::Vec3::ONE).painted([255; 3], mesh::Look::Glow),
+            ),
             (Shape::Segment, mesh::segment()),
             (Shape::Beam, mesh::beam()),
         ];
+        let models = vp_sim::model::MODELS.into_iter().flat_map(|m| {
+            [true, false].map(|tinted| (Shape::Model(m, tinted), mesh::model(m, tinted)))
+        });
         let mut ids = Vec::new();
-        for (s, m) in all {
+        for (s, m) in all.into_iter().chain(models) {
             ids.push((s, r.upload(&m)?));
         }
         Ok(Scene { ids, ink_rev: None })

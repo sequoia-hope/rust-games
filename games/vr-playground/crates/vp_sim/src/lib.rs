@@ -10,6 +10,7 @@
 //!
 //! Metres, +Y up, -Z ahead at the start; the room's floor is y = 0.
 
+pub mod model;
 pub mod room;
 pub mod script;
 mod sim;

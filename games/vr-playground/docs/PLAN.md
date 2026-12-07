@@ -120,7 +120,7 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, and the whiteboard (below).
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport and the door and drawer wall (below).
 
 Where the build differs from the plan:
 
@@ -148,6 +148,15 @@ Built 2026-12-06, as the plan's *Teleport locomotion* describes, with its test c
 - **Facing:** the stick's way turns the arrow: pushed straight ahead you land facing along the arc; pushed right, a quarter turn right of that.
 - **Arrival:** let go of the stick. The view blinks dark for 0.07 s, you are moved (your head over the landing, the tracking floor at its height, so you stand on the platform), and it fades back in over 0.12 s. Held props come along.
 - The snap turn ignores the right stick while it is pushed forward, so aiming never turns you.
+
+### Door and drawer wall
+
+Built 2026-12-07, station 7 in the game: a long wall behind the hand bench's, with a door in a frame, a cabinet of three drawers against it, a lever and a valve wheel with a gauge.
+
+- **Taken by the handle only:** the door's lever handles (both faces), the drawers' bar handles, the lever's knob, the valve's rim anywhere round.
+- **Held, it follows the controller along its joint:** the door and the lever turn with the hand's angle about their hinges, the valve unwinds turn after turn, a drawer slides with the hand along its rail. The hand stays on the handle and the ghost shows where the controller is; pull it 0.4 m away and the hand lets go.
+- **Let go, it keeps going** and slows by its own friction. Detents: the door latches when swung shut (pushing a latched door does nothing; only its handle opens it), a drawer let go within 4 cm of shut pulls itself closed, the lever snaps to whichever stop it is nearer (up lights the lamp over it), and the valve's ratchet clicks every 30° (a tick in the hand), filling the gauge over its three turns.
+- The log notes the latch, the drawer closing, the lever's on and off, and the valve's quarter turns. **Y** puts it all back.
 
 ### Whiteboard
 

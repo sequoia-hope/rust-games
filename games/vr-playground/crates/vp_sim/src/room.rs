@@ -16,10 +16,14 @@
 //!        +Z
 //!
 //! Past the prop table, on its own wall facing back toward it, is station
-//! 6: the whiteboard, with markers and an eraser on its tray.
+//! 6: the whiteboard, with markers and an eraser on its tray. Behind the
+//! hand bench's wall, on a long wall of its own, is station 7: a door, a
+//! cabinet of drawers, a lever and a valve wheel.
 //! ```
 
 use glam::{Quat, Vec3};
+
+use crate::model::{self, Joint, Model};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 /// What a fixed piece is made of, for the renderer.
@@ -72,7 +76,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 6] = [
+pub const STATIONS: [Station; 7] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -103,7 +107,33 @@ pub const STATIONS: [Station; 6] = [
         spot: Vec3::new(BOARD_FACE_X - 0.6, 0.0, BOARD_CENTER.z),
         yaw: FRAC_PI_2,
     },
+    Station {
+        name: "door and drawer wall",
+        spot: Vec3::new(CABINET_X, 0.0, -1.85),
+        yaw: 0.0,
+    },
 ];
+
+/// The door and drawer wall's station.
+pub const DOORS: usize = 6;
+/// The wall's face (toward +Z, back toward the hand bench's wall).
+pub const DOOR_WALL_FACE: f32 = -2.95;
+/// The door's middle across, the cabinet's, the lever's and the valve's.
+pub const DOOR_X: f32 = 0.0;
+pub const CABINET_X: f32 = 1.3;
+pub const LEVER_AT: Vec3 = Vec3::new(2.3, 1.1, DOOR_WALL_FACE + 0.02);
+pub const VALVE_AT: Vec3 = Vec3::new(3.0, 1.2, DOOR_WALL_FACE + 0.1);
+/// The lamp the lever lights, and the valve's gauge: its glass from the
+/// bottom up, which fills as the valve opens.
+pub const LEVER_LAMP: Vec3 = Vec3::new(LEVER_AT.x, 1.6, DOOR_WALL_FACE + 0.01);
+pub const GAUGE_BOTTOM: Vec3 = Vec3::new(VALVE_AT.x + 0.4, 0.8, DOOR_WALL_FACE + 0.03);
+pub const GAUGE_HEIGHT: f32 = 0.8;
+pub const GAUGE_HALF_WIDTH: f32 = 0.03;
+/// The cabinet's front, its top, and its three drawers' slots.
+const CABINET_FRONT: f32 = -2.45;
+pub const CABINET_TOP: f32 = 0.95;
+const SLOT: f32 = 0.288;
+const SLOTS_BOTTOM: f32 = 0.06;
 
 /// The whiteboard's station.
 pub const WHITEBOARD: usize = 5;
@@ -433,7 +463,103 @@ pub fn pieces() -> Vec<Piece> {
             ));
         }
     }
+    door_wall(&mut out);
     out
+}
+
+/// Station 7's wall: a doorway, the cabinet against the wall, the lever's
+/// plate, the valve's stem and the gauge's back.
+fn door_wall(out: &mut Vec<Piece>) {
+    let f = DOOR_WALL_FACE;
+    let wall = |x0: f32, x1: f32, y0: f32, y1: f32| {
+        piece(
+            [0.5 * (x0 + x1), 0.5 * (y0 + y1), f - 0.05],
+            [0.5 * (x1 - x0), 0.5 * (y1 - y0), 0.05],
+            Surface::Wall,
+            [196, 190, 178],
+        )
+    };
+    let gap = model::DOOR_HALF.x + 0.02;
+    let top = 2.0 * model::DOOR_HALF.y + 0.06;
+    out.push(wall(-1.8, DOOR_X - gap, 0.0, 2.4));
+    out.push(wall(DOOR_X + gap, 3.6, 0.0, 2.4));
+    out.push(wall(DOOR_X - gap, DOOR_X + gap, top, 2.4));
+    // The frame: jambs and a head, proud of the wall both sides.
+    for x in [DOOR_X - gap - 0.03, DOOR_X + gap + 0.03] {
+        out.push(piece(
+            [x, 0.5 * top, f - 0.05],
+            [0.03, 0.5 * top, 0.07],
+            Surface::Wood,
+            OAK,
+        ));
+    }
+    out.push(piece(
+        [DOOR_X, top + 0.03, f - 0.05],
+        [gap + 0.06, 0.03, 0.07],
+        Surface::Wood,
+        OAK,
+    ));
+    // The cabinet: sides, top, back, a floor and the shelves between the
+    // drawers.
+    let (cx, back) = (CABINET_X, f);
+    let (hw, depth) = (0.3, CABINET_FRONT - back);
+    let zc = back + 0.5 * depth;
+    for sx in [-1.0, 1.0] {
+        out.push(piece(
+            [cx + sx * (hw - 0.0125), 0.5 * CABINET_TOP, zc],
+            [0.0125, 0.5 * CABINET_TOP, 0.5 * depth],
+            Surface::Wood,
+            DARK_OAK,
+        ));
+    }
+    out.push(piece(
+        [cx, CABINET_TOP - 0.0125, zc + 0.01],
+        [hw, 0.0125, 0.5 * depth + 0.01],
+        Surface::Wood,
+        DARK_OAK,
+    ));
+    out.push(piece(
+        [cx, 0.5 * CABINET_TOP, back + 0.0075],
+        [hw - 0.025, 0.5 * CABINET_TOP, 0.0075],
+        Surface::Wood,
+        DARK_OAK,
+    ));
+    for k in 0..3 {
+        let y = SLOTS_BOTTOM + SLOT * k as f32;
+        out.push(piece(
+            [cx, y - 0.006, zc],
+            [hw - 0.025, 0.006, 0.5 * depth],
+            Surface::Wood,
+            DARK_OAK,
+        ));
+    }
+    // The lever's plate, the valve's stem, the gauge's back.
+    out.push(piece(
+        [LEVER_AT.x, LEVER_AT.y, f + 0.01],
+        [0.06, 0.09, 0.01],
+        Surface::Metal,
+        STEEL,
+    ));
+    out.push(piece(
+        [VALVE_AT.x, VALVE_AT.y, 0.5 * (f + VALVE_AT.z - 0.03)],
+        [0.02, 0.02, 0.5 * (VALVE_AT.z - 0.03 - f)],
+        Surface::Metal,
+        STEEL,
+    ));
+    let g = GAUGE_BOTTOM;
+    out.push(piece(
+        [g.x, g.y + 0.5 * GAUGE_HEIGHT, f + 0.01],
+        [GAUGE_HALF_WIDTH + 0.02, 0.5 * GAUGE_HEIGHT + 0.02, 0.01],
+        Surface::Metal,
+        [40, 44, 52],
+    ));
+}
+
+/// The middle of drawer `k` of the cabinet (0 the bottom) when shut.
+pub fn drawer_at(k: usize) -> Vec3 {
+    let y = SLOTS_BOTTOM + SLOT * (k as f32 + 0.5);
+    let z = CABINET_FRONT + 0.02 - 2.0 * model::DRAWER_FRONT.z - model::DRAWER_HALF.z;
+    Vec3::new(CABINET_X, y, z)
 }
 
 /// What a prop is.
@@ -458,6 +584,8 @@ pub enum PropKind {
     Marker,
     /// A whiteboard eraser: a block, its felt face down (-Y).
     Eraser,
+    /// Made of simple parts (`model`), perhaps on a joint.
+    Model(Model),
 }
 
 impl PropKind {
@@ -473,6 +601,15 @@ impl PropKind {
             PropKind::Orb => ORB_RADIUS,
             PropKind::Marker => MARKER_RADIUS,
             PropKind::Eraser => ERASER_HALF.y,
+            PropKind::Model(m) => m.rest_height(),
+        }
+    }
+
+    /// The joint that ties it to the room, if it is tied.
+    pub fn joint(self) -> Option<Joint> {
+        match self {
+            PropKind::Model(m) => m.joint(),
+            _ => None,
         }
     }
 
@@ -509,6 +646,7 @@ impl PropKind {
             PropKind::Orb => ORB_RADIUS,
             PropKind::Marker => MARKER_RADIUS,
             PropKind::Eraser => ERASER_HALF.y,
+            PropKind::Model(m) => m.radius(),
         }
     }
 
@@ -523,6 +661,7 @@ impl PropKind {
             PropKind::Orb => "orb",
             PropKind::Marker => "marker",
             PropKind::Eraser => "eraser",
+            PropKind::Model(m) => m.name(),
         }
     }
 }
@@ -566,9 +705,18 @@ pub struct PropSpawn {
     pub kind: PropKind,
     pub at: Vec3,
     pub yaw: f32,
+    /// A turn of its own before the yaw (most have none).
+    pub turn: Quat,
     /// The station it belongs to, for putting it back.
     pub station: usize,
     pub color: [u8; 3],
+}
+
+impl PropSpawn {
+    /// Where it starts: on a joint, the joint's zero.
+    pub fn pose(&self) -> crate::Pose {
+        crate::Pose::new(self.at, Quat::from_rotation_y(-self.yaw) * self.turn)
+    }
 }
 
 /// Every prop, where it starts.
@@ -579,6 +727,7 @@ pub fn props() -> Vec<PropSpawn> {
             kind,
             at: Vec3::new(x, top + kind.rest_height() + 0.002, z),
             yaw,
+            turn: Quat::IDENTITY,
             station,
             color,
         });
@@ -646,9 +795,50 @@ pub fn props() -> Vec<PropSpawn> {
         kind: PropKind::Orb,
         at: ORB_HOME,
         yaw: 0.0,
+        turn: Quat::IDENTITY,
         station: 4,
         color: [120, 200, 255],
     });
+    // Station 7: the door, three drawers, the lever (its arm out from the
+    // wall at its zero) and the valve wheel.
+    let fixture = |m: Model, at: Vec3, turn: Quat, color: [u8; 3]| PropSpawn {
+        kind: PropKind::Model(m),
+        at,
+        yaw: 0.0,
+        turn,
+        station: DOORS,
+        color,
+    };
+    out.push(fixture(
+        Model::Door,
+        Vec3::new(
+            DOOR_X,
+            model::DOOR_HALF.y + 0.02,
+            DOOR_WALL_FACE - model::DOOR_HALF.z,
+        ),
+        Quat::IDENTITY,
+        [150, 104, 70],
+    ));
+    for k in 0..3 {
+        out.push(fixture(
+            Model::Drawer,
+            drawer_at(k),
+            Quat::IDENTITY,
+            [176, 132, 90],
+        ));
+    }
+    out.push(fixture(
+        Model::Lever,
+        LEVER_AT,
+        Quat::from_rotation_x(FRAC_PI_2),
+        [220, 50, 40],
+    ));
+    out.push(fixture(
+        Model::Valve,
+        VALVE_AT,
+        Quat::IDENTITY,
+        [200, 40, 40],
+    ));
     out
 }
 
@@ -688,7 +878,8 @@ mod tests {
     #[test]
     fn props_start_on_something_at_their_station() {
         let pieces = pieces();
-        for p in props().into_iter().filter(|p| p.kind != PropKind::Orb) {
+        let loose = |p: &PropSpawn| p.kind != PropKind::Orb && p.kind.joint().is_none();
+        for p in props().into_iter().filter(loose) {
             let below = p.at - Vec3::Y * (p.kind.rest_height() + 0.01);
             let on = pieces.iter().any(|q| {
                 let d = (below - q.center).abs();
