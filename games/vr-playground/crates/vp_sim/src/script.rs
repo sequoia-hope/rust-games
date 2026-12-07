@@ -63,3 +63,71 @@ pub fn sweep(sim: &mut Sim, s: usize, a: Pose, b: Pose, grip: f32, frames: usize
         input(head, Some((rest, 0.0)), Some((a.lerp(b, t), grip)))
     });
 }
+
+/// The right hand that puts a held marker's tip at `tip`, the hand facing
+/// the whiteboard.
+pub fn marker_hand(tip: Vec3) -> Pose {
+    let s = crate::room::WHITEBOARD;
+    let r = hand(s, Vec3::ZERO, 0.0, 0.0).rotation;
+    let grip = crate::room::PropKind::Marker
+        .grip()
+        .expect("a marker has a grip");
+    Pose::new(tip - r * grip.apply(crate::room::MARKER_TIP), r)
+}
+
+/// Frames of right-hand poses and grips through `keys`: each key is a
+/// pose, a grip and how many frames it takes to get there (in a straight
+/// line from the one before, from `from`).
+pub fn keyframes(from: (Pose, f32), keys: &[(Pose, f32, usize)]) -> Vec<(Pose, f32)> {
+    let mut out = Vec::new();
+    let mut last = from;
+    for &(p, g, n) in keys {
+        for k in 1..=n.max(1) {
+            let t = k as f32 / n.max(1) as f32;
+            out.push((last.0.lerp(p, t), if t < 1.0 { last.1 } else { g }));
+        }
+        last = (p, g);
+    }
+    out
+}
+
+/// A writing demo at the whiteboard, frame by frame for the right hand:
+/// pick up the first marker from the tray, write a slow wave across the
+/// board, lift off, then a fast stroke under it. Starts from `from`.
+pub fn writing(sim: &Sim, from: Pose) -> Vec<(Pose, f32)> {
+    use crate::room::{BOARD, PropKind, WHITEBOARD};
+    let m = sim
+        .props_of(WHITEBOARD)
+        .into_iter()
+        .find(|&i| sim.prop_kind(i) == PropKind::Marker)
+        .expect("a marker on the tray");
+    let c = sim.prop_pose(m).position;
+    let r = hand(WHITEBOARD, Vec3::ZERO, -std::f32::consts::FRAC_PI_2, 0.0).rotation;
+    let over = Pose::new(c + Vec3::Y * 0.04 - r * crate::GRAB_POINT, r);
+    let lifted = Pose::new(over.position + Vec3::new(-0.15, 0.15, 0.0), r);
+    let tip = |u: f32, v: f32, lift: f32| marker_hand(BOARD.at(glam::Vec2::new(u, v), lift));
+    let wave = |u: f32| 0.15 + 0.07 * (u * 14.0).sin();
+    let press = -0.01;
+    let mut keys = vec![
+        (over, 0.0, 30),
+        (over, 1.0, 10),
+        (lifted, 1.0, 25),
+        (tip(-0.45, wave(-0.45), 0.06), 1.0, 35),
+        (tip(-0.45, wave(-0.45), press), 1.0, 12),
+    ];
+    // The wave, slowly: 90 cm in 1.5 s.
+    let n = 108;
+    for k in 1..=n {
+        let u = -0.45 + 0.9 * k as f32 / n as f32;
+        keys.push((tip(u, wave(u), press), 1.0, 1));
+    }
+    keys.extend([
+        (tip(0.45, wave(0.45), 0.06), 1.0, 10),
+        (tip(0.45, -0.18, 0.06), 1.0, 25),
+        (tip(0.45, -0.18, press), 1.0, 10),
+        // Fast: 90 cm in a quarter second.
+        (tip(-0.45, -0.18, press), 1.0, 18),
+        (tip(-0.45, -0.18, 0.08), 1.0, 10),
+    ]);
+    keyframes((from, 0.0), &keys)
+}

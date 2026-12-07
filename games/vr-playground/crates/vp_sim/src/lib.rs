@@ -15,10 +15,10 @@ pub mod script;
 mod sim;
 pub mod tuning;
 
-pub use glam::{Quat, Vec3};
+pub use glam::{Quat, Vec2, Vec3};
 pub use sim::{
-    ButtonView, Event, GRAB_POINT, HAND_ROLL_DEG, HandInput, HandView, Input, PropView, PullStats,
-    Sim,
+    ButtonView, Event, GRAB_POINT, HAND_ROLL_DEG, HandInput, HandView, Input, MAX_INK, PropView,
+    PullStats, Sim, Stroke,
 };
 pub use tuning::{HAND_PITCH_DEG, Tuning};
 

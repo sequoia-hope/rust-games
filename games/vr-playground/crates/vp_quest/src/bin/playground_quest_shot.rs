@@ -1,7 +1,7 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..5] [scene=hands|aim|pull|lens]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
 //!
@@ -65,6 +65,7 @@ mod shot {
         let default_station = match scene_name {
             "aim" | "pull" => 3,
             "lens" => 4,
+            "write" => 6,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -103,10 +104,15 @@ mod shot {
             match scene_name {
                 "pull" => 0.85,
                 "lens" => 2.5,
+                "write" => 30.0,
                 _ => 0.5,
             },
         );
-        let frames = (secs / FRAME).round().max(1.0) as usize;
+        let writing = (scene_name == "write").then(|| vp_sim::script::writing(&play.sim, rest_r));
+        let frames = match &writing {
+            Some(w) => w.len().min((secs / FRAME).round() as usize),
+            None => (secs / FRAME).round().max(1.0) as usize,
+        };
         for k in 0..frames {
             let hands = match scene_name {
                 "aim" => [Some((rest_l, 0.0)), Some((pointing, 0.0))],
@@ -138,6 +144,7 @@ mod shot {
                     };
                     [Some((rest_l, 0.0)), Some((p, g))]
                 }
+                "write" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
             };
             let t = touch(&play, hands);
@@ -149,6 +156,7 @@ mod shot {
             o.get("look"),
             match scene_name {
                 "lens" => [0.0, 0.0],
+                "write" => [0.0, -10.0],
                 _ => [0.0, -20.0],
             },
         );
@@ -163,7 +171,8 @@ mod shot {
         let ctx = Headless::new()?;
         // SAFETY: the context is current on this thread for the rest of it.
         let mut r = unsafe { Renderer::new(ctx.gl, 1)? };
-        let sc = Scene::new(&mut r)?;
+        let mut sc = Scene::new(&mut r)?;
+        sc.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
         let (parts, blobs) = scene::parts(
             &play.sim.prop_views(),
             &play.sim.hand_views(),
@@ -228,6 +237,11 @@ mod shot {
                 .map(|p| play.sim.prop_kind(p).name()),
             play.sim.stats.line(),
         );
+        for n in &play.notices {
+            if n.starts_with("stroke") {
+                println!("  {n}");
+            }
+        }
         Ok(())
     }
 }

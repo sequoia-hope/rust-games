@@ -169,6 +169,17 @@ impl Play {
             }
             Event::Crush { .. } => "crushed the can".into(),
             Event::Wear { .. } => "wearing the bucket".into(),
+            Event::Stroke {
+                points,
+                length,
+                top_speed,
+                ..
+            } => format!(
+                "stroke: {:.0} cm, {points} points, top speed {top_speed:.1} m/s, {:.1} mm between points",
+                100.0 * length,
+                1000.0 * length / points.max(1) as f32,
+            ),
+            Event::Erase { .. } => "erasing".into(),
             Event::Release { prop, speed, .. } if speed > 2.0 => {
                 format!("threw the {} at {speed:.1} m/s", name(prop))
             }

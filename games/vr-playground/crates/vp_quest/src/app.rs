@@ -131,7 +131,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     ));
     // SAFETY: the context is current and stays so.
     let mut r = unsafe { Renderer::new(gl, 2)? };
-    let scene = Scene::new(&mut r)?;
+    let mut scene = Scene::new(&mut r)?;
     let light = Light::default();
     let mut play = Play::new(tuning);
     let first = dev.num("station", 1usize).saturating_sub(1);
@@ -221,6 +221,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             play.head.position,
             play.time,
         );
+        scene.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
         let items = scene.items(&parts);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.

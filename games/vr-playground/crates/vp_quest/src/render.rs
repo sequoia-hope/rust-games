@@ -112,6 +112,8 @@ pub struct Frame<'a> {
 
 struct Gpu {
     vao: glow::VertexArray,
+    vbo: glow::Buffer,
+    ibo: glow::Buffer,
     count: i32,
 }
 
@@ -190,6 +192,26 @@ impl Renderer {
     }
 
     pub fn upload(&mut self, m: &Mesh) -> Result<MeshId, String> {
+        let g = self.make(m)?;
+        self.meshes.push(g);
+        Ok(MeshId(self.meshes.len() - 1))
+    }
+
+    /// Puts `m` on the GPU in `id`'s place (the ink, which changes as it is
+    /// drawn), freeing what was there.
+    pub fn replace(&mut self, id: MeshId, m: &Mesh) -> Result<(), String> {
+        let g = self.make(m)?;
+        let old = std::mem::replace(&mut self.meshes[id.0], g);
+        // SAFETY: the context is current (`new`); these were this mesh's.
+        unsafe {
+            self.gl.delete_vertex_array(old.vao);
+            self.gl.delete_buffer(old.vbo);
+            self.gl.delete_buffer(old.ibo);
+        }
+        Ok(())
+    }
+
+    fn make(&self, m: &Mesh) -> Result<Gpu, String> {
         let gl = &self.gl;
         // SAFETY: the context is current (`new`); the buffers are this VAO's.
         unsafe {
@@ -210,12 +232,13 @@ impl Renderer {
             let idx: Vec<u8> = m.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
             gl.buffer_data_u8_slice(glow::ELEMENT_ARRAY_BUFFER, &idx, glow::STATIC_DRAW);
             gl.bind_vertex_array(None);
-            self.meshes.push(Gpu {
+            Ok(Gpu {
                 vao,
+                vbo,
+                ibo,
                 count: m.indices.len() as i32,
-            });
+            })
         }
-        Ok(MeshId(self.meshes.len() - 1))
     }
 
     /// Draws the frame into the framebuffer bound, over its viewport.
@@ -281,6 +304,9 @@ impl Renderer {
     unsafe fn item(&self, it: &Item) {
         let gl = &self.gl;
         let mesh = &self.meshes[it.mesh.0];
+        if mesh.count == 0 {
+            return;
+        }
         unsafe {
             gl.uniform_matrix_4_f32_slice(self.u.model.as_ref(), false, &it.model.to_cols_array());
             gl.uniform_3_f32(self.u.color.as_ref(), it.color.x, it.color.y, it.color.z);
