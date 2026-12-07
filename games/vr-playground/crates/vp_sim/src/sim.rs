@@ -86,12 +86,14 @@ fn side_sign(h: usize) -> f32 {
     if h == RIGHT { 1.0 } else { -1.0 }
 }
 
-/// The grip pose to the hand frame: the roll that puts the palm down, then
-/// the pitch that lowers the fingers from the handle's axis to where the
-/// fist points (`pitch_deg`, [`Tuning::hand_pitch_deg`]).
+/// The grip pose to the hand frame: first the turn that lowers the fingers
+/// from the handle's axis to where the fist points (`pitch_deg`,
+/// [`Tuning::hand_pitch_deg`]), about the grip's own X (through the palm:
+/// the handle leans from the fist in the palm's plane), then the roll that
+/// lines the hand frame's palm up with the real one.
 fn grip_to_hand(h: usize, pitch_deg: f32) -> Quat {
-    Quat::from_rotation_z(-side_sign(h) * HAND_ROLL_DEG.to_radians())
-        * Quat::from_rotation_x(-pitch_deg.to_radians())
+    Quat::from_rotation_x(-pitch_deg.to_radians())
+        * Quat::from_rotation_z(-side_sign(h) * HAND_ROLL_DEG.to_radians())
 }
 
 /// In the hand frame (palm down, -Y; fingers ahead, -Z): the point a
