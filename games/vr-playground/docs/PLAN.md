@@ -120,7 +120,7 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport and the door and drawer wall (below).
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall and the armory (below).
 
 Where the build differs from the plan:
 
@@ -157,6 +157,15 @@ Built 2026-12-07, station 7 in the game: a long wall behind the hand bench's, wi
 - **Held, it follows the controller along its joint:** the door and the lever turn with the hand's angle about their hinges, the valve unwinds turn after turn, a drawer slides with the hand along its rail. The hand stays on the handle and the ghost shows where the controller is; pull it 0.4 m away and the hand lets go.
 - **Let go, it keeps going** and slows by its own friction. Detents: the door latches when swung shut (pushing a latched door does nothing; only its handle opens it), a drawer let go within 4 cm of shut pulls itself closed, the lever snaps to whichever stop it is nearer (up lights the lamp over it), and the valve's ratchet clicks every 30° (a tick in the hand), filling the gauge over its three turns.
 - The log notes the latch, the drawer closing, the lever's on and off, and the valve's quarter turns. **Y** puts it all back.
+
+### Armory
+
+Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with a pistol, two magazines and two boxes of rounds; three spare magazines and 20 rounds start in the backpack.
+
+- **Pistol:** snaps into a pistol grip (the barrel where the fist points). The trigger fires the chambered round: a ray from the muzzle, out to 80 m, that pushes what it hits; the next round comes up from the magazine, and after the last the slide locks back. Nothing chambered, the trigger only clicks.
+- **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand on the back of the slide and pull it back to rack a round in.
+- **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
+- **Wrist pockets:** let go of a magazine or a box at the back of the other wrist and it rides there; take it again with the other hand.
 
 ### Whiteboard
 

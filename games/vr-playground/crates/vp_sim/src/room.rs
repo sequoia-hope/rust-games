@@ -76,7 +76,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 7] = [
+pub const STATIONS: [Station; 8] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -112,7 +112,18 @@ pub const STATIONS: [Station; 7] = [
         spot: Vec3::new(CABINET_X, 0.0, -1.85),
         yaw: 0.0,
     },
+    Station {
+        name: "armory",
+        spot: Vec3::new(ARMORY_BENCH.x - 0.75, 0.0, ARMORY_BENCH.z),
+        yaw: FRAC_PI_2,
+    },
 ];
+
+/// The armory's station, and its bench's top's middle (facing -X, back
+/// toward the whiteboard's wall).
+pub const ARMORY: usize = 7;
+pub const ARMORY_BENCH: Vec3 = Vec3::new(5.35, BENCH_TOP, 1.0);
+pub const ARMORY_BENCH_HALF: Vec3 = Vec3::new(0.3, 0.03, 0.7);
 
 /// The door and drawer wall's station.
 pub const DOORS: usize = 6;
@@ -464,6 +475,14 @@ pub fn pieces() -> Vec<Piece> {
         }
     }
     door_wall(&mut out);
+    let c = ARMORY_BENCH - Vec3::Y * ARMORY_BENCH_HALF.y;
+    out.push(piece(
+        c.to_array(),
+        ARMORY_BENCH_HALF.to_array(),
+        Surface::Wood,
+        DARK_OAK,
+    ));
+    legs(c, ARMORY_BENCH_HALF, &mut out);
     out
 }
 
@@ -707,6 +726,8 @@ pub struct PropSpawn {
     pub yaw: f32,
     /// A turn of its own before the yaw (most have none).
     pub turn: Quat,
+    /// Starts in the backpack, out of sight (spare magazines).
+    pub stashed: bool,
     /// The station it belongs to, for putting it back.
     pub station: usize,
     pub color: [u8; 3],
@@ -728,6 +749,7 @@ pub fn props() -> Vec<PropSpawn> {
             at: Vec3::new(x, top + kind.rest_height() + 0.002, z),
             yaw,
             turn: Quat::IDENTITY,
+            stashed: false,
             station,
             color,
         });
@@ -796,6 +818,7 @@ pub fn props() -> Vec<PropSpawn> {
         at: ORB_HOME,
         yaw: 0.0,
         turn: Quat::IDENTITY,
+        stashed: false,
         station: 4,
         color: [120, 200, 255],
     });
@@ -806,6 +829,7 @@ pub fn props() -> Vec<PropSpawn> {
         at,
         yaw: 0.0,
         turn,
+        stashed: false,
         station: DOORS,
         color,
     };
@@ -839,6 +863,66 @@ pub fn props() -> Vec<PropSpawn> {
         Quat::IDENTITY,
         [200, 40, 40],
     ));
+    // Station 8: the pistol and two magazines on their sides, two boxes of
+    // rounds, and three spare magazines in the backpack.
+    let b = ARMORY_BENCH;
+    let side = Quat::from_rotation_z(FRAC_PI_2);
+    let lying = |m: Model, x: f32, z: f32, turn: Quat, stashed: bool, color: [u8; 3]| PropSpawn {
+        kind: PropKind::Model(m),
+        at: Vec3::new(x, b.y + m.rest_height() + 0.002, z),
+        yaw: 0.0,
+        turn,
+        stashed,
+        station: ARMORY,
+        color,
+    };
+    let gunmetal = [60, 64, 72];
+    let mag = [90, 94, 102];
+    let ammo = [70, 96, 60];
+    out.push(lying(
+        Model::Pistol,
+        b.x - 0.1,
+        b.z - 0.15,
+        side,
+        false,
+        gunmetal,
+    ));
+    out.push(lying(
+        Model::Magazine,
+        b.x - 0.1,
+        b.z + 0.15,
+        side,
+        false,
+        mag,
+    ));
+    out.push(lying(
+        Model::Magazine,
+        b.x - 0.1,
+        b.z + 0.25,
+        side,
+        false,
+        mag,
+    ));
+    out.push(lying(
+        Model::AmmoBox,
+        b.x - 0.05,
+        b.z - 0.45,
+        Quat::IDENTITY,
+        false,
+        ammo,
+    ));
+    out.push(lying(
+        Model::AmmoBox,
+        b.x + 0.1,
+        b.z - 0.45,
+        Quat::IDENTITY,
+        false,
+        ammo,
+    ));
+    for k in 0..3 {
+        let z = b.z + 0.3 + 0.1 * k as f32;
+        out.push(lying(Model::Magazine, b.x + 0.15, z, side, true, mag));
+    }
     out
 }
 

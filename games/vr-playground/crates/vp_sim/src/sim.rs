@@ -36,9 +36,12 @@ use std::collections::VecDeque;
 use glam::{Quat, Vec2, Vec3};
 use rapier3d::prelude::*;
 
-use crate::model::{self, Motion, Prim};
+use crate::model::{self, Model, Motion, Prim};
+
+mod armory;
 use crate::room::{self, PropKind, PropSpawn};
 use crate::{LEFT, Pose, RIGHT, Tuning};
+pub use armory::BACKPACK_START;
 
 type RPose = rapier3d::prelude::Pose;
 
@@ -133,6 +136,8 @@ pub struct HandInput {
     /// 0..1.
     pub grip: f32,
     pub trigger: f32,
+    /// The lower face button (A on the right, X on the left), held.
+    pub button: bool,
 }
 
 impl HandInput {
@@ -148,6 +153,7 @@ impl HandInput {
             )),
             grip,
             trigger: 0.0,
+            button: false,
         }
     }
 }
@@ -239,6 +245,56 @@ pub enum Event {
     Click {
         prop: usize,
         x: f32,
+    },
+    /// A pistol fired: what the round hit (a prop) and how far, m.
+    Shot {
+        hand: usize,
+        gun: usize,
+        hit: Option<usize>,
+        distance: f32,
+    },
+    /// The trigger pulled with nothing in the chamber.
+    DryFire {
+        gun: usize,
+    },
+    /// The last round fired: the slide locks back.
+    Empty {
+        gun: usize,
+    },
+    /// A magazine went into a pistol, or was ejected from it.
+    Seat {
+        gun: usize,
+        mag: usize,
+    },
+    Eject {
+        gun: usize,
+        mag: usize,
+    },
+    /// The slide was racked (or a magazine seated with the slide back):
+    /// whether a round is now chambered.
+    Chamber {
+        gun: usize,
+        chambered: bool,
+    },
+    /// Something went into the backpack (rounds in it now), or a magazine
+    /// came out with this many rounds (and this many left).
+    Stash {
+        prop: usize,
+        rounds: u32,
+    },
+    Unstash {
+        prop: usize,
+        rounds: u32,
+        left: u32,
+    },
+    /// The backpack had no rounds for a magazine.
+    BackpackEmpty {
+        hand: usize,
+    },
+    /// Something went into a wrist pocket (on this hand).
+    Pocket {
+        prop: usize,
+        hand: usize,
     },
 }
 
@@ -383,6 +439,13 @@ struct Hand {
     aim: Option<usize>,
     lock: Option<usize>,
     touching: bool,
+    /// The face button now and pressed this step; the trigger pulled (a
+    /// shot waits for it to come back).
+    button: bool,
+    button_pressed: bool,
+    trigger_pulled: bool,
+    /// Racking a pistol's slide.
+    rack: Option<armory::Rack>,
     /// The strongest haptic of this frame, 0..1.
     buzz: f32,
 }
@@ -410,6 +473,13 @@ struct Prop {
     stroke: Option<usize>,
     tip_gap: f32,
     fixture: Option<Fixture>,
+    /// Rounds in it (a magazine, a box); in the backpack, out of sight; in
+    /// a wrist pocket (of this hand); seated in a pistol.
+    rounds: u32,
+    stashed: bool,
+    pocket: Option<usize>,
+    seated: Option<usize>,
+    gun: Option<armory::Gun>,
 }
 
 struct Button {
@@ -434,8 +504,14 @@ pub struct PropView {
     pub aimed: bool,
     pub locked: bool,
     pub flying: bool,
-    /// Where it is along its joint (a fixture).
+    /// Where it is along its joint (a fixture), or how far a pistol's
+    /// slide is back.
     pub x: Option<f32>,
+    /// In the backpack: not drawn.
+    pub hidden: bool,
+    /// Rounds in it (a magazine; a pistol: in its magazine, plus one
+    /// chambered).
+    pub rounds: u32,
 }
 
 /// A hand as drawn.
@@ -487,6 +563,8 @@ pub struct Sim {
     pub stats: PullStats,
     strokes: Vec<Stroke>,
     ink_rev: u64,
+    /// Rounds in the backpack.
+    backpack: u32,
 }
 
 impl Sim {
@@ -569,6 +647,14 @@ impl Sim {
                 stroke: None,
                 tip_gap: f32::INFINITY,
                 fixture,
+                rounds: match spawn.kind {
+                    PropKind::Model(m) => m.rounds(),
+                    _ => 0,
+                },
+                stashed: false,
+                pocket: None,
+                seated: None,
+                gun: (spawn.kind == PropKind::Model(Model::Pistol)).then(armory::Gun::default),
             });
         }
         let mut buttons = Vec::new();
@@ -625,7 +711,13 @@ impl Sim {
             stats: PullStats::default(),
             strokes: Vec::new(),
             ink_rev: 0,
+            backpack: BACKPACK_START,
         };
+        for i in 0..sim.props.len() {
+            if sim.props[i].spawn.stashed {
+                sim.hide(i);
+            }
+        }
         sim.prev = sim.poses();
         sim
     }
@@ -675,6 +767,10 @@ impl Sim {
             lock: None,
             touching: false,
             buzz: 0.0,
+            button: false,
+            button_pressed: false,
+            trigger_pulled: false,
+            rack: None,
         }
     }
 
@@ -865,6 +961,16 @@ impl Sim {
             p.flight = None;
             p.crush = 0.0;
             p.stroke = None;
+            p.pocket = None;
+            p.seated = None;
+            p.stashed = false;
+            p.rounds = match p.spawn.kind {
+                PropKind::Model(m) => m.rounds(),
+                _ => 0,
+            };
+            if let Some(g) = &mut p.gun {
+                *g = armory::Gun::default();
+            }
             let mut pose = to_r(p.spawn.pose());
             if let Some(f) = &mut p.fixture {
                 f.x = f.joint.start;
@@ -882,6 +988,17 @@ impl Sim {
             b.set_angvel(Vector::ZERO, true);
             self.world.colliders[collider].set_collision_groups(prop_groups(true));
         }
+        if s == room::ARMORY {
+            self.backpack = BACKPACK_START;
+            for h in &mut self.hands {
+                h.rack = None;
+            }
+            for i in self.props_of(s) {
+                if self.props[i].spawn.stashed {
+                    self.hide(i);
+                }
+            }
+        }
         self.prev = self.poses();
     }
 
@@ -892,9 +1009,11 @@ impl Sim {
         for h in 0..2 {
             self.read_hand(h, &input.hands[h]);
         }
+        self.before_hands();
         for h in 0..2 {
             self.hand_logic(h);
         }
+        self.armory();
         for h in 0..2 {
             self.drive_hand(h, dt);
         }
@@ -903,6 +1022,7 @@ impl Sim {
         self.follow_head();
         self.crush(dt);
         self.fixtures(dt);
+        self.carry();
         self.world.step();
         self.steps += 1;
         self.catch();
@@ -1104,6 +1224,8 @@ impl Sim {
         }
         hand.grip = input.grip;
         hand.trigger = input.trigger;
+        hand.button_pressed = input.button && !hand.button;
+        hand.button = input.button;
         let was = hand.closed;
         hand.closed = if was {
             input.grip > open
@@ -1135,7 +1257,7 @@ impl Sim {
         let palm = self.palm(h);
         let mut best: Option<(usize, f32)> = None;
         for (i, p) in self.props.iter().enumerate() {
-            if p.held_by == Some(h) {
+            if p.held_by == Some(h) || p.stashed || p.seated.is_some() {
                 continue;
             }
             let zones = match p.spawn.kind {
@@ -1177,7 +1299,14 @@ impl Sim {
         let current = self.hands[h].aim;
         let mut best: Option<(usize, f32)> = None;
         for (i, p) in self.props.iter().enumerate() {
-            if p.held_by.is_some() || p.worn || p.flight.is_some() || p.fixture.is_some() {
+            if p.held_by.is_some()
+                || p.worn
+                || p.flight.is_some()
+                || p.fixture.is_some()
+                || p.stashed
+                || p.seated.is_some()
+                || p.pocket.is_some()
+            {
                 continue;
             }
             let at = gv(self.world.bodies[p.body].translation());
@@ -1281,13 +1410,21 @@ impl Sim {
         let prop = &mut self.props[p];
         prop.flight = None;
         prop.crush = 0.0;
+        if prop.pocket.take().is_some() {
+            self.world.bodies[prop.body].set_body_type(RigidBodyType::Dynamic, true);
+            self.world.colliders[prop.collider].set_collision_groups(prop_groups(true));
+        }
         if prop.worn {
             prop.worn = false;
             self.world.bodies[prop.body].set_body_type(RigidBodyType::Dynamic, true);
             self.world.colliders[prop.collider].set_collision_groups(prop_groups(true));
         }
         let body = &mut self.world.bodies[prop.body];
-        if let Some(grip) = prop.spawn.kind.grip() {
+        let model_grip = match prop.spawn.kind {
+            PropKind::Model(m) => m.grip(h),
+            _ => None,
+        };
+        if let Some(grip) = prop.spawn.kind.grip().or(model_grip) {
             body.set_position(to_r(hand_pose.then(grip)), true);
         } else if snap {
             let r = prop.spawn.kind.radius();
@@ -1367,6 +1504,7 @@ impl Sim {
                 self.events.push(Event::Wear { prop: p });
             }
         }
+        self.put_away(h, p);
     }
 
     /// Launches prop `p` on an arc to hand `h`'s palm.
@@ -1786,7 +1924,11 @@ impl Sim {
             .map(|(i, p)| PropView {
                 kind: p.spawn.kind,
                 // A worn bucket goes with the head now, not a step behind.
-                pose: if p.worn { head } else { drawn[i] },
+                pose: if p.worn {
+                    head
+                } else {
+                    self.carried_pose(&drawn, i).unwrap_or(drawn[i])
+                },
                 color: p.spawn.color,
                 crushed: p.crushed,
                 held: p.held_by,
@@ -1795,7 +1937,12 @@ impl Sim {
                 aimed: self.hands.iter().any(|h| h.aim == Some(i)),
                 locked: self.hands.iter().any(|h| h.lock == Some(i)),
                 flying: p.flight.is_some(),
-                x: p.fixture.as_ref().map(|f| f.x),
+                x: p.fixture
+                    .as_ref()
+                    .map(|f| f.x)
+                    .or(p.gun.as_ref().map(|g| g.slide)),
+                hidden: p.stashed,
+                rounds: self.rounds_in(i),
             })
             .collect()
     }
