@@ -660,6 +660,10 @@ struct Prop {
     shot_at: u64,
     /// Locked by a padlock (fixture cannot open until unlocked).
     locked: bool,
+    /// Last world position captured immediately before hiding (`hide()`), so
+    /// SFX for hidden props (`Pop`, `Shatter`, `BurnCollapse`) still spatialize
+    /// where the event happened.
+    last_world_pos: Option<Vec3>,
 }
 
 struct Button {
@@ -875,6 +879,7 @@ impl Sim {
                 arrow: None,
                 shot_at: 0,
                 locked: false,
+                last_world_pos: None,
             });
         }
         let mut buttons = Vec::new();
@@ -1067,6 +1072,31 @@ impl Sim {
         to_g(self.world.bodies[self.props[i].body].position())
     }
 
+    /// World position where a prop event occurred (`last_world_pos` if hidden,
+    /// otherwise current body pose).
+    pub fn event_prop_pos(&self, i: usize) -> Vec3 {
+        if self.props[i].stashed
+            && let Some(pos) = self.props[i].last_world_pos
+        {
+            return pos;
+        }
+        self.prop_pose(i).position
+    }
+
+    pub(crate) fn is_drawbridge(&self, c: ColliderHandle) -> bool {
+        self.props.iter().any(|p| {
+            p.collider == c && p.spawn.kind == PropKind::Model(crate::model::Model::Drawbridge)
+        })
+    }
+
+    pub(crate) fn is_drawbridge_walkable(&self, c: ColliderHandle) -> bool {
+        self.props.iter().any(|p| {
+            p.collider == c
+                && p.spawn.kind == PropKind::Model(crate::model::Model::Drawbridge)
+                && p.fixture.as_ref().is_some_and(|f| f.latched)
+        })
+    }
+
     pub fn prop_velocity(&self, i: usize) -> Vec3 {
         gv(self.world.bodies[self.props[i].body].linvel())
     }
@@ -1230,6 +1260,7 @@ impl Sim {
             p.pocket = None;
             p.seated = None;
             p.stashed = false;
+            p.last_world_pos = None;
             p.rounds = match p.spawn.kind {
                 PropKind::Model(m) => m.rounds(),
                 _ => 0,
@@ -1646,9 +1677,15 @@ impl Sim {
         for (i, p) in self.props.iter().enumerate() {
             if p.held_by == Some(h)
                 || p.stashed
+                || p.locked
                 || p.seated.is_some()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
                 || matches!(p.arrow, Some(archery::Arrow::Nocked { .. }))
+                || (!self.world.bodies[p.body].is_dynamic()
+                    && p.fixture.is_none()
+                    && p.arrow.is_none()
+                    && p.pocket.is_none()
+                    && !p.worn)
             {
                 continue;
             }
@@ -1699,6 +1736,7 @@ impl Sim {
                 || p.seated.is_some()
                 || p.pocket.is_some()
                 || p.arrow.is_some()
+                || !self.world.bodies[p.body].is_dynamic()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
             {
                 continue;
@@ -1744,8 +1782,11 @@ impl Sim {
                 self.release(h, true);
             }
         }
-        // A sticky thing goes when the grip squeezes again.
-        if sticky && self.hands[h].pressed {
+        // A sticky thing goes when the grip squeezes again, except keeping
+        // the bow when closing both hands at a rigged zipline start post.
+        let keep_bow_for_zipline = self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
+            && self.hands_at_zipline_start();
+        if sticky && self.hands[h].pressed && !keep_bow_for_zipline {
             self.hands[h].pressed = false;
             self.release(h, true);
             return;

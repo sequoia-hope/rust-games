@@ -643,17 +643,25 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
             * Mat4::from_translation(Vec3::new(0.0, 0.048, 0.085))
             * Mat4::from_rotation_x(-0.35);
         out.push(Part::new(Shape::WristShield, wrist, [255; 3]));
-        for pip in 0..gun_view.max_shield {
-            let x = (pip as f32 - 1.0) * 0.028;
+        let angles = [-0.24_f32, 0.0, 0.24];
+        for pip in 0..gun_view.max_shield.min(3) {
+            let idx = pip as usize;
+            let offset = (pip as f32 - 1.0) * 0.036;
+            let lift = if pip == 1 { 0.004 } else { 0.0 };
+            let seg_xf = wrist
+                * Mat4::from_rotation_translation(
+                    Quat::from_rotation_z(-angles[idx]),
+                    Vec3::new(offset, lift, 0.0),
+                )
+                * Mat4::from_translation(Vec3::new(0.0, 0.007, 0.0))
+                * Mat4::from_scale(Vec3::new(0.013, 0.005, 0.011));
             let active = pip < gun_view.shield;
-            let col = if active { [70, 225, 255] } else { [36, 40, 48] };
-            out.push(Part::new(
-                Shape::Cube,
-                wrist
-                    * Mat4::from_translation(Vec3::new(x, 0.012, 0.0))
-                    * Mat4::from_scale(Vec3::new(0.010, 0.005, 0.009)),
-                col,
-            ));
+            let (shape, col) = if active {
+                (Shape::Gauge, [78, 224, 255])
+            } else {
+                (Shape::Cube, [36, 40, 48])
+            };
+            out.push(Part::new(shape, seg_xf, col));
         }
     }
 
@@ -672,12 +680,13 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     }
 
     // 9. World-space 3D text panels (dialogue, objectives, score, hub portals sign).
-    // Panel 0: Maren dialogue panel beside Maren.
+    // Note: panels face local `+Z`, so positive Y-rotation aims toward `+X`.
+    // Panel 0: Maren dialogue panel beside and above Maren's cap.
     out.push(Part::new(
         Shape::Panel(0),
         Mat4::from_rotation_translation(
-            vp_sim::facing(0.35),
-            MAREN_POS + Vec3::new(0.1, 2.08, 0.2),
+            Quat::from_rotation_y(0.38),
+            MAREN_POS + Vec3::new(0.1, 2.26, 0.2),
         ),
         [255; 3],
     ));
@@ -685,8 +694,8 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     out.push(Part::new(
         Shape::Panel(1),
         Mat4::from_rotation_translation(
-            vp_sim::facing(-0.55),
-            BOW_START_SPOT + Vec3::new(2.0, 1.55, -2.0),
+            Quat::from_rotation_y(-0.55),
+            BOW_START_SPOT + Vec3::new(1.48, 1.55, -2.25),
         ),
         [255; 3],
     ));
@@ -694,17 +703,17 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     out.push(Part::new(
         Shape::Panel(2),
         Mat4::from_rotation_translation(
-            vp_sim::facing(-0.35),
-            TINKER7_POS + Vec3::new(-0.1, 1.98, 0.2),
+            Quat::from_rotation_y(-0.38),
+            TINKER7_POS + Vec3::new(-0.1, 2.05, 0.2),
         ),
         [255; 3],
     ));
-    // Panel 3: Relay Depot objectives, wave & score panel.
+    // Panel 3: Relay Depot objectives, wave & score panel (clear of Breaker Cabinet).
     out.push(Part::new(
         Shape::Panel(3),
         Mat4::from_rotation_translation(
-            vp_sim::facing(0.55),
-            GUN_START_SPOT + Vec3::new(-2.0, 1.55, -2.0),
+            Quat::from_rotation_y(0.55),
+            GUN_START_SPOT + Vec3::new(-1.48, 1.55, -2.25),
         ),
         [255; 3],
     ));

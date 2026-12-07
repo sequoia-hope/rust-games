@@ -124,7 +124,7 @@ fn bow_cues() -> Vec<ScriptCue> {
         ScriptCue {
             tick: sec_to_tick(4.45),
             event: Event::ArrowIgnite { arrow: 0 },
-            pos: Some(o + Vec3::new(1.5, 1.1, -1.8)),
+            pos: Some(vp_sim::bow_area::BRAZIER_FIRE_POS),
             gain: 0.95,
         },
         ScriptCue {
@@ -518,7 +518,7 @@ fn render_session(game: GameMode) -> Vec<f32> {
         mixer.push(AudioCommand::SetLoop {
             slot: 1,
             kind: LoopKind::Fire,
-            pos: BOW_ORIGIN + Vec3::new(1.5, 0.9, -1.8),
+            pos: vp_sim::bow_area::BRAZIER_FIRE_POS,
             vel: Vec3::ZERO,
             gain: 0.55,
         });

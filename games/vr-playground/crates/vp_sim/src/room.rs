@@ -691,21 +691,21 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Floor,
         [112, 150, 92],
     ));
-    // Hub portal alcove (Station 12): two portal arch frames and pedestals for
-    // entering Beacon Ridge and Relay Depot.
+    // Hub portal alcove (Station 12): two portal arch frames aligned with
+    // `PortalArch` outer columns (`±0.98`, lintel `2.52`) so glow strips show cleanly.
     for portal in crate::area::PORTALS {
         let a = portal.arch;
-        for sx in [-0.72f32, 0.72] {
+        for sx in [-0.98f32, 0.98] {
             out.push(piece(
                 [a.x + sx, 1.15, a.z],
-                [0.12, 1.15, 0.14],
+                [0.14, 1.15, 0.16],
                 Surface::Wall,
                 [96, 104, 118],
             ));
         }
         out.push(piece(
-            [a.x, 2.38, a.z],
-            [0.88, 0.14, 0.16],
+            [a.x, 2.52, a.z],
+            [1.12, 0.14, 0.16],
             Surface::Wall,
             [96, 104, 118],
         ));
@@ -1295,7 +1295,7 @@ pub fn buttons() -> Vec<ButtonSpawn> {
                 portal.button.y + 2.0 * BUTTON_BASE.y,
                 portal.button.z,
             ),
-            lamp: Vec3::new(portal.arch.x, 2.38, portal.arch.z + 0.17),
+            lamp: Vec3::new(portal.arch.x, 2.38, portal.arch.z + 0.28),
             color: portal.color,
         });
     }

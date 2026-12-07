@@ -318,6 +318,10 @@ impl Sim {
         }
     }
 
+    pub(super) fn extinguish_arrow(&mut self, arrow: usize) {
+        self.fire.arrows.retain(|af| af.arrow != arrow);
+    }
+
     pub(super) fn on_arrow_hit_fire(&mut self, arrow: usize, at: Vec3) {
         if !self.is_arrow_burning(arrow) {
             return;

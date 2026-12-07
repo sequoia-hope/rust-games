@@ -215,7 +215,8 @@ mod tests {
         }
         handle.join().expect("producer thread panicked");
 
-        // 4. Zero heap allocations inside Mixer::mix_block (Hub + SFX + loop + speech).
+        // 4. Zero heap allocations inside Mixer::mix_block across Hub, Bow, Gun,
+        //    mid-crossfades, SFX, loops, and speech ducking.
         let mut mixer = Mixer::new();
         mixer.apply_command(AudioCommand::TriggerSfx {
             id: SoundId::Shot,
@@ -235,13 +236,25 @@ mod tests {
         });
         let mut block = [0.0f32; BLOCK_FRAMES * 2];
         let mix_allocs = count_allocs(|| {
-            for _ in 0..32 {
-                mixer.mix_block(&mut block);
+            for (area, mood) in [
+                (AreaMusic::Hub, MusicMood::Intro),
+                (AreaMusic::Bow, MusicMood::Intro),
+                (AreaMusic::Bow, MusicMood::Gameplay),
+                (AreaMusic::Bow, MusicMood::Victory),
+                (AreaMusic::Gun, MusicMood::Intro),
+                (AreaMusic::Gun, MusicMood::Gameplay),
+                (AreaMusic::Gun, MusicMood::Victory),
+                (AreaMusic::Hub, MusicMood::Intro),
+            ] {
+                mixer.apply_command(AudioCommand::SetMusic { area, mood });
+                for _ in 0..200 {
+                    mixer.mix_block(&mut block);
+                }
             }
         });
         assert_eq!(
             mix_allocs, 0,
-            "Mixer::mix_block must perform zero heap allocations"
+            "Mixer::mix_block must perform zero heap allocations across all music moods"
         );
     }
 
@@ -453,12 +466,12 @@ mod tests {
         let moods = [MusicMood::Intro, MusicMood::Gameplay, MusicMood::Victory];
 
         // 1. Hub renders silence (< -90 dBFS).
-        let mut hub_mixer = OfflineMixer::new();
-        hub_mixer.push(AudioCommand::SetMusic {
+        let mut m = OfflineMixer::new();
+        m.push(AudioCommand::SetMusic {
             area: AreaMusic::Hub,
             mood: MusicMood::Intro,
         });
-        let hub_buf = hub_mixer.render_frames(SAMPLE_RATE as usize * 2);
+        let hub_buf = m.render_frames(SAMPLE_RATE as usize * 2);
         let (hub_rms, _) = measure_dbfs(&hub_buf);
         assert!(
             hub_rms < -90.0,
@@ -469,8 +482,9 @@ mod tests {
         //    non-silent (>= -30 dBFS) and peak <= -1.0 dBFS over 10 seconds.
         for area in areas {
             for mood in moods {
-                let mut m = OfflineMixer::new();
                 m.push(AudioCommand::SetMusic { area, mood });
+                // Advance past the 0.4 s crossfade before measuring steady-state 10 s.
+                let _ = m.render_frames(SAMPLE_RATE as usize / 2);
                 let buf = m.render_frames(ten_secs);
                 let (rms, peak) = measure_dbfs(&buf);
                 assert!(

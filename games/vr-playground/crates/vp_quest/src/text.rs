@@ -10,9 +10,9 @@ use glam::{Mat4, Vec2, Vec3};
 use crate::mesh::{Look, Mesh, Vertex};
 
 /// Default cap height (metres) for dialogue, objective, and score panels.
-/// At 1.5–2.0 m reading distance this gives 3.25–4.33 cm per metre
+/// At 1.5–2.8 m reading distance this gives 2.5–4.67 cm per metre
 /// (comfortably above the 2.5 cm/m VR legibility floor).
-pub const DEFAULT_CAP_HEIGHT: f32 = 0.065;
+pub const DEFAULT_CAP_HEIGHT: f32 = 0.070;
 
 /// Local Z offset where text quads sit in front of a panel's face (`z = 0`).
 pub const TEXT_Z: f32 = 0.004;
@@ -877,7 +877,9 @@ fn glyph_strokes(ch: char) -> &'static [(i8, i8, i8, i8)] {
             (2, 1, 1, 0),
         ],
         '~' => &[(0, 3, 1, 4), (1, 4, 3, 2), (3, 2, 4, 3)],
-        // Fallback for non-ASCII characters: compact hollow box.
+        // Map typographic dashes to hyphen-minus so dialogue lines never show boxes.
+        '—' | '–' => &[(1, 3, 3, 3)],
+        // Fallback for other non-ASCII characters: compact hollow box.
         _ => &[(0, 0, 4, 0), (4, 0, 4, 6), (4, 6, 0, 6), (0, 6, 0, 0)],
     }
 }

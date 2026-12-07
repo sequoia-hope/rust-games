@@ -281,8 +281,9 @@ impl Play {
             self.rig.position.y,
             self.head.position.z,
         );
-        let land = Vec3::new(to.x, (to.y - 1.15).max(0.0), to.z);
-        let mid = from.lerp(land, 0.5) + Vec3::Y * 0.25;
+        let horiz = Vec3::new(to.x - from.x, 0.0, to.z - from.z).normalize_or(Vec3::NEG_Z);
+        let land = Vec3::new(to.x, (to.y - 1.15).max(0.0), to.z) + horiz * 1.0;
+        let mid = feet.lerp(land, 0.5) + Vec3::Y * 0.25;
         let mut pull = Pull {
             anchor: usize::MAX,
             path: [feet, mid, land],
@@ -330,6 +331,13 @@ impl Play {
     /// Stands the player at station `s`, with the head now at `head` in the
     /// tracking space.
     pub fn go_to(&mut self, s: usize, head: Pose) {
+        self.aim = None;
+        self.going = None;
+        if let Some(p) = self.pull.take()
+            && p.anchor != usize::MAX
+        {
+            self.sim.let_go_hook();
+        }
         self.station = s % STATIONS.len();
         let st = STATIONS[self.station];
         let rig = rig_putting(head, st.spot, st.yaw);
@@ -352,21 +360,24 @@ impl Play {
             self.stun_blink = (self.stun_blink - dt).max(0.0);
         }
         let n = STATIONS.len();
-        // X drops the magazine of a pistol in the left hand, not a jump.
-        let left_gun = self
-            .sim
-            .holding(LEFT)
-            .is_some_and(|p| self.sim.prop_kind(p) == PropKind::Model(Model::Pistol));
+        // X drops a pistol magazine OR draws a rope arrow when holding the bow
+        // in the left hand, so suppress station stepping in both cases.
+        let left_uses_x = self.sim.holding(LEFT).is_some_and(|p| {
+            matches!(
+                self.sim.prop_kind(p),
+                PropKind::Model(Model::Pistol | Model::Bow)
+            )
+        });
         let left_open = self.sim.holding(LEFT).is_none();
         let right_open = self.sim.holding(RIGHT).is_none();
         let has_dialogue = self.sim.dialogue_line().is_some();
 
-        let x_for_dialogue = c.next_station && !left_gun && left_open && has_dialogue;
+        let x_for_dialogue = c.next_station && !left_uses_x && left_open && has_dialogue;
         let a_for_dialogue = c.advance_a && right_open && has_dialogue;
         if x_for_dialogue || a_for_dialogue {
             self.sim.advance_dialogue();
         }
-        if c.next_station && !left_gun && !x_for_dialogue {
+        if c.next_station && !left_uses_x && !x_for_dialogue {
             self.go_to(self.station + 1, head);
         }
         if c.prev_station {
@@ -590,9 +601,10 @@ impl Play {
             | Event::Snap { prop, .. }
             | Event::Click { prop, .. }
             | Event::Ignite { prop }
-            | Event::BurnCollapse { prop }
-            | Event::DrawbridgeDown { prop }
-            | Event::Shatter { prop } => Some(self.sim.prop_pose(prop).position),
+            | Event::DrawbridgeDown { prop } => Some(self.sim.prop_pose(prop).position),
+            Event::BurnCollapse { prop } | Event::Shatter { prop } => {
+                Some(self.sim.event_prop_pos(prop))
+            }
             Event::Shot { gun, .. }
             | Event::DryFire { gun }
             | Event::Empty { gun }
@@ -606,9 +618,8 @@ impl Play {
             | Event::ArrowIgnite { arrow }
             | Event::ArrowExtinguish { arrow }
             | Event::RopeAttach { arrow, .. } => Some(self.sim.prop_pose(arrow).position),
-            Event::Pop { balloon, .. } | Event::BalloonBack { balloon } => {
-                Some(self.sim.prop_pose(balloon).position)
-            }
+            Event::Pop { balloon, .. } => Some(self.sim.event_prop_pos(balloon)),
+            Event::BalloonBack { balloon } => Some(self.sim.prop_pose(balloon).position),
             Event::PadlockBreak { padlock, .. } => Some(self.sim.prop_pose(padlock).position),
             Event::HookRefused { at, .. }
             | Event::DroneTelegraph { at, .. }
@@ -861,6 +872,50 @@ mod tests {
         p.update(0.0, &b, &t, head);
         p.update(0.0, &b, &t, head);
         assert_eq!(p.station, STATIONS.len() - 1);
+    }
+
+    #[test]
+    fn x_while_holding_bow_in_left_does_not_step_station() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        let bow_station = vp_sim::area::BOW_STATION;
+        p.go_to(bow_station, head);
+
+        let bow = p
+            .sim
+            .props_of(bow_station)
+            .into_iter()
+            .find(|&i| p.sim.prop_kind(i) == PropKind::Model(Model::Bow))
+            .expect("Beacon Ridge bow");
+        let c = p.sim.prop_pose(bow).position;
+        let r = vp_sim::facing(0.0);
+        let over = |up: f32| {
+            let hp = Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
+            vp_sim::HandInput::from_hand(LEFT, hp, 0.0).pose.unwrap()
+        };
+        let mut touch_hover = Touch::default();
+        touch_hover.hands[LEFT].pose = Some(to_xr(p.rig.inverse().then(over(0.14))));
+        p.update(1.0 / 72.0, &Controls::default(), &touch_hover, head);
+        let mut touch_at = Touch::default();
+        touch_at.hands[LEFT].pose = Some(to_xr(p.rig.inverse().then(over(0.03))));
+        for _ in 0..8 {
+            p.update(1.0 / 72.0, &Controls::default(), &touch_at, head);
+        }
+        touch_at.hands[LEFT].squeeze = 1.0;
+        for _ in 0..4 {
+            p.update(1.0 / 72.0, &Controls::default(), &touch_at, head);
+        }
+        assert_eq!(p.sim.holding(LEFT), Some(bow), "left hand should hold bow");
+
+        let mut touch_x = touch_at;
+        touch_x.buttons = button::X;
+        let ctrl = controls(&touch_x, &touch_at);
+        assert!(ctrl.next_station, "X button press produced next_station");
+        p.update(1.0 / 72.0, &ctrl, &touch_x, head);
+        assert_eq!(
+            p.station, bow_station,
+            "pressing X while holding the bow in LEFT must draw rope arrows, not step stations"
+        );
     }
 }
 

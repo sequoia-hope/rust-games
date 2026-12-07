@@ -195,6 +195,7 @@ impl Sim {
             arrow: None,
             shot_at: 0,
             locked: false,
+            last_world_pos: None,
         });
         if spawn.stashed {
             self.hide(idx);
@@ -226,7 +227,7 @@ impl Sim {
         )
     }
 
-    fn remove_pull_rope_for_arrow(&mut self, arrow: usize) {
+    pub(super) fn remove_pull_rope_for_arrow(&mut self, arrow: usize) {
         let mut idx = 0;
         while idx < self.rope.pull_ropes.len() {
             if self.rope.pull_ropes[idx].arrow == arrow {
@@ -238,6 +239,54 @@ impl Sim {
                 idx += 1;
             }
         }
+    }
+
+    /// Removes any pull ropes anchored to `target` prop and their Rapier joints.
+    pub(super) fn remove_pull_ropes_for_target(&mut self, target: usize) {
+        let mut idx = 0;
+        while idx < self.rope.pull_ropes.len() {
+            if matches!(
+                self.rope.pull_ropes[idx].anchor,
+                RopeAnchor::Prop { prop, .. } if prop == target
+            ) {
+                let removed = self.rope.pull_ropes.remove(idx);
+                if let Some(j) = removed.joint {
+                    self.world.remove_impulse_joint(j);
+                }
+            } else {
+                idx += 1;
+            }
+        }
+    }
+
+    fn palm_on_zipline_start(palm: Vec3, start: Vec3, end: Vec3) -> bool {
+        let seg = end - start;
+        let len_sq = seg.length_squared();
+        if len_sq < 1e-6 {
+            return false;
+        }
+        let t = (palm - start).dot(seg) / len_sq;
+        t <= 0.35 && point_segment_dist(palm, start, end) <= ZIPLINE_GRAB_RADIUS
+    }
+
+    /// True if both hands are currently closing at the launch end of an active zipline.
+    pub(super) fn hands_at_zipline_start(&self) -> bool {
+        let both_closed = self.hands[LEFT].closed
+            && self.hands[RIGHT].closed
+            && self.hands[LEFT].target.is_some()
+            && self.hands[RIGHT].target.is_some();
+        if !both_closed {
+            return false;
+        }
+        let palm_l = self.palm(LEFT);
+        let palm_r = self.palm(RIGHT);
+        self.rope.ziplines.iter().any(|z| {
+            z.rigged
+                && z.cooldown <= 0.0
+                && (self.head.position - z.start_post).length() <= 2.4
+                && Self::palm_on_zipline_start(palm_l, z.start_post, z.end_post)
+                && Self::palm_on_zipline_start(palm_r, z.start_post, z.end_post)
+        })
     }
 
     pub(super) fn on_arrow_loose_rope(&mut self, arrow: usize, bow: usize) {
@@ -286,8 +335,10 @@ impl Sim {
             }
         }
         if let Some(zipline) = matched_zipline {
-            self.rope.ziplines[zipline].rigged = true;
-            self.events.push(Event::ZiplineRigged { zipline });
+            if !self.rope.ziplines[zipline].rigged {
+                self.rope.ziplines[zipline].rigged = true;
+                self.events.push(Event::ZiplineRigged { zipline });
+            }
             self.events.push(Event::RopeAttach {
                 arrow,
                 target: struck,
@@ -545,13 +596,14 @@ impl Sim {
             self.rope.pull_ropes[rope_idx] = r;
         }
 
-        // Zipline two-hand traversal check.
+        // Zipline two-hand traversal check (launch end proximity prevents summit boomerang).
         let both_closed = self.hands[LEFT].closed
             && self.hands[RIGHT].closed
             && self.hands[LEFT].target.is_some()
             && self.hands[RIGHT].target.is_some();
         let palm_l = self.palm(LEFT);
         let palm_r = self.palm(RIGHT);
+        let head_pos = self.head.position;
         let mut started = Vec::new();
         for z in &mut self.rope.ziplines {
             if z.cooldown > 0.0 {
@@ -560,9 +612,10 @@ impl Sim {
             if !z.rigged || z.cooldown > 0.0 || !both_closed {
                 continue;
             }
-            let dl = point_segment_dist(palm_l, z.start_post, z.end_post);
-            let dr = point_segment_dist(palm_r, z.start_post, z.end_post);
-            if dl <= ZIPLINE_GRAB_RADIUS && dr <= ZIPLINE_GRAB_RADIUS {
+            if (head_pos - z.start_post).length() <= 2.4
+                && Self::palm_on_zipline_start(palm_l, z.start_post, z.end_post)
+                && Self::palm_on_zipline_start(palm_r, z.start_post, z.end_post)
+            {
                 z.cooldown = ZIPLINE_COOLDOWN;
                 started.push((z.start_post, z.end_post));
             }

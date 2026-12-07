@@ -248,10 +248,23 @@ impl Sim {
                 self.gun_game.shield = self.gun_game.max_shield;
                 self.gun_game.stunned = false;
                 self.drones.orbs.clear();
-                for d in &mut self.drones.drones {
-                    if !d.alive {
-                        continue;
+                // Restore supplies and revive all drones in the active wave (`P22`).
+                self.backpack = self.backpack.max(super::BACKPACK_START);
+                for idx in 0..self.props.len() {
+                    let p = &self.props[idx];
+                    if p.spawn.station == crate::area::GUN_STATION
+                        && self.is(idx, crate::model::Model::Magazine)
+                        && !p.stashed
+                        && p.held_by.is_none()
+                        && p.seated.is_none()
+                        && p.pocket.is_none()
+                        && p.rounds == 0
+                    {
+                        self.hide(idx);
                     }
+                }
+                for d in &mut self.drones.drones {
+                    d.alive = true;
                     d.base_pos = d.waypoints[0];
                     d.next_wp = if d.waypoints.len() > 1 { 1 } else { 0 };
                     d.vel = Vec3::ZERO;
@@ -265,11 +278,28 @@ impl Sim {
             return;
         }
 
-        // Step active stun orbs and test for wrist-shield hits near the player head.
+        // Step active stun orbs, checking solid cover walls and wrist-shield hits.
         let mut i = 0;
+        let mut trigger_stun = false;
+        let fixed_filter = QueryFilter::only_fixed();
         while i < self.drones.orbs.len() {
+            let old_pos = self.drones.orbs[i].pos;
+            let step = self.drones.orbs[i].vel * dt;
+            let step_len = step.length();
+            let hit_wall = if step_len > 1e-5 {
+                let ray = Ray::new(rv(old_pos), rv(step / step_len));
+                self.world
+                    .cast_ray(&ray, step_len + ORB_RADIUS * 0.5, true, fixed_filter)
+                    .is_some()
+            } else {
+                false
+            };
+            if hit_wall {
+                self.drones.orbs.swap_remove(i);
+                continue;
+            }
             let orb = &mut self.drones.orbs[i];
-            orb.pos += orb.vel * dt;
+            orb.pos = old_pos + step;
             orb.ttl -= dt;
             let hit_head = (orb.pos - head_pos).length() <= HEAD_HIT_RADIUS;
             let expired = orb.ttl <= 0.0;
@@ -283,6 +313,8 @@ impl Sim {
                         self.events.push(Event::PlayerStunned);
                         self.gun_game.stunned = true;
                         self.stun_timer = STUN_DURATION;
+                        trigger_stun = true;
+                        break;
                     }
                 }
             } else if expired {
@@ -291,32 +323,33 @@ impl Sim {
                 i += 1;
             }
         }
+        if trigger_stun {
+            self.drones.orbs.clear();
+        }
     }
 
-    pub(super) fn on_shot_drones(&mut self, from: Vec3, dir: Vec3, max_dist: f32) -> bool {
+    pub(super) fn on_shot_drones(&mut self, from: Vec3, dir: Vec3, max_dist: f32) -> Option<f32> {
         let dir = dir.normalize_or_zero();
         if dir == Vec3::ZERO {
-            return false;
+            return None;
         }
 
-        // 1. Check shootable stun orbs first.
-        let orb_hit = self
-            .drones
-            .orbs
-            .iter()
-            .enumerate()
-            .filter_map(|(idx, orb)| {
-                ray_sphere(from, dir, max_dist, orb.pos, ORB_RADIUS).map(|t| (idx, t, orb.pos))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((idx, _, at)) = orb_hit {
-            self.drones.orbs.swap_remove(idx);
-            self.events.push(Event::OrbShot { at });
-            return true;
+        enum ShotTarget {
+            Orb(usize, Vec3),
+            CarrierWeakPoint(usize, usize, Vec3),
+            Patrol(usize, Vec3),
         }
 
-        // 2. Check carrier weak points next.
-        let mut wp_best: Option<(usize, usize, f32, Vec3)> = None;
+        let mut best: Option<(f32, ShotTarget)> = None;
+
+        for (idx, orb) in self.drones.orbs.iter().enumerate() {
+            if let Some(t) = ray_sphere(from, dir, max_dist, orb.pos, ORB_RADIUS)
+                && best.as_ref().is_none_or(|(bt, _)| t < *bt)
+            {
+                best = Some((t, ShotTarget::Orb(idx, orb.pos)));
+            }
+        }
+
         for (drone_idx, d) in self.drones.drones.iter().enumerate() {
             if !d.alive || !d.is_carrier {
                 continue;
@@ -327,73 +360,82 @@ impl Sim {
                 }
                 let wp_pos = d.weak_point_world(wp_idx);
                 if let Some(t) = ray_sphere(from, dir, max_dist, wp_pos, WEAK_POINT_HIT_RADIUS)
-                    && wp_best.is_none_or(|b| t < b.2)
+                    && best.as_ref().is_none_or(|(bt, _)| t < *bt)
                 {
-                    wp_best = Some((drone_idx, wp_idx, t, wp_pos));
+                    best = Some((t, ShotTarget::CarrierWeakPoint(drone_idx, wp_idx, wp_pos)));
                 }
             }
-        }
-        if let Some((drone_idx, wp_idx, _, wp_pos)) = wp_best {
-            let (remaining, carrier_pos) = {
-                let d = &mut self.drones.drones[drone_idx];
-                d.weak_alive[wp_idx] = false;
-                let rem = d.weak_alive.iter().filter(|&&a| a).count() as u32;
-                d.hp = rem;
-                if rem == 0 {
-                    d.alive = false;
-                }
-                (rem, d.world_pos())
-            };
-            self.spawn_debris_burst(wp_pos, [235, 145, 45], 4, crate::area::GUN_STATION);
-            self.events.push(Event::CarrierWeakPoint {
-                remaining,
-                at: wp_pos,
-            });
-            if remaining == 0 {
-                self.spawn_debris_burst(carrier_pos, [92, 100, 114], 8, crate::area::GUN_STATION);
-                self.events
-                    .push(Event::CarrierDestroyed { at: carrier_pos });
-            }
-            return true;
         }
 
-        // 3. Check patrol drones last.
-        let patrol_hit = self
-            .drones
-            .drones
-            .iter()
-            .enumerate()
-            .filter(|(_, d)| d.alive && !d.is_carrier)
-            .filter_map(|(idx, d)| {
-                let pos = d.world_pos();
-                ray_sphere(from, dir, max_dist, pos, PATROL_HIT_RADIUS).map(|t| (idx, t, pos))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1));
-        if let Some((drone_idx, _, at)) = patrol_hit {
-            let hp = {
-                let d = &mut self.drones.drones[drone_idx];
-                d.hp = d.hp.saturating_sub(1);
-                if d.hp == 0 {
-                    d.alive = false;
-                }
-                d.hp
-            };
-            if hp > 0 {
-                self.events.push(Event::DroneHit {
-                    drone: drone_idx,
-                    hp,
-                });
-            } else {
-                self.spawn_debris_burst(at, [110, 120, 134], 5, crate::area::GUN_STATION);
-                self.events.push(Event::DroneDestroyed {
-                    drone: drone_idx,
-                    at,
-                });
+        for (drone_idx, d) in self.drones.drones.iter().enumerate() {
+            if !d.alive || d.is_carrier {
+                continue;
             }
-            return true;
+            let pos = d.world_pos();
+            if let Some(t) = ray_sphere(from, dir, max_dist, pos, PATROL_HIT_RADIUS)
+                && best.as_ref().is_none_or(|(bt, _)| t < *bt)
+            {
+                best = Some((t, ShotTarget::Patrol(drone_idx, pos)));
+            }
         }
 
-        false
+        let (t, target) = best?;
+        match target {
+            ShotTarget::Orb(idx, at) => {
+                self.drones.orbs.swap_remove(idx);
+                self.events.push(Event::OrbShot { at });
+            }
+            ShotTarget::CarrierWeakPoint(drone_idx, wp_idx, wp_pos) => {
+                let (remaining, carrier_pos) = {
+                    let d = &mut self.drones.drones[drone_idx];
+                    d.weak_alive[wp_idx] = false;
+                    let rem = d.weak_alive.iter().filter(|&&a| a).count() as u32;
+                    d.hp = rem;
+                    if rem == 0 {
+                        d.alive = false;
+                    }
+                    (rem, d.world_pos())
+                };
+                self.spawn_debris_burst(wp_pos, [235, 145, 45], 4, crate::area::GUN_STATION);
+                self.events.push(Event::CarrierWeakPoint {
+                    remaining,
+                    at: wp_pos,
+                });
+                if remaining == 0 {
+                    self.spawn_debris_burst(
+                        carrier_pos,
+                        [92, 100, 114],
+                        8,
+                        crate::area::GUN_STATION,
+                    );
+                    self.events
+                        .push(Event::CarrierDestroyed { at: carrier_pos });
+                }
+            }
+            ShotTarget::Patrol(drone_idx, at) => {
+                let hp = {
+                    let d = &mut self.drones.drones[drone_idx];
+                    d.hp = d.hp.saturating_sub(1);
+                    if d.hp == 0 {
+                        d.alive = false;
+                    }
+                    d.hp
+                };
+                if hp > 0 {
+                    self.events.push(Event::DroneHit {
+                        drone: drone_idx,
+                        hp,
+                    });
+                } else {
+                    self.spawn_debris_burst(at, [110, 120, 134], 5, crate::area::GUN_STATION);
+                    self.events.push(Event::DroneDestroyed {
+                        drone: drone_idx,
+                        at,
+                    });
+                }
+            }
+        }
+        Some(t)
     }
 
     pub(super) fn reset_drones(&mut self, station: usize) {

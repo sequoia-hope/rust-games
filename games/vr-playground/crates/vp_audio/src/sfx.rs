@@ -326,6 +326,7 @@ pub struct SfxVoice {
     lp: f32,
     bp: f32,
     hp_prev: f32,
+    hp_y_prev: f32,
     rng: u32,
 }
 
@@ -350,6 +351,7 @@ impl SfxVoice {
             lp: 0.0,
             bp: 0.0,
             hp_prev: 0.0,
+            hp_y_prev: 0.0,
             rng: 0x1234_5678,
         }
     }
@@ -367,6 +369,7 @@ impl SfxVoice {
         self.lp = 0.0;
         self.bp = 0.0;
         self.hp_prev = 0.0;
+        self.hp_y_prev = 0.0;
         self.rng = seed ^ 0xA5A5_1357;
     }
 
@@ -1023,9 +1026,10 @@ impl SfxVoice {
         if self.age >= self.duration {
             self.active = false;
         }
-        // Subtle DC-blocking high-pass on output
-        let dc_out = sample - self.hp_prev * 0.02;
+        // First-order DC blocker: y[n] = x[n] - x[n-1] + 0.995 * y[n-1]
+        let dc_out = sample - self.hp_prev + 0.995 * self.hp_y_prev;
         self.hp_prev = sample;
+        self.hp_y_prev = dc_out;
         dc_out * self.gain * 0.55
     }
 }
@@ -1185,10 +1189,11 @@ impl LoopSlot {
                 let (rumble, _, _) = svf_step(n, 150.0, 0.8, sr, &mut self.lp1, &mut self.bp1);
                 let (_, mid, _) =
                     svf_step(n, 520.0 * flutter, 1.4, sr, &mut self.lp2, &mut self.bp2);
-                if next_unit(&mut self.rng) < 0.0018 {
+                let crackle_prob = 86.4 * inv_sr;
+                if next_unit(&mut self.rng) < crackle_prob {
                     self.crackle_env = 0.5 + 0.5 * next_unit(&mut self.rng);
                 }
-                self.crackle_env *= 0.992;
+                self.crackle_env *= (-385.0 * inv_sr).exp();
                 let crackle = self.crackle_env * n;
                 0.55 * rumble + 0.35 * mid + 0.35 * crackle
             }

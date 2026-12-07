@@ -80,31 +80,44 @@ fn start_cpal_stream(consumer: RingConsumer<AudioCommand, 256>) -> Option<cpal::
     let host = cpal::default_host();
     let device = host.default_output_device()?;
 
-    // Prefer 48 kHz stereo F32 if the device supports it; otherwise fall back to
-    // the device's default output configuration.
-    let (config, sample_format) = match device.supported_output_configs() {
-        Ok(mut configs) => {
-            let preferred = configs.find(|c| {
-                c.channels() == 2
-                    && c.sample_format() == SampleFormat::F32
-                    && c.min_sample_rate() <= SAMPLE_RATE
-                    && c.max_sample_rate() >= SAMPLE_RATE
-            });
-            if let Some(range) = preferred {
-                let cfg: StreamConfig = range.with_sample_rate(SAMPLE_RATE).into();
-                (cfg, SampleFormat::F32)
-            } else {
+    // Prefer 48 kHz stereo (F32 then I16) if supported; otherwise fall back to
+    // the device's default output configuration and match its sample rate.
+    let (config, sample_format): (StreamConfig, SampleFormat) =
+        match device.supported_output_configs() {
+            Ok(configs) => {
+                let all: Vec<_> = configs.collect();
+                let pick = |fmt: SampleFormat| {
+                    all.iter()
+                        .find(|c| {
+                            c.channels() == 2
+                                && c.sample_format() == fmt
+                                && c.min_sample_rate() <= SAMPLE_RATE
+                                && c.max_sample_rate() >= SAMPLE_RATE
+                        })
+                        .cloned()
+                };
+                if let Some(range) = pick(SampleFormat::F32) {
+                    (
+                        range.with_sample_rate(SAMPLE_RATE).into(),
+                        SampleFormat::F32,
+                    )
+                } else if let Some(range) = pick(SampleFormat::I16) {
+                    (
+                        range.with_sample_rate(SAMPLE_RATE).into(),
+                        SampleFormat::I16,
+                    )
+                } else {
+                    let default_cfg = device.default_output_config().ok()?;
+                    let fmt = default_cfg.sample_format();
+                    (default_cfg.into(), fmt)
+                }
+            }
+            Err(_) => {
                 let default_cfg = device.default_output_config().ok()?;
                 let fmt = default_cfg.sample_format();
                 (default_cfg.into(), fmt)
             }
-        }
-        Err(_) => {
-            let default_cfg = device.default_output_config().ok()?;
-            let fmt = default_cfg.sample_format();
-            (default_cfg.into(), fmt)
-        }
-    };
+        };
 
     let config = StreamConfig {
         channels: config.channels,
@@ -115,7 +128,7 @@ fn start_cpal_stream(consumer: RingConsumer<AudioCommand, 256>) -> Option<cpal::
 
     // Pre-generate music and build the mixer OFF the audio thread before moving
     // ownership into the callback closure.
-    let mixer = Mixer::new();
+    let mixer = Mixer::with_sample_rate(config.sample_rate);
 
     let stream = match sample_format {
         SampleFormat::F32 => build_typed_stream::<f32>(&device, config, channels, mixer, consumer),

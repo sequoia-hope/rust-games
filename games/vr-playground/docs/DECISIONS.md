@@ -125,17 +125,20 @@ apart, and a reach over the shoulder ends beside the ear, not behind
 it. An empty hand ticks as it comes into the slide's or the backpack's
 reach.
 
-**P15. Lock-free procedural audio & pre-generated music (2026-12-07).**
-`vp_audio` runs a 48 kHz stereo `cpal` stream (AAudio on Android, graceful
-null sink on headless desktop, excluded on `wasm32`) fed over a lock-free
-SPSC ring buffer (`RingProducer` / `RingConsumer`). The real-time mixer
-allocates zero heap memory and acquires zero locks per sample, mapping
-every `vp_sim::Event` exhaustively to synthesized SFX with stereo pan,
-distance attenuation, continuous loops (fire, drone hum with Doppler,
-wind), and distinct pitched babbles per character. Minigame music pre-warms
-and renders via `crates/music`'s public `SongPlayer` API off the audio
-thread (`synthwave`/`chicago` moods for `intro`, `playing`, `won`),
-ducking −9 dB when dialogue is active while keeping the hub silent.
+**P15. Lock-free procedural audio & pre-rendered music (2026-12-07).**
+`vp_audio` runs a 48 kHz stereo `cpal` stream (AAudio on Android, preferring
+48 kHz stereo F32 then I16 and matching the device's hardware sample rate on
+fallback; graceful null sink on headless desktop; excluded on `wasm32`) fed over
+a lock-free raw-pointer SPSC ring buffer (`RingProducer` / `RingConsumer`).
+The real-time mixer allocates zero heap memory and acquires zero locks per
+sample, mapping every `vp_sim::Event` exhaustively to synthesized SFX with
+stereo pan, distance attenuation, continuous loops (fire, drone hum with
+Doppler, wind), and distinct pitched babbles per character. All 6 minigame tracks
+(`acoustic`/`orchestral` for Beacon Ridge; `synthwave`/`outrun`/`uplifting` for
+Relay Depot, across `intro`, `playing`, `won` moods) are pre-rendered off-thread
+into seamless 12 s stereo `i16` PCM loops at startup so real-time music playback
+never calls into `crates/music`, crossfades clicklessly per slot, ducks −9 dB
+when dialogue is active, and keeps the hub silent.
 
 **P16. Geometry-only 3D text panels (2026-12-07).** Rather than adding a
 texture sampler and glyph atlas to the Quest 1 multiview shader, dialogue,
@@ -167,9 +170,11 @@ jointed mechanisms (drawbridge hand-over-hand) or span a two-anchor
 zipline.
 
 **P20. Ziplines reuse the eased comfort pull (2026-12-07).** Grabbing a
-rigged zipline with both hands triggers `Event::ZiplineStart`, reusing
-`Play`'s eased, level-horizon pull path with 30% view dimming (`PULL_DIM = 0.30`,
-P13/R4) instead of adding raw physics locomotion or camera tilt.
+rigged zipline launch zone near `start_post` with both hands keeps a held sticky
+bow and emits `Event::ZiplineStart`, reusing `Play`'s eased, level-horizon pull
+path with 30% view dimming (`PULL_DIM = 0.30`, P13/R4) and landing 1.0 m past the
+summit post onto the clear summit deck instead of adding raw physics locomotion
+or camera tilt.
 
 **P21. Padlocked fixtures and recycled 40-slot debris pool (2026-12-07).**
 Padlocks lock hinged doors closed until shot off with a bullet; shattering

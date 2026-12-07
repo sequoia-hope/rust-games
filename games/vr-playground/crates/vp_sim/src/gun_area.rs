@@ -158,6 +158,7 @@ pub(crate) struct GunAreaState {
     pub active_wave: u32,
     pub was_stunned: bool,
     pub carrier_reminded: bool,
+    pub suppress_intro: bool,
 }
 
 /// Fixed geometry pieces for Relay Depot.
@@ -651,8 +652,13 @@ impl Sim {
             }
         }
 
+        if self.area_of_head() != AreaId::RelayDepot {
+            self.gun_area_state.suppress_intro = false;
+        }
+
         // 2. Auto-enter Intro when the player arrives at Relay Depot.
-        if self.area_of_head() == AreaId::RelayDepot
+        if !self.gun_area_state.suppress_intro
+            && self.area_of_head() == AreaId::RelayDepot
             && self.gun_game.state == MinigameState::Idle
             && self.gun_game.begin_intro().is_some()
         {
@@ -675,7 +681,12 @@ impl Sim {
             let start_on = self.button_on(start_btn);
             if start_on != self.gun_area_state.last_start_on {
                 self.gun_area_state.last_start_on = start_on;
+                if self.gun_game.state == MinigameState::Won {
+                    self.reset_station(GUN_STATION);
+                    self.gun_area_state.last_start_on = start_on;
+                }
                 if self.gun_game.start().is_some() {
+                    self.gun_area_state.suppress_intro = false;
                     self.clear_drones();
                     self.gun_game.wave = 1;
                     self.gun_area_state.active_wave = 1;
@@ -704,7 +715,7 @@ impl Sim {
             self.gun_area_state.was_stunned = true;
             self.say_tinker7([DialogueLine::new(
                 CharacterId::Tinker7,
-                "Shield overloaded — rebooting wave!",
+                "Shield overloaded - rebooting wave!",
                 3.5,
             )]);
         } else if !stunned {
@@ -796,7 +807,7 @@ impl Sim {
         }
 
         // 7. Wave progression: Wave 1 -> Wave 2 -> Wave 3 (Carrier + escorts) -> Win.
-        if self.active_drone_count() == 0 {
+        if !stunned && self.active_drone_count() == 0 {
             match self.gun_area_state.active_wave {
                 1 => {
                     self.gun_game.add_score(200);
@@ -805,7 +816,7 @@ impl Sim {
                     self.spawn_gun_wave(2);
                     self.say_tinker7([DialogueLine::new(
                         CharacterId::Tinker7,
-                        "Wave one cleared! Three faster patrol drones entering the courtyard — watch their charge glow!",
+                        "Wave one cleared! Three faster patrol drones entering the courtyard - watch their charge glow!",
                         4.5,
                     )]);
                 }
@@ -817,7 +828,7 @@ impl Sim {
                     self.spawn_gun_wave(3);
                     self.say_tinker7([DialogueLine::new(
                         CharacterId::Tinker7,
-                        "Patrol waves cleared! The Heavy Carrier Drone is moving in — shoot all three glowing weak points!",
+                        "Patrol waves cleared! The Heavy Carrier Drone is moving in - shoot all three glowing weak points!",
                         5.5,
                     )]);
                 }
@@ -870,6 +881,7 @@ impl Sim {
         self.gun_area_state.padlock_broken = [false; 2];
         self.gun_area_state.was_stunned = false;
         self.gun_area_state.carrier_reminded = false;
+        self.gun_area_state.suppress_intro = true;
         self.gun_area_state.distant_ammo_collected = false;
         self.gun_area_state.pistol_picked_up = false;
         for (_, done) in &mut self.gun_area_state.breakables {
@@ -888,6 +900,7 @@ impl Sim {
     }
 
     fn spawn_gun_wave(&mut self, wave: u32) {
+        self.clear_drones();
         match wave {
             1 => {
                 // Wave 1: 2 unmanned patrol drones sweeping the mid-courtyard.

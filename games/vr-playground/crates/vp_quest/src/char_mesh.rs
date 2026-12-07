@@ -742,7 +742,6 @@ pub fn stun_orb_mesh() -> Mesh {
 /// Centered at `(0, 0, 0)`, ~0.11 m wide along `X`, facing `+Y`.
 pub fn wrist_shield_mesh() -> Mesh {
     let base_col = [42, 48, 60];
-    let pip_col = [78, 224, 255];
 
     let mut m = Mesh::default();
     // Curved-look 3-segment dark metal housing.
@@ -757,12 +756,6 @@ pub fn wrist_shield_mesh() -> Mesh {
             &Mesh::cuboid(Vec3::new(0.017, 0.006, 0.016))
                 .transformed(xf)
                 .painted(base_col, Look::Metal),
-        );
-        // Glowing shield pip on top (+Y).
-        m.append(
-            &Mesh::cuboid(Vec3::new(0.013, 0.005, 0.011))
-                .transformed(xf * Mat4::from_translation(Vec3::new(0.0, 0.007, 0.0)))
-                .painted(pip_col, Look::Glow),
         );
     }
     m

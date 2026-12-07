@@ -67,6 +67,7 @@ pub fn soft_limit(x: f32) -> f32 {
 /// Real-time stereo mixer. All voice slots, loop slots, and scratch buffers are
 /// pre-allocated inline; `mix_block` never allocates and never locks a mutex.
 pub struct Mixer {
+    sample_rate: u32,
     listener: vp_sim::Pose,
     voices: [SfxVoice; MAX_SFX_VOICES],
     loops: [LoopSlot; MAX_LOOP_SLOTS],
@@ -84,9 +85,18 @@ impl Default for Mixer {
 }
 
 impl Mixer {
-    /// Constructs a new mixer and pre-generates all 6 music tracks off-thread.
+    /// Constructs a new mixer at the default 48 kHz sample rate and pre-renders
+    /// all 6 music tracks off-thread.
     pub fn new() -> Self {
+        Self::with_sample_rate(SAMPLE_RATE)
+    }
+
+    /// Constructs a new mixer at an arbitrary hardware `sample_rate` and
+    /// pre-renders all 6 music tracks off-thread at that rate.
+    pub fn with_sample_rate(sample_rate: u32) -> Self {
+        let sample_rate = sample_rate.max(8_000);
         Self {
+            sample_rate,
             listener: vp_sim::Pose::IDENTITY,
             voices: [SfxVoice::new(); MAX_SFX_VOICES],
             loops: [
@@ -100,7 +110,7 @@ impl Mixer {
                 LoopSlot::new(0x8888_9991),
             ],
             speech: VoiceSynth::new(),
-            music: MusicController::new(SAMPLE_RATE),
+            music: MusicController::new(sample_rate),
             rng_counter: 1,
             scratch_l: [0.0; BLOCK_FRAMES],
             scratch_r: [0.0; BLOCK_FRAMES],
@@ -109,7 +119,7 @@ impl Mixer {
 
     /// Applies one control command from the ring buffer. Never allocates or blocks.
     pub fn apply_command(&mut self, cmd: AudioCommand) {
-        let sr = SAMPLE_RATE as f32;
+        let sr = self.sample_rate as f32;
         match cmd {
             AudioCommand::SetListener(pose) => {
                 self.listener = pose;
@@ -182,7 +192,7 @@ impl Mixer {
         if total_frames == 0 {
             return;
         }
-        let sr = SAMPLE_RATE as f32;
+        let sr = self.sample_rate as f32;
         let mut frame_offset = 0;
 
         while frame_offset < total_frames {

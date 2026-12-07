@@ -154,7 +154,7 @@ impl Scene {
                 "RELAY DEPOT - OBJECTIVES",
                 format_objectives(&gun.objectives),
                 format!(
-                    "{gun_status} | WAVE: {} | SHIELD: {}/{} | SCORE: {} | BEST: {}",
+                    "{gun_status} | W{} | SH {}/{} | SC {} | HI {}",
                     gun.wave, gun.shield, gun.max_shield, gun.score, gun.best_score
                 ),
                 2.25,

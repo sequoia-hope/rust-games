@@ -120,7 +120,11 @@ impl Sim {
 
     /// Puts prop `i` in the backpack: out of the world.
     pub(super) fn hide(&mut self, i: usize) {
+        let last_pos = self.prop_pose(i).position;
+        self.detach_prop_from_hands(i);
+        self.remove_pull_ropes_for_target(i);
         let p = &mut self.props[i];
+        p.last_world_pos = Some(last_pos);
         p.stashed = true;
         p.pocket = None;
         p.seated = None;
@@ -474,17 +478,18 @@ impl Sim {
         if let Some((c, toi)) = hit {
             distance = toi;
             hit_at = from + dir * toi;
-            if let Some(i) = self.props.iter().position(|p| p.collider == c) {
-                struck = Some(i);
-                let b = &mut self.world.bodies[self.props[i].body];
-                if b.is_dynamic() {
-                    b.apply_impulse_at_point(rv(dir * 1.5), rv(hit_at), true);
-                }
-            }
+            struck = self.props.iter().position(|p| p.collider == c);
         }
-        let drone_hit = self.on_shot_drones(from, dir, distance);
-        if !drone_hit && hit.is_some() {
-            self.on_shot_destruct(from, dir, struck, hit_at);
+        let drone_t = self.on_shot_drones(from, dir, distance);
+        if let Some(dt) = drone_t {
+            distance = dt;
+            struck = None;
+        } else if let Some(i) = struck {
+            let b = &mut self.world.bodies[self.props[i].body];
+            if b.is_dynamic() {
+                b.apply_impulse_at_point(rv(dir * 1.5), rv(hit_at), true);
+            }
+            self.on_shot_destruct(from, dir, Some(i), hit_at);
         }
         g.chambered = false;
         g.slide = model::SLIDE_TRAVEL;

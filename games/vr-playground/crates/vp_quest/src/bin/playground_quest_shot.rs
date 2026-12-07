@@ -205,12 +205,12 @@ mod shot {
                     ];
                     (held, rp)
                 } else {
-                    let target = ZIPLINE_END_POST + Vec3::Y * 0.55;
+                    let target = ZIPLINE_END_POST + Vec3::Y * 0.15;
                     let from = world_head.apply(Vec3::new(-0.15, -0.12, -0.55));
                     let d = (target - from).normalize();
                     let held = Pose::new(
                         from,
-                        facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.asin() + 0.08),
+                        facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.asin() + 0.03),
                     );
                     let nock = |dist: f32| held.then(model::nocked(dist)).then(arrow_grip);
                     let rp = vec![
@@ -219,7 +219,8 @@ mod shot {
                         (nock(0.15), 1.0, 20),
                         (nock(0.0), 1.0, 15),
                         (nock(0.55), 1.0, 25),
-                        (nock(0.55), 0.0, 80),
+                        (nock(0.55), 0.0, 2),
+                        (nock(0.55), 0.0, 78),
                     ];
                     (held, rp)
                 };

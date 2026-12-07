@@ -118,10 +118,10 @@ impl<T, const N: usize> RingProducer<T, N> {
         let idx = slot_index::<N>(tail);
         // SAFETY: Because `distance(head, tail) < N`, slot `idx` is outside the
         // consumer's `[head, tail)` readable range, and `&mut self` guarantees
-        // exclusive producer access.
+        // exclusive producer access without creating a whole-array reference.
         unsafe {
-            let slots = &mut *self.inner.buf.get();
-            slots[idx].write(value);
+            let slot_ptr = self.inner.buf.get().cast::<MaybeUninit<T>>().add(idx);
+            slot_ptr.write(MaybeUninit::new(value));
         }
         self.inner.tail.store(advance::<N>(tail), Ordering::Release);
         Ok(())
@@ -163,10 +163,11 @@ impl<T, const N: usize> RingConsumer<T, N> {
         let idx = slot_index::<N>(head);
         // SAFETY: Because `head != tail` observed with Acquire on `tail`, slot
         // `idx` was initialized by the producer before its Release store, and
-        // `&mut self` guarantees exclusive consumer access.
+        // `&mut self` guarantees exclusive consumer access without creating a
+        // whole-array reference.
         let value = unsafe {
-            let slots = &*self.inner.buf.get();
-            slots[idx].assume_init_read()
+            let slot_ptr = self.inner.buf.get().cast::<MaybeUninit<T>>().add(idx);
+            slot_ptr.read().assume_init()
         };
         self.inner.head.store(advance::<N>(head), Ordering::Release);
         Some(value)

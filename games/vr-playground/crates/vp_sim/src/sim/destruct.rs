@@ -108,7 +108,7 @@ impl Sim {
                 axis: zero.rotation * j.axis,
                 zero,
                 x: j.start,
-                latched: j.latch,
+                latched: j.latch && j.start.abs() < 0.03,
                 settled: None,
                 tooth: 0,
                 grasp: None,
@@ -141,6 +141,7 @@ impl Sim {
             arrow: None,
             shot_at: 0,
             locked: false,
+            last_world_pos: None,
         });
         if spawn.stashed {
             self.hide(idx);
@@ -284,6 +285,7 @@ impl Sim {
                 arrow: None,
                 shot_at: 0,
                 locked: false,
+                last_world_pos: None,
             });
             self.destruct.debris.push(DebrisSlot {
                 prop_idx,
@@ -323,6 +325,7 @@ impl Sim {
         p.spawn.at = pose.position;
         p.spawn.turn = pose.rotation;
         p.stashed = false;
+        p.last_world_pos = None;
         p.flight = None;
         p.pocket = None;
         p.seated = None;
@@ -337,7 +340,7 @@ impl Sim {
         self.destruct.debris[slot_idx].ttl = DEBRIS_TTL;
     }
 
-    fn detach_prop_from_hands(&mut self, prop_idx: usize) {
+    pub(super) fn detach_prop_from_hands(&mut self, prop_idx: usize) {
         if let Some(h) = self.props[prop_idx].held_by {
             self.release(h, false);
         }

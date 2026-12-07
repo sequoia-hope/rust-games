@@ -146,8 +146,11 @@ impl Sim {
             pick_kind(Model::Arrow)
         };
         let Some(a) = a else { return false };
+        self.remove_pull_rope_for_arrow(a);
+        self.extinguish_arrow(a);
         let p = &mut self.props[a];
         p.stashed = false;
+        p.last_world_pos = None;
         p.arrow = None;
         let b = &mut self.world.bodies[p.body];
         b.set_body_type(RigidBodyType::Dynamic, true);
@@ -168,6 +171,7 @@ impl Sim {
     /// Takes the arrow off its string or out of the air when a hand takes
     /// it.
     pub(super) fn arrow_taken(&mut self, p: usize) {
+        self.remove_pull_rope_for_arrow(p);
         if self.props[p].arrow.take().is_some() {
             self.world.bodies[self.props[p].body].set_body_type(RigidBodyType::Dynamic, true);
             self.world.colliders[self.props[p].collider].set_collision_groups(prop_groups(true));
@@ -404,6 +408,7 @@ impl Sim {
             if back.contains(&i) {
                 let p = &mut self.props[i];
                 p.stashed = false;
+                p.last_world_pos = None;
                 self.world.bodies[p.body].set_position(to_r(at), true);
                 self.world.colliders[p.collider].set_collision_groups(prop_groups(true));
                 self.events.push(Event::BalloonBack { balloon: i });

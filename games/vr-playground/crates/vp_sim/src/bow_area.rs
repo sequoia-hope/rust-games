@@ -830,7 +830,7 @@ impl Sim {
             self.bow_area_state.drawer_opened = true;
             self.queue_maren(
                 &[(
-                    "You found my supply drawer — grab anything useful for the crossing.",
+                    "You found my supply drawer - grab anything useful for the crossing.",
                     3.0,
                 )],
                 false,
@@ -869,7 +869,7 @@ impl Sim {
             self.bow_area_state.barricade_cleared = true;
             self.queue_maren(
                 &[(
-                    "The dry brush barricade burned right away — trail's wide open.",
+                    "The dry brush barricade burned right away - trail's wide open.",
                     3.0,
                 )],
                 false,

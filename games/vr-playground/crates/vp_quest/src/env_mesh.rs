@@ -400,7 +400,7 @@ fn bow_terrain_mesh() -> Mesh {
     // Warm orange firelight glow pools around the watchtower brazier and 3 beacons.
     let firelights: [(Vec3, f32, [f32; 3], f32); 4] = [
         (
-            BOW_ORIGIN + Vec3::new(1.5, 0.7, -1.8),
+            vp_sim::bow_area::BRAZIER_FIRE_POS - Vec3::Y * 0.4,
             6.5,
             [255.0, 148.0, 56.0],
             0.62,
