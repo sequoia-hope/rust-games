@@ -160,11 +160,11 @@ Built 2026-12-07, station 7 in the game: a long wall behind the hand bench's, wi
 
 ### Armory
 
-Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with a pistol, two magazines and two boxes of rounds; three spare magazines and 20 rounds start in the backpack.
+Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with a pistol, two magazines and two boxes of rounds; three spare magazines and 20 rounds start in the backpack. The pistol starts loaded: one of the spares is seated in it with 9 rounds, and one is chambered.
 
-- **Pistol:** snaps into a pistol grip (the barrel where the fist points). The trigger fires the chambered round: a ray from the muzzle, out to 80 m, that pushes what it hits; the next round comes up from the magazine, and after the last the slide locks back. Nothing chambered, the trigger only clicks.
-- **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand on the back of the slide and pull it back to rack a round in.
-- **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
+- **Pistol:** snaps into a pistol grip (the barrel where the fist points) and stays there with the grip let go; squeeze the grip again to drop it (the bow and the harpoon the same). The trigger fires the chambered round: a ray from the muzzle, out to 80 m, that pushes what it hits; the next round comes up from the magazine, and after the last the slide locks back. Nothing chambered, the trigger only clicks.
+- **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand over the back of the slide (anywhere above the grip and behind the ejection port, within 13 cm of the slide's rear: the controllers bump before the hands would touch) and pull it back 4 cm to rack a round in. The hand ticks as it comes into reach of the slide, or of the backpack.
+- **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there (from beside your ears back, about eye level) and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
 - **Wrist pockets:** let go of a magazine or a box at the back of the other wrist and it rides there; take it again with the other hand.
 
 ### Harpoon tower
@@ -180,7 +180,7 @@ Built 2026-12-07, station 11 in the game: a 10 m column past the teleport course
 Built 2026-12-07, station 10 in the game: a stand past the window wall facing +Z over a green field, the bow on a rack to the left, eight balloons drifting across 6 to 31 m out at different heights.
 
 - **Quiver:** with the bow in one hand, close the other over your shoulder (behind your head) and an arrow comes out, pinched at its nock. Let go of an arrow there and it goes back. There are twelve; when none is left, the one shot longest ago comes back.
-- **Nock, draw, loose:** bring the arrow's nock to the middle of the string and it clicks on; the pinching hand now holds the string. Draw back along the bow (up to 60 cm; the hand buzzes harder the further) and open the hand. The arrow leaves at a speed in proportion to the draw, 48 m/s at full draw; drawn less than 8 cm it just drops.
+- **Nock, draw, loose:** bring the arrow's nock within 12 cm of the middle of the string and it clicks on; the pinching hand now holds the string. Draw back along the bow (up to 60 cm; the hand buzzes harder the further) and open the hand. The arrow leaves at a speed in proportion to the draw, 48 m/s at full draw; drawn less than 8 cm it just drops.
 - **Flight:** arrows fly on their own ballistic paths (not the physics engine's), nose along the path, and stop at the first thing a ray from the tip meets: a balloon pops (the arrow flies on), anything fixed holds the arrow stuck in it, a loose thing is knocked.
 - **Balloons** drift on set paths, bobbing; a popped one comes back three seconds later.
 - **Logged:** each loose's draw and speed; each pop's distance; pops out of arrows by distance band (under 12 m, 12 to 22, past 22) and the last and average draw.

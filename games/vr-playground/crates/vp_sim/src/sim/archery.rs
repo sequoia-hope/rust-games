@@ -15,7 +15,7 @@
 use super::*;
 
 /// How near the string's middle an arrow's nock must come to nock, m.
-const NOCK_REACH: f32 = 0.07;
+const NOCK_REACH: f32 = 0.12;
 /// The least draw that shoots; less, and the arrow just drops, m.
 const DRAW_LEAST: f32 = 0.08;
 /// How long a popped balloon stays gone, s.

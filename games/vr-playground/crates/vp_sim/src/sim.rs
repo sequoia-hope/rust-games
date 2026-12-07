@@ -503,6 +503,9 @@ struct Hand {
     steady: Option<Pose>,
     /// The strongest haptic of this frame, 0..1.
     buzz: f32,
+    /// The place an empty hand is in where closing it does something
+    /// (a slide to rack, the backpack): a tick on the way in.
+    cue: Option<armory::Cue>,
 }
 
 struct Flight {
@@ -792,6 +795,7 @@ impl Sim {
             }
         }
         sim.balloons_start();
+        sim.load_pistols();
         sim.prev = sim.poses();
         sim
     }
@@ -841,6 +845,7 @@ impl Sim {
             lock: None,
             touching: false,
             buzz: 0.0,
+            cue: None,
             button: false,
             button_pressed: false,
             trigger_pulled: false,
@@ -871,6 +876,12 @@ impl Sim {
     /// What hand `h` holds.
     pub fn holding(&self, h: usize) -> Option<usize> {
         self.hands[h].held.as_ref().map(|x| x.prop)
+    }
+
+    /// Whether prop `i` stays in the hand with the grip let go
+    /// ([`Model::sticky`]).
+    pub fn is_sticky(&self, i: usize) -> bool {
+        matches!(self.props[i].spawn.kind, PropKind::Model(m) if m.sticky())
     }
 
     pub fn prop_pose(&self, i: usize) -> Pose {
@@ -1079,6 +1090,9 @@ impl Sim {
                     self.hide(i);
                 }
             }
+        }
+        if s == room::ARMORY {
+            self.load_pistols();
         }
         if s == room::ARCHERY {
             self.balloons_start();
@@ -1441,11 +1455,18 @@ impl Sim {
         if self.hands[h].target.is_none() {
             return;
         }
+        let sticky = self.holding(h).is_some_and(|p| self.is_sticky(p));
         if self.hands[h].opened {
             self.hands[h].lock = None;
-            if self.hands[h].held.is_some() {
+            if self.hands[h].held.is_some() && !sticky {
                 self.release(h, true);
             }
+        }
+        // A sticky thing goes when the grip squeezes again.
+        if sticky && self.hands[h].pressed {
+            self.hands[h].pressed = false;
+            self.release(h, true);
+            return;
         }
         if self.hands[h].held.is_some() {
             let hand = &mut self.hands[h];
@@ -2069,7 +2090,12 @@ impl Sim {
             HandView {
                 pose,
                 target: hand.target,
-                grip: hand.grip,
+                // A sticky thing is held closed whatever the grip does.
+                grip: if self.holding(h).is_some_and(|p| self.is_sticky(p)) {
+                    1.0
+                } else {
+                    hand.grip
+                },
                 trigger: hand.trigger,
                 lag: match (pose, hand.target) {
                     (Some(p), Some(t)) => (p.position - t.position).length(),

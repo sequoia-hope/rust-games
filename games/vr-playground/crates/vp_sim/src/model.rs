@@ -687,6 +687,13 @@ impl Model {
         }
     }
 
+    /// Stays in the hand once taken: letting the grip go keeps it, and
+    /// squeezing the grip again drops it. The things held to use (a
+    /// trigger, a string to draw), not just carried.
+    pub fn sticky(self) -> bool {
+        matches!(self, Model::Pistol | Model::Bow | Model::Harpoon)
+    }
+
     /// Small enough for a wrist pocket and the backpack.
     pub fn pocketable(self) -> bool {
         matches!(self, Model::Magazine | Model::AmmoBox)
