@@ -160,7 +160,7 @@ Built 2026-12-07, station 7 in the game: a long wall behind the hand bench's, wi
 
 ### Armory
 
-Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with a pistol, two magazines and two boxes of rounds; three spare magazines and 20 rounds start in the backpack. The pistol starts loaded: one of the spares is seated in it with 9 rounds, and one is chambered.
+Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with a pistol, two magazines and two boxes of rounds; three spare magazines and 20 rounds start in the backpack.
 
 - **Pistol:** snaps into a pistol grip (the barrel where the fist points) and stays there with the grip let go; squeeze the grip again to drop it (the bow and the harpoon the same). The trigger fires the chambered round: a ray from the muzzle, out to 80 m, that pushes what it hits; the next round comes up from the magazine, and after the last the slide locks back. Nothing chambered, the trigger only clicks.
 - **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand over the back of the slide (anywhere above the grip and behind the ejection port, within 13 cm of the slide's rear: the controllers bump before the hands would touch) and pull it back 4 cm to rack a round in. The hand ticks as it comes into reach of the slide, or of the backpack.

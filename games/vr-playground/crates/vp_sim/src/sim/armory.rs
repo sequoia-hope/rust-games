@@ -204,33 +204,6 @@ impl Sim {
         self.in_backpack(h).then_some(Cue::Backpack)
     }
 
-    /// The armory's pistols with a magazine in and a round chambered, the
-    /// magazine a spare from the backpack's.
-    pub(super) fn load_pistols(&mut self) {
-        for gun in self.props_of(room::ARMORY) {
-            if self.props[gun].gun.is_none() {
-                continue;
-            }
-            let spare = self
-                .props_of(room::ARMORY)
-                .into_iter()
-                .find(|&i| self.props[i].stashed && self.model_of(i) == Some(Model::Magazine));
-            let Some(m) = spare else { return };
-            let p = &mut self.props[m];
-            p.stashed = false;
-            p.rounds = model::MAGAZINE_ROUNDS - 1;
-            p.seated = Some(gun);
-            self.ride(m);
-            let at = self.prop_pose(gun).then(model::magazine_seat());
-            self.world.bodies[self.props[m].body].set_position(to_r(at), true);
-            self.props[gun].gun = Some(Gun {
-                chambered: true,
-                mag: Some(m),
-                ..Gun::default()
-            });
-        }
-    }
-
     /// Before the hands grab: a hand closing on a held pistol's slide racks
     /// it, and one closing over the shoulder pulls a magazine out of the
     /// backpack.
