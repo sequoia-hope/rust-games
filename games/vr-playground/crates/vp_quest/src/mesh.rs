@@ -1,7 +1,7 @@
 //! Triangles to draw, built once on the CPU: the room from the simulation's
 //! own pieces, the props, the hands' parts, and the few marks (beam, ring).
 
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use vp_sim::room::{self, Surface};
 
 /// What a surface is drawn as: the shader picks its detail by this.
@@ -30,6 +30,7 @@ impl Look {
             Surface::Wood => Look::Wood,
             Surface::Wall => Look::Wall,
             Surface::Metal => Look::Metal,
+            Surface::Board => Look::Plain,
         }
     }
 }
@@ -324,6 +325,11 @@ pub struct PropMeshes {
     pub bucket: Mesh,
     pub lens: Mesh,
     pub orb: Mesh,
+    /// The marker's white body, and its cap and tip (coloured as its ink).
+    pub marker: Mesh,
+    pub marker_ends: Mesh,
+    /// The eraser, its own colours: a grey handle over dark felt.
+    pub eraser: Mesh,
 }
 
 pub fn props() -> PropMeshes {
@@ -375,7 +381,133 @@ pub fn props() -> PropMeshes {
         bucket: bucket.painted(WHITE, Look::Metal),
         lens,
         orb: Mesh::sphere(room::ORB_RADIUS, 12, 20).painted(WHITE, Look::Glow),
+        marker: marker_body(),
+        marker_ends: marker_ends(),
+        eraser: eraser(),
     }
+}
+
+/// A Y-axis mesh laid along Z, its +Y end toward -Z (the marker's tip).
+fn along_z(m: Mesh, at: f32) -> Mesh {
+    m.transformed(Mat4::from_rotation_translation(
+        Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        Vec3::Z * at,
+    ))
+}
+
+fn marker_body() -> Mesh {
+    let (r, h) = (room::MARKER_RADIUS, room::MARKER_HALF);
+    // The barrel, from the cap's foot to the tip's collar.
+    along_z(Mesh::cylinder(r, 2.0 * h - 0.04, 12), 0.005).painted([236, 236, 232], Look::Plain)
+}
+
+fn marker_ends() -> Mesh {
+    let (r, h) = (room::MARKER_RADIUS, room::MARKER_HALF);
+    // The cap over the back end, and the nib's cone and felt at the front.
+    let mut m = along_z(Mesh::cylinder(r * 1.12, 0.04, 12), h - 0.012);
+    m.append(&along_z(Mesh::cylinder(r * 0.8, 0.012, 10), -h + 0.016));
+    m.append(&along_z(Mesh::sphere(r * 0.55, 4, 8), -h + 0.002));
+    m.painted(WHITE, Look::Plain)
+}
+
+fn eraser() -> Mesh {
+    let h = room::ERASER_HALF;
+    let felt = 0.006;
+    let mut m = Mesh::cuboid(Vec3::new(h.x, h.y - 0.5 * felt, h.z))
+        .transformed(Mat4::from_translation(Vec3::Y * 0.5 * felt))
+        .painted([196, 198, 204], Look::Plain);
+    m.append(
+        &Mesh::cuboid(Vec3::new(h.x, 0.5 * felt, h.z))
+            .transformed(Mat4::from_translation(Vec3::Y * (-h.y + 0.5 * felt)))
+            .painted([58, 58, 64], Look::Plain),
+    );
+    m
+}
+
+/// How far ink stands off the board's face, m, and the longest straight
+/// piece a stroke is drawn in (curves between its samples are smoothed).
+const INK_LIFT: f32 = 0.0012;
+const INK_PIECE: f32 = 0.004;
+
+/// The ink on the whiteboard, as flat ribbons in each stroke's colour.
+pub fn ink(strokes: &[vp_sim::Stroke]) -> Mesh {
+    let b = room::BOARD;
+    let w = 0.5 * room::INK_WIDTH;
+    let mut m = Mesh::default();
+    for s in strokes {
+        let pts = smooth(&s.points);
+        let color = [s.color[0], s.color[1], s.color[2], Look::Plain as u8];
+        let base = m.vertices.len() as u32;
+        let mut push = |uv: Vec2| {
+            m.vertices.push(Vertex {
+                pos: b.at(uv, INK_LIFT).to_array(),
+                normal: b.normal.to_array(),
+                color,
+            });
+        };
+        if pts.len() == 1 {
+            // A dot.
+            for c in [(-w, -w), (w, -w), (w, w), (-w, w)] {
+                push(pts[0] + Vec2::new(c.0, c.1));
+            }
+            m.indices
+                .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+            continue;
+        }
+        for i in 0..pts.len() {
+            let a = pts[i.saturating_sub(1)];
+            let c = pts[(i + 1).min(pts.len() - 1)];
+            let t = (c - a).normalize_or(Vec2::X);
+            let side = t.perp() * w;
+            // Ends a little past the last points, so the stroke is round
+            // enough at its tips.
+            let end = if i == 0 {
+                -t * w
+            } else if i == pts.len() - 1 {
+                t * w
+            } else {
+                Vec2::ZERO
+            };
+            push(pts[i] + end + side);
+            push(pts[i] + end - side);
+        }
+        for i in 0..pts.len() as u32 - 1 {
+            let (l0, r0, l1, r1) = (
+                base + 2 * i,
+                base + 2 * i + 1,
+                base + 2 * i + 2,
+                base + 2 * i + 3,
+            );
+            m.indices.extend([l0, r0, l1, r0, r1, l1]);
+        }
+    }
+    m
+}
+
+/// A stroke's samples with the curve between them filled in
+/// (Catmull-Rom), no piece longer than `INK_PIECE`.
+fn smooth(p: &[Vec2]) -> Vec<Vec2> {
+    if p.len() < 3 {
+        return p.to_vec();
+    }
+    let mut out = vec![p[0]];
+    for i in 0..p.len() - 1 {
+        let p0 = p[i.saturating_sub(1)];
+        let (p1, p2) = (p[i], p[i + 1]);
+        let p3 = p[(i + 2).min(p.len() - 1)];
+        let n = ((p2 - p1).length() / INK_PIECE).ceil().max(1.0) as usize;
+        for k in 1..=n {
+            let t = k as f32 / n as f32;
+            let (t2, t3) = (t * t, t * t * t);
+            out.push(
+                0.5 * (2.0 * p1
+                    + (p2 - p0) * t
+                    + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
+                    + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3),
+            );
+        }
+    }
+    out
 }
 
 /// A unit box from z = 0 to z = -1, x and y ±0.5: scaled into a finger's
@@ -455,7 +587,24 @@ mod tests {
             Mesh::annulus(0.5, 1.0, 0.0, true, 8),
             p.bucket,
             p.lens,
+            p.marker,
+            p.marker_ends,
+            p.eraser,
             holes(),
+            ink(&[
+                vp_sim::Stroke {
+                    color: [0, 0, 0],
+                    points: vec![Vec2::ZERO, Vec2::new(0.05, 0.02), Vec2::new(0.1, -0.03)],
+                    length: 0.0,
+                    top_speed: 0.0,
+                },
+                vp_sim::Stroke {
+                    color: [0, 0, 0],
+                    points: vec![Vec2::new(0.2, 0.2)],
+                    length: 0.0,
+                    top_speed: 0.0,
+                },
+            ]),
         ] {
             for t in m.indices.chunks(3) {
                 let v = [t[0], t[1], t[2]].map(|i| Vec3::from(m.vertices[i as usize].pos));
@@ -463,6 +612,24 @@ mod tests {
                 let n = Vec3::from(m.vertices[t[0] as usize].normal);
                 assert!(face.dot(n) >= -1e-6, "{face:?} against {n:?}");
             }
+        }
+    }
+
+    #[test]
+    fn ink_lies_on_the_board_smoothed_between_samples() {
+        let stroke = vp_sim::Stroke {
+            color: [200, 40, 40],
+            points: vec![Vec2::ZERO, Vec2::new(0.1, 0.0), Vec2::new(0.1, 0.1)],
+            length: 0.0,
+            top_speed: 0.0,
+        };
+        let m = ink(std::slice::from_ref(&stroke));
+        let b = room::BOARD;
+        assert!(m.vertices.len() > 2 * 50, "filled in: {}", m.vertices.len());
+        for v in &m.vertices {
+            let (uv, d) = b.local(Vec3::from(v.pos));
+            assert!((d - INK_LIFT).abs() < 1e-5 && b.contains(uv));
+            assert_eq!(&v.color[..3], &[200, 40, 40]);
         }
     }
 }

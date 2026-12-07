@@ -8,8 +8,9 @@
 //! controller; the renderer draws a ghost at the controller while it lags.
 //!
 //! **Grabbing**: closing the grip with a prop within `grab_radius` of the
-//! palm joins it to the hand with a fixed joint, where it was (no snapping to
-//! a grip pose: that is station 4's). Opening the grip lets go with the
+//! palm joins it to the hand with a fixed joint, where it was, unless the
+//! prop has a grip of its own (`PropKind::grip`: the markers), which it
+//! snaps to. Opening the grip lets go with the
 //! controller's velocity, averaged over `throw_window`, at the prop's centre.
 //!
 //! **Gravity gloves**: an open hand points; the prop nearest the middle of a
@@ -19,11 +20,13 @@
 //!
 //! Everything else is in the stations: push buttons (station 1), a can that
 //! crushes in a tight grip and a bucket that is worn if let go upside down
-//! over the head (station 2).
+//! over the head (station 2), and the whiteboard (station 6): a marker's
+//! tip on the board lays down ink, a stroke a touch, and the eraser rubs
+//! it out.
 
 use std::collections::VecDeque;
 
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 use rapier3d::prelude::*;
 
 use crate::room::{self, PropKind, PropSpawn};
@@ -204,7 +207,40 @@ pub enum Event {
         hand: usize,
         speed: f32,
     },
+    /// A marker came off the board, ending a stroke: how many points, how
+    /// long, m, and its tip's top speed, m/s.
+    Stroke {
+        prop: usize,
+        points: usize,
+        length: f32,
+        top_speed: f32,
+    },
+    /// The eraser rubbed some ink out.
+    Erase {
+        prop: usize,
+    },
 }
+
+/// A line of ink on the whiteboard: its points in the board's plane
+/// (`room::BOARD`, right and up from its centre, m), sampled every step
+/// the tip touched.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stroke {
+    pub color: [u8; 3],
+    pub points: Vec<Vec2>,
+    pub length: f32,
+    pub top_speed: f32,
+}
+
+/// The most ink points the board keeps; past it the oldest strokes fade.
+pub const MAX_INK: usize = 20_000;
+/// How close the tip's centre comes to the board (past its own radius) to
+/// ink, m; a jump longer than `INK_JUMP` (a hand snapping to its controller,
+/// not a fast stroke: 18 m/s at 120 steps a second) starts a new stroke.
+const INK_GAP: f32 = 0.004;
+const INK_JUMP: f32 = 0.15;
+/// The least a tip moves between kept points, m.
+const INK_STEP: f32 = 0.0012;
 
 /// The gloves' record: pulls and catches by distance, a metre a bucket.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -280,6 +316,10 @@ struct Prop {
     flight: Option<Flight>,
     /// Until this step, the hands pass through it (just let go of).
     hands_off_until: u64,
+    /// A marker's stroke while its tip is on the board, and how far the tip
+    /// was from the board the step before.
+    stroke: Option<usize>,
+    tip_gap: f32,
 }
 
 struct Button {
@@ -353,6 +393,8 @@ pub struct Sim {
     /// What happened during the last `advance`.
     pub events: Vec<Event>,
     pub stats: PullStats,
+    strokes: Vec<Stroke>,
+    ink_rev: u64,
 }
 
 impl Sim {
@@ -362,10 +404,16 @@ impl Sim {
         world.integration_parameters.dt = tuning.dt();
         let ground = world.insert_body(RigidBodyBuilder::fixed());
         for p in room::pieces() {
+            // A whiteboard is slick: a marker glides on it.
+            let friction = if p.surface == room::Surface::Board {
+                0.05
+            } else {
+                0.8
+            };
             world.insert_collider(
                 ColliderBuilder::cuboid(p.half.x, p.half.y, p.half.z)
                     .translation(rv(p.center))
-                    .friction(0.8)
+                    .friction(friction)
                     .collision_groups(world_groups()),
                 Some(ground),
             );
@@ -402,6 +450,8 @@ impl Sim {
                 crush: 0.0,
                 flight: None,
                 hands_off_until: 0,
+                stroke: None,
+                tip_gap: f32::INFINITY,
             });
         }
         let mut buttons = Vec::new();
@@ -456,6 +506,8 @@ impl Sim {
             alpha: 1.0,
             events: Vec::new(),
             stats: PullStats::default(),
+            strokes: Vec::new(),
+            ink_rev: 0,
         };
         sim.prev = sim.poses();
         sim
@@ -573,6 +625,16 @@ impl Sim {
         self.props[i].worn
     }
 
+    /// The ink on the whiteboard.
+    pub fn strokes(&self) -> &[Stroke] {
+        &self.strokes
+    }
+
+    /// Goes up whenever the ink changes: redraw it then.
+    pub fn ink_rev(&self) -> u64 {
+        self.ink_rev
+    }
+
     pub fn is_crushed(&self, i: usize) -> bool {
         self.props[i].crushed
     }
@@ -654,6 +716,10 @@ impl Sim {
 
     /// Puts station `s`'s props back where they started.
     pub fn reset_station(&mut self, s: usize) {
+        if s == room::WHITEBOARD && !self.strokes.is_empty() {
+            self.strokes.clear();
+            self.ink_rev += 1;
+        }
         for i in self.props_of(s) {
             if let Some(h) = self.props[i].held_by {
                 self.release(h, false);
@@ -672,6 +738,7 @@ impl Sim {
             p.worn = false;
             p.flight = None;
             p.crush = 0.0;
+            p.stroke = None;
             let pose = RPose::from_parts(rv(p.spawn.at), Rotation::from_rotation_y(-p.spawn.yaw));
             let (body, collider) = (p.body, p.collider);
             let b = &mut self.world.bodies[body];
@@ -705,6 +772,183 @@ impl Sim {
         self.steps += 1;
         self.catch();
         self.after_step();
+        self.ink();
+    }
+
+    /// The whiteboard: markers ink where their tips touch it, the eraser
+    /// rubs out what it covers.
+    fn ink(&mut self) {
+        let board = room::BOARD;
+        let hz = self.tuning.physics_hz;
+        for i in 0..self.props.len() {
+            let kind = self.props[i].spawn.kind;
+            if !matches!(kind, PropKind::Marker | PropKind::Eraser) {
+                continue;
+            }
+            let pose = to_g(self.world.bodies[self.props[i].body].position());
+            let holder = self.props[i].held_by;
+            if kind == PropKind::Eraser {
+                if self.erase(pose) {
+                    if let Some(h) = holder {
+                        self.hands[h].buzz = self.hands[h].buzz.max(0.15);
+                    }
+                    if self.events.last() != Some(&Event::Erase { prop: i }) {
+                        self.events.push(Event::Erase { prop: i });
+                    }
+                }
+                continue;
+            }
+            let touch = room::MARKER_RADIUS + INK_GAP;
+            let (at, d) = board.local(pose.apply(room::MARKER_TIP));
+            // Held, the ink goes where the controller puts the tip, not where
+            // the tip has slid to (a marker pressed into the board pivots on
+            // its tip, and bounces off it at speed): the line follows the
+            // hand, and a controller pushed to or past the face draws.
+            let held_tip = holder
+                .and_then(|h| self.hands[h].target)
+                .zip(kind.grip())
+                .map(|(t, grip)| board.local(t.then(grip).apply(room::MARKER_TIP)));
+            let touching = d < touch && d > -0.03;
+            let (uv, on) = match held_tip {
+                Some((uv, dv)) => (uv, (touching || dv < touch) && dv > -0.15),
+                None => (at, touching),
+            };
+            let on = on && board.contains(uv);
+            // Coming onto or off the board, the tilted tip slides as it
+            // goes: a point is kept only while it moves along the board
+            // more than toward or away from it.
+            let toward = (d - self.props[i].tip_gap).abs();
+            self.props[i].tip_gap = d;
+            if !on {
+                self.end_stroke(i);
+                continue;
+            }
+            let last = self.props[i]
+                .stroke
+                .and_then(|s| self.strokes[s].points.last().copied());
+            match last {
+                Some(l) if (uv - l).length() < INK_JUMP => {
+                    let moved = (uv - l).length();
+                    if moved >= INK_STEP && moved > 2.0 * toward {
+                        let s = &mut self.strokes[self.props[i].stroke.expect("drawing")];
+                        s.points.push(uv);
+                        s.length += moved;
+                        s.top_speed = s.top_speed.max(moved * hz);
+                        self.ink_rev += 1;
+                        if let Some(h) = holder {
+                            let buzz = (0.08 + 0.1 * moved * hz).min(0.3);
+                            self.hands[h].buzz = self.hands[h].buzz.max(buzz);
+                        }
+                    }
+                }
+                _ => {
+                    self.end_stroke(i);
+                    self.strokes.push(Stroke {
+                        color: self.props[i].spawn.color,
+                        points: vec![uv],
+                        length: 0.0,
+                        top_speed: 0.0,
+                    });
+                    self.props[i].stroke = Some(self.strokes.len() - 1);
+                    self.ink_rev += 1;
+                    if let Some(h) = holder {
+                        self.hands[h].buzz = self.hands[h].buzz.max(0.25);
+                    }
+                    self.trim_ink();
+                }
+            }
+        }
+    }
+
+    /// Marker `i` comes off the board.
+    fn end_stroke(&mut self, i: usize) {
+        if let Some(s) = self.props[i].stroke.take() {
+            let st = &self.strokes[s];
+            self.events.push(Event::Stroke {
+                prop: i,
+                points: st.points.len(),
+                length: st.length,
+                top_speed: st.top_speed,
+            });
+        }
+    }
+
+    /// Drops the oldest strokes while there is more ink than `MAX_INK`.
+    fn trim_ink(&mut self) {
+        let mut total: usize = self.strokes.iter().map(|s| s.points.len()).sum();
+        while total > MAX_INK && self.strokes.len() > 1 {
+            total -= self.strokes.remove(0).points.len();
+            for p in &mut self.props {
+                p.stroke = match p.stroke {
+                    Some(0) => None,
+                    Some(k) => Some(k - 1),
+                    None => None,
+                };
+            }
+        }
+    }
+
+    /// Rubs out the ink an eraser at `pose` covers, if it is on the board;
+    /// whether any went.
+    fn erase(&mut self, pose: Pose) -> bool {
+        let board = room::BOARD;
+        let h = room::ERASER_HALF;
+        let (uv, d) = board.local(pose.position);
+        let n = (pose.rotation.inverse() * board.normal).abs();
+        let reach = n.dot(h);
+        let margin = 0.05;
+        if d - reach > 0.006
+            || uv.x.abs() > board.half[0] + margin
+            || uv.y.abs() > board.half[1] + margin
+        {
+            return false;
+        }
+        let inv = pose.rotation.inverse();
+        let grow = Vec3::splat(0.004);
+        let covered = |p: Vec2| {
+            let local = (inv * (board.at(p, 0.0) - pose.position)).abs();
+            local.cmple(h + grow + Vec3::Y * 0.006).all()
+        };
+        if !self
+            .strokes
+            .iter()
+            .any(|s| s.points.iter().any(|&p| covered(p)))
+        {
+            return false;
+        }
+        let mut kept = Vec::new();
+        for s in self.strokes.drain(..) {
+            let mut run: Vec<Vec2> = Vec::new();
+            for p in s.points {
+                if covered(p) {
+                    if !run.is_empty() {
+                        kept.push(Stroke {
+                            color: s.color,
+                            points: std::mem::take(&mut run),
+                            length: 0.0,
+                            top_speed: 0.0,
+                        });
+                    }
+                } else {
+                    run.push(p);
+                }
+            }
+            if !run.is_empty() {
+                kept.push(Stroke {
+                    color: s.color,
+                    points: run,
+                    length: 0.0,
+                    top_speed: 0.0,
+                });
+            }
+        }
+        self.strokes = kept;
+        // Strokes were renumbered: a marker on the board starts a new one.
+        for p in &mut self.props {
+            p.stroke = None;
+        }
+        self.ink_rev += 1;
+        true
     }
 
     fn read_hand(&mut self, h: usize, input: &HandInput) {
@@ -890,7 +1134,9 @@ impl Sim {
             self.world.colliders[prop.collider].set_collision_groups(prop_groups(true));
         }
         let body = &mut self.world.bodies[prop.body];
-        if snap {
+        if let Some(grip) = prop.spawn.kind.grip() {
+            body.set_position(to_r(hand_pose.then(grip)), true);
+        } else if snap {
             let r = prop.spawn.kind.radius();
             let at = hand_pose.apply(GRAB_POINT - Vec3::Y * 0.6 * r);
             body.set_translation(rv(at), true);
@@ -1404,6 +1650,17 @@ fn prop_collider(kind: PropKind, crushed: bool) -> ColliderBuilder {
             .mass(0.25)
         }
         PropKind::Orb => ColliderBuilder::ball(room::ORB_RADIUS).mass(0.3),
+        PropKind::Marker => ColliderBuilder::capsule_z(room::MARKER_HALF, room::MARKER_RADIUS)
+            .mass(0.03)
+            .friction(0.1),
+        PropKind::Eraser => {
+            let h = room::ERASER_HALF;
+            ColliderBuilder::cuboid(h.x, h.y, h.z).mass(0.06)
+        }
     };
-    b.friction(0.7)
+    if kind == PropKind::Marker {
+        b
+    } else {
+        b.friction(0.7)
+    }
 }

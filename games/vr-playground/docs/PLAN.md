@@ -120,13 +120,14 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above.
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, and the whiteboard (below).
 
 Where the build differs from the plan:
 
 - **The gloves lock on the grip, not the trigger.** Touch has no finger curl, so the grip is the only real "close the hand". Point, close the hand to lock, then flick the wrist or pull back. Keep the hand closed to catch. The trigger stays free to curl the index finger.
-- **Props are held where you grabbed them.** There is no snapping to authored grip poses yet; the whiteboard pen will need it.
+- **Props are held where you grabbed them**, except the whiteboard markers, which snap to an authored pencil grip (the first prop with one).
 - **Throws use the controller's velocity** over the last 50 ms, plus spin, rather than the hand body's, which lags behind.
+- **The hand points 60° below the controller's handle.** OpenXR's grip pose runs along the handle, which leans up from where the fist points; taken as is, the hands pointed far too high. The angle is a tuning number (`hand_pitch_deg`).
 - **Physics hands are velocity-driven:** each step the hand body gets the velocity that reaches the controller. A ghost hand shows the controller while the real hand is held back. Past 0.4 m the hand jumps to the controller, unless that would put it inside the level.
 - **Tuning without a rebuild:** every feel number (catch radius, pull time, flick threshold, grip thresholds and more) can be set in a `dev.txt` file on the headset. That stands in for the live sliders until there is a wrist panel.
 - **Getting between stations:** you walk, or jump with X and B. The right stick snap-turns 30°, and clicking it puts you back at the station. Teleport is not built yet.
@@ -137,3 +138,12 @@ The Quest 1 supports `XR_FB_passthrough`. Its runtime only offers it to an app w
 
 - **Passthrough window:** a framed window in a wall shows the real room. A lens on a stand shows it too, wherever you hold it.
 - **Floating orb:** a circle on the floor 2 m across. Walk in and the virtual room fades away, leaving a glowing orb floating in your real room. Grab it, let go, and it drifts back to its spot.
+
+### Whiteboard
+
+Built 2026-12-06, station 6 in the game (after the two passthrough stations). The board stands on its own wall past the prop table, with a tray of three markers (black, red, blue) and an eraser.
+
+- **Grip snapping:** take a marker anywhere and it snaps into a pencil grip, its tip ahead of the fingers and tipped 25° down.
+- **Strokes:** the tip on the board lays down ink, sampled every physics step (120 a second) and smoothed between samples, so a fast stroke stays a clean line. While a marker is held, the ink follows the controller rather than the physical tip, which pivots and slides when pressed into the board.
+- **Stroke quality is logged:** each stroke's length, top speed and spacing between points, e.g. a 6 m/s stroke has points about 3 cm apart and still draws as one smooth line.
+- **Eraser:** rub it on the board, felt side or not, and it removes the ink it covers. **Y** at the station wipes the board and puts the markers back.

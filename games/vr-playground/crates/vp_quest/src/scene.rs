@@ -74,6 +74,11 @@ pub enum Shape {
     Bucket,
     Lens,
     Orb,
+    Marker,
+    MarkerEnds,
+    Eraser,
+    /// The whiteboard's ink: rebuilt as it changes (`draw::Scene::ink`).
+    Ink,
     Segment,
     Beam,
 }
@@ -121,6 +126,7 @@ pub fn parts(
         Part::new(Shape::Statics, Mat4::IDENTITY, [255; 3]),
         Part::new(Shape::Ring, Mat4::IDENTITY, [120, 200, 255]),
         Part::new(Shape::Holes, Mat4::IDENTITY, [255; 3]),
+        Part::new(Shape::Ink, Mat4::IDENTITY, [255; 3]),
     ];
     for b in buttons {
         out.push(Part::new(Shape::Cap, b.cap.to_mat4(), b.color));
@@ -142,8 +148,16 @@ pub fn parts(
             PropKind::Bucket => (Shape::Bucket, p.pose.to_mat4()),
             PropKind::Lens => (Shape::Lens, p.pose.to_mat4()),
             PropKind::Orb => (Shape::Orb, p.pose.to_mat4()),
+            PropKind::Marker => (Shape::Marker, p.pose.to_mat4()),
+            PropKind::Eraser => (Shape::Eraser, p.pose.to_mat4()),
         };
-        let mut part = Part::new(shape, model, p.color);
+        // The marker's barrel is white, its cap and tip its ink; the eraser
+        // has colours of its own.
+        let srgb = match p.kind {
+            PropKind::Marker | PropKind::Eraser => [255; 3],
+            _ => p.color,
+        };
+        let mut part = Part::new(shape, model, srgb);
         let glow = if p.locked {
             Vec3::new(0.5, 0.32, 0.06)
         } else if p.aimed {
@@ -157,6 +171,14 @@ pub fn parts(
         };
         part.tint = glow.extend(1.0);
         part.keep = p.kind == PropKind::Orb || p.held.is_some() || p.worn;
+        if p.kind == PropKind::Marker {
+            let mut ends = part;
+            ends.shape = Shape::MarkerEnds;
+            ends.srgb = p.color;
+            out.push(part);
+            out.push(ends);
+            continue;
+        }
         out.push(part);
     }
     let mut blobs = Vec::new();
@@ -282,6 +304,8 @@ mod tests {
                     Shape::Statics
                         | Shape::Ring
                         | Shape::Holes
+                        | Shape::Ink
+                        | Shape::MarkerEnds
                         | Shape::Lamp
                         | Shape::Cap
                         | Shape::Segment

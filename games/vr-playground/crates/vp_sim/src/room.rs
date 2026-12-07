@@ -14,6 +14,9 @@
 //!   [ wall | window ]            on a stand beside it
 //!                    ( o )  5: the floating orb: passthrough all round
 //!        +Z
+//!
+//! Past the prop table, on its own wall facing back toward it, is station
+//! 6: the whiteboard, with markers and an eraser on its tray.
 //! ```
 
 use glam::Vec3;
@@ -26,6 +29,8 @@ pub enum Surface {
     Wood,
     Wall,
     Metal,
+    /// A whiteboard's face: smooth and white.
+    Board,
 }
 
 /// A fixed box.
@@ -56,7 +61,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 5] = [
+pub const STATIONS: [Station; 6] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -82,7 +87,67 @@ pub const STATIONS: [Station; 5] = [
         spot: Vec3::new(VOID_CENTER.x, 0.0, VOID_CENTER.z - 0.7),
         yaw: PI,
     },
+    Station {
+        name: "whiteboard",
+        spot: Vec3::new(BOARD_FACE_X - 0.6, 0.0, BOARD_CENTER.z),
+        yaw: FRAC_PI_2,
+    },
 ];
+
+/// The whiteboard's station.
+pub const WHITEBOARD: usize = 5;
+
+/// Station 6's whiteboard: its face is the plane x = `BOARD_FACE_X`,
+/// facing -X (back toward the room), `BOARD_HALF` wide (along z) and high
+/// about `BOARD_CENTER`.
+pub const BOARD_FACE_X: f32 = 2.95;
+pub const BOARD_CENTER: Vec3 = Vec3::new(BOARD_FACE_X, 1.35, -0.6);
+pub const BOARD_HALF: [f32; 2] = [0.7, 0.42];
+/// The tray along the board's foot: its top.
+pub const TRAY_TOP: f32 = BOARD_CENTER.y - BOARD_HALF[1] - 0.03;
+
+/// A flat surface that takes ink: a rectangle `half` (right, up) about
+/// `center`, its face toward `normal`, `right` its first axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Board {
+    pub center: Vec3,
+    pub half: [f32; 2],
+    pub normal: Vec3,
+    pub right: Vec3,
+}
+
+impl Board {
+    pub fn up(&self) -> Vec3 {
+        self.normal.cross(self.right)
+    }
+
+    /// `p` on the board: (right, up) from the centre, and how far it is in
+    /// front of the face.
+    pub fn local(&self, p: Vec3) -> (glam::Vec2, f32) {
+        let d = p - self.center;
+        (
+            glam::Vec2::new(d.dot(self.right), d.dot(self.up())),
+            d.dot(self.normal),
+        )
+    }
+
+    /// The point `uv` on the board, `lift` in front of its face.
+    pub fn at(&self, uv: glam::Vec2, lift: f32) -> Vec3 {
+        self.center + self.right * uv.x + self.up() * uv.y + self.normal * lift
+    }
+
+    pub fn contains(&self, uv: glam::Vec2) -> bool {
+        uv.x.abs() <= self.half[0] && uv.y.abs() <= self.half[1]
+    }
+}
+
+/// The whiteboard. Seen from its station (facing +X), right is +Z.
+pub const BOARD: Board = Board {
+    center: BOARD_CENTER,
+    half: BOARD_HALF,
+    normal: Vec3::NEG_X,
+    right: Vec3::Z,
+};
 
 /// The window in station 4's wall: its centre and half width and height.
 /// The wall faces -Z (toward the start); the window is a hole onto the
@@ -252,6 +317,49 @@ pub fn pieces() -> Vec<Piece> {
         color: OAK,
     });
     legs(stand.0, stand.1, &mut out);
+    // Station 6: the whiteboard on a wall of its own, a tray at its foot
+    // with a lip so a marker can't roll off.
+    let (c, [hw, hh]) = (BOARD_CENTER, BOARD_HALF);
+    out.push(piece(
+        [BOARD_FACE_X + 0.07, 1.2, c.z],
+        [0.05, 1.2, hw + 0.3],
+        Surface::Wall,
+        [176, 182, 190],
+    ));
+    out.push(piece(
+        [BOARD_FACE_X + 0.01, c.y, c.z],
+        [0.01, hh, hw],
+        Surface::Board,
+        [242, 242, 238],
+    ));
+    for (y, h) in [(c.y - hh - 0.01, 0.01), (c.y + hh + 0.01, 0.01)] {
+        out.push(piece(
+            [BOARD_FACE_X - 0.005, y, c.z],
+            [0.015, h, hw + 0.02],
+            Surface::Metal,
+            [170, 174, 180],
+        ));
+    }
+    for z in [c.z - hw - 0.01, c.z + hw + 0.01] {
+        out.push(piece(
+            [BOARD_FACE_X - 0.005, c.y, z],
+            [0.015, hh + 0.02, 0.01],
+            Surface::Metal,
+            [170, 174, 180],
+        ));
+    }
+    out.push(piece(
+        [BOARD_FACE_X - 0.05, TRAY_TOP - 0.01, c.z],
+        [0.05, 0.01, 0.5],
+        Surface::Metal,
+        [170, 174, 180],
+    ));
+    out.push(piece(
+        [BOARD_FACE_X - 0.097, TRAY_TOP + 0.008, c.z],
+        [0.003, 0.008, 0.5],
+        Surface::Metal,
+        [170, 174, 180],
+    ));
     // Station 5 has no fixed pieces: the renderer draws its ring on the
     // floor (`VOID_CENTER`, `VOID_RADIUS`).
     // The shelves: a plank each on two posts.
@@ -293,6 +401,11 @@ pub enum PropKind {
     Lens,
     /// The floating orb: no weight, drifting back to where it floats.
     Orb,
+    /// A whiteboard marker: a stick along Z, its tip at -Z; held in a
+    /// pencil grip. Its colour is its ink's.
+    Marker,
+    /// A whiteboard eraser: a block, its felt face down (-Y).
+    Eraser,
 }
 
 impl PropKind {
@@ -306,6 +419,28 @@ impl PropKind {
             PropKind::Bucket => BUCKET_HALF_HEIGHT,
             PropKind::Lens => LENS_HANDLE_RADIUS,
             PropKind::Orb => ORB_RADIUS,
+            PropKind::Marker => MARKER_RADIUS,
+            PropKind::Eraser => ERASER_HALF.y,
+        }
+    }
+
+    /// Where a hand holds it, if it has a grip of its own: its pose in the
+    /// hand's frame (palm down, fingers -Z). Grabbed anywhere, it snaps
+    /// there; props without one are held where they were touched.
+    pub fn grip(self) -> Option<crate::Pose> {
+        match self {
+            // A pencil grip: the tip ahead of the fist and a little down,
+            // well past the fingertips so it, not the fingers, meets the
+            // board; its back end in the fist.
+            PropKind::Marker => {
+                let tilt = glam::Quat::from_rotation_x(-MARKER_TILT_DEG.to_radians());
+                let ahead = tilt * Vec3::NEG_Z;
+                Some(crate::Pose::new(
+                    crate::GRAB_POINT + Vec3::Y * 0.012 + ahead * 0.08,
+                    tilt,
+                ))
+            }
+            _ => None,
         }
     }
 
@@ -320,6 +455,8 @@ impl PropKind {
             PropKind::Bucket => BUCKET_RADIUS,
             PropKind::Lens => LENS_HANDLE_RADIUS,
             PropKind::Orb => ORB_RADIUS,
+            PropKind::Marker => MARKER_RADIUS,
+            PropKind::Eraser => ERASER_HALF.y,
         }
     }
 
@@ -332,6 +469,8 @@ impl PropKind {
             PropKind::Bucket => "bucket",
             PropKind::Lens => "lens",
             PropKind::Orb => "orb",
+            PropKind::Marker => "marker",
+            PropKind::Eraser => "eraser",
         }
     }
 }
@@ -357,6 +496,17 @@ pub const LENS_HALF_THICK: f32 = 0.008;
 pub const LENS_HANDLE_RADIUS: f32 = 0.011;
 pub const LENS_HANDLE: f32 = 0.11;
 pub const ORB_RADIUS: f32 = 0.09;
+/// The marker: its body's radius and half length (a capsule's segment),
+/// and how far below the hand's pointing it is held, degrees.
+pub const MARKER_RADIUS: f32 = 0.009;
+pub const MARKER_HALF: f32 = 0.06;
+pub const MARKER_TILT_DEG: f32 = 25.0;
+/// The tip's centre, in the marker's frame: the capsule's end.
+pub const MARKER_TIP: Vec3 = Vec3::new(0.0, 0.0, -MARKER_HALF);
+/// The eraser's half extents.
+pub const ERASER_HALF: Vec3 = Vec3::new(0.03, 0.02, 0.065);
+/// The ink: how wide a stroke is, m.
+pub const INK_WIDTH: f32 = 0.005;
 
 /// A prop where it starts.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -413,6 +563,32 @@ pub fn props() -> Vec<PropSpawn> {
             put(kinds[row][k], s3.x - d, *top, s3.z + z, 0.0, 2, colors[k]);
         }
     }
+    // Station 6: three markers and the eraser on the tray.
+    let tx = BOARD_FACE_X - 0.05;
+    for (z, color) in [
+        (-0.35, [30, 30, 34]),
+        (-0.25, [200, 40, 40]),
+        (-0.15, [40, 90, 200]),
+    ] {
+        put(
+            PropKind::Marker,
+            tx,
+            TRAY_TOP,
+            BOARD_CENTER.z + z,
+            0.0,
+            WHITEBOARD,
+            color,
+        );
+    }
+    put(
+        PropKind::Eraser,
+        tx,
+        TRAY_TOP,
+        BOARD_CENTER.z + 0.25,
+        0.0,
+        WHITEBOARD,
+        [70, 70, 76],
+    );
     // Station 5: the orb, in the air.
     out.push(PropSpawn {
         kind: PropKind::Orb,

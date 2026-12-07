@@ -7,6 +7,8 @@ use crate::scene::{Part, Shape};
 
 pub struct Scene {
     ids: Vec<(Shape, MeshId)>,
+    /// The ink revision on the GPU.
+    ink_rev: Option<u64>,
 }
 
 impl Scene {
@@ -26,6 +28,10 @@ impl Scene {
             (Shape::Bucket, p.bucket),
             (Shape::Lens, p.lens),
             (Shape::Orb, p.orb),
+            (Shape::Marker, p.marker),
+            (Shape::MarkerEnds, p.marker_ends),
+            (Shape::Eraser, p.eraser),
+            (Shape::Ink, mesh::Mesh::default()),
             (Shape::Segment, mesh::segment()),
             (Shape::Beam, mesh::beam()),
         ];
@@ -33,7 +39,22 @@ impl Scene {
         for (s, m) in all {
             ids.push((s, r.upload(&m)?));
         }
-        Ok(Scene { ids })
+        Ok(Scene { ids, ink_rev: None })
+    }
+
+    /// Puts the whiteboard's ink on the GPU if it changed since the last
+    /// time (`rev`: `Sim::ink_rev`).
+    pub fn ink(
+        &mut self,
+        r: &mut Renderer,
+        strokes: &[vp_sim::Stroke],
+        rev: u64,
+    ) -> Result<(), String> {
+        if self.ink_rev != Some(rev) {
+            r.replace(self.id(Shape::Ink), &mesh::ink(strokes))?;
+            self.ink_rev = Some(rev);
+        }
+        Ok(())
     }
 
     fn id(&self, s: Shape) -> MeshId {

@@ -407,3 +407,201 @@ fn a_hand_pointing_ahead_holds_its_handle_leaning_up() {
         assert!(handle.z < 0.0, "and still ahead");
     }
 }
+
+// ---- Station 6: the whiteboard.
+
+const WB: usize = room::WHITEBOARD;
+
+/// Picks up prop `p` from the tray with the right hand, fingers along the
+/// tray (so they stay clear of the board).
+fn pick_from_tray(s: &mut Sim, p: usize) -> Vec<Event> {
+    let c = s.prop_pose(p).position;
+    let r = hand(WB, Vec3::ZERO, -std::f32::consts::FRAC_PI_2, 0.0).rotation;
+    let top = s.prop_kind(p).rest_height();
+    let above = c + Vec3::Y * (top + 0.03);
+    let pose = Pose::new(above - r * vp_sim::GRAB_POINT, r);
+    let lift = Pose::new(pose.position + Vec3::new(-0.15, 0.15, 0.0), r);
+    let mut events = hold(s, WB, pose, 0.0, 25);
+    events.extend(hold(s, WB, pose, 1.0, 10));
+    events.extend(hold(s, WB, lift, 1.0, 30));
+    events
+}
+
+/// Draws a line with the held marker across the board at height `v`, from
+/// `u0` to `u1` (board metres) in `secs`, pressing `press` past the face,
+/// then lifts off. Returns the events.
+fn draw_line(s: &mut Sim, v: f32, u0: f32, u1: f32, secs: f32, press: f32) -> Vec<Event> {
+    let b = room::BOARD;
+    let tip = |u: f32, lift: f32| script::marker_hand(b.at(vp_sim::Vec2::new(u, v), lift));
+    let mut events = Vec::new();
+    // Come up to the board (as a hand moves, not in a jump), touch, draw,
+    // lift away.
+    let from = s.hand_pose(RIGHT);
+    let to = tip(u0, 0.06);
+    events.extend(play(s, 40, |k| {
+        let t = ((k + 1) as f32 / 30.0).min(1.0);
+        let rest = hand(WB, at(WB, -0.3, 0.9, 0.1), 0.0, 0.0);
+        input(
+            head_at(WB),
+            Some((rest, 0.0)),
+            Some((from.lerp(to, t), 1.0)),
+        )
+    }));
+    events.extend(hold(s, WB, tip(u0, -press), 1.0, 15));
+    let n = (secs / FRAME).round().max(1.0) as usize;
+    events.extend(play(s, n, |k| {
+        let t = (k + 1) as f32 / n as f32;
+        let p = tip(u0 + (u1 - u0) * t, -press);
+        let rest = hand(WB, at(WB, -0.3, 0.9, 0.1), 0.0, 0.0);
+        input(head_at(WB), Some((rest, 0.0)), Some((p, 1.0)))
+    }));
+    events.extend(hold(s, WB, tip(u1, 0.08), 1.0, 20));
+    events
+}
+
+fn grab_marker(s: &mut Sim) -> usize {
+    let m = find(s, WB, |k| k == PropKind::Marker);
+    let events = pick_from_tray(s, m);
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, Event::Grab { prop, .. } if *prop == m)),
+        "grabbed the marker"
+    );
+    m
+}
+
+#[test]
+fn a_marker_snaps_into_a_pencil_grip() {
+    let mut s = sim();
+    let m = grab_marker(&mut s);
+    assert_eq!(s.holding(RIGHT), Some(m));
+    // Wherever it was touched, it sits in the hand as its grip says: tip
+    // ahead of the fingers and tipped down.
+    let rel = s.hand_pose(RIGHT).inverse().then(s.prop_pose(m));
+    let want = PropKind::Marker.grip().unwrap();
+    assert!((rel.position - want.position).length() < 0.01, "{rel:?}");
+    let tip_dir = rel.rotation * Vec3::NEG_Z;
+    let down = (-tip_dir.y).asin().to_degrees();
+    assert!((down - room::MARKER_TILT_DEG).abs() < 4.0, "{down}°");
+    assert!(tip_dir.z < -0.8, "ahead: {tip_dir:?}");
+}
+
+fn strokes_of(events: &[Event]) -> Vec<(usize, f32, f32)> {
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Stroke {
+                points,
+                length,
+                top_speed,
+                ..
+            } => Some((*points, *length, *top_speed)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_marker_on_the_board_draws_a_line() {
+    let mut s = sim();
+    grab_marker(&mut s);
+    assert!(s.strokes().is_empty());
+    let events = draw_line(&mut s, 0.1, -0.3, 0.3, 1.0, 0.01);
+    let ends = strokes_of(&events);
+    assert_eq!(ends.len(), 1, "one stroke: {ends:?}");
+    let (points, length, _) = ends[0];
+    assert!((length - 0.6).abs() < 0.08, "about 60 cm long: {length}");
+    assert!(points > 60, "dense: {points}");
+    let st = &s.strokes()[0];
+    for p in &st.points {
+        assert!((p.y - 0.1).abs() < 0.03, "straight: {p:?}");
+    }
+    assert_eq!(
+        st.color,
+        s.prop_views()[find(&s, WB, |k| k == PropKind::Marker)].color
+    );
+}
+
+#[test]
+fn a_fast_stroke_stays_unbroken() {
+    let mut s = sim();
+    grab_marker(&mut s);
+    // 60 cm in a fifth of a second: 3 m/s.
+    let events = draw_line(&mut s, -0.1, 0.3, -0.3, 0.2, 0.01);
+    let ends = strokes_of(&events);
+    assert_eq!(ends.len(), 1, "one stroke, no gaps: {ends:?}");
+    let (_, length, top) = ends[0];
+    assert!(length > 0.45, "most of the way: {length}");
+    assert!(top > 1.5, "fast: {top} m/s");
+}
+
+#[test]
+fn the_eraser_rubs_out_ink_and_a_reset_clears_the_board() {
+    let mut s = sim();
+    grab_marker(&mut s);
+    draw_line(&mut s, 0.0, -0.3, 0.3, 0.8, 0.01);
+    assert_eq!(s.strokes().len(), 1);
+    // Put the marker back down, take the eraser, rub across the middle.
+    hold(
+        &mut s,
+        WB,
+        script::marker_hand(room::BOARD.at(vp_sim::Vec2::ZERO, 0.2)),
+        0.0,
+        20,
+    );
+    let e = find(&s, WB, |k| k == PropKind::Eraser);
+    let events = pick_from_tray(&mut s, e);
+    assert_eq!(s.holding(RIGHT), Some(e), "{events:?}");
+    let b = room::BOARD;
+    // Turn the eraser so its felt (-Y) faces the board, as it is held now.
+    let held = s.hand_pose(RIGHT).inverse().then(s.prop_pose(e));
+    let want = Quat::from_rotation_arc(Vec3::NEG_Y, -b.normal);
+    let hand_rot = want * held.rotation.inverse();
+    let face = move |v: f32, lift: f32| {
+        let at = b.at(vp_sim::Vec2::new(0.0, v), lift + room::ERASER_HALF.y);
+        Pose::new(at - hand_rot * held.position, hand_rot)
+    };
+    let mut ev = hold(&mut s, WB, face(0.1, 0.05), 1.0, 40);
+    ev.extend(hold(&mut s, WB, face(0.1, -0.01), 1.0, 10));
+    let n = 30;
+    ev.extend(play(&mut s, n, |k| {
+        let v = 0.1 - 0.2 * (k + 1) as f32 / n as f32;
+        let rest = hand(WB, at(WB, -0.3, 0.9, 0.1), 0.0, 0.0);
+        input(head_at(WB), Some((rest, 0.0)), Some((face(v, -0.01), 1.0)))
+    }));
+    assert!(
+        ev.iter().any(|e| matches!(e, Event::Erase { .. })),
+        "erased"
+    );
+    assert_eq!(s.strokes().len(), 2, "the line is cut in two");
+    for st in s.strokes() {
+        for p in &st.points {
+            assert!(p.x.abs() > 0.02, "nothing left under the eraser: {p:?}");
+        }
+    }
+    s.reset_station(WB);
+    assert!(s.strokes().is_empty(), "a reset wipes the board");
+}
+
+#[test]
+fn the_writing_demo_writes_two_strokes() {
+    let mut s = sim();
+    let from = hand(WB, at(WB, 0.2, 1.1, 0.3), 0.0, 0.0);
+    let frames = script::writing(&s, from);
+    let rest = hand(WB, at(WB, -0.3, 0.9, 0.1), 0.0, 0.0);
+    let events = play(&mut s, frames.len(), |k| {
+        input(head_at(WB), Some((rest, 0.0)), Some(frames[k]))
+    });
+    let ends = strokes_of(&events);
+    assert_eq!(ends.len(), 2, "{ends:?}");
+    assert!(
+        ends[0].1 > 0.9,
+        "the wave is longer than the board is wide: {}",
+        ends[0].1
+    );
+    assert!(
+        ends[1].2 > ends[0].2 * 2.0,
+        "the second is the fast one: {ends:?}"
+    );
+}

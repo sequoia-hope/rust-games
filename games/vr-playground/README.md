@@ -10,6 +10,7 @@ A room of stations for trying hand interactions in a standalone headset
 | 3 | Gravity-glove range | point at a prop on the shelves (2, 4, 6 m), close the hand to lock it, flick the wrist or pull back: it flies to your palm on an arc; keep the hand closed to catch. Catch rate per metre is logged (menu button) |
 | 4 | Passthrough window | a window in the wall onto the real room, and a lens on a stand that shows the real room through it wherever you hold it |
 | 5 | Floating orb | walk into the circle: the room fades away and the orb floats alone in your real room; grab it, let go, it drifts home |
+| 6 | Whiteboard | three markers and an eraser on the tray: a marker snaps into a pencil grip wherever you take it; its tip on the board draws, the eraser rubs out. Each stroke's length, top speed and point spacing are logged; **Y** wipes the board |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
 the Quest 1 has it), only where the picture is clear and only while it is
@@ -32,4 +33,8 @@ adb logcat -s Playground        # stations, catches, throws, frame times
 `dev.txt` in `/sdcard/Android/data/games.vrplayground.quest/files/` sets
 options for a run, one `key=value` a line: `station=3`, `stats=1`,
 `passthrough=0`, `scale=`, `msaa=`, `ffr=`, and any `Tuning` number
-(`catch_radius=0.2`, `pull_time=0.5`, …).
+(`catch_radius=0.2`, `pull_time=0.5`, `hand_pitch_deg=70`, …).
+
+Pictures without a headset:
+`cargo run --release -p vp_quest --bin playground-quest-shot -- shots/write.png scene=write`
+(scenes `hands`, `aim`, `pull`, `lens`, `write`; `station=1..6`).

@@ -38,3 +38,13 @@ handle leans up and forward from where the fist points. Taken as the
 fingers' direction it made the hands point far too high (the owner,
 first try in the headset). The hand frame is the grip pose rolled palm
 down and pitched down `hand_pitch_deg` (60 by default; `dev.txt` sets it).
+
+**P7. Ink follows the controller, not the marker's tip (2026-12-06).** A
+held marker is a physical body, so a tip pressed into the slick board
+pivots and slides, and at speed it bounces off: inked where the tip was,
+strokes got hooks at their ends and broke into pieces. While a held
+marker touches the board (or the controller puts its tip at or past the
+face), the ink goes where the controller puts the tip. The marker still
+stops at the board, so it feels solid. The markers are the first prop
+with an authored grip (`PropKind::grip`): a pencil grip, the tip 4 cm past
+the fingertips so the tip, not the fingers, meets the board.
