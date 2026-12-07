@@ -20,7 +20,7 @@ pub use sim::{
     ButtonView, Event, GRAB_POINT, HAND_ROLL_DEG, HandInput, HandView, Input, PropView, PullStats,
     Sim,
 };
-pub use tuning::Tuning;
+pub use tuning::{HAND_PITCH_DEG, Tuning};
 
 /// Which hand: an index into `[left, right]`.
 pub const LEFT: usize = 0;

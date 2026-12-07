@@ -2,6 +2,10 @@
 //! overrides from `dev.txt` (`catch_radius=0.2`), so a session of tuning
 //! needs no rebuild. These are the doc's "live sliders", as a file for now.
 
+/// [`Tuning::hand_pitch_deg`]'s default, and the pitch
+/// [`crate::HandInput::from_hand`] assumes.
+pub const HAND_PITCH_DEG: f32 = 60.0;
+
 /// The numbers that decide how the interactions feel.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tuning {
@@ -21,6 +25,10 @@ pub struct Tuning {
     /// How far a hand body may lag its controller (stopped by a wall) before
     /// it gives up and jumps to it, letting go of what it held, m.
     pub hand_snap: f32,
+    /// How far the hand points below the controller's grip axis, degrees.
+    /// A Touch controller's grip pose runs along its handle, which leans
+    /// up and forward from where the fist points.
+    pub hand_pitch_deg: f32,
     /// The time a throw's speed is averaged over, s, and a gain on it.
     pub throw_window: f32,
     pub throw_scale: f32,
@@ -54,6 +62,7 @@ impl Default for Tuning {
             hand_max_speed: 20.0,
             hand_max_spin: 40.0,
             hand_snap: 0.4,
+            hand_pitch_deg: HAND_PITCH_DEG,
             throw_window: 0.05,
             throw_scale: 1.0,
             pull_cone_deg: 12.0,
@@ -87,6 +96,7 @@ impl Tuning {
             "hand_max_speed" => &mut self.hand_max_speed,
             "hand_max_spin" => &mut self.hand_max_spin,
             "hand_snap" => &mut self.hand_snap,
+            "hand_pitch_deg" => &mut self.hand_pitch_deg,
             "throw_window" => &mut self.throw_window,
             "throw_scale" => &mut self.throw_scale,
             "pull_cone_deg" => &mut self.pull_cone_deg,

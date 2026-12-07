@@ -83,9 +83,12 @@ fn side_sign(h: usize) -> f32 {
     if h == RIGHT { 1.0 } else { -1.0 }
 }
 
-/// The grip pose to the hand frame.
-fn roll(h: usize) -> Quat {
+/// The grip pose to the hand frame: the roll that puts the palm down, then
+/// the pitch that lowers the fingers from the handle's axis to where the
+/// fist points (`pitch_deg`, [`Tuning::hand_pitch_deg`]).
+fn grip_to_hand(h: usize, pitch_deg: f32) -> Quat {
     Quat::from_rotation_z(-side_sign(h) * HAND_ROLL_DEG.to_radians())
+        * Quat::from_rotation_x(-pitch_deg.to_radians())
 }
 
 /// In the hand frame (palm down, -Y; fingers ahead, -Z): the point a
@@ -121,12 +124,14 @@ pub struct HandInput {
 
 impl HandInput {
     /// The controller pose that puts hand `h`'s own frame (palm down,
-    /// fingers ahead) at `hand`: for scripts and tests.
+    /// fingers ahead) at `hand`, with the default hand pitch: for scripts
+    /// and tests.
     pub fn from_hand(h: usize, hand: Pose, grip: f32) -> Self {
         Self {
             pose: Some(Pose::new(
                 hand.position,
-                (hand.rotation * roll(h).inverse()).normalize(),
+                (hand.rotation * grip_to_hand(h, crate::tuning::HAND_PITCH_DEG).inverse())
+                    .normalize(),
             )),
             grip,
             trigger: 0.0,
@@ -704,7 +709,7 @@ impl Sim {
 
     fn read_hand(&mut self, h: usize, input: &HandInput) {
         let (open, close) = (self.tuning.grip_open, self.tuning.grip_close);
-        let r = roll(h);
+        let r = grip_to_hand(h, self.tuning.hand_pitch_deg);
         let hand = &mut self.hands[h];
         hand.target = input
             .pose

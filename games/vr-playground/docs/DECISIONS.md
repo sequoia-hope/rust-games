@@ -31,3 +31,10 @@ ahead, the lens held, the orb's circle). On the Quest 1 the runtime offers
 the extension only with `com.oculus.feature.PASSTHROUGH` in the manifest,
 and aborts an app whose `supportedDevices` names a device it doesn't know
 ("quest3"): the manifest says `quest|quest2`.
+
+**P6. The hand points 60° below the controller's handle (2026-12-06).**
+OpenXR's grip pose runs along the controller's handle, and a Touch
+handle leans up and forward from where the fist points. Taken as the
+fingers' direction it made the hands point far too high (the owner,
+first try in the headset). The hand frame is the grip pose rolled palm
+down and pitched down `hand_pitch_deg` (60 by default; `dev.txt` sets it).

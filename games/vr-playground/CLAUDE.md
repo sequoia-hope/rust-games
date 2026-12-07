@@ -7,6 +7,11 @@ monorepo at `games/vr-playground/`. Read the root `CLAUDE.md` (two levels
 up) first: its rules (worktrees, `scripts/land.sh`, `status/`, ports)
 override anything here.
 
+**The brief is `docs/PLAN.md`**, the owner's plan (the canonical copy; it
+began as a claude.ai doc, which is no longer kept up). Build its stations
+in order, and update its *Built so far* section when one lands or when the
+build departs from the plan.
+
 The target is a **Quest 1** with Touch controllers (no finger curl), on the
 kit's `pk_xr`; the Index comes later.
 

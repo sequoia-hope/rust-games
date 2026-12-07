@@ -393,3 +393,17 @@ fn shifting_the_player_carries_the_hands_and_what_they_hold() {
     assert!((after.position - before.position).length() < 1e-4);
     assert_eq!(s.holding(RIGHT), Some(b));
 }
+
+/// A fist pointing level ahead holds a Touch controller whose handle (the
+/// grip pose's -Z) leans up and forward, for either hand.
+#[test]
+fn a_hand_pointing_ahead_holds_its_handle_leaning_up() {
+    for h in [LEFT, RIGHT] {
+        let hand = Pose::new(Vec3::new(0.0, 1.2, -0.3), Quat::IDENTITY);
+        let grip = vp_sim::HandInput::from_hand(h, hand, 0.0).pose.unwrap();
+        let handle = grip.rotation * Vec3::NEG_Z;
+        let up = handle.y.asin().to_degrees();
+        assert!((up - vp_sim::HAND_PITCH_DEG).abs() < 0.5, "hand {h}: {up}°");
+        assert!(handle.z < 0.0, "and still ahead");
+    }
+}

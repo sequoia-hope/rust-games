@@ -1,0 +1,139 @@
+# VR Interaction Playground
+
+The owner's plan for the playground. It began as a claude.ai doc (2026-12-06); this file is now the canonical copy, kept up to date as stations land.
+
+## Overview
+
+The goal is a small VR test level, built on the rust-games engine, where each Half-Life: Alyx-style interaction gets its own station to prototype and tune. Alyx works because almost every object is physical, grabbable and responds the way your hands expect. Copying that feel means getting hand presence, grabbing and physics right first; every other interaction sits on top of those three.
+
+Target hardware: Quest 1, as a native Android app on the kit's pk\_xr shell (OpenXR, a small GLES renderer of its own, no Bevy), built the same way as the Quest clients of Midnight Playground and Rover. Touch controllers give grip, trigger and thumb/index touch but no finger curl, so hand poses blend from those inputs. PC headsets such as the Index can come later through a desktop OpenXR path in pk\_xr.
+
+## Alyx interaction catalog
+
+About 30 distinct interactions, grouped by the system they lean on. Starred items are the ones you named.
+
+| Group | Interaction | How it works in Alyx |
+| --- | --- | --- |
+| Hands | Physical hands | Hands are physics bodies that stop at walls and tables instead of clipping through; a ghost hand shows the real controller position. |
+| Hands | Finger posing | Index finger curl drives each finger; hands pose around held objects. |
+| Hands | Hand-on-hand | Two-handed grip on weapons and heavy objects; second hand steadies aim. |
+| Grab | Pick up anything | Bottles, buckets, paint cans, cones: nearly every loose prop is grabbable. |
+| Grab | Grab point snapping | Objects snap to authored grip poses (gun grip, pen, handle) rather than wherever your hand touched. |
+| Grab | Throw | Release velocity comes from averaged hand velocity over the last few frames. |
+| Grab | Gravity gloves pull\* | Point at an object to highlight it, hold trigger, flick wrist back; object launches in an arc to your hand. |
+| Grab | Catch\* | Close hand as the object arrives; generous catch volume around the palm. |
+| Grab | Bucket on head | Wearable props: buckets, cones and boxes sit on your head and block vision. |
+| Tools | Pen and drawing\* | Marker tip leaves strokes on whiteboards and windows. |
+| Tools | Multitool hacking | Hold tool to a panel, then solve 3D puzzles: trace wires through walls, rotate spheres, connect nodes. |
+| Tools | Flashlight | Wrist-mounted light that follows the off hand. |
+| Weapons | Gun handling\* | Pistol, shotgun and rifle held in hand with real aim; no crosshair. |
+| Weapons | Magazine reload | Eject mag, reach over shoulder for a fresh one, insert into the well, rack the slide. |
+| Weapons | Shotgun loading | Shells loaded one at a time; pump or flip-action by hand. |
+| Weapons | Grenades | Pull pin or press button, cook, throw. |
+| Weapons | Weapon upgrades | Attach upgrades at fabrication stations. |
+| Inventory | Over-shoulder backpack\* | Reach behind your shoulder and release to stash ammo; reach back and grab to pull ammo out. |
+| Inventory | Wrist pockets | Two wrist slots hold small items like syringes, grenades and batteries. |
+| Inventory | Resin and ammo pickup\* | Pick up loose ammo and crafting currency and stash it. |
+| Body | Health syringe | Grab from wrist pocket, press against your body, inject. |
+| Body | Wrist health display | Glance at the back of your hand to read health. |
+| Body | Respirator | Hold a mask to your face to survive spores and gas. |
+| World | Doors and drawers | Grab the handle; door swings on a hinge, drawer slides on a rail. |
+| World | Levers and valves | Pull levers, turn wheels and cranks with a grab-and-rotate. |
+| World | Buttons and switches | Push with a fingertip; switches flip with a finger. |
+| World | Crush can | Squeeze a soda can with grip and it deforms. |
+| World | Combine fabricator | Insert resin, choose an upgrade by hand. |
+| World | Piano and instruments | Playable piano keys respond to fingertip presses. |
+| World | Batteries and power | Carry batteries to sockets to restore power. |
+| Movement | Teleport and smooth | Arc teleport plus optional smooth locomotion; climbing ladders by grabbing rungs. |
+| Movement | Crouch and peek | Physical crouching to look under, around and through gaps. |
+
+### From The Lab: Longbow archery
+
+Valve's The Lab adds one interaction worth stealing: the Longbow balloon archery. One hand holds the bow, the other reaches over the shoulder for an arrow, nocks it on the string, draws back and releases. Draw distance sets arrow speed, the string pulls tighter with rising haptic buzz, and arrows fly on a ballistic arc. Balloons drift and pop on hit, which makes them a forgiving, satisfying target.
+
+Systems it needs: a two-hand grab (bow hand plus string hand), a socket to nock the arrow, draw distance mapped to launch speed, ballistic projectiles, and haptics that ramp with tension. The over-the-shoulder quiver reuses the backpack zone.
+
+## Engine mapping
+
+Eight core systems cover nearly the whole catalog. Build them in this order; each unlocks the rows below it.
+
+| System | What it does | Unlocks | Rust notes |
+| --- | --- | --- | --- |
+| XR runtime | Headset pose, controller pose, buttons, finger curl, haptics | Everything | `pk_xr`: OpenXR on Android, own GLES renderer, APK via `apk.sh`; Touch controllers as plain data, so mappings are tested on desktop |
+| Physics hands | Hand as a kinematic target driving a dynamic body via joint or PD controller | Hands, hand-on-hand, pushing buttons | Rapier joints or velocity-based tracking; tune so hands feel solid but never lag |
+| Grab system | Grab volumes, authored grip poses, attach joint, release with velocity | Pick up, throw, catch, wearables | Velocity history ring buffer (\~5 frames) for throws |
+| Pointer and pull | Raycast or cone cast from hand, highlight, flick gesture detection, ballistic launch | Gravity gloves, catch | Solve launch velocity so the arc lands at the hand; flick = angular velocity spike on wrist |
+| Socket system | Named attach points that accept items by tag | Backpack, wrist pockets, mag wells, battery sockets, health syringe | Body-relative zones: behind shoulder, wrist, face, chest |
+| Constrained objects | Hinges, sliders, rotary joints with limits and detents | Doors, drawers, levers, valves, slide rack, shotgun pump | Rapier revolute and prismatic joints with motor-based detents |
+| Surface marking | Tip contact writes to a render texture | Pen and whiteboard | Raycast from tip, paint into a GPU texture per surface |
+| Hand UI | Panels and readouts attached to the wrist | Health display, ammo count | Rendered in world space on the hand |
+
+The gun is a good integration test: it combines grab poses, a socket (mag well), a slider (slide rack), a backpack pull and haptics in one object.
+
+### Teleport locomotion
+
+Teleport is a core system the whole game needs, not just the playground. Push the thumbstick forward and a parabolic arc leaves the controller; release and you land where it ends.
+
+- **Arc:** a ballistic curve from the controller, stepped in short segments and raycast against level geometry until it hits something.
+- **Valid target:** floor-tagged surfaces only, with a slope limit (about 30 degrees) and a capsule check for headroom. The arc and landing marker turn blue when valid and red when not.
+- **Facing:** tilting the stick while aiming rotates the landing marker so you arrive facing that way, as in Alyx.
+- **Arrival:** a quick fade or a short blink-dash to reduce motion sickness.
+- **Extras:** snap turn on stick left and right, and an optional smooth-locomotion mode for players who prefer it.
+
+### Harpoon grapple
+
+A hand-held launcher fires a hook on a line. When it bites an anchor-tagged surface, pulling the trigger reels you in and sets you down on the ledge.
+
+- **Aim:** a straight-line raycast with a reticle that lights up on valid anchor points, so players learn which surfaces take a hook.
+- **Flight:** the hook and rope are visible in flight, with a short travel time so the shot feels physical.
+- **Pull:** move the player rig along the line on an ease-in, ease-out curve, then mantle onto the platform edge. Keep the horizon level and add a light vignette during the pull for comfort.
+- **Feel:** haptic kick on fire, a thunk on bite, and a steady rumble while reeling.
+- **Options:** a manual mode where you reel by cranking or yanking the line hand over hand, for players who don't mind more motion.
+
+## Playground design
+
+The playground is one room-scale space, about 4 m by 4 m, ringed by waist-high benches. Each bench is a station that tests one system, so you can walk up, try it, and walk to the next without teleporting.
+
+Stations in build order:
+
+1. **Hand bench** – a table, a wall and a row of buttons. Tests that hands collide, stop at surfaces and press buttons cleanly.
+2. **Prop table** – bottles, cans, a bucket and blocks. Tests grab, throw, crush and wearing the bucket.
+3. **Gravity glove range** – props on shelves 2 to 6 m away. Tests highlight, flick, arc and catch. Log catch success rate per distance.
+4. **Whiteboard** – a pen on a tray and a board. Tests grip snapping and stroke quality at different speeds.
+5. **Door and drawer wall** – a hinged door, a cabinet of drawers, a lever and a valve wheel. Tests constrained objects and detents.
+6. **Armory** – a pistol, loose magazines and ammo on the bench. Tests the backpack stash and pull, wrist pockets, and the full reload loop.
+7. **Target lane** – a short range with knock-down targets. Tests aiming without a crosshair and two-handed steadying.
+
+**Station 8: Balloon archery** – a bow on a rack, a quiver zone over the shoulder, and balloons drifting across an open field 5 to 30 m out. Tests the nock-draw-release loop, draw-to-speed tuning and arrow flight. Log hit rate and average draw length.
+
+**Teleport, everywhere** – not a station but the way you get between them. Add a raised platform, a ramp that is too steep, and a low overhang so the valid and invalid target rules get exercised.
+
+**Station 9: Harpoon tower** – a tall shelf of platforms at 3, 6 and 10 m, with marked anchor plates and a few unmarked walls that reject the hook. Tests aiming, pull speed and comfort at each height.
+
+Tuning hooks worth building in from the start:
+
+- A wrist debug panel showing grab state, hand velocity and which socket zone a hand is in.
+- Live sliders for catch radius, pull launch speed, flick threshold and hand joint stiffness.
+- A replay recorder for controller poses, so a bad throw or a missed catch can be replayed and tuned offline.
+
+The first milestone is stations 1 to 3: physical hands, grabbing and the gravity-glove pull. Those carry most of what makes Alyx feel like Alyx.
+
+## Built so far
+
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above.
+
+Where the build differs from the plan:
+
+- **The gloves lock on the grip, not the trigger.** Touch has no finger curl, so the grip is the only real "close the hand". Point, close the hand to lock, then flick the wrist or pull back. Keep the hand closed to catch. The trigger stays free to curl the index finger.
+- **Props are held where you grabbed them.** There is no snapping to authored grip poses yet; the whiteboard pen will need it.
+- **Throws use the controller's velocity** over the last 50 ms, plus spin, rather than the hand body's, which lags behind.
+- **Physics hands are velocity-driven:** each step the hand body gets the velocity that reaches the controller. A ghost hand shows the controller while the real hand is held back. Past 0.4 m the hand jumps to the controller, unless that would put it inside the level.
+- **Tuning without a rebuild:** every feel number (catch radius, pull time, flick threshold, grip thresholds and more) can be set in a `dev.txt` file on the headset. That stands in for the live sliders until there is a wrist panel.
+- **Getting between stations:** you walk, or jump with X and B. The right stick snap-turns 30°, and clicking it puts you back at the station. Teleport is not built yet.
+
+### Passthrough stations
+
+The Quest 1 supports `XR_FB_passthrough`. Its runtime only offers it to an app whose manifest declares `com.oculus.feature.PASSTHROUGH`, and it refuses to launch an app whose supported devices include "quest3". The real room shows through the headset's cameras only where the picture is see-through, and the cameras run only while something see-through is in view. The game numbers these stations 4 and 5 for now, ahead of the whiteboard.
+
+- **Passthrough window:** a framed window in a wall shows the real room. A lens on a stand shows it too, wherever you hold it.
+- **Floating orb:** a circle on the floor 2 m across. Walk in and the virtual room fades away, leaving a glowing orb floating in your real room. Grab it, let go, and it drifts back to its spot.
