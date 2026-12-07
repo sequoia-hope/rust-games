@@ -7,7 +7,7 @@
 //! and little fingers, the trigger the index finger, and both the thumb.
 
 use glam::{Mat4, Quat, Vec3, Vec4};
-use vp_sim::room::PropKind;
+use vp_sim::room::{self, PropKind};
 use vp_sim::{ButtonView, GRAB_POINT, HandView, PropView, RIGHT};
 
 /// A finger: its knuckle's x across the hand (times the hand's side; the
@@ -81,6 +81,10 @@ pub enum Shape {
     Ink,
     /// Where a teleport lands.
     TeleportMark,
+    /// A model's parts in the prop's colour (true) or their own.
+    Model(vp_sim::model::Model, bool),
+    /// A glowing unit box (half extents 1): the valve's gauge.
+    Gauge,
     Segment,
     Beam,
 }
@@ -152,6 +156,7 @@ pub fn parts(
             PropKind::Orb => (Shape::Orb, p.pose.to_mat4()),
             PropKind::Marker => (Shape::Marker, p.pose.to_mat4()),
             PropKind::Eraser => (Shape::Eraser, p.pose.to_mat4()),
+            PropKind::Model(m) => (Shape::Model(m, true), p.pose.to_mat4()),
         };
         // The marker's barrel is white, its cap and tip its ink; the eraser
         // has colours of its own.
@@ -173,6 +178,15 @@ pub fn parts(
         };
         part.tint = glow.extend(1.0);
         part.keep = p.kind == PropKind::Orb || p.held.is_some() || p.worn;
+        if let PropKind::Model(m) = p.kind {
+            let mut own = part;
+            own.shape = Shape::Model(m, false);
+            own.srgb = [255; 3];
+            out.push(part);
+            out.push(own);
+            out.extend(fixture_parts(m, p.x));
+            continue;
+        }
         if p.kind == PropKind::Marker {
             let mut ends = part;
             ends.shape = Shape::MarkerEnds;
@@ -285,6 +299,37 @@ pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
     out
 }
 
+/// What a fixture shows besides itself: the lamp the lever lights, the
+/// gauge the valve fills.
+fn fixture_parts(m: vp_sim::model::Model, x: Option<f32>) -> Vec<Part> {
+    use vp_sim::model::{self, Model};
+    let x = x.unwrap_or(0.0);
+    match m {
+        Model::Lever => {
+            let on = x > 0.0;
+            let lamp = if on { [255, 190, 60] } else { [40, 30, 14] };
+            vec![Part::new(
+                Shape::Lamp,
+                Mat4::from_translation(room::LEVER_LAMP),
+                lamp,
+            )]
+        }
+        Model::Valve => {
+            let open = (x / (model::VALVE_TURNS * std::f32::consts::TAU)).clamp(0.0, 1.0);
+            let h = 0.5 * room::GAUGE_HEIGHT * open.max(0.01);
+            let g = room::GAUGE_BOTTOM;
+            let fill = Part::new(
+                Shape::Gauge,
+                Mat4::from_translation(g + Vec3::Y * h)
+                    * Mat4::from_scale(Vec3::new(room::GAUGE_HALF_WIDTH, h, 0.01)),
+                [60, 170, 255],
+            );
+            vec![fill]
+        }
+        _ => Vec::new(),
+    }
+}
+
 /// The pose a part is in, for tests: its model's translation.
 pub fn origin(m: Mat4) -> Vec3 {
     m.transform_point3(Vec3::ZERO)
@@ -351,6 +396,8 @@ mod tests {
                         | Shape::Cap
                         | Shape::Segment
                         | Shape::Beam
+                        | Shape::Gauge
+                        | Shape::Model(_, false)
                 )
             })
             .count();

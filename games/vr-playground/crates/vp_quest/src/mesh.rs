@@ -387,6 +387,39 @@ pub fn props() -> PropMeshes {
     }
 }
 
+/// A model's mesh (`vp_sim::model`): its parts in the prop's colour
+/// (`tinted`, painted white for the part's tint) or those with colours of
+/// their own.
+pub fn model(m: vp_sim::model::Model, tinted: bool) -> Mesh {
+    use vp_sim::model::{Finish, Prim};
+    let mut out = Mesh::default();
+    for p in m.parts() {
+        if p.color.is_none() != tinted {
+            continue;
+        }
+        let shape = match p.prim {
+            Prim::Box(h) => Mesh::cuboid(h),
+            Prim::Cylinder { radius, half } => Mesh::cylinder(radius, 2.0 * half, 14),
+            Prim::Ball(r) => Mesh::sphere(r, 8, 14),
+        };
+        let look = match p.finish {
+            Finish::Plain => Look::Plain,
+            Finish::Metal => Look::Metal,
+            Finish::Wood => Look::Wood,
+            Finish::Glow => Look::Glow,
+        };
+        out.append(
+            &shape
+                .transformed(Mat4::from_rotation_translation(
+                    p.at.rotation,
+                    p.at.position,
+                ))
+                .painted(p.color.unwrap_or(WHITE), look),
+        );
+    }
+    out
+}
+
 /// A Y-axis mesh laid along Z, its +Y end toward -Z (the marker's tip).
 fn along_z(m: Mesh, at: f32) -> Mesh {
     m.transformed(Mat4::from_rotation_translation(

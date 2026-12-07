@@ -63,3 +63,22 @@ are tested against each fixed collider in turn rather than through
 rapier's query pipeline, which sees nothing before the first step; the
 level is a few dozen boxes. The move happens at the darkest point of a
 0.07 s blink, and the tracking floor goes to the landing's height.
+
+**P9. Fixtures follow the controller along their joints (2026-12-07).**
+A door, a drawer, a lever and a valve are props on a rapier joint to the
+room, but a hand holding one is not jointed to it: each step the fixture
+is given the velocity that takes it to where the controller asks along
+its joint (its angle about a hinge, unwound for the valve's turns; its
+distance along a rail), and the hand is driven to its place on the
+handle. A hand jointed to a fixture fought the joint, and the fixture's
+weight dragged the hand; this way a heavy door moves exactly with the
+hand, and letting go keeps its speed. Detents, latches and friction are
+the same steering when no hand holds it. Hands still push fixtures
+(the hand collides with them when not holding), but a latched door holds.
+
+**P10. New props are built from parts (2026-12-07).** `model::Model` lists
+a prop's boxes, cylinders and balls once; the collider and the mesh are
+both made from that list, with the handle zones and the joint beside
+it. Every station from 7 on adds models rather than collider and mesh
+code of its own.
+

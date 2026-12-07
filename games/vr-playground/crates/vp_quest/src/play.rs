@@ -14,6 +14,7 @@
 use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose as XrPose;
+use vp_sim::model::Model;
 use vp_sim::room::{self, PropKind, STATIONS};
 use vp_sim::teleport::Arc;
 use vp_sim::{Event, HandInput, Input, Pose, Sim, Tuning, facing};
@@ -289,6 +290,18 @@ impl Play {
                 1000.0 * length / points.max(1) as f32,
             ),
             Event::Erase { .. } => "erasing".into(),
+            Event::Snap { prop, x } => match self.sim.prop_kind(prop) {
+                PropKind::Model(Model::Door) => "the door latched".into(),
+                PropKind::Model(Model::Drawer) => "the drawer closed".into(),
+                PropKind::Model(Model::Lever) => {
+                    format!("the lever: {}", if x > 0.0 { "on" } else { "off" })
+                }
+                _ => return None,
+            },
+            // Every quarter turn of the valve.
+            Event::Click { x, .. } if (x / std::f32::consts::FRAC_PI_2).fract() < 0.1 => {
+                format!("the valve: {:.2} turns open", x / std::f32::consts::TAU)
+            }
             Event::Release { prop, speed, .. } if speed > 2.0 => {
                 format!("threw the {} at {speed:.1} m/s", name(prop))
             }

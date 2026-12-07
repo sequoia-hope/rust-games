@@ -18,6 +18,13 @@
 //! wrist (or a tug back) launches it on an arc that lands in the palm, and a
 //! hand still closed when it arrives catches it.
 //!
+//! **Fixtures** (`model::Joint`: a door, drawers, a lever, a valve) are
+//! props on a joint to the room, taken only at their handles. Held, one
+//! follows its controller along its joint (the hand stays on the handle,
+//! the ghost showing where the controller went); let go, it keeps its
+//! speed, slows by its friction and settles into its detents; a door
+//! latches shut.
+//!
 //! Everything else is in the stations: push buttons (station 1), a can that
 //! crushes in a tight grip and a bucket that is worn if let go upside down
 //! over the head (station 2), and the whiteboard (station 6): a marker's
@@ -29,6 +36,7 @@ use std::collections::VecDeque;
 use glam::{Quat, Vec2, Vec3};
 use rapier3d::prelude::*;
 
+use crate::model::{self, Motion, Prim};
 use crate::room::{self, PropKind, PropSpawn};
 use crate::{LEFT, Pose, RIGHT, Tuning};
 
@@ -221,6 +229,17 @@ pub enum Event {
     Erase {
         prop: usize,
     },
+    /// A fixture settled into a detent, or a door latched: at this
+    /// position on its joint.
+    Snap {
+        prop: usize,
+        x: f32,
+    },
+    /// A ratchet clicked (the valve wheel), at this position.
+    Click {
+        prop: usize,
+        x: f32,
+    },
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -274,7 +293,75 @@ impl PullStats {
 
 struct Held {
     prop: usize,
-    joint: ImpulseJointHandle,
+    /// The joint to the hand; none for a fixture, which follows the
+    /// controller along its own joint.
+    joint: Option<ImpulseJointHandle>,
+}
+
+/// A prop on a joint to the room, and where along it it is.
+struct Fixture {
+    joint: model::Joint,
+    /// The joint's anchor and axis in the world, and the prop's pose at 0.
+    anchor: Vec3,
+    axis: Vec3,
+    zero: Pose,
+    /// Its position (unwound: a wheel's turns add up).
+    x: f32,
+    latched: bool,
+    /// The detent it last settled in, and the ratchet's last tooth.
+    settled: Option<usize>,
+    tooth: i32,
+    grasp: Option<Grasp>,
+}
+
+/// A fixture in a hand.
+struct Grasp {
+    /// The hand's pose on the fixture.
+    hand: Pose,
+    /// Where the controller asks the joint to be, and (a hinge) the
+    /// controller's last angle about the axis or (a slide) its position
+    /// along it when taken.
+    goal: f32,
+    last: f32,
+}
+
+impl Fixture {
+    /// The prop's pose at position `x`.
+    fn pose_at(&self, x: f32) -> Pose {
+        match self.joint.motion {
+            Motion::Hinge => {
+                let turn = Quat::from_axis_angle(self.axis, x);
+                Pose::new(
+                    self.anchor + turn * (self.zero.position - self.anchor),
+                    turn * self.zero.rotation,
+                )
+            }
+            Motion::Slide => Pose::new(self.zero.position + self.axis * x, self.zero.rotation),
+        }
+    }
+
+    /// The controller's measure along the joint: its angle about the axis
+    /// (a hinge; `None` too near the axis to tell) or its distance along it.
+    fn measure(&self, at: Vec3) -> Option<f32> {
+        let r = at - self.anchor;
+        match self.joint.motion {
+            Motion::Hinge => {
+                let flat = r - self.axis * r.dot(self.axis);
+                if flat.length() < 0.03 {
+                    return None;
+                }
+                let u = self.axis.any_orthonormal_vector();
+                let w = self.axis.cross(u);
+                Some(flat.dot(w).atan2(flat.dot(u)))
+            }
+            Motion::Slide => Some(r.dot(self.axis)),
+        }
+    }
+}
+
+/// An angle wrapped into -π..π.
+fn wrap(a: f32) -> f32 {
+    (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI
 }
 
 struct Hand {
@@ -322,6 +409,7 @@ struct Prop {
     /// was from the board the step before.
     stroke: Option<usize>,
     tip_gap: f32,
+    fixture: Option<Fixture>,
 }
 
 struct Button {
@@ -346,6 +434,8 @@ pub struct PropView {
     pub aimed: bool,
     pub locked: bool,
     pub flying: bool,
+    /// Where it is along its joint (a fixture).
+    pub x: Option<f32>,
 }
 
 /// A hand as drawn.
@@ -424,25 +514,48 @@ impl Sim {
         let hands = [LEFT, RIGHT].map(|h| Self::make_hand(&mut world, h));
         let mut props = Vec::new();
         for spawn in room::props() {
+            let joint = spawn.kind.joint();
+            // Fixtures are steered along their joints every step, weightless.
+            let free = spawn.kind != PropKind::Orb && joint.is_none();
             let body = world.insert_body(
                 RigidBodyBuilder::dynamic()
-                    .pose(RPose::from_parts(
-                        rv(spawn.at),
-                        Rotation::from_rotation_y(-spawn.yaw),
-                    ))
-                    .ccd_enabled(true)
-                    .angular_damping(0.2)
-                    .gravity_scale(if spawn.kind == PropKind::Orb {
-                        0.0
-                    } else {
-                        1.0
-                    })
-                    .can_sleep(spawn.kind != PropKind::Orb),
+                    .pose(to_r(spawn.pose()))
+                    .ccd_enabled(joint.is_none())
+                    .angular_damping(if joint.is_some() { 0.0 } else { 0.2 })
+                    .gravity_scale(if free { 1.0 } else { 0.0 })
+                    .can_sleep(free),
             );
             let collider = world.insert_collider(
                 prop_collider(spawn.kind, false).collision_groups(prop_groups(true)),
                 Some(body),
             );
+            let fixture = joint.map(|j| {
+                let zero = spawn.pose();
+                // The joint's frame: its X along the axis.
+                let frame = Pose::new(j.anchor, Quat::from_rotation_arc(Vec3::X, j.axis));
+                let mask = match j.motion {
+                    Motion::Hinge => JointAxesMask::LOCKED_REVOLUTE_AXES,
+                    Motion::Slide => JointAxesMask::LOCKED_PRISMATIC_AXES,
+                };
+                let joint = GenericJointBuilder::new(mask)
+                    .local_frame1(to_r(zero.then(frame)))
+                    .local_frame2(to_r(frame))
+                    .contacts_enabled(false);
+                world.insert_impulse_joint(ground, body, joint);
+                let f = Fixture {
+                    joint: j,
+                    anchor: zero.apply(j.anchor),
+                    axis: zero.rotation * j.axis,
+                    zero,
+                    x: j.start,
+                    latched: j.latch,
+                    settled: None,
+                    tooth: 0,
+                    grasp: None,
+                };
+                world.bodies[body].set_position(to_r(f.pose_at(j.start)), false);
+                f
+            });
             props.push(Prop {
                 spawn,
                 body,
@@ -455,6 +568,7 @@ impl Sim {
                 hands_off_until: 0,
                 stroke: None,
                 tip_gap: f32::INFINITY,
+                fixture,
             });
         }
         let mut buttons = Vec::new();
@@ -685,6 +799,15 @@ impl Sim {
     /// `delta` (a pose in the world): the player was turned or moved, and
     /// the hands go with them rather than being dragged.
     pub fn shift(&mut self, delta: Pose) {
+        // A fixture stays where it is: let go of it.
+        for h in 0..2 {
+            if self
+                .holding(h)
+                .is_some_and(|p| self.props[p].fixture.is_some())
+            {
+                self.release(h, false);
+            }
+        }
         for h in 0..2 {
             let mut bodies = vec![self.hands[h].body];
             if let Some(held) = &self.hands[h].held {
@@ -742,7 +865,15 @@ impl Sim {
             p.flight = None;
             p.crush = 0.0;
             p.stroke = None;
-            let pose = RPose::from_parts(rv(p.spawn.at), Rotation::from_rotation_y(-p.spawn.yaw));
+            let mut pose = to_r(p.spawn.pose());
+            if let Some(f) = &mut p.fixture {
+                f.x = f.joint.start;
+                f.latched = f.joint.latch;
+                f.settled = None;
+                f.tooth = 0;
+                f.grasp = None;
+                pose = to_r(f.pose_at(f.x));
+            }
             let (body, collider) = (p.body, p.collider);
             let b = &mut self.world.bodies[body];
             b.set_body_type(RigidBodyType::Dynamic, true);
@@ -771,6 +902,7 @@ impl Sim {
         self.float(dt);
         self.follow_head();
         self.crush(dt);
+        self.fixtures(dt);
         self.world.step();
         self.steps += 1;
         self.catch();
@@ -1006,8 +1138,22 @@ impl Sim {
             if p.held_by == Some(h) {
                 continue;
             }
-            let c = &self.world.colliders[p.collider];
-            let d = c.shape().distance_to_point(c.position(), rv(palm), true);
+            let zones = match p.spawn.kind {
+                PropKind::Model(m) => m.zones(),
+                _ => Vec::new(),
+            };
+            let d = if zones.is_empty() {
+                let c = &self.world.colliders[p.collider];
+                c.shape().distance_to_point(c.position(), rv(palm), true)
+            } else {
+                let local = to_g(self.world.bodies[p.body].position())
+                    .inverse()
+                    .apply(palm);
+                zones
+                    .iter()
+                    .map(|z| z.distance(local).max(0.0))
+                    .fold(f32::INFINITY, f32::min)
+            };
             let fast = gv(self.world.bodies[p.body].linvel()).length() > 1.5;
             let reach = if p.flight.is_some() || fast {
                 self.tuning.catch_radius
@@ -1031,7 +1177,7 @@ impl Sim {
         let current = self.hands[h].aim;
         let mut best: Option<(usize, f32)> = None;
         for (i, p) in self.props.iter().enumerate() {
-            if p.held_by.is_some() || p.worn || p.flight.is_some() {
+            if p.held_by.is_some() || p.worn || p.flight.is_some() || p.fixture.is_some() {
                 continue;
             }
             let at = gv(self.world.bodies[p.body].translation());
@@ -1128,6 +1274,10 @@ impl Sim {
             self.release(other, false);
         }
         let hand_pose = self.hand_pose(h);
+        if self.props[p].fixture.is_some() {
+            self.grab_fixture(h, p, hand_pose);
+            return;
+        }
         let prop = &mut self.props[p];
         prop.flight = None;
         prop.crush = 0.0;
@@ -1157,7 +1307,10 @@ impl Sim {
             .world
             .insert_impulse_joint(self.hands[h].body, prop_body, joint);
         let hand = &mut self.hands[h];
-        hand.held = Some(Held { prop: p, joint });
+        hand.held = Some(Held {
+            prop: p,
+            joint: Some(joint),
+        });
         hand.hover = None;
         hand.aim = None;
         hand.lock = None;
@@ -1171,14 +1324,20 @@ impl Sim {
         let Some(held) = self.hands[h].held.take() else {
             return;
         };
-        self.world.remove_impulse_joint(held.joint);
+        if let Some(j) = held.joint {
+            self.world.remove_impulse_joint(j);
+        }
         let p = held.prop;
+        let fixture = self.props[p].fixture.is_some();
+        if let Some(f) = &mut self.props[p].fixture {
+            f.grasp = None;
+        }
         self.props[p].held_by = None;
         self.props[p].crush = 0.0;
         let body = self.props[p].body;
         let centre = gv(self.world.bodies[body].translation());
         let mut speed = 0.0;
-        if throw {
+        if throw && !fixture {
             let n = (self.tuning.throw_window * self.tuning.physics_hz).round() as usize;
             let (v, w) = self.velocity(h, n, centre);
             let v = v * self.tuning.throw_scale;
@@ -1349,11 +1508,163 @@ impl Sim {
     }
 
     /// Drives hand `h`'s body toward its controller.
+    /// Takes fixture `p` in hand `h` by its handle: no joint to the hand,
+    /// it follows the controller along its own.
+    fn grab_fixture(&mut self, h: usize, p: usize, hand_pose: Pose) {
+        let Some(t) = self.hands[h].target else {
+            return;
+        };
+        let body = to_g(self.world.bodies[self.props[p].body].position());
+        let at = t.apply(GRAB_POINT);
+        let prop = &mut self.props[p];
+        let f = prop.fixture.as_mut().expect("a fixture");
+        let x = f.x;
+        f.latched = false;
+        f.grasp = Some(Grasp {
+            hand: body.inverse().then(hand_pose),
+            goal: x,
+            last: f.measure(at).unwrap_or(0.0),
+        });
+        prop.held_by = Some(h);
+        // The hand passes through what it holds.
+        self.world.colliders[prop.collider].set_collision_groups(prop_groups(false));
+        let hand = &mut self.hands[h];
+        hand.held = Some(Held {
+            prop: p,
+            joint: None,
+        });
+        hand.hover = None;
+        hand.aim = None;
+        hand.lock = None;
+        hand.buzz = hand.buzz.max(0.3);
+        self.events.push(Event::Grab { hand: h, prop: p });
+    }
+
+    /// Steers each fixture along its joint: toward where its hand's
+    /// controller asks, or, let go, slowing and settling into its detents.
+    fn fixtures(&mut self, dt: f32) {
+        for i in 0..self.props.len() {
+            let Some(f) = &self.props[i].fixture else {
+                continue;
+            };
+            let j = f.joint;
+            let body = self.props[i].body;
+            let b = &self.world.bodies[body];
+            let pose = to_g(b.position());
+            // Where it is now, unwound from the last step's.
+            let x = match j.motion {
+                Motion::Hinge => {
+                    let q = pose.rotation * f.zero.rotation.inverse();
+                    let twist = 2.0 * Vec3::new(q.x, q.y, q.z).dot(f.axis).atan2(q.w);
+                    f.x + wrap(twist - f.x)
+                }
+                Motion::Slide => (pose.position - f.zero.position).dot(f.axis),
+            };
+            let mut v = match j.motion {
+                Motion::Hinge => gv(b.angvel()).dot(f.axis),
+                Motion::Slide => gv(b.linvel()).dot(f.axis),
+            };
+            let held = self.props[i].held_by;
+            let controller = held
+                .and_then(|h| self.hands[h].target)
+                .map(|t| t.apply(GRAB_POINT));
+            let f = self.props[i].fixture.as_mut().expect("a fixture");
+            f.x = x;
+            let (lo, hi) = j.range;
+            let measured = controller.and_then(|at| f.measure(at));
+            if let (Some(g), Some(_)) = (&mut f.grasp, controller) {
+                if let Some(a) = measured {
+                    g.goal += match j.motion {
+                        Motion::Hinge => wrap(a - g.last),
+                        Motion::Slide => a - g.last,
+                    };
+                    g.last = a;
+                }
+                g.goal = g.goal.clamp(lo, hi);
+                let top = match j.motion {
+                    Motion::Hinge => 14.0,
+                    Motion::Slide => 4.0,
+                };
+                v = (0.6 * (g.goal - x) / dt).clamp(-top, top);
+            } else if f.latched {
+                v = 0.0;
+            } else {
+                v *= (1.0 - j.friction * dt).max(0.0);
+                for &(at, near) in j.detents {
+                    if (x - at).abs() < near {
+                        let c = 1.4 * j.snap.sqrt();
+                        v += (-(x - at) * j.snap - v * c) * dt;
+                    }
+                }
+            }
+            if (x <= lo && v < 0.0) || (x >= hi && v > 0.0) {
+                v = 0.0;
+            }
+            // A door swung shut latches.
+            if j.latch && f.grasp.is_none() && !f.latched && x < 0.03 && v <= 0.0 {
+                f.latched = true;
+                f.settled = None;
+                self.events.push(Event::Snap { prop: i, x: 0.0 });
+            }
+            // Settled into a detent; the ratchet's teeth.
+            let settled = j.detents.iter().position(|&(at, _)| (x - at).abs() < 0.02);
+            if let Some(k) = settled
+                && settled != f.settled
+                && f.grasp.is_none()
+            {
+                self.events.push(Event::Snap {
+                    prop: i,
+                    x: j.detents[k].0,
+                });
+            }
+            if settled.is_none() || f.grasp.is_none() {
+                f.settled = settled;
+            }
+            if j.click > 0.0 {
+                let tooth = (x / j.click).floor() as i32;
+                if tooth != f.tooth {
+                    f.tooth = tooth;
+                    self.events.push(Event::Click { prop: i, x });
+                    if let Some(h) = held {
+                        self.hands[h].buzz = self.hands[h].buzz.max(0.25);
+                    }
+                }
+            }
+            let latched = f.latched;
+            let (axis, anchor, zero_pose) = (f.axis, f.anchor, f.pose_at(0.0));
+            let shut = f.pose_at(x.clamp(lo, hi));
+            let b = &mut self.world.bodies[body];
+            if latched {
+                b.set_position(to_r(zero_pose), true);
+            } else if x < lo - 0.01 || x > hi + 0.01 {
+                b.set_position(to_r(shut), true);
+            }
+            match j.motion {
+                Motion::Hinge => {
+                    let w = axis * v;
+                    let com = gv(b.center_of_mass());
+                    b.set_angvel(rv(w), true);
+                    b.set_linvel(rv(w.cross(com - anchor)), true);
+                }
+                Motion::Slide => {
+                    b.set_linvel(rv(axis * v), true);
+                    b.set_angvel(Vector::ZERO, true);
+                }
+            }
+        }
+    }
+
     fn drive_hand(&mut self, h: usize, dt: f32) {
         let (max_v, max_w) = (self.tuning.hand_max_speed, self.tuning.hand_max_spin);
         let hand = &self.hands[h];
+        // On a fixture, the hand stays on its handle.
+        let on_fixture = hand.held.as_ref().and_then(|held| {
+            let prop = &self.props[held.prop];
+            let g = prop.fixture.as_ref()?.grasp.as_ref()?;
+            Some(to_g(self.world.bodies[prop.body].position()).then(g.hand))
+        });
         let body = &mut self.world.bodies[hand.body];
-        let Some(t) = hand.target else {
+        let Some(t) = hand.target.map(|t| on_fixture.unwrap_or(t)) else {
             body.set_linvel(Vector::ZERO, true);
             body.set_angvel(Vector::ZERO, true);
             return;
@@ -1484,6 +1795,7 @@ impl Sim {
                 aimed: self.hands.iter().any(|h| h.aim == Some(i)),
                 locked: self.hands.iter().any(|h| h.lock == Some(i)),
                 flying: p.flight.is_some(),
+                x: p.fixture.as_ref().map(|f| f.x),
             })
             .collect()
     }
@@ -1659,6 +1971,21 @@ fn prop_collider(kind: PropKind, crushed: bool) -> ColliderBuilder {
         PropKind::Eraser => {
             let h = room::ERASER_HALF;
             ColliderBuilder::cuboid(h.x, h.y, h.z).mass(0.06)
+        }
+        PropKind::Model(m) => {
+            let parts = m
+                .parts()
+                .into_iter()
+                .map(|p| {
+                    let shape = match p.prim {
+                        Prim::Box(h) => SharedShape::cuboid(h.x, h.y, h.z),
+                        Prim::Cylinder { radius, half } => SharedShape::cylinder(half, radius),
+                        Prim::Ball(r) => SharedShape::ball(r),
+                    };
+                    (to_r(p.at), shape)
+                })
+                .collect();
+            ColliderBuilder::compound(parts).mass(m.mass())
         }
     };
     if kind == PropKind::Marker {
