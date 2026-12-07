@@ -34,10 +34,10 @@ use crate::{LEFT, Pose, RIGHT, Tuning};
 
 type RPose = rapier3d::prelude::Pose;
 
-fn rv(v: Vec3) -> Vector {
+pub(crate) fn rv(v: Vec3) -> Vector {
     Vector::new(v.x, v.y, v.z)
 }
-fn gv(v: Vector) -> Vec3 {
+pub(crate) fn gv(v: Vector) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 fn rq(q: Quat) -> Rotation {
@@ -412,7 +412,8 @@ impl Sim {
             };
             world.insert_collider(
                 ColliderBuilder::cuboid(p.half.x, p.half.y, p.half.z)
-                    .translation(rv(p.center))
+                    .position(RPose::from_parts(rv(p.center), rq(p.turn)))
+                    .user_data(p.surface.walkable() as u128)
                     .friction(friction)
                     .collision_groups(world_groups()),
                 Some(ground),

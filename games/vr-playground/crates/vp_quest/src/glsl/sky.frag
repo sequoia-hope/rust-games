@@ -8,5 +8,5 @@ void main() {
     float s = max(dot(d, u_sun.xyz), 0.0);
     c += u_sun_color.rgb * (8.0 * pow(s, 900.0) + 0.06 * pow(s, 10.0));
     float a = 1.0 - u_params.x;
-    o_color = vec4(tonemap(c) * a, a);
+    o_color = vec4(tonemap(c) * a * (1.0 - u_params.w), a);
 }

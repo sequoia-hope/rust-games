@@ -48,3 +48,14 @@ face), the ink goes where the controller puts the tip. The marker still
 stops at the board, so it feels solid. The markers are the first prop
 with an authored grip (`PropKind::grip`): a pencil grip, the tip 4 cm past
 the fingertips so the tip, not the fingers, meets the board.
+
+**P8. Teleport lands by the level's surfaces, checked without the broad
+phase (2026-12-06).** A landing is good on `Surface::walkable` pieces
+(the floor and platforms; the colliders carry it in `user_data`), no
+steeper than 30°, with a standing capsule from knee height (0.4 m) to
+1.6 m clear of the fixed pieces: from the knee, so a ledge beside you
+(the platform from the floor) doesn't refuse it. The arc and the capsule
+are tested against each fixed collider in turn rather than through
+rapier's query pipeline, which sees nothing before the first step; the
+level is a few dozen boxes. The move happens at the darkest point of a
+0.07 s blink, and the tracking floor goes to the landing's height.

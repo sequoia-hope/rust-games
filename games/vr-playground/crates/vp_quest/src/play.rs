@@ -3,19 +3,23 @@
 //! space's pose in the world), the stations, and when the real room should
 //! show (passthrough).
 //!
-//! Walk between the stations in the room, or jump: X to the next station
-//! (B to the one before), the right stick flicks a 30° turn, its click
-//! stands you at the station again, Y puts the station's props back. The
-//! hands and what they hold come along on a jump or a turn.
+//! Walk between the stations in the room, teleport, or jump: push either
+//! stick forward to throw a teleport arc from that hand (the stick's way
+//! turns where you will face; let go to go, if the arc is blue), X to the
+//! next station (B to the one before), the right stick flicks a 30° turn,
+//! its click stands you at the station again, Y puts the station's props
+//! back. The hands and what they hold come along on a teleport, a jump or a
+//! turn.
 
 use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose as XrPose;
 use vp_sim::room::{self, PropKind, STATIONS};
+use vp_sim::teleport::Arc;
 use vp_sim::{Event, HandInput, Input, Pose, Sim, Tuning, facing};
 
 /// What the player asked for this frame, besides the hands.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Controls {
     pub next_station: bool,
     pub prev_station: bool,
@@ -24,6 +28,25 @@ pub struct Controls {
     pub stats: bool,
     /// A snap turn: -1 left, 1 right.
     pub turn: i32,
+    /// The thumbsticks, for teleporting.
+    pub sticks: [glam::Vec2; 2],
+}
+
+/// How far forward a stick goes to start a teleport arc, and how near the
+/// middle it comes back to let it go.
+const AIM_START: f32 = 0.7;
+const AIM_RELEASE: f32 = 0.25;
+/// The blink of a teleport: dark out, then back in, s.
+const BLINK_OUT: f32 = 0.07;
+const BLINK_IN: f32 = 0.12;
+
+/// A teleport being aimed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Aim {
+    pub hand: usize,
+    pub arc: Arc,
+    /// Which way you will face on landing, its yaw.
+    pub yaw: f32,
 }
 
 /// X and B step through the stations, Y resets the station's props, the
@@ -36,7 +59,13 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
         reset: now.pressed(before, button::Y),
         come: now.pressed(before, button::RIGHT_STICK),
         stats: now.pressed(before, button::MENU),
-        turn: now.flick(before, RIGHT, 0, 0.6),
+        // Not while the stick is pushed forward: that is a teleport.
+        turn: if now.hands[RIGHT].stick.y.abs() < 0.5 {
+            now.flick(before, RIGHT, 0, 0.6)
+        } else {
+            0
+        },
+        sticks: [now.hands[LEFT].stick, now.hands[RIGHT].stick],
     }
 }
 
@@ -48,12 +77,13 @@ pub fn to_xr(p: Pose) -> XrPose {
     XrPose::new(p.position, p.rotation)
 }
 
-/// The rig that puts a head now at `head` (in the tracking space) at
-/// `at` on the floor, facing `yaw`.
+/// The rig that puts a head now at `head` (in the tracking space) over
+/// `at` (on the floor or a platform: the tracking space's floor goes to
+/// `at.y`), facing `yaw`.
 fn rig_putting(head: Pose, at: Vec3, yaw: f32) -> Pose {
     let turn = facing(yaw - head.yaw());
     let flat = Vec3::new(head.position.x, 0.0, head.position.z);
-    Pose::new(Vec3::new(at.x, 0.0, at.z) - turn * flat, turn)
+    Pose::new(at - turn * flat, turn)
 }
 
 /// The game.
@@ -67,6 +97,10 @@ pub struct Play {
     pub head: Pose,
     /// Lines for the log after something happened.
     pub notices: Vec<String>,
+    /// A teleport being aimed, and one under way (where to, and how far
+    /// through its blink, s).
+    pub aim: Option<Aim>,
+    going: Option<(Vec3, f32, f32)>,
 }
 
 impl Play {
@@ -78,7 +112,75 @@ impl Play {
             time: 0.0,
             head: Pose::at(Vec3::Y * 1.6),
             notices: Vec::new(),
+            aim: None,
+            going: None,
         }
+    }
+
+    /// How dark the view is for a teleport's blink, 0..1.
+    pub fn blink(&self) -> f32 {
+        match self.going {
+            Some((_, _, t)) if t < BLINK_OUT => t / BLINK_OUT,
+            Some((_, _, t)) => (1.0 - (t - BLINK_OUT) / BLINK_IN).clamp(0.0, 1.0),
+            None => 0.0,
+        }
+    }
+
+    /// Aims, lets go and carries out teleports, with the head at `head` in
+    /// the tracking space.
+    fn teleport(&mut self, dt: f32, c: &Controls, head: Pose) {
+        if let Some((at, yaw, t)) = &mut self.going {
+            let before = *t;
+            *t += dt;
+            let (at, yaw, t) = (*at, *yaw, *t);
+            // At the darkest, move.
+            if before < BLINK_OUT && t >= BLINK_OUT {
+                let rig = rig_putting(head, at, yaw);
+                self.move_rig(rig);
+                self.notices.push(format!(
+                    "teleported to ({:.1}, {:.1}, {:.1})",
+                    at.x, at.y, at.z
+                ));
+            }
+            if t >= BLINK_OUT + BLINK_IN {
+                self.going = None;
+            }
+            return;
+        }
+        let hand = match &self.aim {
+            Some(a) => Some(a.hand),
+            None => [LEFT, RIGHT]
+                .into_iter()
+                .find(|&h| c.sticks[h].y > AIM_START && c.sticks[h].x.abs() < 0.5),
+        };
+        let Some(h) = hand else { return };
+        let stick = c.sticks[h];
+        // Let go: go, if the arc came down somewhere good.
+        if stick.length() < AIM_RELEASE {
+            if let Some(a) = self.aim.take()
+                && let Some(l) = a.arc.landing.filter(|l| l.ok())
+            {
+                self.going = Some((l.at, a.yaw, 0.0));
+            }
+            return;
+        }
+        let Some(hand_pose) = self.sim.hand_views()[h].target else {
+            self.aim = None;
+            return;
+        };
+        let dir = hand_pose.rotation * Vec3::NEG_Z;
+        let from = hand_pose.apply(Vec3::new(0.0, 0.0, -0.08));
+        let arc = self.sim.teleport_arc(from, dir);
+        // The stick turns the landing from the way the hand throws: pushed
+        // straight ahead, you land facing along the arc.
+        let along = Vec3::new(dir.x, 0.0, dir.z);
+        let heading = if along.length() > 1e-3 {
+            along.x.atan2(-along.z)
+        } else {
+            self.head.yaw()
+        };
+        let yaw = heading + stick.x.atan2(stick.y);
+        self.aim = Some(Aim { hand: h, arc, yaw });
     }
 
     /// Moves the rig, the hands going with it.
@@ -97,6 +199,12 @@ impl Play {
         self.move_rig(rig);
         self.notices
             .push(format!("station {}: {}", self.station + 1, st.name));
+    }
+
+    /// Stands the player over `at` facing `yaw`, the head now at `head` in
+    /// the tracking space (for pictures and tests).
+    pub fn stand(&mut self, at: Vec3, yaw: f32, head: Pose) {
+        self.move_rig(rig_putting(head, at, yaw));
     }
 
     /// One frame: `dt` seconds with the controllers at `touch` and the head
@@ -131,6 +239,7 @@ impl Play {
             );
             self.move_rig(rig);
         }
+        self.teleport(dt, c, head);
         self.head = self.rig.then(head);
         let mut input = Input {
             head: self.head,
@@ -293,5 +402,112 @@ mod tests {
         p.update(0.0, &b, &t, head);
         p.update(0.0, &b, &t, head);
         assert_eq!(p.station, STATIONS.len() - 1);
+    }
+}
+
+#[cfg(test)]
+mod teleport_tests {
+    use super::*;
+    use glam::{Quat, Vec2};
+
+    /// The right controller held at the chest, pointing `pitch_deg` up
+    /// along the tracking space's -Z.
+    fn pointing(pitch_deg: f32) -> Touch {
+        let mut t = Touch::default();
+        let hand = Pose::new(
+            Vec3::new(0.2, 1.2, -0.25),
+            Quat::from_rotation_x(pitch_deg.to_radians()),
+        );
+        let grip = HandInput::from_hand(RIGHT, hand, 0.0).pose.unwrap();
+        t.hands[RIGHT].pose = Some(XrPose::new(grip.position, grip.rotation));
+        t
+    }
+
+    fn stick(x: f32, y: f32) -> Controls {
+        let mut c = Controls::default();
+        c.sticks[RIGHT] = Vec2::new(x, y);
+        c
+    }
+
+    fn frames(p: &mut Play, n: usize, c: &Controls, t: &Touch, head: Pose) {
+        for _ in 0..n {
+            p.update(1.0 / 72.0, c, t, head);
+        }
+    }
+
+    #[test]
+    fn stick_forward_aims_and_letting_go_teleports() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        // Stand beyond the window wall, facing open floor (+Z is behind the
+        // tracking space's -Z there: station 4 faces +Z).
+        p.go_to(3, head);
+        let t = pointing(20.0);
+        frames(&mut p, 10, &Controls::default(), &t, head);
+        let start = p.head.position;
+        frames(&mut p, 5, &stick(0.0, 1.0), &t, head);
+        let aim = p.aim.clone().expect("aiming");
+        let landing = aim.arc.landing.expect("came down");
+        assert!(landing.ok(), "{landing:?}");
+        frames(&mut p, 3, &stick(0.0, 0.0), &t, head);
+        assert!(p.aim.is_none());
+        assert!(p.blink() > 0.0, "the view blinks");
+        frames(&mut p, 30, &Controls::default(), &t, head);
+        assert_eq!(p.blink(), 0.0);
+        let moved = p.head.position;
+        let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+        assert!(
+            (flat(moved) - flat(landing.at)).length() < 0.01,
+            "the head is over the landing: {moved:?} {landing:?}"
+        );
+        assert!(
+            (flat(moved) - flat(start)).length() > 1.5,
+            "it went somewhere"
+        );
+        // Facing along the arc.
+        let d = (p.head.yaw() - aim.yaw).rem_euclid(std::f32::consts::TAU);
+        assert!(d < 1e-3 || d > std::f32::consts::TAU - 1e-3);
+    }
+
+    #[test]
+    fn the_stick_turns_where_you_will_face() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(3, head);
+        let t = pointing(20.0);
+        frames(&mut p, 5, &stick(0.0, 1.0), &t, head);
+        let ahead = p.aim.as_ref().unwrap().yaw;
+        frames(&mut p, 5, &stick(1.0, 0.0), &t, head);
+        let right = p.aim.as_ref().unwrap().yaw;
+        let turned = (right - ahead).rem_euclid(std::f32::consts::TAU);
+        assert!(
+            (turned - std::f32::consts::FRAC_PI_2).abs() < 1e-3,
+            "{turned}"
+        );
+    }
+
+    #[test]
+    fn a_red_arc_goes_nowhere() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        // At the hand bench, pointing level at its wall.
+        p.go_to(0, head);
+        let t = pointing(0.0);
+        frames(&mut p, 5, &stick(0.0, 1.0), &t, head);
+        let l = p.aim.as_ref().unwrap().arc.landing.expect("hits the wall");
+        assert!(!l.ok());
+        let rig = p.rig;
+        frames(&mut p, 20, &stick(0.0, 0.0), &t, head);
+        assert_eq!(p.rig, rig, "stayed");
+        assert_eq!(p.blink(), 0.0);
+    }
+
+    #[test]
+    fn a_platform_lifts_the_floor() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.going = Some((room::COURSE + Vec3::Y * 0.3, 0.0, 0.0));
+        frames(&mut p, 20, &Controls::default(), &Touch::default(), head);
+        assert!((p.head.position.y - 1.9).abs() < 1e-3, "{:?}", p.head);
     }
 }

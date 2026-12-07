@@ -102,6 +102,8 @@ pub struct Frame<'a> {
     pub light: &'a Light,
     /// How far the room has faded away (the orb's circle), 0..1.
     pub fade: f32,
+    /// How dark the whole view is (a teleport's blink), 0..1.
+    pub blink: f32,
     /// Whether the passthrough layer is under the image: the holes are
     /// clear if so, a dark screen if not.
     pub passthrough: bool,
@@ -351,7 +353,7 @@ fn frame_data(f: &Frame) -> Vec<f32> {
             f.fade.clamp(0.0, 1.0),
             if f.passthrough { 1.0 } else { 0.0 },
             f.time,
-            0.0,
+            f.blink.clamp(0.0, 1.0),
         ),
     ] {
         d.extend_from_slice(&v.to_array());

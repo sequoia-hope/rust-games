@@ -1,7 +1,8 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport]
+//! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
 //!
@@ -66,6 +67,7 @@ mod shot {
             "aim" | "pull" => 3,
             "lens" => 4,
             "write" => 6,
+            "teleport" => 3,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -108,6 +110,21 @@ mod shot {
                 _ => 0.5,
             },
         );
+        // Teleport: stand facing the course, the right hand pointing `aim=`
+        // (degrees right and up of ahead), its stick pushed forward.
+        if scene_name == "teleport" {
+            play.stand(
+                vp_sim::room::COURSE - Vec3::Z * 1.9,
+                std::f32::consts::PI,
+                head,
+            );
+        }
+        let [aim_yaw, aim_pitch] = pair(o.get("aim"), [0.0, 15.0]);
+        let teleport_hand = play.rig.then(Pose::new(
+            Vec3::new(0.2, 1.2, -0.3),
+            Quat::from_rotation_y(-aim_yaw.to_radians())
+                * Quat::from_rotation_x(aim_pitch.to_radians()),
+        ));
         let writing = (scene_name == "write").then(|| vp_sim::script::writing(&play.sim, rest_r));
         let frames = match &writing {
             Some(w) => w.len().min((secs / FRAME).round() as usize),
@@ -145,10 +162,15 @@ mod shot {
                     [Some((rest_l, 0.0)), Some((p, g))]
                 }
                 "write" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
+                "teleport" => [None, Some((teleport_hand, 0.0))],
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
             };
             let t = touch(&play, hands);
-            play.update(FRAME, &Controls::default(), &t, head);
+            let mut c = Controls::default();
+            if scene_name == "teleport" {
+                c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
+            }
+            play.update(FRAME, &c, &t, head);
         }
         let _ = (LEFT, RIGHT);
 
@@ -180,6 +202,14 @@ mod shot {
             play.head.position,
             play.time,
         );
+        let mut parts = parts;
+        if let Some(aim) = &play.aim {
+            match aim.arc.landing {
+                Some(l) => println!("teleport: lands at {:.2?}, {:?}", l.at, l.refusal),
+                None => println!("teleport: the arc comes down nowhere"),
+            }
+            parts.extend(scene::teleport_parts(aim));
+        }
         let items = sc.items(&parts);
         let light = Light::default();
         // SAFETY: plain GL on the current context.
@@ -191,6 +221,7 @@ mod shot {
                 items: &items,
                 light: &light,
                 fade: play.fade(),
+                blink: play.blink(),
                 passthrough,
                 time: play.time,
                 blobs: &blobs,

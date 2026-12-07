@@ -19,7 +19,7 @@
 //! 6: the whiteboard, with markers and an eraser on its tray.
 //! ```
 
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use std::f32::consts::{FRAC_PI_2, PI};
 
 /// What a fixed piece is made of, for the renderer.
@@ -33,6 +33,14 @@ pub enum Surface {
     Board,
 }
 
+impl Surface {
+    /// Whether teleporting may land on it (if level enough and with room
+    /// overhead): the floor and the platforms, not tables or shelves.
+    pub fn walkable(self) -> bool {
+        self == Surface::Floor
+    }
+}
+
 /// A fixed box.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Piece {
@@ -41,6 +49,8 @@ pub struct Piece {
     pub surface: Surface,
     /// sRGB.
     pub color: [u8; 3],
+    /// Its tilt about its centre (most are level).
+    pub turn: Quat,
 }
 
 const fn piece(center: [f32; 3], half: [f32; 3], surface: Surface, color: [u8; 3]) -> Piece {
@@ -49,6 +59,7 @@ const fn piece(center: [f32; 3], half: [f32; 3], surface: Surface, color: [u8; 3
         half: Vec3::from_array(half),
         surface,
         color,
+        turn: Quat::IDENTITY,
     }
 }
 
@@ -190,6 +201,12 @@ pub fn holes() -> Vec<Hole> {
     }]
 }
 
+/// The teleport course's platform's middle (on the floor): its top is
+/// 0.3 m up. A ramp beside it leans `STEEP_DEG`, past what a landing
+/// allows, and a slab beyond it is too low to stand under.
+pub const COURSE: Vec3 = Vec3::new(-2.6, 0.0, 2.6);
+pub const STEEP_DEG: f32 = 40.0;
+
 /// The hand bench's top, and the prop table's.
 pub const BENCH_TOP: f32 = 0.88;
 /// The hand bench's wall's face (it stands behind the bench, toward -Z).
@@ -212,6 +229,7 @@ fn legs(c: Vec3, h: Vec3, out: &mut Vec<Piece>) {
                 half: leg,
                 surface: Surface::Metal,
                 color: STEEL,
+                turn: Quat::IDENTITY,
             });
         }
     }
@@ -264,6 +282,7 @@ pub fn pieces() -> Vec<Piece> {
             half: h,
             surface: Surface::Wood,
             color: OAK,
+            turn: Quat::IDENTITY,
         });
         legs(c, h, &mut out);
     }
@@ -315,6 +334,7 @@ pub fn pieces() -> Vec<Piece> {
         half: stand.1,
         surface: Surface::Wood,
         color: OAK,
+        turn: Quat::IDENTITY,
     });
     legs(stand.0, stand.1, &mut out);
     // Station 6: the whiteboard on a wall of its own, a tray at its foot
@@ -360,6 +380,38 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Metal,
         [170, 174, 180],
     ));
+    // The teleport course, past the lens stand: a platform to land on, a
+    // ramp too steep to, and a slab too low to stand under.
+    let (px, pz) = (COURSE.x, COURSE.z);
+    out.push(piece(
+        [px, 0.15, pz],
+        [0.6, 0.15, 0.6],
+        Surface::Floor,
+        [128, 140, 150],
+    ));
+    out.push(Piece {
+        center: Vec3::new(px - 1.6, 0.45, pz),
+        half: Vec3::new(0.6, 0.04, 0.5),
+        surface: Surface::Floor,
+        color: [150, 128, 118],
+        turn: Quat::from_rotation_z(-STEEP_DEG.to_radians()),
+    });
+    out.push(piece(
+        [px, 1.25, pz + 1.7],
+        [0.7, 0.05, 0.5],
+        Surface::Wall,
+        [176, 182, 190],
+    ));
+    for x in [-0.65, 0.65] {
+        for z in [-0.45, 0.45] {
+            out.push(piece(
+                [px + x, 0.6, pz + 1.7 + z],
+                [0.03, 0.6, 0.03],
+                Surface::Metal,
+                STEEL,
+            ));
+        }
+    }
     // Station 5 has no fixed pieces: the renderer draws its ring on the
     // floor (`VOID_CENTER`, `VOID_RADIUS`).
     // The shelves: a plank each on two posts.
@@ -640,7 +692,10 @@ mod tests {
             let below = p.at - Vec3::Y * (p.kind.rest_height() + 0.01);
             let on = pieces.iter().any(|q| {
                 let d = (below - q.center).abs();
-                d.x <= q.half.x && d.y <= q.half.y + 0.005 && d.z <= q.half.z
+                q.turn == Quat::IDENTITY
+                    && d.x <= q.half.x
+                    && d.y <= q.half.y + 0.005
+                    && d.z <= q.half.z
             });
             assert!(on, "{:?} at {:?} stands on a piece", p.kind, p.at);
             let s = STATIONS[p.station].spot;

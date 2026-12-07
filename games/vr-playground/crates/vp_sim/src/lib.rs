@@ -13,6 +13,7 @@
 pub mod room;
 pub mod script;
 mod sim;
+pub mod teleport;
 pub mod tuning;
 
 pub use glam::{Quat, Vec2, Vec3};

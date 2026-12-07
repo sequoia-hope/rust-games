@@ -79,6 +79,8 @@ pub enum Shape {
     Eraser,
     /// The whiteboard's ink: rebuilt as it changes (`draw::Scene::ink`).
     Ink,
+    /// Where a teleport lands.
+    TeleportMark,
     Segment,
     Beam,
 }
@@ -242,6 +244,45 @@ pub fn parts(
         blobs.push(b);
     }
     (out, blobs)
+}
+
+const ARC_OK: [u8; 3] = [90, 180, 255];
+const ARC_BAD: [u8; 3] = [255, 80, 70];
+
+/// A teleport being aimed: its arc, blue where it may land and red where
+/// not, and the mark where it comes down, turned the way you will face.
+pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
+    let ok = aim.arc.landing.is_some_and(|l| l.ok());
+    let color = if ok { ARC_OK } else { ARC_BAD };
+    let mut out = Vec::new();
+    for w in aim.arc.points.windows(2) {
+        let d = w[1] - w[0];
+        let len = d.length();
+        if len < 1e-4 {
+            continue;
+        }
+        let turn = Quat::from_rotation_arc(Vec3::NEG_Z, d / len);
+        let mut part = Part::new(
+            Shape::Beam,
+            Mat4::from_rotation_translation(turn, w[0])
+                * Mat4::from_scale(Vec3::new(0.012, 0.012, len)),
+            color,
+        );
+        part.tint = Vec4::new(0.0, 0.0, 0.0, 0.85);
+        part.keep = true;
+        out.push(part);
+    }
+    if let Some(l) = aim.arc.landing {
+        let up = Quat::from_rotation_arc(Vec3::Y, l.normal.normalize_or(Vec3::Y));
+        let mut mark = Part::new(
+            Shape::TeleportMark,
+            Mat4::from_rotation_translation(up * vp_sim::facing(aim.yaw), l.at + l.normal * 0.01),
+            color,
+        );
+        mark.keep = true;
+        out.push(mark);
+    }
+    out
 }
 
 /// The pose a part is in, for tests: its model's translation.

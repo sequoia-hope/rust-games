@@ -10,7 +10,7 @@ layout(std140) uniform Frame {
     highp vec4 u_zenith;        // the sky overhead
     highp vec4 u_horizon;       // and at the horizon, the fog's colour; w: fog density
     highp vec4 u_ground;        // the light bounced up from the ground
-    highp vec4 u_params;        // x: the room's fade (1 gone); y: passthrough shown; z: seconds
+    highp vec4 u_params;        // x: the room's fade (1 gone); y: passthrough shown; z: seconds; w: blink (1 dark)
     highp vec4 u_blobs[8];      // soft shadows: xyz centre, w radius (0: none)
 };
 

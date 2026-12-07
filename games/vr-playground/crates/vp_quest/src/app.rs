@@ -222,6 +222,10 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             play.time,
         );
         scene.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
+        let mut parts = parts;
+        if let Some(aim) = &play.aim {
+            parts.extend(scene::teleport_parts(aim));
+        }
         let items = scene.items(&parts);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.
@@ -234,6 +238,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             items: &items,
             light: &light,
             fade: play.fade(),
+            blink: play.blink(),
             passthrough: shown,
             time: play.time,
             blobs: &blobs,
