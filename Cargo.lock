@@ -8274,6 +8274,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "vp_quest"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "glam 0.32.1",
+ "glow",
+ "jni 0.21.1",
+ "pk_xr",
+ "vp_sim",
+]
+
+[[package]]
+name = "vp_sim"
+version = "0.1.0"
+dependencies = [
+ "glam 0.32.1",
+ "rapier3d",
+]
+
+[[package]]
 name = "waitgroup"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"

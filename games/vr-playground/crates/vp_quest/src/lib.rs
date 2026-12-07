@@ -1,0 +1,20 @@
+//! The VR Interaction Playground in the headset: `vp_sim`'s room of
+//! stations, drawn in both eyes at once by a small GLES renderer on a
+//! standalone Quest through `pk_xr`, with the headset's cameras under the
+//! picture where it is clear (passthrough).
+//!
+//! `play` maps the controllers to the simulation's hands and moves the
+//! player between stations; `scene` says what a frame draws;
+//! `playground-quest-shot` draws the same frames on a Linux desktop.
+
+pub mod mesh;
+pub mod play;
+pub mod scene;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub mod draw;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod render;
+
+#[cfg(target_os = "android")]
+mod app;

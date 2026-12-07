@@ -16,6 +16,7 @@ code you touch.
 | `games/midnight-playground/` | **Midnight Playground**, the street racer (`mp_*` crates, plus the frozen legacy JS game) |
 | `games/snowboarding/` | **Snowboarding**, the 1080°-style snowboarding game (`sb_*` crates) |
 | `games/mech-works/` | **Mech Works**, a mech game whose mech walks on a learned locomotion policy (`mw_*` crates: the Rapier simulation, PPO training, the policy and its estimator in Rust, the Bevy demos; `docs/SPEC.md`) |
+| `games/vr-playground/` | the **VR Interaction Playground**, stations for hand interactions in a Quest (`vp_*` crates: the Rapier simulation, the headset client on `pk_xr`) |
 | `apps/` | tools with a page of their own on the engines, such as `apps/music-lab/`, the **Music Lab** (the music engine's workbench: `./serve.sh`, registered as `music-lab`) |
 | `docs/` | architecture, the reorganization plan, kickoff prompts for new projects |
 | `site/` | the public site's list (`games.toml`) and front page (below) |

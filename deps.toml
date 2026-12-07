@@ -238,3 +238,17 @@ banned = "no_bevy"
 [crates.rv_xtask]
 allowed = ["pk_xtask"]
 banned = "no_bevy"
+
+# ---------------------------------------------------------------------------
+# games/vr-playground: the VR Interaction Playground (Alyx-style hands).
+
+# The simulation: hands, props, the gloves, buttons. Rapier, no engine.
+[crates.vp_sim]
+allowed = []
+banned = "sim"
+
+# The headset client: its own GLES renderer on pk_xr, no Bevy (a Quest 1's
+# GPU budget, as Rover's R3).
+[crates.vp_quest]
+allowed = ["vp_sim", "pk_xr"]
+banned = "no_bevy"
