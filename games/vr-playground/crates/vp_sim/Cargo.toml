@@ -8,3 +8,4 @@ publish.workspace = true
 [dependencies]
 rapier3d.workspace = true
 glam.workspace = true
+pk_math.workspace = true

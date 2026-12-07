@@ -74,6 +74,7 @@ mw_demo = { path = "games/mech-works/crates/mw_demo" }
 rv_sim = { path = "games/rover/crates/rv_sim" }
 # The VR Interaction Playground.
 vp_sim = { path = "games/vr-playground/crates/vp_sim" }
+vp_audio = { path = "games/vr-playground/crates/vp_audio" }
 vp_quest = { path = "games/vr-playground/crates/vp_quest" }
 # Mech Works' and Rover's physics, the same version and features in training and the browser.
 rapier3d = { version = "=0.36.1", features = ["enhanced-determinism"] }
@@ -118,6 +119,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.mw_audio]
+opt-level = 3
+
+[profile.dev.package.vp_audio]
 opt-level = 3
 
 [profile.web-release.package.mw_audio]
