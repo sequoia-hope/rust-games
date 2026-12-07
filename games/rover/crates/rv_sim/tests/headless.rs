@@ -126,3 +126,15 @@ fn the_world_has_something_to_draw() {
         assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
     }
 }
+
+#[test]
+fn the_pad_is_finite_everywhere() {
+    // The bump field's far edges were NaN once: sin(π) is a hair negative in
+    // f32, and its fractional power is NaN.
+    let sim = Sim::new(Config::default());
+    for m in sim.static_meshes() {
+        for p in &m.positions {
+            assert!(p.iter().all(|x| x.is_finite()), "{:?}: {p:?}", m.surface);
+        }
+    }
+}

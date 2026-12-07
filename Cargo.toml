@@ -45,6 +45,7 @@ pk_lockstep = { path = "crates/engine/pk_lockstep" }
 pk_canvas = { path = "crates/engine/pk_canvas" }
 pk_xtask = { path = "crates/engine/pk_xtask" }
 pk_shell = { path = "crates/engine/pk_shell" }
+pk_xr = { path = "crates/engine/pk_xr" }
 music = { path = "crates/music" }
 # Midnight Playground.
 mp_track = { path = "games/midnight-playground/crates/mp_track" }

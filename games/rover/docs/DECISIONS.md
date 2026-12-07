@@ -56,3 +56,38 @@ needs; a real geared motor has that much anyway.
 
 **Costs.** An impulse joint can stretch a little under a hard hit; at 240 Hz
 with these masses it has not been visible.
+
+## R3. The headset client draws for itself, on the kit's OpenXR shell (2026-12-06)
+
+**Decided.** VR is a third crate, `rv_quest`: `rv_sim` stepped as the
+desktop client steps it, drawn by a small GLES 3 renderer (both eyes in one
+multiview pass, 4x MSAA) on `pk_xr`, a new kit crate lifted from Midnight
+Playground's Quest client (the kit's D11). The scene is the pad's own
+colliders, Rover's parts from `RoverPose`, a sky, and Rover's shadow worked
+out in the fragment shader as a soft footprint cast along the sun (no shadow
+maps). Two ways to be there: standing on the pad beside Rover at 1:1, as
+with the real robot and its remote, and riding on its mast.
+
+**Why.**
+
+- *The headset is a Quest 1*: Bevy's renderer wants about a hundred times
+  its GPU (Midnight Playground's D1258 measured it). A scene this small could
+  maybe be forced through Bevy on a Quest 2 or 3, but not the owner's
+  headset, and not at 72 Hz with room to grow into milestone 2's workshop.
+- *The same simulation*: `rv_sim` is untouched and needs no engine, so a
+  second client costs only its drawing and controls.
+- *Comfort first in the ride*: the head is put at the mast with the way it
+  faced in the room as Rover's forward, and the horizon stays level unless
+  tilt is asked for; the seat's height is smoothed over 60 ms. Pitch and
+  roll you don't make yourself are what make people sick, and a crawler on
+  rocks pitches and rolls all the time. Snap turns, not smooth ones.
+- *Standing is the default*: it is how the owner drives the real Rover,
+  and it is the comfortable view.
+
+**Costs.** Two renderers draw Rover: a change to its look goes in `rv_game`
+and `rv_quest` both. The shadow is a footprint, not a shadow map: it lies on
+whatever is under Rover, flat. No HUD or sound in the headset yet. Not tried
+on a headset by this session (none was connected): the pictures from
+`rover-quest-shot` and the multiview programs compiled on the desktop are
+what was checked.
+

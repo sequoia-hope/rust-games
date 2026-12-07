@@ -1,0 +1,26 @@
+[package]
+name = "rv_quest"
+description = "Rover in the headset: the simulation drawn in both eyes by a small GLES renderer on a standalone Quest, standing beside Rover or riding on it; and the same frames as pictures on a desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The headset's app is the cdylib (`apk.sh`); the picture tool is the binary.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "rover-quest-shot"
+path = "src/bin/rover_quest_shot.rs"
+
+[dependencies]
+rv_sim.workspace = true
+pk_xr.workspace = true
+glam.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+glow = "0.17"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.21"

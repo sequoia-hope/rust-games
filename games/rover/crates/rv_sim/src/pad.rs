@@ -124,7 +124,10 @@ pub fn pieces() -> Vec<Piece> {
             for ix in 0..n {
                 let u = ix as f32 / (n - 1) as f32;
                 let v = iz as f32 / (n - 1) as f32;
-                let edge = (u * std::f32::consts::PI).sin() * (v * std::f32::consts::PI).sin();
+                // Not below 0: sin(π) is a hair negative in f32, and a
+                // negative's fractional power is NaN.
+                let edge =
+                    ((u * std::f32::consts::PI).sin() * (v * std::f32::consts::PI).sin()).max(0.0);
                 let waves =
                     0.5 + 0.25 * (u * 17.0).sin() * (v * 13.0).cos() + 0.25 * ((u + v) * 9.0).sin();
                 h[(iz, ix)] = 0.18 * edge.powf(0.7) * waves;

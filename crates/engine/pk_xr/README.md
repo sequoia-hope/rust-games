@@ -1,0 +1,40 @@
+# pk_xr: the headset shell
+
+For a game that draws itself in a standalone Android headset (an
+Oculus/Meta Quest) with a small GLES renderer of its own, and wants to look
+at the same frames on a desktop without one. No Bevy: a Quest 1 has about a
+hundredth of a desktop's GPU (Midnight Playground's D1258; the kit's D11).
+
+| Module | Where | What |
+|---|---|---|
+| `view` | all | `Pose`, `Fov`, `Eye`, `projection`: the lens's asymmetric frustum, out to infinity, GL clip space |
+| `touch` | all | `Touch` and `Hand`: both controllers in a frame as plain data; `button` bits; `pressed` and `flick` edges |
+| `dev` | all | `Settings`: `key=value` lines, the options of a test run on a headset nobody is wearing |
+| `gl` | not wasm | `header(views, vertex)`: one GLSL source for one view or both eyes (`VIEW`, `VIEWS`); `program` |
+| `headless` | Linux | `Headless` (a surfaceless GLES 3.2 context: NVIDIA's EGL devices or Mesa's surfaceless platform), `Picture` (an offscreen sRGB target at 4× MSAA, read back top row first), `save_png` |
+| `headset` | Android | `Headset`: the OpenXR runtime with no loader library, the EGL context, the session; `Space::{Local, Stage}`; `begin_frame`, `locate`, `touch`, `rumble`, `end_frame`, `clocks`. `Eyes`: the two-layer sRGB swapchain with 4× MSAA multiview framebuffers and foveation |
+| `android` | Android | `log`: a line for logcat |
+
+The frame loop is in `headset`'s module doc. Rover's `rv_quest`
+(`games/rover/crates/rv_quest/src/app.rs`) is a whole client on it, in
+about 250 lines.
+
+## Building an APK
+
+```sh
+crates/engine/pk_xr/apk.sh --package <cargo package> \
+    --manifest <AndroidManifest.xml> --out <file.apk> [--assets <dir>] [--install]
+```
+
+The package is a `cdylib` with an `android_main` (`android-activity`'s
+`native-activity`); the manifest's `android.app.lib_name` is its library
+name. It needs the `aarch64-linux-android` Rust target, `cargo-ndk`, and an
+Android SDK (`ANDROID_HOME`, default `~/Android/Sdk`) with an NDK,
+build-tools and a platform. No vendor SDK: the app asks the headset's own
+runtime, which Android's public libraries include. It signs with Android's
+debug key, which sideloading accepts. The headset must be in developer
+mode; installed apps are in the library under *Unknown Sources*.
+
+## Not covered
+
+PC headsets through a desktop OpenXR loader; hand tracking; passthrough.

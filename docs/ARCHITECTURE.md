@@ -31,6 +31,7 @@ sister games build on one library instead of copies (`docs/PLAN.md` there):
 | `pk_lockstep` | 0 | lockstep simulation traits and helpers: recording, hashing, fuzz |
 | `pk_canvas` | 0 | Canvas 2D on tiny-skia with runtime fonts |
 | `pk_shell` | 1 | the Bevy client shell: plugins, params, load status, settings store, web glue, warm-up, debug overlay, recorder |
+| `pk_xr` | 1 | the headset shell for a game's own GLES renderer: OpenXR on a standalone Quest with no loader, the eyes' multiview swapchain, the Touch controllers, a headless GLES context for pictures; the APK script (`apk.sh`) |
 | `pk_xtask` | tools | the library behind each game's `cargo xtask`: web build, size, profiling build, check-deps, imgdiff |
 
 Midnight Playground uses all of them. Snowboarding uses the patches today;

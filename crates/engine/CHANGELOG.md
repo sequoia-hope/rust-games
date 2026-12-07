@@ -6,6 +6,28 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the headset shell (new crate, 2026-12-06)
+
+- **`pk_xr`**, for a game that draws itself in a standalone Android headset
+  with a small GLES renderer of its own (no Bevy: a Quest's GPU). Lifted
+  from Midnight Playground's Quest client (`mp_quest/src/xr.rs`, `apk.sh`,
+  its headless context) and made game-free; Rover's `rv_quest` is the first
+  user. On every target: `view` (`Pose`, `Fov`, `Eye`, `projection`: the
+  lens's asymmetric frustum out to infinity), `touch` (`Touch`, `Hand`,
+  `button`: the controllers as plain data, with `pressed` and `flick`
+  edges), `dev` (`Settings`: `key=value` files). Not on wasm: `gl`
+  (`header(views, vertex)`, one GLSL source for one view or multiview;
+  `program`). Linux: `headless` (`Headless`, `Picture`, `save_png`).
+  Android: `headset` (`Headset::new(Activity, AppInfo)` with no OpenXR
+  loader, `Space::{Local, Stage}`, `begin_frame`, `locate`, `touch`,
+  `rumble`, `end_frame`, `clocks`; `Eyes`: the two-layer sRGB swapchain with
+  4× MSAA multiview framebuffers and foveation), `android::log`.
+- **`pk_xr/apk.sh --package <p> --manifest <xml> --out <apk> [--assets
+  <dir>] [--install]`** builds the package's cdylib with cargo-ndk and
+  packages, signs (Android's debug key) and installs it.
+- `mp_quest` (branch `mp/quest`) still carries its own copy; it can move
+  onto this when it lands. Nothing existing changed.
+
 ### pk_shell: gamepads (additive, 2026-12-05)
 
 - `pk_shell::gamepad`: [`GamepadPlugin`] reads every connected pad once a

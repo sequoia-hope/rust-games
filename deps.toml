@@ -49,6 +49,13 @@ banned = "no_bevy"
 allowed = ["pk_math", "pk_lockstep", "pk_canvas"]
 banned = []
 
+# The headset shell: OpenXR on a standalone Android headset, its GLES
+# context and swapchain, the controllers; a headless GLES context for
+# pictures. Its own small renderer's world: no Bevy.
+[crates.pk_xr]
+allowed = []
+banned = "no_bevy"
+
 [crates.engine_xtask]
 allowed = ["pk_xtask"]
 banned = []
@@ -221,6 +228,12 @@ banned = "sim"
 [crates.rv_game]
 allowed = ["rv_sim", "pk_shell"]
 banned = []
+
+# The headset client: its own GLES renderer on pk_xr, no Bevy (a Quest's
+# GPU budget; Midnight Playground's D1258).
+[crates.rv_quest]
+allowed = ["rv_sim", "pk_xr"]
+banned = "no_bevy"
 
 [crates.rv_xtask]
 allowed = ["pk_xtask"]
