@@ -160,9 +160,60 @@ pub enum Model {
     Lever,
     /// A valve wheel turning about Z: three turns from shut to open.
     Valve,
+    /// A pistol: its origin in the middle of its grip, the barrel along -Z,
+    /// its top +Y. Its slide is drawn apart (`Slide`), moved by how far it
+    /// is racked.
+    Pistol,
+    /// The pistol's slide, in the pistol's frame at rest.
+    Slide,
+    /// A pistol magazine: its top (where the rounds feed) at +Y.
+    Magazine,
+    /// A box of loose rounds, to stash in the backpack.
+    AmmoBox,
 }
 
-pub const MODELS: [Model; 4] = [Model::Door, Model::Drawer, Model::Lever, Model::Valve];
+pub const MODELS: [Model; 8] = [
+    Model::Door,
+    Model::Drawer,
+    Model::Lever,
+    Model::Valve,
+    Model::Pistol,
+    Model::Slide,
+    Model::Magazine,
+    Model::AmmoBox,
+];
+
+/// The pistol's grip leans back this far from its frame's Y, radians.
+pub const GRIP_LEAN: f32 = 0.25;
+/// The muzzle, in the pistol's frame (it fires along -Z).
+pub const MUZZLE: Vec3 = Vec3::new(0.0, 0.07, -0.14);
+/// How far the slide racks back, m.
+pub const SLIDE_TRAVEL: f32 = 0.04;
+/// The slide's rear, where a hand takes it to rack it, in the pistol's
+/// frame.
+pub const SLIDE_REAR: Vec3 = Vec3::new(0.0, 0.084, 0.02);
+pub const MAGAZINE_HALF: Vec3 = Vec3::new(0.013, 0.045, 0.019);
+pub const MAGAZINE_ROUNDS: u32 = 10;
+pub const AMMO_BOX_HALF: Vec3 = Vec3::new(0.04, 0.025, 0.03);
+pub const AMMO_BOX_ROUNDS: u32 = 20;
+
+/// A seated magazine's pose in the pistol's frame: up the grip.
+pub fn magazine_seat() -> Pose {
+    Pose::new(
+        Vec3::new(0.0, -0.012, 0.003),
+        Quat::from_rotation_x(-GRIP_LEAN),
+    )
+}
+
+/// The magazine well's mouth, at the foot of the grip, in the pistol's
+/// frame, and the way into it (up the grip).
+pub fn magazine_well() -> (Vec3, Vec3) {
+    let seat = magazine_seat();
+    (
+        seat.apply(Vec3::Y * -MAGAZINE_HALF.y),
+        seat.rotation * Vec3::Y,
+    )
+}
 
 pub const DOOR_HALF: Vec3 = Vec3::new(0.44, 1.0, 0.02);
 /// The door's handle, in its frame: the end of the lever, on both faces.
@@ -312,7 +363,129 @@ impl Model {
                 }
                 v
             }
+            Model::Pistol => {
+                let grip = Part {
+                    prim: Prim::Box(Vec3::new(0.016, 0.05, 0.022)),
+                    at: Pose::new(
+                        Vec3::new(0.0, 0.0, 0.004),
+                        Quat::from_rotation_x(-GRIP_LEAN),
+                    ),
+                    color: Some(DARK),
+                    finish: Plain,
+                };
+                vec![
+                    grip,
+                    part(
+                        Prim::Box(Vec3::new(0.017, 0.016, 0.07)),
+                        Vec3::new(0.0, 0.054, -0.06),
+                        None,
+                        Metal,
+                    ),
+                    // The trigger guard and the trigger.
+                    rod(
+                        Vec3::new(0.0, 0.036, -0.016),
+                        Vec3::new(0.0, 0.03, -0.07),
+                        0.004,
+                        Some(DARK),
+                        Metal,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.003, 0.01, 0.004)),
+                        Vec3::new(0.0, 0.034, -0.038),
+                        Some(STEEL),
+                        Metal,
+                    ),
+                ]
+            }
+            Model::Slide => vec![
+                part(
+                    Prim::Box(Vec3::new(0.0155, 0.014, 0.09)),
+                    Vec3::new(0.0, 0.084, -0.05),
+                    Some([70, 74, 82]),
+                    Metal,
+                ),
+                // The sights, and grooves at the rear to take it by.
+                part(
+                    Prim::Box(Vec3::new(0.003, 0.004, 0.003)),
+                    Vec3::new(0.0, 0.1, -0.13),
+                    Some([240, 240, 240]),
+                    Plain,
+                ),
+                part(
+                    Prim::Box(Vec3::new(0.008, 0.004, 0.003)),
+                    Vec3::new(0.0, 0.1, 0.03),
+                    Some(DARK),
+                    Plain,
+                ),
+                part(
+                    Prim::Box(Vec3::new(0.016, 0.012, 0.012)),
+                    Vec3::new(0.0, 0.084, 0.02),
+                    Some(DARK),
+                    Metal,
+                ),
+            ],
+            Model::Magazine => {
+                let h = MAGAZINE_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Metal),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.002, 0.004, h.z + 0.002)),
+                        Vec3::Y * (-h.y - 0.003),
+                        Some(DARK),
+                        Plain,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.005, 0.004, h.z - 0.004)),
+                        Vec3::Y * (h.y + 0.003),
+                        Some([200, 160, 70]),
+                        Metal,
+                    ),
+                ]
+            }
+            Model::AmmoBox => {
+                let h = AMMO_BOX_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Plain),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.002, 0.004, h.z * 0.5)),
+                        Vec3::Y * 0.004,
+                        Some([230, 210, 120]),
+                        Plain,
+                    ),
+                ]
+            }
         }
+    }
+
+    /// Where a hand holds it, if it has a grip of its own: its pose in hand
+    /// `h`'s frame (palm down, fingers -Z).
+    pub fn grip(self, h: usize) -> Option<Pose> {
+        match self {
+            // The barrel along the fingers, its top on the thumb's side:
+            // -X for the right hand, +X for the left.
+            Model::Pistol => {
+                let side = if h == crate::RIGHT { 1.0 } else { -1.0 };
+                Some(Pose::new(
+                    crate::GRAB_POINT,
+                    Quat::from_rotation_z(side * FRAC_PI_2),
+                ))
+            }
+            _ => None,
+        }
+    }
+
+    /// What it holds in rounds when it starts: a magazine's, a box's.
+    pub fn rounds(self) -> u32 {
+        match self {
+            Model::Magazine => MAGAZINE_ROUNDS,
+            Model::AmmoBox => AMMO_BOX_ROUNDS,
+            _ => 0,
+        }
+    }
+
+    /// Small enough for a wrist pocket and the backpack.
+    pub fn pocketable(self) -> bool {
+        matches!(self, Model::Magazine | Model::AmmoBox)
     }
 
     /// Its weight, kg.
@@ -322,6 +495,9 @@ impl Model {
             Model::Drawer => 1.5,
             Model::Lever => 0.4,
             Model::Valve => 1.0,
+            Model::Pistol | Model::Slide => 0.8,
+            Model::Magazine => 0.15,
+            Model::AmmoBox => 0.3,
         }
     }
 
@@ -357,6 +533,7 @@ impl Model {
                 radius: VALVE_RADIUS,
                 thick: 0.014,
             }],
+            _ => Vec::new(),
         }
     }
 
@@ -413,6 +590,7 @@ impl Model {
                 friction: 6.0,
                 start: 0.0,
             },
+            _ => return None,
         };
         Some(joint)
     }
@@ -423,6 +601,10 @@ impl Model {
             Model::Door => DOOR_HALF.y,
             Model::Drawer => DRAWER_HALF.y,
             Model::Lever | Model::Valve => 0.0,
+            // Lying on their sides.
+            Model::Pistol | Model::Slide => 0.0175,
+            Model::Magazine => MAGAZINE_HALF.x + 0.002,
+            Model::AmmoBox => AMMO_BOX_HALF.y,
         }
     }
 
@@ -433,6 +615,9 @@ impl Model {
             Model::Drawer => DRAWER_HALF.y,
             Model::Lever => 0.03,
             Model::Valve => VALVE_RADIUS,
+            Model::Pistol | Model::Slide => 0.03,
+            Model::Magazine => MAGAZINE_HALF.x,
+            Model::AmmoBox => AMMO_BOX_HALF.y,
         }
     }
 
@@ -442,6 +627,10 @@ impl Model {
             Model::Drawer => "drawer",
             Model::Lever => "lever",
             Model::Valve => "valve wheel",
+            Model::Pistol => "pistol",
+            Model::Slide => "slide",
+            Model::Magazine => "magazine",
+            Model::AmmoBox => "box of rounds",
         }
     }
 }

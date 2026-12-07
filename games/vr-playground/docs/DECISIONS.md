@@ -82,3 +82,12 @@ both made from that list, with the handle zones and the joint beside
 it. Every station from 7 on adds models rather than collider and mesh
 code of its own.
 
+**P11. The backpack holds rounds, not things (2026-12-07).** What goes in
+over the shoulder is counted as rounds; what comes out is a magazine
+loaded from them. Magazines that go in become spares, out of the world,
+for the next pull; three start there. A pistol's grip depends on the
+hand (`Model::grip(h)`): its top is on the thumb's side, which is -X in
+the right hand's frame and +X in the left's. The pistol hand's lower
+face button drops the magazine; on the left that is X, which otherwise
+steps stations, so X steps only while the left hand holds no pistol.
+

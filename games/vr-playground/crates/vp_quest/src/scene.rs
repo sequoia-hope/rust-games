@@ -145,6 +145,9 @@ pub fn parts(
     }
     let pulse = 0.5 + 0.5 * (time * 6.0).sin();
     for p in props {
+        if p.hidden {
+            continue;
+        }
         let (shape, model) = match p.kind {
             PropKind::Bottle => (Shape::Bottle, p.pose.to_mat4()),
             PropKind::Can if p.crushed => (Shape::Crushed, p.pose.to_mat4()),
@@ -185,6 +188,12 @@ pub fn parts(
             out.push(part);
             out.push(own);
             out.extend(fixture_parts(m, p.x));
+            if m == vp_sim::model::Model::Pistol {
+                let mut slide = own;
+                slide.shape = Shape::Model(vp_sim::model::Model::Slide, false);
+                slide.model = model * Mat4::from_translation(Vec3::Z * p.x.unwrap_or(0.0));
+                out.push(slide);
+            }
             continue;
         }
         if p.kind == PropKind::Marker {
@@ -401,7 +410,7 @@ mod tests {
                 )
             })
             .count();
-        assert_eq!(props, sim.prop_count());
+        assert_eq!(props, sim.prop_views().iter().filter(|v| !v.hidden).count());
         assert_eq!(blobs.len(), BLOBS);
         assert!(
             parts.iter().any(|p| p.shape == Shape::Orb && p.keep),

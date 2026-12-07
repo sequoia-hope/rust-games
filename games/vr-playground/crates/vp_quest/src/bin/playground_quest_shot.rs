@@ -1,7 +1,7 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
@@ -68,6 +68,7 @@ mod shot {
             "lens" => 4,
             "write" => 6,
             "teleport" => 3,
+            "pistol" => 8,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -107,6 +108,7 @@ mod shot {
                 "pull" => 0.85,
                 "lens" => 2.5,
                 "write" => 30.0,
+                "pistol" => 30.0,
                 _ => 0.5,
             },
         );
@@ -125,7 +127,11 @@ mod shot {
             Quat::from_rotation_y(-aim_yaw.to_radians())
                 * Quat::from_rotation_x(aim_pitch.to_radians()),
         ));
-        let writing = (scene_name == "write").then(|| vp_sim::script::writing(&play.sim, rest_r));
+        let writing = match scene_name {
+            "write" => Some(vp_sim::script::writing(&play.sim, rest_r)),
+            "pistol" => Some(vp_sim::script::pistol(&play.sim, rest_r)),
+            _ => None,
+        };
         let frames = match &writing {
             Some(w) => w.len().min((secs / FRAME).round() as usize),
             None => (secs / FRAME).round().max(1.0) as usize,
@@ -161,7 +167,7 @@ mod shot {
                     };
                     [Some((rest_l, 0.0)), Some((p, g))]
                 }
-                "write" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
+                "write" | "pistol" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
                 "teleport" => [None, Some((teleport_hand, 0.0))],
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
             };

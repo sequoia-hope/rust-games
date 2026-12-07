@@ -131,3 +131,36 @@ pub fn writing(sim: &Sim, from: Pose) -> Vec<(Pose, f32)> {
     ]);
     keyframes((from, 0.0), &keys)
 }
+
+/// The right hand takes the pistol from the armory's bench and holds it
+/// out, ahead and a little up, frame by frame. Starts from `from`.
+pub fn pistol(sim: &Sim, from: Pose) -> Vec<(Pose, f32)> {
+    use crate::model::Model;
+    use crate::room::{ARMORY, PropKind};
+    let g = sim
+        .props_of(ARMORY)
+        .into_iter()
+        .find(|&i| sim.prop_kind(i) == PropKind::Model(Model::Pistol))
+        .expect("a pistol on the bench");
+    let c = sim.prop_pose(g).position;
+    let r = hand(ARMORY, Vec3::ZERO, 0.0, 0.0).rotation;
+    let over = |up: f32| Pose::new(c + Vec3::Y * up - r * crate::GRAB_POINT, r);
+    // Held as a pistol is: the palm facing in (the right hand's to the
+    // left), so the pistol's top is up.
+    let out = hand(ARMORY, at(ARMORY, 0.12, 1.3, 0.45), 0.0, 0.05);
+    let out = Pose::new(
+        out.position,
+        out.rotation * glam::Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2),
+    );
+    keyframes(
+        (from, 0.0),
+        &[
+            (over(0.12), 0.0, 30),
+            (over(0.03), 0.0, 20),
+            (over(0.03), 1.0, 10),
+            (over(0.25), 1.0, 20),
+            (out, 1.0, 30),
+            (out, 1.0, 20),
+        ],
+    )
+}

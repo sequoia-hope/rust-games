@@ -213,7 +213,12 @@ impl Play {
     pub fn update(&mut self, dt: f32, c: &Controls, touch: &Touch, head: Pose) {
         self.time += dt;
         let n = STATIONS.len();
-        if c.next_station {
+        // X drops the magazine of a pistol in the left hand, not a jump.
+        let left_gun = self
+            .sim
+            .holding(LEFT)
+            .is_some_and(|p| self.sim.prop_kind(p) == PropKind::Model(Model::Pistol));
+        if c.next_station && !left_gun {
             self.go_to(self.station + 1, head);
         }
         if c.prev_station {
@@ -252,6 +257,7 @@ impl Play {
                 pose: hand.pose.map(|p| self.rig.then(to_sim(p))),
                 grip: hand.squeeze,
                 trigger: hand.trigger,
+                button: touch.held(if h == LEFT { button::X } else { button::A }),
             };
         }
         self.sim.advance(dt, &input);
@@ -290,6 +296,35 @@ impl Play {
                 1000.0 * length / points.max(1) as f32,
             ),
             Event::Erase { .. } => "erasing".into(),
+            Event::Shot { hit, distance, .. } => match hit {
+                Some(p) => format!("shot: hit the {} at {distance:.1} m", name(p)),
+                None => format!("shot: {distance:.1} m"),
+            },
+            Event::DryFire { .. } => "click: nothing chambered".into(),
+            Event::Empty { .. } => "empty: the slide locks back".into(),
+            Event::Seat { mag, .. } => {
+                format!("magazine in ({} rounds)", self.sim.prop_views()[mag].rounds)
+            }
+            Event::Eject { .. } => "magazine out".into(),
+            Event::Chamber { chambered, .. } => {
+                if chambered {
+                    "a round chambered".into()
+                } else {
+                    "racked: nothing to chamber".into()
+                }
+            }
+            Event::Stash { prop, rounds } => {
+                format!("{} into the backpack: {rounds} rounds there", name(prop))
+            }
+            Event::Unstash { rounds, left, .. } => {
+                format!("a magazine from the backpack: {rounds} rounds, {left} left")
+            }
+            Event::BackpackEmpty { .. } => "the backpack has no rounds".into(),
+            Event::Pocket { prop, hand } => format!(
+                "{} in the {} wrist pocket",
+                name(prop),
+                if hand == LEFT { "left" } else { "right" }
+            ),
             Event::Snap { prop, x } => match self.sim.prop_kind(prop) {
                 PropKind::Model(Model::Door) => "the door latched".into(),
                 PropKind::Model(Model::Drawer) => "the drawer closed".into(),
