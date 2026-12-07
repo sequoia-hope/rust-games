@@ -177,3 +177,51 @@ fn an_arrow_aimed_at_the_near_balloon_pops_it() {
     hands.run(&mut s, 3.2);
     assert!(!s.balloon_popped(balloon));
 }
+
+#[test]
+fn the_bow_stays_in_an_open_hand_and_the_arrow_comes_from_beside_the_ear() {
+    let mut s = Sim::new(Tuning::default());
+    let mut hands = Hands::at(ARCHERY);
+    let bow = find_at(&s, ARCHERY, Model::Bow);
+    hands.take(&mut s, LEFT, bow);
+    hands.grip[LEFT] = 0.0;
+    let d = Vec3::new(0.0, 0.1, 1.0);
+    hands.glide(&mut s, LEFT, holding(Model::Bow, LEFT, bow_aimed(d)), 0.5);
+    hands.run(&mut s, 0.3);
+    assert_eq!(s.holding(LEFT), Some(bow), "kept with the grip open");
+    // Level with the eyes, beside the right ear: not far behind the head.
+    let r = hand(ARCHERY, Vec3::ZERO, 0.0, 0.0).rotation;
+    let ear = head_at(ARCHERY).apply(Vec3::new(0.17, 0.0, 0.0));
+    hands.glide(
+        &mut s,
+        RIGHT,
+        Pose::new(ear - r * vp_sim::GRAB_POINT, r),
+        0.5,
+    );
+    hands.grip[RIGHT] = 1.0;
+    hands.run(&mut s, 0.1);
+    let arrow = s.holding(RIGHT).expect("an arrow from the quiver");
+    // Its nock brought within 10 cm of the string's middle: on it goes.
+    let bp = s.prop_pose(bow);
+    let off = |back: f32| {
+        let p = holding(Model::Arrow, RIGHT, bp.then(model::nocked(back)));
+        Pose::new(p.position + bp.rotation * Vec3::X * 0.09, p.rotation)
+    };
+    hands.glide(&mut s, RIGHT, off(0.2), 0.4);
+    hands.glide(&mut s, RIGHT, off(0.05), 0.3);
+    assert!(
+        s.nocked_on(bow).is_some_and(|(a, _, _)| a == arrow),
+        "nocked"
+    );
+    let at = |back: f32| holding(Model::Arrow, RIGHT, bp.then(model::nocked(back)));
+    hands.glide(&mut s, RIGHT, at(0.4), 0.6);
+    hands.grip[RIGHT] = 0.0;
+    hands.run(&mut s, 0.1);
+    assert_eq!(
+        hands.count(|e| matches!(e, Event::Loose { .. })),
+        1,
+        "{:?}",
+        hands.events
+    );
+    assert_eq!(s.holding(LEFT), Some(bow));
+}

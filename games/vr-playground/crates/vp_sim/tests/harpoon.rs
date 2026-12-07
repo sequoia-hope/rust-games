@@ -14,6 +14,8 @@ fn aimed_at(s: &mut Sim, target: Vec3) -> Hands {
     let mut hands = Hands::at(HARPOON);
     let gun = find_at(s, HARPOON, Model::Harpoon);
     hands.take(s, RIGHT, gun);
+    // It stays in hand with the grip let go: aim and fire that way.
+    hands.grip[RIGHT] = 0.0;
     let from = head_at(HARPOON).position + Vec3::new(-0.2, -0.3, 0.4);
     let d = (target - from).normalize();
     let r = facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.asin());
@@ -31,6 +33,7 @@ fn aimed_at(s: &mut Sim, target: Vec3) -> Hands {
         hands.pose[RIGHT] = Pose::new(c.position, turn * c.rotation);
         hands.run(s, 0.3);
     }
+    assert_eq!(s.holding(RIGHT), Some(gun), "kept with the grip open");
     hands
 }
 

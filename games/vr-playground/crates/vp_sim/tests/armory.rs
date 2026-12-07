@@ -18,10 +18,69 @@ fn the_pistol_snaps_into_the_hand_pointing_where_it_points() {
     let barrel = s.prop_pose(gun).rotation * Vec3::NEG_Z;
     let pointing = s.hand_pose(RIGHT).rotation * Vec3::NEG_Z;
     assert!(barrel.dot(pointing) > 0.99, "{barrel} vs {pointing}");
-    // Empty: the trigger only clicks.
+    // It comes loaded: 9 in the magazine and 1 chambered.
+    assert!(s.chambered(gun));
+    assert_eq!(s.prop_views()[gun].rounds, 10);
     hands.pull_trigger(&mut s, RIGHT);
-    assert_eq!(hands.count(|e| matches!(e, Event::DryFire { .. })), 1);
-    assert_eq!(hands.count(|e| matches!(e, Event::Shot { .. })), 0);
+    assert_eq!(hands.count(|e| matches!(e, Event::Shot { .. })), 1);
+}
+
+#[test]
+fn the_pistol_stays_in_hand_until_the_grip_squeezes_again() {
+    let mut s = Sim::new(Tuning::default());
+    let mut hands = Hands::new();
+    let gun = find(&s, Model::Pistol);
+    hands.take(&mut s, RIGHT, gun);
+    hands.grip[RIGHT] = 0.0;
+    hands.run(&mut s, 0.3);
+    assert_eq!(s.holding(RIGHT), Some(gun), "kept with the grip open");
+    assert_eq!(s.hand_views()[RIGHT].grip, 1.0, "drawn closed");
+    hands.pull_trigger(&mut s, RIGHT);
+    assert_eq!(hands.count(|e| matches!(e, Event::Shot { .. })), 1);
+    hands.grip[RIGHT] = 1.0;
+    hands.run(&mut s, 0.1);
+    assert_eq!(s.holding(RIGHT), None, "dropped on the next squeeze");
+    // Letting the grip go again takes nothing.
+    hands.grip[RIGHT] = 0.0;
+    hands.run(&mut s, 0.1);
+    assert_eq!(s.holding(RIGHT), None);
+}
+
+#[test]
+fn closing_a_hand_anywhere_over_the_back_of_the_slide_racks_it() {
+    let mut s = Sim::new(Tuning::default());
+    let mut hands = Hands::new();
+    let gun = find(&s, Model::Pistol);
+    hands.take(&mut s, RIGHT, gun);
+    aim(&mut hands, &mut s);
+    // 10 cm up and back from the slide's rear, where a Touch controller
+    // stops against the other.
+    let gp = s.prop_pose(gun);
+    let r = hand(ARMORY, Vec3::ZERO, 0.0, 0.0).rotation;
+    let near = gp.apply(model::SLIDE_REAR + Vec3::new(0.0, 0.06, 0.08));
+    let to = |back: f32| {
+        Pose::new(
+            near + gp.rotation * Vec3::Z * back - r * vp_sim::GRAB_POINT,
+            r,
+        )
+    };
+    hands.glide(&mut s, LEFT, to(0.0), 0.3);
+    hands.grip[LEFT] = 1.0;
+    hands.run(&mut s, 0.05);
+    hands.glide(&mut s, LEFT, to(0.05), 0.15);
+    assert_eq!(
+        hands.count(|e| matches!(
+            e,
+            Event::Chamber {
+                chambered: true,
+                ..
+            }
+        )),
+        1,
+        "{:?}",
+        hands.events
+    );
+    assert_eq!(s.prop_views()[gun].rounds, 9, "one round out of the port");
 }
 
 #[test]
@@ -32,11 +91,17 @@ fn the_whole_reload_loop() {
     let mag = find(&s, Model::Magazine);
     hands.take(&mut s, RIGHT, gun);
     aim(&mut hands, &mut s);
+    // Out with the magazine it came with.
+    let first = s.magazine_in(gun).expect("loaded");
+    hands.press(&mut s, RIGHT);
+    assert_eq!(s.magazine_in(gun), None);
+    assert_ne!(first, mag);
     hands.take(&mut s, LEFT, mag);
-    // In with the magazine; rack a round in.
+    // In with the bench's magazine; rack: the chambered round out, the
+    // next in.
     insert(&mut hands, &mut s, gun);
     assert_eq!(s.magazine_in(gun), Some(mag), "{:?}", hands.events);
-    assert!(!s.chambered(gun));
+    assert!(s.chambered(gun));
     hands.grip[LEFT] = 0.0;
     hands.run(&mut s, 0.1);
     rack(&mut hands, &mut s, gun);

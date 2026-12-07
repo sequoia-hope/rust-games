@@ -21,9 +21,10 @@ use super::*;
 
 /// Rounds in the backpack to start with.
 pub const BACKPACK_START: u32 = 20;
-/// How near a hand closes to the slide's rear to rack it, and a magazine's
-/// top to the well's mouth to seat, m.
-const RACK_REACH: f32 = 0.07;
+/// How near a hand closes to the slide's rear to rack it (the controllers
+/// bump long before the hands would touch, so it is generous), and a
+/// magazine's top to the well's mouth to seat, m.
+const RACK_REACH: f32 = 0.13;
 const SEAT_REACH: f32 = 0.05;
 /// How near the back of a wrist a thing is let go of to pocket it, m.
 const POCKET_REACH: f32 = 0.12;
@@ -48,6 +49,13 @@ pub(super) struct Gun {
     /// How far the slide is back, m.
     pub slide: f32,
     pub mag: Option<usize>,
+}
+
+/// Where an empty hand is that closing it would use: a tick on the way in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Cue {
+    Rack,
+    Backpack,
 }
 
 /// A hand steadying a pistol another holds: where it is on the pistol.
@@ -169,7 +177,58 @@ impl Sim {
         };
         let head = Pose::new(self.head.position, crate::facing(self.head.yaw()));
         let l = head.inverse().apply(at);
-        l.z > 0.05 && l.y > -0.4 && l.y < 0.25 && l.x.abs() < 0.45
+        // From beside the ears back: a reach over the shoulder ends about
+        // level with the eyes, not far behind them.
+        l.z > -0.02 && l.y > -0.45 && l.y < 0.35 && l.x.abs() < 0.5
+    }
+
+    /// Whether a hand at `at` takes `gun`'s slide: above the grip and
+    /// toward the back, near its rear.
+    fn at_slide(&self, gun: usize, at: Vec3) -> bool {
+        let l = self.prop_pose(gun).inverse().apply(at);
+        (l - model::SLIDE_REAR).length() < RACK_REACH
+            && l.y > 0.03
+            && l.z > model::SLIDE_REAR.z - 0.05
+    }
+
+    /// What closing empty hand `h` would do where it is.
+    fn cue_of(&self, h: usize) -> Option<Cue> {
+        let hand = &self.hands[h];
+        if hand.held.is_some() || hand.rack.is_some() || hand.support.is_some() {
+            return None;
+        }
+        let at = self.reach_of(h)?;
+        if self.gun_in(1 - h).is_some_and(|g| self.at_slide(g, at)) {
+            return Some(Cue::Rack);
+        }
+        self.in_backpack(h).then_some(Cue::Backpack)
+    }
+
+    /// The armory's pistols with a magazine in and a round chambered, the
+    /// magazine a spare from the backpack's.
+    pub(super) fn load_pistols(&mut self) {
+        for gun in self.props_of(room::ARMORY) {
+            if self.props[gun].gun.is_none() {
+                continue;
+            }
+            let spare = self
+                .props_of(room::ARMORY)
+                .into_iter()
+                .find(|&i| self.props[i].stashed && self.model_of(i) == Some(Model::Magazine));
+            let Some(m) = spare else { return };
+            let p = &mut self.props[m];
+            p.stashed = false;
+            p.rounds = model::MAGAZINE_ROUNDS - 1;
+            p.seated = Some(gun);
+            self.ride(m);
+            let at = self.prop_pose(gun).then(model::magazine_seat());
+            self.world.bodies[self.props[m].body].set_position(to_r(at), true);
+            self.props[gun].gun = Some(Gun {
+                chambered: true,
+                mag: Some(m),
+                ..Gun::default()
+            });
+        }
     }
 
     /// Before the hands grab: a hand closing on a held pistol's slide racks
@@ -177,6 +236,11 @@ impl Sim {
     /// backpack.
     pub(super) fn before_hands(&mut self) {
         for h in 0..2 {
+            let cue = self.cue_of(h);
+            if cue.is_some() && cue != self.hands[h].cue {
+                self.hands[h].buzz = self.hands[h].buzz.max(0.25);
+            }
+            self.hands[h].cue = cue;
             let hand = &self.hands[h];
             if !hand.pressed || hand.held.is_some() || hand.rack.is_some() || self.drawing(h) {
                 continue;
@@ -184,7 +248,7 @@ impl Sim {
             let Some(at) = self.reach_of(h) else { continue };
             if let Some(gun) = self.gun_in(1 - h) {
                 let pose = self.prop_pose(gun);
-                if (pose.apply(model::SLIDE_REAR) - at).length() < RACK_REACH {
+                if self.at_slide(gun, at) {
                     let slide = self.props[gun].gun.expect("a pistol").slide;
                     self.hands[h].rack = Some(Rack {
                         gun,

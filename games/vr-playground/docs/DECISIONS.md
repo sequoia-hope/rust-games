@@ -111,3 +111,16 @@ view dims a little at the middle of the pull rather than blinking: a
 pull lasts a second or two, and you should see it happen. The aim
 preview runs the hook's own flight steps, so green means it will hold.
 
+**P14. What you use stays in hand (2026-12-07).** After the first
+test on the headset the owner asked for the pistol, the bow and the
+harpoon to stay in hand: holding the grip the whole time while working
+a trigger or a string is tiring. These three (`Model::sticky`) stay held with the
+grip let go, and the next squeeze drops them; the hand is drawn closed
+on them. Everything else is still held only while the grip is. The
+pistol also starts loaded, so the first trigger pull fires, and the
+zones a hand reaches into blind (the slide's rear, the backpack and
+quiver over the shoulder, the string's nock point) are larger than the
+hands alone would need: two Touch controllers bump at about 10 cm
+apart, and a reach over the shoulder ends beside the ear, not behind
+it. An empty hand ticks as it comes into the slide's or the backpack's
+reach.

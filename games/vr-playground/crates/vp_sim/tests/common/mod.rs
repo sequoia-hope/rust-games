@@ -158,19 +158,12 @@ pub fn over_shoulder_at(st: usize, h: usize, r: vp_sim::Quat) -> Pose {
     Pose::new(p - r * vp_sim::GRAB_POINT, r)
 }
 
-/// The right hand takes the pistol, holds it out, and the left loads it:
-/// a magazine in, a round racked.
+/// The right hand takes the pistol (it comes loaded) and holds it out.
 pub fn armed(s: &mut Sim) -> (Hands, usize) {
     let mut hands = Hands::new();
     let gun = find(s, Model::Pistol);
-    let mag = find(s, Model::Magazine);
     hands.take(s, RIGHT, gun);
     aim(&mut hands, s);
-    hands.take(s, LEFT, mag);
-    insert(&mut hands, s, gun);
-    hands.grip[LEFT] = 0.0;
-    hands.run(s, 0.1);
-    rack(&mut hands, s, gun);
     assert!(s.chambered(gun), "loaded");
     (hands, gun)
 }
