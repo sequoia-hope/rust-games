@@ -70,6 +70,7 @@ mod shot {
             "teleport" => 3,
             "pistol" => 8,
             "bow" => 10,
+            "harpoon" => 11,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -111,6 +112,7 @@ mod shot {
                 "write" => 30.0,
                 "pistol" => 30.0,
                 "bow" => 30.0,
+                "harpoon" => 30.0,
                 _ => 0.5,
             },
         );
@@ -132,6 +134,7 @@ mod shot {
         let writing = match scene_name {
             "write" => Some(vp_sim::script::writing(&play.sim, rest_r)),
             "pistol" => Some(vp_sim::script::pistol(&play.sim, rest_r)),
+            "harpoon" => Some(vp_sim::script::harpoon(&play.sim, rest_r)),
             _ => None,
         };
         let archery =
@@ -172,7 +175,9 @@ mod shot {
                     };
                     [Some((rest_l, 0.0)), Some((p, g))]
                 }
-                "write" | "pistol" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
+                "write" | "pistol" | "harpoon" => {
+                    [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])]
+                }
                 "teleport" => [None, Some((teleport_hand, 0.0))],
                 "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
@@ -222,6 +227,7 @@ mod shot {
             }
             parts.extend(scene::teleport_parts(aim));
         }
+        parts.extend(scene::harpoon_parts(&play.sim));
         let items = sc.items(&parts);
         let light = Light::default();
         // SAFETY: plain GL on the current context.

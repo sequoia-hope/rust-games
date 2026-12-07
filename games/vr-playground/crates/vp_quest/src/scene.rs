@@ -311,8 +311,76 @@ pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
     out
 }
 
-/// What a fixture shows besides itself: the lamp the lever lights, the
-/// gauge the valve fills.
+/// A thin straight line from `a` to `b`.
+fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Part> {
+    let len = (b - a).length();
+    if len < 1e-4 {
+        return None;
+    }
+    let turn = Quat::from_rotation_arc(Vec3::NEG_Z, (b - a) / len);
+    let mut part = Part::new(
+        shape,
+        Mat4::from_rotation_translation(turn, a) * Mat4::from_scale(Vec3::new(width, width, len)),
+        srgb,
+    );
+    part.keep = true;
+    Some(part)
+}
+
+/// The harpoons' hooks, in their tubes or out on their lines, and where
+/// a hook fired now would go: green into an anchor plate, red elsewhere.
+pub fn harpoon_parts(sim: &vp_sim::Sim) -> Vec<Part> {
+    use vp_sim::model::{HARPOON_MUZZLE, Model};
+    const STEEL: [u8; 3] = [170, 172, 180];
+    let mut out = Vec::new();
+    let hook = sim.hook();
+    let mut hook_part = |pose: vp_sim::Pose| {
+        let mut p = Part::new(Shape::Model(Model::Hook, true), pose.to_mat4(), STEEL);
+        p.keep = true;
+        out.push(p);
+        let mut own = p;
+        own.shape = Shape::Model(Model::Hook, false);
+        own.srgb = [255; 3];
+        out.push(own);
+    };
+    match hook {
+        Some(h) => hook_part(h.pose),
+        None => {
+            for p in sim.prop_views() {
+                if p.kind == PropKind::Model(Model::Harpoon) && !p.hidden {
+                    hook_part(p.pose.then(vp_sim::Pose::at(HARPOON_MUZZLE)));
+                }
+            }
+        }
+    }
+    if let Some(h) = hook {
+        out.extend(line(
+            h.from,
+            h.pose.position,
+            0.004,
+            Shape::Segment,
+            [40, 40, 44],
+        ));
+    }
+    for hand in 0..2 {
+        let Some(aim) = sim.hook_aim(hand) else {
+            continue;
+        };
+        let color = if aim.anchor.is_some() {
+            ARC_OK
+        } else {
+            ARC_BAD
+        };
+        for w in aim.points.windows(2) {
+            if let Some(mut part) = line(w[0], w[1], 0.005, Shape::Beam, color) {
+                part.tint = Vec4::new(0.0, 0.0, 0.0, 0.6);
+                out.push(part);
+            }
+        }
+    }
+    out
+}
+
 /// A bow's string: tip to tip, or to the nock of an arrow drawn back `x`.
 fn bow_string(bow: vp_sim::Pose, x: Option<f32>) -> Vec<Part> {
     use vp_sim::model::{BOW_TIP, NOCK_REST};
@@ -338,6 +406,8 @@ fn bow_string(bow: vp_sim::Pose, x: Option<f32>) -> Vec<Part> {
         .collect()
 }
 
+/// What a fixture shows besides itself: the lamp the lever lights, the
+/// gauge the valve fills.
 fn fixture_parts(m: vp_sim::model::Model, x: Option<f32>) -> Vec<Part> {
     use vp_sim::model::{self, Model};
     let x = x.unwrap_or(0.0);

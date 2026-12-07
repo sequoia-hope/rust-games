@@ -362,7 +362,10 @@ impl Sim {
         // A hand that takes a pistol with its trigger held doesn't fire
         // until it lets the trigger go.
         for h in 0..2 {
-            if self.gun_in(h).is_none() {
+            let harpoon = self
+                .holding(h)
+                .is_some_and(|p| self.model_of(p) == Some(Model::Harpoon));
+            if self.gun_in(h).is_none() && !harpoon {
                 let hand = &mut self.hands[h];
                 hand.trigger_pulled = hand.trigger >= 0.4;
             }

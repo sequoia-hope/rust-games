@@ -35,6 +35,8 @@ pub enum Surface {
     Metal,
     /// A whiteboard's face: smooth and white.
     Board,
+    /// A harpoon's anchor plate: a hook bites here and nowhere else.
+    Anchor,
 }
 
 impl Surface {
@@ -76,7 +78,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 10] = [
+pub const STATIONS: [Station; 11] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -127,7 +129,53 @@ pub const STATIONS: [Station; 10] = [
         spot: ARCHERY_SPOT,
         yaw: PI,
     },
+    Station {
+        name: "harpoon tower",
+        spot: TOWER_SPOT,
+        yaw: PI,
+    },
 ];
+
+/// The harpoon tower: a column with platforms at 3 and 6 m and its top at
+/// 10 m, each with a marked anchor plate to hook; you stand before it
+/// facing +Z, the harpoon on a stand to your left.
+pub const HARPOON: usize = 10;
+pub const TOWER_SPOT: Vec3 = Vec3::new(-6.0, 0.0, 3.6);
+pub const TOWER: Vec3 = Vec3::new(-6.0, 0.0, 9.0);
+pub const TOWER_HALF: f32 = 1.0;
+pub const TOWER_TOP: f32 = 10.0;
+pub const HARPOON_STAND: Vec3 = Vec3::new(TOWER_SPOT.x + 0.6, BENCH_TOP, TOWER_SPOT.z + 0.2);
+pub const ANCHOR_HALF: f32 = 0.3;
+/// An anchor plate, and where a hook in it lands you.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Anchor {
+    /// The plate's middle, on its face.
+    pub plate: Vec3,
+    /// Its face's outward normal.
+    pub normal: Vec3,
+    /// Where you stand once pulled up, on the floor of it.
+    pub stand: Vec3,
+}
+const FACE: f32 = TOWER.z - TOWER_HALF;
+pub const ANCHORS: [Anchor; 3] = [
+    Anchor {
+        plate: Vec3::new(TOWER.x - 0.6, 4.3, FACE - 0.04),
+        normal: Vec3::NEG_Z,
+        stand: Vec3::new(TOWER.x - 0.6, 3.0, FACE - 0.4),
+    },
+    Anchor {
+        plate: Vec3::new(TOWER.x + 0.8, 7.3, FACE - 0.04),
+        normal: Vec3::NEG_Z,
+        stand: Vec3::new(TOWER.x + 0.8, 6.0, FACE - 0.4),
+    },
+    Anchor {
+        plate: Vec3::new(TOWER.x - 0.6, TOWER_TOP + 0.8, FACE - 0.04),
+        normal: Vec3::NEG_Z,
+        stand: Vec3::new(TOWER.x + 0.3, TOWER_TOP, FACE + 0.7),
+    },
+];
+/// A plain wall beside the tower, with no plate: a hook won't hold in it.
+pub const BARE_WALL: Vec3 = Vec3::new(-3.3, 2.5, 9.0);
 
 /// Balloon archery: you stand past the window wall facing +Z, out over a
 /// field where balloons drift 5 to 30 m away; the bow's rack is on your
@@ -557,6 +605,59 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Wall,
         [120, 96, 74],
     ));
+    // The harpoon tower.
+    let t = TOWER;
+    let rock = [128, 124, 118];
+    let deck = [150, 120, 84];
+    let column = TOWER_TOP - 0.1;
+    out.push(piece(
+        [t.x, column / 2.0, t.z],
+        [TOWER_HALF, column / 2.0, TOWER_HALF],
+        Surface::Wall,
+        rock,
+    ));
+    // The top is a floor: a thin deck over the column.
+    out.push(piece(
+        [t.x, TOWER_TOP - 0.05, t.z],
+        [TOWER_HALF + 0.02, 0.05, TOWER_HALF + 0.02],
+        Surface::Floor,
+        deck,
+    ));
+    for a in &ANCHORS[..2] {
+        let c = Vec3::new(a.stand.x, a.stand.y - 0.1, FACE - 0.4);
+        out.push(piece(c.to_array(), [0.6, 0.1, 0.4], Surface::Floor, deck));
+    }
+    // The top's plate stands on a post at its edge.
+    let top = ANCHORS[2].plate;
+    out.push(piece(
+        [top.x, TOWER_TOP + 0.6, FACE + 0.06],
+        [0.35, 0.6, 0.06],
+        Surface::Wall,
+        rock,
+    ));
+    for a in ANCHORS {
+        out.push(piece(
+            (a.plate - a.normal * 0.02).to_array(),
+            [ANCHOR_HALF, ANCHOR_HALF, 0.02],
+            Surface::Anchor,
+            [250, 170, 30],
+        ));
+    }
+    out.push(piece(
+        BARE_WALL.to_array(),
+        [1.0, 2.5, 0.1],
+        Surface::Wall,
+        rock,
+    ));
+    let stand = HARPOON_STAND - Vec3::Y * 0.03;
+    let stand_half = Vec3::new(0.2, 0.03, 0.35);
+    out.push(piece(
+        stand.to_array(),
+        stand_half.to_array(),
+        Surface::Wood,
+        OAK,
+    ));
+    legs(stand, stand_half, &mut out);
     // Archery: the bow's rack, and the field beyond the room's floor.
     let rack = BOW_RACK - Vec3::Y * 0.03;
     let rack_half = Vec3::new(0.2, 0.03, 0.7);
@@ -1062,6 +1163,16 @@ pub fn props() -> Vec<PropSpawn> {
             color: colors[k],
         });
     }
+    // Station 11: the harpoon, on its side.
+    out.push(PropSpawn {
+        kind: PropKind::Model(Model::Harpoon),
+        at: HARPOON_STAND + Vec3::Y * (Model::Harpoon.rest_height() + 0.002),
+        yaw: 0.0,
+        turn: Quat::from_rotation_z(FRAC_PI_2),
+        stashed: false,
+        station: HARPOON,
+        color: [200, 90, 40],
+    });
     // Station 9: the plates.
     for p in PLATES {
         out.push(PropSpawn {

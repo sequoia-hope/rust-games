@@ -41,6 +41,46 @@ const AIM_RELEASE: f32 = 0.25;
 const BLINK_OUT: f32 = 0.07;
 const BLINK_IN: f32 = 0.12;
 
+/// How fast the harpoon's line pulls you up, on average along the way,
+/// m/s (it eases in and out, its top half again as fast), and how far the
+/// view dims at the middle of the pull, for comfort.
+pub const PULL_SPEED: f32 = 5.0;
+pub const PULL_DIM: f32 = 0.3;
+
+/// A pull up a harpoon's line: the feet's way, start to platform, and how
+/// far along it, s.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Pull {
+    pub anchor: usize,
+    pub path: [Vec3; 3],
+    pub t: f32,
+    pub total: f32,
+}
+
+impl Pull {
+    fn length(&self) -> f32 {
+        (self.path[1] - self.path[0]).length() + (self.path[2] - self.path[1]).length()
+    }
+
+    /// Where the feet are `s` (0..1) of the way along.
+    fn at(&self, s: f32) -> Vec3 {
+        let a = (self.path[1] - self.path[0]).length();
+        let d = s * self.length();
+        if d <= a {
+            self.path[0].lerp(self.path[1], d / a.max(1e-6))
+        } else {
+            let b = (self.path[2] - self.path[1]).length();
+            self.path[1].lerp(self.path[2], ((d - a) / b.max(1e-6)).min(1.0))
+        }
+    }
+
+    /// How far along at time `t`: smoothly in and out.
+    fn along(&self, t: f32) -> f32 {
+        let x = (t / self.total).clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    }
+}
+
 /// A teleport being aimed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Aim {
@@ -102,6 +142,8 @@ pub struct Play {
     /// through its blink, s).
     pub aim: Option<Aim>,
     going: Option<(Vec3, f32, f32)>,
+    /// A harpoon's line pulling you up.
+    pub pull: Option<Pull>,
 }
 
 impl Play {
@@ -115,11 +157,16 @@ impl Play {
             notices: Vec::new(),
             aim: None,
             going: None,
+            pull: None,
         }
     }
 
-    /// How dark the view is for a teleport's blink, 0..1.
+    /// How dark the view is for a teleport's blink (or dimmed for a pull),
+    /// 0..1.
     pub fn blink(&self) -> f32 {
+        if let Some(p) = &self.pull {
+            return PULL_DIM * (std::f32::consts::PI * (p.t / p.total).clamp(0.0, 1.0)).sin();
+        }
         match self.going {
             Some((_, _, t)) if t < BLINK_OUT => t / BLINK_OUT,
             Some((_, _, t)) => (1.0 - (t - BLINK_OUT) / BLINK_IN).clamp(0.0, 1.0),
@@ -184,6 +231,50 @@ impl Play {
         self.aim = Some(Aim { hand: h, arc, yaw });
     }
 
+    /// Starts a pull up the line to anchor `k`'s platform.
+    pub fn start_pull(&mut self, k: usize) {
+        let a = room::ANCHORS[k];
+        let feet = Vec3::new(
+            self.head.position.x,
+            self.rig.position.y,
+            self.head.position.z,
+        );
+        // Out from the wall below the plate and over the platform's edge,
+        // then onto it.
+        let over = Vec3::new(a.stand.x, a.stand.y + 0.5, a.plate.z) + a.normal * 0.5;
+        let mut pull = Pull {
+            anchor: k,
+            path: [feet, over, a.stand],
+            t: 0.0,
+            total: 1.0,
+        };
+        pull.total = (pull.length() / PULL_SPEED).max(0.3);
+        self.aim = None;
+        self.pull = Some(pull);
+    }
+
+    /// Carries a pull on, the head now at `head` in the tracking space.
+    fn pulling(&mut self, dt: f32, head: Pose) {
+        let Some(p) = &mut self.pull else { return };
+        p.t += dt;
+        let p = p.clone();
+        let feet = p.at(p.along(p.t));
+        let yaw = self.rig.then(head).yaw();
+        self.move_rig(rig_putting(head, feet, yaw));
+        if p.t >= p.total {
+            self.pull = None;
+            self.sim.let_go_hook();
+            self.notices.push(format!(
+                "pulled up to the {:.0} m platform: {:.1} m along the line in {:.1} s, {:.1} m/s on average, {:.1} at the most",
+                p.path[2].y,
+                p.length(),
+                p.total,
+                p.length() / p.total,
+                1.5 * p.length() / p.total,
+            ));
+        }
+    }
+
     /// Moves the rig, the hands going with it.
     fn move_rig(&mut self, rig: Pose) {
         let delta = rig.then(self.rig.inverse());
@@ -245,7 +336,11 @@ impl Play {
             );
             self.move_rig(rig);
         }
-        self.teleport(dt, c, head);
+        if self.pull.is_some() {
+            self.pulling(dt, head);
+        } else {
+            self.teleport(dt, c, head);
+        }
         self.head = self.rig.then(head);
         let mut input = Input {
             head: self.head,
@@ -264,6 +359,9 @@ impl Play {
         for e in self.sim.events.clone() {
             if let Some(line) = self.say(e) {
                 self.notices.push(line);
+            }
+            if let Event::Hooked { anchor, .. } = e {
+                self.start_pull(anchor);
             }
         }
     }
@@ -311,6 +409,13 @@ impl Play {
                 }
             }
             Event::PlatesUp => "the plates are back up".into(),
+            Event::Hooked { anchor, distance } => format!(
+                "hooked the {:.0} m platform's plate at {distance:.1} m",
+                room::ANCHORS[anchor].stand.y
+            ),
+            Event::HookRefused { distance, .. } => {
+                format!("the hook won't hold there ({distance:.1} m); reeling in")
+            }
             Event::Quiver { .. } => "an arrow from the quiver".into(),
             Event::Nock { .. } => "nocked".into(),
             Event::Loose { draw, speed, .. } => {
@@ -569,6 +674,32 @@ mod teleport_tests {
         frames(&mut p, 20, &stick(0.0, 0.0), &t, head);
         assert_eq!(p.rig, rig, "stayed");
         assert_eq!(p.blink(), 0.0);
+    }
+
+    #[test]
+    fn a_hooked_plate_pulls_you_up_onto_its_platform() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(room::HARPOON, head);
+        frames(&mut p, 5, &Controls::default(), &Touch::default(), head);
+        for k in 0..room::ANCHORS.len() {
+            p.start_pull(k);
+            let mut dim: f32 = 0.0;
+            for _ in 0..(6.0 * 72.0) as usize {
+                frames(&mut p, 1, &Controls::default(), &Touch::default(), head);
+                dim = dim.max(p.blink());
+            }
+            assert!(p.pull.is_none(), "arrived");
+            let stand = room::ANCHORS[k].stand;
+            let feet = p.head.position - Vec3::Y * 1.6;
+            assert!((feet - stand).length() < 1e-3, "{feet} for {stand}");
+            assert!((dim - PULL_DIM).abs() < 0.02);
+            // Teleporting may land you there too: it is a floor.
+            let arc = p
+                .sim
+                .teleport_arc(stand + Vec3::new(0.0, 3.0, -0.5), Vec3::NEG_Y);
+            assert!(arc.landing.is_some_and(|l| l.ok()), "{:?}", arc.landing);
+        }
     }
 
     #[test]

@@ -180,9 +180,15 @@ pub enum Model {
     Arrow,
     /// A balloon on a short string.
     Balloon,
+    /// A harpoon launcher, held like the pistol: a tube along -Z over the
+    /// grip.
+    Harpoon,
+    /// Its grappling hook, its point at -Z (drawn in the tube, or out on
+    /// its line).
+    Hook,
 }
 
-pub const MODELS: [Model; 12] = [
+pub const MODELS: [Model; 14] = [
     Model::Door,
     Model::Drawer,
     Model::Lever,
@@ -195,7 +201,14 @@ pub const MODELS: [Model; 12] = [
     Model::Bow,
     Model::Arrow,
     Model::Balloon,
+    Model::Harpoon,
+    Model::Hook,
 ];
+
+/// Where the hook sits in the harpoon's tube (its base), in the harpoon's
+/// frame: it leaves along -Z.
+pub const HARPOON_MUZZLE: Vec3 = Vec3::new(0.0, 0.065, -0.36);
+const HARPOON_TUBE: f32 = 0.024;
 
 /// The bow's limb tips (up; down mirrors it) and where the string's
 /// middle rests, an arrow nocked on it, in the bow's frame.
@@ -556,6 +569,56 @@ impl Model {
                 }
                 v
             }
+            Model::Harpoon => {
+                let grip = Part {
+                    prim: Prim::Box(Vec3::new(0.017, 0.05, 0.022)),
+                    at: Pose::new(
+                        Vec3::new(0.0, 0.0, 0.004),
+                        Quat::from_rotation_x(-GRIP_LEAN),
+                    ),
+                    color: Some(DARK),
+                    finish: Plain,
+                };
+                vec![
+                    grip,
+                    rod(
+                        Vec3::new(0.0, 0.065, 0.08),
+                        HARPOON_MUZZLE,
+                        HARPOON_TUBE,
+                        None,
+                        Metal,
+                    ),
+                    // A reel under the tube, ahead of the grip, and the
+                    // trigger.
+                    rod(
+                        Vec3::new(-0.03, 0.02, -0.12),
+                        Vec3::new(0.03, 0.02, -0.12),
+                        0.035,
+                        Some(DARK),
+                        Metal,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.003, 0.01, 0.004)),
+                        Vec3::new(0.0, 0.034, -0.038),
+                        Some(STEEL),
+                        Metal,
+                    ),
+                ]
+            }
+            Model::Hook => {
+                let mut v = vec![rod(Vec3::ZERO, Vec3::Z * -0.12, 0.01, None, Metal)];
+                for a in [0.0, 2.1, 4.2f32] {
+                    let out = Vec3::new(a.cos(), a.sin(), 0.0);
+                    v.push(rod(
+                        Vec3::Z * -0.11,
+                        out * 0.05 + Vec3::Z * -0.05,
+                        0.006,
+                        None,
+                        Metal,
+                    ));
+                }
+                v
+            }
             Model::Balloon => vec![
                 part(Prim::Ball(BALLOON_RADIUS), Vec3::ZERO, None, Plain),
                 part(
@@ -593,7 +656,7 @@ impl Model {
         match self {
             // The barrel along the fingers, its top on the thumb's side:
             // -X for the right hand, +X for the left.
-            Model::Pistol => {
+            Model::Pistol | Model::Harpoon => {
                 let side = if h == crate::RIGHT { 1.0 } else { -1.0 };
                 Some(Pose::new(
                     crate::GRAB_POINT,
@@ -643,6 +706,8 @@ impl Model {
             Model::Bow => 0.7,
             Model::Arrow => 0.03,
             Model::Balloon => 0.01,
+            Model::Harpoon => 1.2,
+            Model::Hook => 0.2,
         }
     }
 
@@ -768,6 +833,9 @@ impl Model {
             Model::Bow => 0.018,
             Model::Arrow => 0.012,
             Model::Balloon => BALLOON_RADIUS,
+            // On its side.
+            Model::Harpoon => HARPOON_TUBE + 0.035,
+            Model::Hook => 0.01,
         }
     }
 
@@ -785,6 +853,8 @@ impl Model {
             Model::Bow => 0.02,
             Model::Arrow => 0.01,
             Model::Balloon => BALLOON_RADIUS,
+            Model::Harpoon => 0.04,
+            Model::Hook => 0.05,
         }
     }
 
@@ -802,6 +872,8 @@ impl Model {
             Model::Bow => "bow",
             Model::Arrow => "arrow",
             Model::Balloon => "balloon",
+            Model::Harpoon => "harpoon",
+            Model::Hook => "hook",
         }
     }
 }

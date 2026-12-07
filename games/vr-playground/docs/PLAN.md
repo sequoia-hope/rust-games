@@ -120,7 +120,7 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall, the armory, the target lane and balloon archery (below).
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall, the armory, the target lane, balloon archery and the harpoon tower (below): every station of the plan.
 
 Where the build differs from the plan:
 
@@ -166,6 +166,14 @@ Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with
 - **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand on the back of the slide and pull it back to rack a round in.
 - **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
 - **Wrist pockets:** let go of a magazine or a box at the back of the other wrist and it rides there; take it again with the other hand.
+
+### Harpoon tower
+
+Built 2026-12-07, station 11 in the game: a 10 m column past the teleport course with platforms at 3 and 6 m on its face and a deck on top; each has an orange anchor plate (the top's on a post at its edge). Beside it stands a bare wall with no plate. The harpoon lies on a stand to your left.
+
+- **Harpoon:** held like the pistol. While its hook is in the tube a thin line shows where a hook fired now would go, falling a little: green if it ends in an anchor plate, red if not.
+- **Hook:** the trigger fires it at 40 m/s on a 25 m line. In a plate it holds; anywhere else (the column, the bare wall, a platform's edge) it glances off and reels back in, and the log says so. Let go of the harpoon and the hook comes home.
+- **The pull:** a hook that holds pulls you up: out from the wall and over the platform's edge, then onto it, at 5 m/s on average, easing in and out (7.5 m/s at the most). The view dims by 30 % at the middle of the pull for comfort (`PULL_DIM`, `PULL_SPEED` in `play.rs`). The log gives each pull's length, time and speeds. Get down by teleporting (the platforms are floors) or the station's button.
 
 ### Balloon archery
 

@@ -226,6 +226,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         if let Some(aim) = &play.aim {
             parts.extend(scene::teleport_parts(aim));
         }
+        parts.extend(scene::harpoon_parts(&play.sim));
         let items = scene.items(&parts);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.

@@ -15,6 +15,7 @@ A room of stations for trying hand interactions in a standalone headset
 | 8 | Armory | the pistol and its reload loop: fire, **A** drops the magazine, reach over your shoulder for a fresh one from the backpack, seat it at the foot of the grip, rack the slide with the other hand. Let go of rounds over the shoulder to stash them, or at the back of the other wrist to pocket them |
 | 9 | Target lane | steel plates at 2.5, 4 and 5.5 m: a hit knocks one flat, and they come back up once all are down. Hits out of shots at each distance are logged; the other hand on the pistol steadies it |
 | 10 | Balloon archery | the bow from its rack in one hand; close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop; pops by distance, and the draw, are logged |
+| 11 | Harpoon tower | the harpoon from its stand; a line shows where the hook would go, green into an orange anchor plate. The trigger fires it, and a hook that holds pulls you up to that platform (3, 6 and 10 m); bare walls refuse it |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
 the Quest 1 has it), only where the picture is clear and only while it is
@@ -44,4 +45,4 @@ options for a run, one `key=value` a line: `station=3`, `stats=1`,
 Pictures without a headset:
 `cargo run --release -p vp_quest --bin playground-quest-shot -- shots/write.png scene=write`
 (scenes `hands`, `aim`, `pull`, `lens`, `write`, `teleport` with
-`aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`; `station=1..10`).
+`aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`, `harpoon`; `station=1..11`).
