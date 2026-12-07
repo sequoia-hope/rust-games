@@ -16,6 +16,8 @@ pub mod text;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod draw;
 #[cfg(not(target_arch = "wasm32"))]
+pub mod env_mesh;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod render;
 
 #[cfg(target_os = "android")]

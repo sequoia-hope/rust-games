@@ -760,15 +760,17 @@ pub struct Sim {
     /// Popped balloons, and when.
     popped: Vec<(usize, f32)>,
     hook: Option<harpoon::Hook>,
-    pub(super) bow_game: crate::minigame::MinigameTracker,
-    pub(super) gun_game: crate::minigame::MinigameTracker,
-    pub(super) dialogue: crate::minigame::DialogueQueue,
-    pub(super) characters: crate::minigame::CharacterTracker,
-    pub(super) stun_timer: f32,
+    pub(crate) bow_game: crate::minigame::MinigameTracker,
+    pub(crate) gun_game: crate::minigame::MinigameTracker,
+    pub(crate) dialogue: crate::minigame::DialogueQueue,
+    pub(crate) characters: crate::minigame::CharacterTracker,
+    pub(crate) stun_timer: f32,
     fire: fire::FireState,
     rope: rope::RopeState,
     destruct: destruct::DestructState,
     drones: drones::DroneState,
+    pub(crate) bow_area_state: crate::bow_area::BowAreaState,
+    pub(crate) gun_area_state: crate::gun_area::GunAreaState,
 }
 
 impl Sim {
@@ -841,7 +843,7 @@ impl Sim {
                     axis: zero.rotation * j.axis,
                     zero,
                     x: j.start,
-                    latched: j.latch,
+                    latched: j.latch && j.start.abs() < 0.03,
                     settled: None,
                     tooth: 0,
                     grasp: None,
@@ -962,6 +964,8 @@ impl Sim {
             rope: rope::RopeState::default(),
             destruct: destruct::DestructState::default(),
             drones: drones::DroneState::default(),
+            bow_area_state: crate::bow_area::BowAreaState::default(),
+            gun_area_state: crate::gun_area::GunAreaState::default(),
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
@@ -969,6 +973,8 @@ impl Sim {
             }
         }
         sim.balloons_start();
+        sim.init_bow_area();
+        sim.init_gun_area();
         sim.prev = sim.poses();
         sim
     }
@@ -1235,7 +1241,7 @@ impl Sim {
             let mut pose = to_r(p.spawn.pose());
             if let Some(f) = &mut p.fixture {
                 f.x = f.joint.start;
-                f.latched = f.joint.latch;
+                f.latched = f.joint.latch && f.joint.start.abs() < 0.03;
                 f.settled = None;
                 f.tooth = 0;
                 f.grasp = None;
@@ -1249,7 +1255,7 @@ impl Sim {
             b.set_angvel(Vector::ZERO, true);
             self.world.colliders[collider].set_collision_groups(prop_groups(true));
         }
-        if s == room::ARMORY {
+        if s == room::ARMORY || s == crate::area::GUN_STATION {
             self.backpack = BACKPACK_START;
             for h in &mut self.hands {
                 h.rack = None;
@@ -1257,7 +1263,11 @@ impl Sim {
                 h.steady = None;
             }
         }
-        if s == room::ARMORY || s == room::ARCHERY {
+        if s == room::ARMORY
+            || s == room::ARCHERY
+            || s == crate::area::BOW_STATION
+            || s == crate::area::GUN_STATION
+        {
             for i in self.props_of(s) {
                 if self.props[i].spawn.stashed {
                     self.hide(i);
@@ -1274,6 +1284,12 @@ impl Sim {
         self.reset_rope(s);
         self.reset_destruct(s);
         self.reset_drones(s);
+        if s == crate::area::BOW_STATION {
+            self.reset_bow_area();
+        }
+        if s == crate::area::GUN_STATION {
+            self.reset_gun_area();
+        }
         self.prev = self.poses();
     }
 
@@ -1311,6 +1327,8 @@ impl Sim {
         self.steps += 1;
         self.catch();
         self.after_step();
+        self.step_bow_area(dt);
+        self.step_gun_area(dt);
         self.ink();
     }
 
@@ -1355,6 +1373,47 @@ impl Sim {
         match id {
             crate::minigame::MinigameId::Bow => self.bow_game.view(),
             crate::minigame::MinigameId::Gun => self.gun_game.view(),
+        }
+    }
+
+    /// Position along a fixture's joint (`None` if not a fixture).
+    pub(crate) fn fixture_x(&self, p: usize) -> Option<f32> {
+        self.props
+            .get(p)
+            .and_then(|prop| prop.fixture.as_ref().map(|f| f.x))
+    }
+
+    /// Whether a prop is hidden/stashed/collapsed.
+    pub(crate) fn is_prop_hidden(&self, p: usize) -> bool {
+        self.props.get(p).is_some_and(|prop| prop.stashed)
+    }
+
+    /// Sets a prop's padlock lock state.
+    pub(crate) fn set_prop_locked(&mut self, p: usize, locked: bool) {
+        if let Some(prop) = self.props.get_mut(p) {
+            prop.locked = locked;
+        }
+    }
+
+    /// Sets a fixture's joint position immediately (for scripted resets or triggers).
+    pub(crate) fn set_fixture_x(&mut self, p: usize, x: f32) {
+        if let Some(prop) = self.props.get_mut(p)
+            && let Some(f) = &mut prop.fixture
+        {
+            let x = x.clamp(f.joint.range.0, f.joint.range.1);
+            f.x = x;
+            f.latched = f.joint.latch && x.abs() < 0.03;
+            let pose = f.pose_at(x);
+            self.world.bodies[prop.body].set_position(to_r(pose), true);
+        }
+    }
+
+    /// Pins a prop as fixed/kinematic in place (e.g. mounted torch, padlock, rope post).
+    pub(crate) fn pin_prop(&mut self, p: usize, pose: Pose) {
+        if let Some(prop) = self.props.get_mut(p) {
+            let b = &mut self.world.bodies[prop.body];
+            b.set_body_type(RigidBodyType::KinematicPositionBased, true);
+            b.set_position(to_r(pose), true);
         }
     }
 

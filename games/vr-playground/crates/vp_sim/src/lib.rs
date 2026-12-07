@@ -11,6 +11,8 @@
 //! Metres, +Y up, -Z ahead at the start; the room's floor is y = 0.
 
 pub mod area;
+pub mod bow_area;
+pub mod gun_area;
 pub mod minigame;
 pub mod model;
 pub mod room;

@@ -720,24 +720,28 @@ pub fn pieces() -> Vec<Piece> {
     out
 }
 
-/// Fixed physics pieces in Beacon Ridge (populated by `bow_area` in Phase 3).
+/// Fixed physics pieces in Beacon Ridge.
 pub fn bow_pieces() -> Vec<Piece> {
-    Vec::new()
+    crate::bow_area::pieces()
 }
 
-/// Fixed physics pieces in Relay Depot (populated by `gun_area` in Phase 3).
+/// Fixed physics pieces in Relay Depot.
 pub fn gun_pieces() -> Vec<Piece> {
-    Vec::new()
+    crate::gun_area::pieces()
 }
 
-/// Props in Beacon Ridge and Relay Depot (populated in Phase 3).
+/// Props in Beacon Ridge and Relay Depot.
 pub fn minigame_props() -> Vec<PropSpawn> {
-    Vec::new()
+    let mut out = crate::bow_area::props();
+    out.extend(crate::gun_area::props());
+    out
 }
 
-/// Buttons in Beacon Ridge and Relay Depot (populated in Phase 3).
+/// Buttons in Beacon Ridge and Relay Depot.
 pub fn minigame_buttons() -> Vec<ButtonSpawn> {
-    Vec::new()
+    let mut out = crate::bow_area::buttons();
+    out.extend(crate::gun_area::buttons());
+    out
 }
 
 /// Station 7's wall: a doorway, the cabinet against the wall, the lever's
@@ -1266,6 +1270,10 @@ pub const BUTTON_CAP: Vec3 = Vec3::new(0.032, 0.012, 0.032);
 pub const BUTTON_TRAVEL: f32 = 0.014;
 
 pub const PORTAL_BUTTON_START: usize = 3;
+pub const BOW_BUTTON_START: usize = 5;
+pub const BOW_BUTTON_RESET: usize = 6;
+pub const GUN_BUTTON_START: usize = 7;
+pub const GUN_BUTTON_RESET: usize = 8;
 
 pub fn buttons() -> Vec<ButtonSpawn> {
     let mut out: Vec<ButtonSpawn> = [
