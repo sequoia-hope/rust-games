@@ -39,6 +39,8 @@ use rapier3d::prelude::*;
 use crate::model::{self, Model, Motion, Prim};
 
 mod archery;
+mod harpoon;
+pub use harpoon::{HOOK_LINE, HookAim, HookView};
 mod armory;
 pub use archery::ArcheryStats;
 mod lane;
@@ -330,6 +332,22 @@ pub enum Event {
     BalloonBack {
         balloon: usize,
     },
+    /// A harpoon fired its hook.
+    HookOut {
+        hand: usize,
+    },
+    /// The hook bit in anchor plate `room::ANCHORS[anchor]`, this far out.
+    Hooked {
+        anchor: usize,
+        distance: f32,
+    },
+    /// The hook met something it can't hold (or ran out of line).
+    HookRefused {
+        at: Vec3,
+        distance: f32,
+    },
+    /// The hook is back in its tube.
+    Reeled,
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -612,6 +630,7 @@ pub struct Sim {
     pub archery: ArcheryStats,
     /// Popped balloons, and when.
     popped: Vec<(usize, f32)>,
+    hook: Option<harpoon::Hook>,
 }
 
 impl Sim {
@@ -765,6 +784,7 @@ impl Sim {
             plates_down: 0.0,
             archery: ArcheryStats::default(),
             popped: Vec::new(),
+            hook: None,
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
@@ -1063,6 +1083,9 @@ impl Sim {
         if s == room::ARCHERY {
             self.balloons_start();
         }
+        if s == room::HARPOON {
+            self.hook = None;
+        }
         self.prev = self.poses();
     }
 
@@ -1088,6 +1111,7 @@ impl Sim {
         self.crush(dt);
         self.plates(dt);
         self.archery(dt);
+        self.harpoon(dt);
         self.fixtures(dt);
         self.carry();
         self.world.step();

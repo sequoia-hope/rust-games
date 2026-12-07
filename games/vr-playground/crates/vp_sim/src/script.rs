@@ -216,3 +216,36 @@ pub fn bow(sim: &Sim, from: [Pose; 2]) -> Vec<[(Pose, f32); 2]> {
     );
     left.into_iter().zip(right).map(|(l, r)| [l, r]).collect()
 }
+
+/// The harpoon, frame by frame for the right hand: take it off its stand
+/// and aim it at the first anchor plate. Starts from `from`.
+pub fn harpoon(sim: &Sim, from: Pose) -> Vec<(Pose, f32)> {
+    use crate::model::Model;
+    use crate::room::{ANCHORS, HARPOON, PropKind};
+    let g = sim
+        .props_of(HARPOON)
+        .into_iter()
+        .find(|&i| sim.prop_kind(i) == PropKind::Model(Model::Harpoon))
+        .expect("a harpoon on its stand");
+    let c = sim.prop_pose(g).position;
+    let r = hand(HARPOON, Vec3::ZERO, 0.0, 0.0).rotation;
+    let over = |up: f32| Pose::new(c + Vec3::Y * up - r * crate::GRAB_POINT, r);
+    let at = head_at(HARPOON).position + Vec3::new(-0.2, -0.35, 0.4);
+    let d = (ANCHORS[0].plate + Vec3::Y * 0.1 - at).normalize();
+    let aim = Pose::new(
+        at,
+        crate::facing(d.x.atan2(-d.z)) * glam::Quat::from_rotation_x(d.y.asin()),
+    )
+    .then(Model::Harpoon.grip(crate::RIGHT).expect("a grip").inverse());
+    keyframes(
+        (from, 0.0),
+        &[
+            (over(0.12), 0.0, 30),
+            (over(0.03), 0.0, 20),
+            (over(0.03), 1.0, 10),
+            (over(0.25), 1.0, 20),
+            (aim, 1.0, 30),
+            (aim, 1.0, 30),
+        ],
+    )
+}

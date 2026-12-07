@@ -30,7 +30,7 @@ impl Look {
             Surface::Wood => Look::Wood,
             Surface::Wall => Look::Wall,
             Surface::Metal => Look::Metal,
-            Surface::Board => Look::Plain,
+            Surface::Board | Surface::Anchor => Look::Plain,
         }
     }
 }

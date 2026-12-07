@@ -101,3 +101,13 @@ the same way every time and an aimed test can lead them. The quiver is
 the backpack's place over the shoulder: with a bow in the other hand, a
 hand closed there takes an arrow instead of a magazine.
 
+**P13. The simulation hooks, the game pulls (2026-12-07).** The hook's
+flight and whether it holds are the simulation's (`Event::Hooked`), but
+moving the player is the rig's, so the pull is `Play`'s: it carries the
+rig along a two-leg path (out from the wall below the plate and over the
+platform's edge, then onto it) eased in and out, and lets the hook go on
+arrival. Straight to the platform would carry you through its edge. The
+view dims a little at the middle of the pull rather than blinking: a
+pull lasts a second or two, and you should see it happen. The aim
+preview runs the hook's own flight steps, so green means it will hold.
+
