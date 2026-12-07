@@ -173,9 +173,16 @@ pub enum Model {
     /// A steel plate on an arm, hinged at the arm's foot: knocked flat
     /// backward (+X) by a hit; it faces -X.
     Plate,
+    /// A bow: its origin in the middle of its grip, its limbs up and down
+    /// (±Y), arrows shot along -Z, the string behind (+Z).
+    Bow,
+    /// An arrow along Z: its tip at -Z, its nock at +Z.
+    Arrow,
+    /// A balloon on a short string.
+    Balloon,
 }
 
-pub const MODELS: [Model; 9] = [
+pub const MODELS: [Model; 12] = [
     Model::Door,
     Model::Drawer,
     Model::Lever,
@@ -185,7 +192,26 @@ pub const MODELS: [Model; 9] = [
     Model::Magazine,
     Model::AmmoBox,
     Model::Plate,
+    Model::Bow,
+    Model::Arrow,
+    Model::Balloon,
 ];
+
+/// The bow's limb tips (up; down mirrors it) and where the string's
+/// middle rests, an arrow nocked on it, in the bow's frame.
+pub const BOW_TIP: Vec3 = Vec3::new(0.0, 0.62, 0.14);
+pub const NOCK_REST: Vec3 = Vec3::new(0.0, 0.035, 0.14);
+/// The longest draw, m, and an arrow's speed at it, m/s.
+pub const DRAW_MAX: f32 = 0.6;
+pub const ARROW_SPEED: f32 = 48.0;
+/// An arrow's half length, and its nock and tip in its frame.
+pub const ARROW_HALF: f32 = 0.36;
+pub const BALLOON_RADIUS: f32 = 0.22;
+
+/// An arrow's pose in the bow's frame, nocked and drawn back `draw`.
+pub fn nocked(draw: f32) -> Pose {
+    Pose::at(NOCK_REST + Vec3::Z * (draw - ARROW_HALF))
+}
 
 pub const PLATE_RADIUS: f32 = 0.11;
 /// From the plate's middle down to its hinge.
@@ -480,6 +506,72 @@ impl Model {
                     Metal,
                 ),
             ],
+            Model::Bow => {
+                let tip = BOW_TIP;
+                let mid = Vec3::new(0.0, 0.3, -0.02);
+                let mut v = vec![rod(
+                    Vec3::new(0.0, -0.08, 0.0),
+                    Vec3::new(0.0, 0.08, 0.0),
+                    0.017,
+                    Some([70, 48, 34]),
+                    Wood,
+                )];
+                for y in [1.0, -1.0] {
+                    let m = Vec3::new(mid.x, y * mid.y, mid.z);
+                    let t = Vec3::new(tip.x, y * tip.y, tip.z);
+                    v.push(rod(Vec3::new(0.0, y * 0.07, 0.0), m, 0.012, None, Wood));
+                    v.push(rod(m, t, 0.009, None, Wood));
+                }
+                v
+            }
+            Model::Arrow => {
+                let h = ARROW_HALF;
+                let mut v = vec![
+                    rod(
+                        Vec3::Z * (-h + 0.03),
+                        Vec3::Z * h,
+                        0.004,
+                        Some([200, 180, 140]),
+                        Wood,
+                    ),
+                    rod(
+                        Vec3::Z * -h,
+                        Vec3::Z * (-h + 0.035),
+                        0.007,
+                        Some([120, 124, 132]),
+                        Metal,
+                    ),
+                ];
+                for a in [0.0, 2.1, 4.2f32] {
+                    let out = Vec3::new(a.cos(), a.sin(), 0.0) * 0.012;
+                    v.push(Part {
+                        prim: Prim::Box(Vec3::new(0.0015, 0.008, 0.04)),
+                        at: Pose::new(
+                            Vec3::Z * (h - 0.06) + out,
+                            Quat::from_rotation_z(a - FRAC_PI_2),
+                        ),
+                        color: None,
+                        finish: Plain,
+                    });
+                }
+                v
+            }
+            Model::Balloon => vec![
+                part(Prim::Ball(BALLOON_RADIUS), Vec3::ZERO, None, Plain),
+                part(
+                    Prim::Ball(0.03),
+                    Vec3::Y * (-BALLOON_RADIUS - 0.01),
+                    None,
+                    Plain,
+                ),
+                rod(
+                    Vec3::Y * (-BALLOON_RADIUS - 0.02),
+                    Vec3::Y * (-BALLOON_RADIUS - 0.5),
+                    0.002,
+                    Some([230, 230, 230]),
+                    Plain,
+                ),
+            ],
             Model::AmmoBox => {
                 let h = AMMO_BOX_HALF;
                 vec![
@@ -508,6 +600,17 @@ impl Model {
                     Quat::from_rotation_z(side * FRAC_PI_2),
                 ))
             }
+            // Held like the pistol: the limbs along the handle (the top
+            // one on the thumb's side), arrows shot where the fist points.
+            Model::Bow => {
+                let side = if h == crate::RIGHT { 1.0 } else { -1.0 };
+                Some(Pose::new(
+                    crate::GRAB_POINT,
+                    Quat::from_rotation_z(side * FRAC_PI_2),
+                ))
+            }
+            // Pinched at the nock, pointing where the fist points.
+            Model::Arrow => Some(Pose::at(crate::GRAB_POINT + Vec3::Z * (0.02 - ARROW_HALF))),
             _ => None,
         }
     }
@@ -537,6 +640,9 @@ impl Model {
             Model::Magazine => 0.15,
             Model::AmmoBox => 0.3,
             Model::Plate => 3.0,
+            Model::Bow => 0.7,
+            Model::Arrow => 0.03,
+            Model::Balloon => 0.01,
         }
     }
 
@@ -658,6 +764,10 @@ impl Model {
             Model::Magazine => MAGAZINE_HALF.x + 0.002,
             Model::AmmoBox => AMMO_BOX_HALF.y,
             Model::Plate => PLATE_ARM,
+            // Lying flat.
+            Model::Bow => 0.018,
+            Model::Arrow => 0.012,
+            Model::Balloon => BALLOON_RADIUS,
         }
     }
 
@@ -672,6 +782,9 @@ impl Model {
             Model::Magazine => MAGAZINE_HALF.x,
             Model::AmmoBox => AMMO_BOX_HALF.y,
             Model::Plate => PLATE_RADIUS,
+            Model::Bow => 0.02,
+            Model::Arrow => 0.01,
+            Model::Balloon => BALLOON_RADIUS,
         }
     }
 
@@ -686,6 +799,9 @@ impl Model {
             Model::Magazine => "magazine",
             Model::AmmoBox => "box of rounds",
             Model::Plate => "plate",
+            Model::Bow => "bow",
+            Model::Arrow => "arrow",
+            Model::Balloon => "balloon",
         }
     }
 }

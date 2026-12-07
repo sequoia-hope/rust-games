@@ -91,3 +91,13 @@ the right hand's frame and +X in the left's. The pistol hand's lower
 face button drops the magazine; on the left that is X, which otherwise
 steps stations, so X steps only while the left hand holds no pistol.
 
+**P12. Arrows fly on their own paths (2026-12-07).** A loosed arrow is a
+kinematic body the simulation moves itself, each step a ballistic step
+with a ray cast from its tip along it: at 48 m/s an arrow covers 0.53 m
+a step, more than a balloon is wide, so a physics body would tunnel
+through what it should hit, and the arrow should turn along its path
+anyway. The balloons, too, follow set paths (kinematic), so they drift
+the same way every time and an aimed test can lead them. The quiver is
+the backpack's place over the shoulder: with a bow in the other hand, a
+hand closed there takes an arrow instead of a magazine.
+

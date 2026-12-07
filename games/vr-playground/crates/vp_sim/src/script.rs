@@ -164,3 +164,55 @@ pub fn pistol(sim: &Sim, from: Pose) -> Vec<(Pose, f32)> {
         ],
     )
 }
+
+/// Archery, frame by frame for both hands: the left takes the bow off its
+/// rack and holds it out, the right takes an arrow from over the
+/// shoulder, nocks it and draws. Starts from `from`.
+pub fn bow(sim: &Sim, from: [Pose; 2]) -> Vec<[(Pose, f32); 2]> {
+    use crate::model::{self, Model};
+    use crate::room::{ARCHERY, PropKind};
+    let b = sim
+        .props_of(ARCHERY)
+        .into_iter()
+        .find(|&i| sim.prop_kind(i) == PropKind::Model(Model::Bow))
+        .expect("a bow on the rack");
+    let c = sim.prop_pose(b).position;
+    let r = hand(ARCHERY, Vec3::ZERO, 0.0, 0.0).rotation;
+    let over = |up: f32| Pose::new(c + Vec3::Y * up - r * crate::GRAB_POINT, r);
+    let eye = head_at(ARCHERY);
+    let held = Pose::new(
+        eye.position + eye.rotation * Vec3::new(-0.12, -0.15, -0.55),
+        eye.rotation * glam::Quat::from_rotation_x(0.06),
+    );
+    let bow_hand = held.then(Model::Bow.grip(crate::LEFT).expect("a grip").inverse());
+    let arrow = Model::Arrow.grip(crate::RIGHT).expect("a grip").inverse();
+    let nock = |d: f32| held.then(model::nocked(d)).then(arrow);
+    let shoulder = Pose::new(
+        eye.apply(Vec3::new(0.15, -0.1, 0.15)) - r * crate::GRAB_POINT,
+        r,
+    );
+    let left = keyframes(
+        (from[0], 0.0),
+        &[
+            (over(0.12), 0.0, 30),
+            (over(0.03), 0.0, 20),
+            (over(0.03), 1.0, 10),
+            (over(0.25), 1.0, 20),
+            (bow_hand, 1.0, 30),
+            (bow_hand, 1.0, 190),
+        ],
+    );
+    let right = keyframes(
+        (from[1], 0.0),
+        &[
+            (from[1], 0.0, 110),
+            (shoulder, 0.0, 30),
+            (shoulder, 1.0, 10),
+            (nock(0.15), 1.0, 30),
+            (nock(0.0), 1.0, 20),
+            (nock(0.5), 1.0, 60),
+            (nock(0.5), 1.0, 40),
+        ],
+    );
+    left.into_iter().zip(right).map(|(l, r)| [l, r]).collect()
+}

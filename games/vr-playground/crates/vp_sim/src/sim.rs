@@ -38,7 +38,9 @@ use rapier3d::prelude::*;
 
 use crate::model::{self, Model, Motion, Prim};
 
+mod archery;
 mod armory;
+pub use archery::ArcheryStats;
 mod lane;
 use crate::room::{self, PropKind, PropSpawn};
 use crate::{LEFT, Pose, RIGHT, Tuning};
@@ -300,6 +302,34 @@ pub enum Event {
     },
     /// The lane's plates, all knocked down, came back up.
     PlatesUp,
+    /// An arrow out of the quiver into this hand.
+    Quiver {
+        hand: usize,
+        arrow: usize,
+    },
+    Nock {
+        arrow: usize,
+        bow: usize,
+    },
+    /// An arrow away, drawn back so far, m, at this speed, m/s.
+    Loose {
+        arrow: usize,
+        draw: f32,
+        speed: f32,
+    },
+    /// An arrow met something (a prop, or the room).
+    ArrowHit {
+        arrow: usize,
+        hit: Option<usize>,
+    },
+    /// A balloon popped, this far from the stand.
+    Pop {
+        balloon: usize,
+        distance: f32,
+    },
+    BalloonBack {
+        balloon: usize,
+    },
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -487,6 +517,10 @@ struct Prop {
     pocket: Option<usize>,
     seated: Option<usize>,
     gun: Option<armory::Gun>,
+    /// An arrow on a string, in the air or stuck.
+    arrow: Option<archery::Arrow>,
+    /// The step an arrow was last shot.
+    shot_at: u64,
 }
 
 struct Button {
@@ -575,6 +609,9 @@ pub struct Sim {
     pub lane: LaneStats,
     /// How long every plate has been down, s.
     plates_down: f32,
+    pub archery: ArcheryStats,
+    /// Popped balloons, and when.
+    popped: Vec<(usize, f32)>,
 }
 
 impl Sim {
@@ -665,6 +702,8 @@ impl Sim {
                 pocket: None,
                 seated: None,
                 gun: (spawn.kind == PropKind::Model(Model::Pistol)).then(armory::Gun::default),
+                arrow: None,
+                shot_at: 0,
             });
         }
         let mut buttons = Vec::new();
@@ -724,12 +763,15 @@ impl Sim {
             backpack: BACKPACK_START,
             lane: LaneStats::default(),
             plates_down: 0.0,
+            archery: ArcheryStats::default(),
+            popped: Vec::new(),
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
                 sim.hide(i);
             }
         }
+        sim.balloons_start();
         sim.prev = sim.poses();
         sim
     }
@@ -985,6 +1027,7 @@ impl Sim {
             if let Some(g) = &mut p.gun {
                 *g = armory::Gun::default();
             }
+            p.arrow = None;
             let mut pose = to_r(p.spawn.pose());
             if let Some(f) = &mut p.fixture {
                 f.x = f.joint.start;
@@ -1009,11 +1052,16 @@ impl Sim {
                 h.support = None;
                 h.steady = None;
             }
+        }
+        if s == room::ARMORY || s == room::ARCHERY {
             for i in self.props_of(s) {
                 if self.props[i].spawn.stashed {
                     self.hide(i);
                 }
             }
+        }
+        if s == room::ARCHERY {
+            self.balloons_start();
         }
         self.prev = self.poses();
     }
@@ -1039,6 +1087,7 @@ impl Sim {
         self.follow_head();
         self.crush(dt);
         self.plates(dt);
+        self.archery(dt);
         self.fixtures(dt);
         self.carry();
         self.world.step();
@@ -1275,7 +1324,12 @@ impl Sim {
         let palm = self.palm(h);
         let mut best: Option<(usize, f32)> = None;
         for (i, p) in self.props.iter().enumerate() {
-            if p.held_by == Some(h) || p.stashed || p.seated.is_some() {
+            if p.held_by == Some(h)
+                || p.stashed
+                || p.seated.is_some()
+                || p.spawn.kind == PropKind::Model(Model::Balloon)
+                || matches!(p.arrow, Some(archery::Arrow::Nocked { .. }))
+            {
                 continue;
             }
             let zones = match p.spawn.kind {
@@ -1324,6 +1378,8 @@ impl Sim {
                 || p.stashed
                 || p.seated.is_some()
                 || p.pocket.is_some()
+                || p.arrow.is_some()
+                || p.spawn.kind == PropKind::Model(Model::Balloon)
             {
                 continue;
             }
@@ -1428,6 +1484,8 @@ impl Sim {
         let prop = &mut self.props[p];
         prop.flight = None;
         prop.crush = 0.0;
+        self.arrow_taken(p);
+        let prop = &mut self.props[p];
         if prop.pocket.take().is_some() {
             self.world.bodies[prop.body].set_body_type(RigidBodyType::Dynamic, true);
             self.world.colliders[prop.collider].set_collision_groups(prop_groups(true));
@@ -1523,6 +1581,7 @@ impl Sim {
             }
         }
         self.put_away(h, p);
+        self.put_in_quiver(h, p);
     }
 
     /// Launches prop `p` on an arc to hand `h`'s palm.
@@ -1952,7 +2011,9 @@ impl Sim {
                 pose: if p.worn {
                     head
                 } else {
-                    self.carried_pose(&drawn, i).unwrap_or(drawn[i])
+                    self.carried_pose(&drawn, i)
+                        .or_else(|| self.nocked_pose(&drawn, i))
+                        .unwrap_or(drawn[i])
                 },
                 color: p.spawn.color,
                 crushed: p.crushed,
@@ -1965,7 +2026,8 @@ impl Sim {
                 x: p.fixture
                     .as_ref()
                     .map(|f| f.x)
-                    .or(p.gun.as_ref().map(|g| g.slide)),
+                    .or(p.gun.as_ref().map(|g| g.slide))
+                    .or(self.nocked_on(i).map(|(_, _, draw)| draw)),
                 hidden: p.stashed,
                 rounds: self.rounds_in(i),
             })

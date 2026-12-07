@@ -1,4 +1,4 @@
-//! Scripted hands for the armory's and the lane's tests.
+//! Scripted hands for the armory's, the lane's and archery's tests.
 #![allow(dead_code)]
 
 use vp_sim::model::{self, Model};
@@ -19,16 +19,21 @@ pub struct Hands {
 
 impl Hands {
     pub fn new() -> Self {
+        Self::at(ARMORY)
+    }
+
+    /// Standing at station `st`, the hands low ahead.
+    pub fn at(st: usize) -> Self {
         Hands {
             pose: [
-                hand(ARMORY, at(ARMORY, -0.25, 1.0, 0.15), 0.0, 0.0),
-                hand(ARMORY, at(ARMORY, 0.25, 1.0, 0.15), 0.0, 0.0),
+                hand(st, at(st, -0.25, 1.0, 0.15), 0.0, 0.0),
+                hand(st, at(st, 0.25, 1.0, 0.15), 0.0, 0.0),
             ],
             grip: [0.0; 2],
             trigger: [0.0; 2],
             button: [false; 2],
             events: Vec::new(),
-            station: ARMORY,
+            station: st,
         }
     }
 
@@ -62,7 +67,7 @@ impl Hands {
     /// Hand `h` from above onto prop `p`, closing on it.
     pub fn take(&mut self, s: &mut Sim, h: usize, p: usize) {
         let c = s.prop_pose(p).position;
-        let r = hand(ARMORY, Vec3::ZERO, 0.0, 0.0).rotation;
+        let r = hand(self.station, Vec3::ZERO, 0.0, 0.0).rotation;
         let over = |up: f32| Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
         self.glide(s, h, over(0.12), 0.4);
         self.glide(s, h, over(0.03), 0.3);
@@ -92,7 +97,11 @@ impl Hands {
 }
 
 pub fn find(s: &Sim, m: Model) -> usize {
-    s.props_of(ARMORY)
+    find_at(s, ARMORY, m)
+}
+
+pub fn find_at(s: &Sim, st: usize, m: Model) -> usize {
+    s.props_of(st)
         .into_iter()
         .find(|&i| s.prop_kind(i) == PropKind::Model(m) && !s.is_stashed(i))
         .expect("on the bench")
@@ -140,8 +149,12 @@ pub fn rack(hands: &mut Hands, s: &mut Sim, gun: usize) {
 
 /// Behind the head, over the shoulder on hand `h`'s side.
 pub fn over_shoulder(h: usize, r: vp_sim::Quat) -> Pose {
+    over_shoulder_at(ARMORY, h, r)
+}
+
+pub fn over_shoulder_at(st: usize, h: usize, r: vp_sim::Quat) -> Pose {
     let side = if h == RIGHT { 0.15 } else { -0.15 };
-    let p = head_at(ARMORY).apply(Vec3::new(side, -0.1, 0.15));
+    let p = head_at(st).apply(Vec3::new(side, -0.1, 0.15));
     Pose::new(p - r * vp_sim::GRAB_POINT, r)
 }
 

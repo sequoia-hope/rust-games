@@ -194,6 +194,9 @@ pub fn parts(
                 slide.model = model * Mat4::from_translation(Vec3::Z * p.x.unwrap_or(0.0));
                 out.push(slide);
             }
+            if m == vp_sim::model::Model::Bow {
+                out.extend(bow_string(p.pose, p.x));
+            }
             continue;
         }
         if p.kind == PropKind::Marker {
@@ -310,6 +313,31 @@ pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
 
 /// What a fixture shows besides itself: the lamp the lever lights, the
 /// gauge the valve fills.
+/// A bow's string: tip to tip, or to the nock of an arrow drawn back `x`.
+fn bow_string(bow: vp_sim::Pose, x: Option<f32>) -> Vec<Part> {
+    use vp_sim::model::{BOW_TIP, NOCK_REST};
+    let tips = [BOW_TIP, BOW_TIP * Vec3::new(1.0, -1.0, 1.0)];
+    let path: Vec<Vec3> = match x {
+        Some(d) => vec![tips[0], NOCK_REST + Vec3::Z * d, tips[1]],
+        None => tips.to_vec(),
+    };
+    path.windows(2)
+        .map(|w| {
+            let (a, b) = (bow.apply(w[0]), bow.apply(w[1]));
+            let len = (b - a).length();
+            let turn = Quat::from_rotation_arc(Vec3::NEG_Z, (b - a) / len);
+            let mut part = Part::new(
+                Shape::Segment,
+                Mat4::from_rotation_translation(turn, a)
+                    * Mat4::from_scale(Vec3::new(0.003, 0.003, len)),
+                [235, 230, 215],
+            );
+            part.keep = true;
+            part
+        })
+        .collect()
+}
+
 fn fixture_parts(m: vp_sim::model::Model, x: Option<f32>) -> Vec<Part> {
     use vp_sim::model::{self, Model};
     let x = x.unwrap_or(0.0);
