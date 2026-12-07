@@ -311,6 +311,15 @@ impl Play {
                 }
             }
             Event::PlatesUp => "the plates are back up".into(),
+            Event::Quiver { .. } => "an arrow from the quiver".into(),
+            Event::Nock { .. } => "nocked".into(),
+            Event::Loose { draw, speed, .. } => {
+                format!("loosed: drawn {:.0} cm, {speed:.0} m/s", 100.0 * draw)
+            }
+            Event::Pop { distance, .. } => {
+                format!("pop at {distance:.1} m; {}", self.sim.archery.line())
+            }
+            Event::ArrowHit { hit: None, .. } => format!("missed; {}", self.sim.archery.line()),
             Event::DryFire { .. } => "click: nothing chambered".into(),
             Event::Empty { .. } => "empty: the slide locks back".into(),
             Event::Seat { mag, .. } => {

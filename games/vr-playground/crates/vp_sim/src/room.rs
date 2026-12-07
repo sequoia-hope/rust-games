@@ -76,7 +76,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 9] = [
+pub const STATIONS: [Station; 10] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -122,7 +122,38 @@ pub const STATIONS: [Station; 9] = [
         spot: LANE_SPOT,
         yaw: FRAC_PI_2,
     },
+    Station {
+        name: "balloon archery",
+        spot: ARCHERY_SPOT,
+        yaw: PI,
+    },
 ];
+
+/// Balloon archery: you stand past the window wall facing +Z, out over a
+/// field where balloons drift 5 to 30 m away; the bow's rack is on your
+/// left.
+pub const ARCHERY: usize = 9;
+pub const ARCHERY_SPOT: Vec3 = Vec3::new(0.3, 0.0, 5.8);
+pub const BOW_RACK: Vec3 = Vec3::new(ARCHERY_SPOT.x + 0.65, BENCH_TOP, ARCHERY_SPOT.z + 0.25);
+/// The field's near edge, and how many arrows there are (spares out of
+/// sight, in the quiver, until drawn).
+pub const FIELD_NEAR: f32 = 12.0;
+pub const ARROWS: usize = 12;
+/// The balloons' paths: how far out (from the stand), how high, and how
+/// fast and which way they drift across, m/s.
+pub const BALLOONS: [(f32, f32, f32); 8] = [
+    (6.0, 1.8, 0.5),
+    (9.0, 2.6, -0.7),
+    (12.0, 1.9, 0.9),
+    (15.0, 3.4, -0.5),
+    (19.0, 2.2, 0.6),
+    (23.0, 4.2, -0.8),
+    (27.0, 2.8, 0.4),
+    (31.0, 5.0, -0.6),
+];
+/// How far either way of the stand the balloons drift before coming back
+/// round, m.
+pub const BALLOON_SPAN: f32 = 11.0;
 
 /// The target lane's station: you stand at its counter and shoot down
 /// +X at steel plates.
@@ -525,6 +556,22 @@ pub fn pieces() -> Vec<Piece> {
         [0.1, 1.25, 1.6],
         Surface::Wall,
         [120, 96, 74],
+    ));
+    // Archery: the bow's rack, and the field beyond the room's floor.
+    let rack = BOW_RACK - Vec3::Y * 0.03;
+    let rack_half = Vec3::new(0.2, 0.03, 0.7);
+    out.push(piece(
+        rack.to_array(),
+        rack_half.to_array(),
+        Surface::Wood,
+        OAK,
+    ));
+    legs(rack, rack_half, &mut out);
+    out.push(piece(
+        [0.0, -0.05, FIELD_NEAR + 15.0],
+        [16.0, 0.05, 15.0],
+        Surface::Floor,
+        [112, 150, 92],
     ));
     out
 }
@@ -966,6 +1013,55 @@ pub fn props() -> Vec<PropSpawn> {
         let z = b.z + 0.3 + 0.1 * k as f32;
         out.push(lying(Model::Magazine, b.x + 0.15, z, side, true, mag));
     }
+    // Station 10: the bow on its rack, flat; the arrows, out of sight;
+    // the balloons.
+    out.push(PropSpawn {
+        kind: PropKind::Model(Model::Bow),
+        at: BOW_RACK + Vec3::Y * (Model::Bow.rest_height() + 0.002),
+        yaw: 0.0,
+        // Flat, its limbs along the rack.
+        turn: Quat::from_rotation_y(FRAC_PI_2) * Quat::from_rotation_z(FRAC_PI_2),
+        stashed: false,
+        station: ARCHERY,
+        color: [150, 96, 52],
+    });
+    for k in 0..ARROWS {
+        out.push(PropSpawn {
+            kind: PropKind::Model(Model::Arrow),
+            at: BOW_RACK
+                + Vec3::new(
+                    -0.15 + 0.02 * k as f32,
+                    Model::Arrow.rest_height() + 0.002,
+                    0.0,
+                ),
+            yaw: 0.0,
+            turn: Quat::IDENTITY,
+            stashed: true,
+            station: ARCHERY,
+            color: [220, 60, 50],
+        });
+    }
+    let colors = [
+        [230, 60, 60],
+        [250, 200, 50],
+        [70, 160, 240],
+        [90, 200, 110],
+        [240, 120, 200],
+        [250, 140, 50],
+        [160, 110, 240],
+        [240, 240, 240],
+    ];
+    for (k, &(out_, up, _)) in BALLOONS.iter().enumerate() {
+        out.push(PropSpawn {
+            kind: PropKind::Model(Model::Balloon),
+            at: Vec3::new(ARCHERY_SPOT.x, up, ARCHERY_SPOT.z + out_),
+            yaw: 0.0,
+            turn: Quat::IDENTITY,
+            stashed: false,
+            station: ARCHERY,
+            color: colors[k],
+        });
+    }
     // Station 9: the plates.
     for p in PLATES {
         out.push(PropSpawn {
@@ -1017,7 +1113,11 @@ mod tests {
     #[test]
     fn props_start_on_something_at_their_station() {
         let pieces = pieces();
-        let loose = |p: &PropSpawn| p.kind != PropKind::Orb && p.kind.joint().is_none();
+        let loose = |p: &PropSpawn| {
+            p.kind != PropKind::Orb
+                && p.kind != PropKind::Model(Model::Balloon)
+                && p.kind.joint().is_none()
+        };
         for p in props().into_iter().filter(loose) {
             let below = p.at - Vec3::Y * (p.kind.rest_height() + 0.01);
             let on = pieces.iter().any(|q| {

@@ -126,7 +126,7 @@ impl Sim {
 
     /// Takes prop `i` out of the world's collisions to ride on something
     /// (a pistol, a wrist).
-    fn ride(&mut self, i: usize) {
+    pub(super) fn ride(&mut self, i: usize) {
         let p = &mut self.props[i];
         p.hands_off_until = 0;
         self.world.bodies[p.body].set_body_type(RigidBodyType::KinematicPositionBased, true);
@@ -135,7 +135,7 @@ impl Sim {
 
     /// Lets go of what hand `h` holds without a word: it is going on to
     /// something else.
-    fn hand_over(&mut self, h: usize) {
+    pub(super) fn hand_over(&mut self, h: usize) {
         if let Some(held) = self.hands[h].held.take() {
             if let Some(j) = held.joint {
                 self.world.remove_impulse_joint(j);
@@ -157,13 +157,13 @@ impl Sim {
     }
 
     /// Where hand `h`'s controller puts its grab point.
-    fn reach_of(&self, h: usize) -> Option<Vec3> {
+    pub(super) fn reach_of(&self, h: usize) -> Option<Vec3> {
         self.hands[h].target.map(|t| t.apply(GRAB_POINT))
     }
 
     /// Whether hand `h` is over the shoulder: behind the head, about its
     /// height.
-    fn in_backpack(&self, h: usize) -> bool {
+    pub(super) fn in_backpack(&self, h: usize) -> bool {
         let Some(at) = self.reach_of(h) else {
             return false;
         };
@@ -178,7 +178,7 @@ impl Sim {
     pub(super) fn before_hands(&mut self) {
         for h in 0..2 {
             let hand = &self.hands[h];
-            if !hand.pressed || hand.held.is_some() || hand.rack.is_some() {
+            if !hand.pressed || hand.held.is_some() || hand.rack.is_some() || self.drawing(h) {
                 continue;
             }
             let Some(at) = self.reach_of(h) else { continue };
@@ -213,7 +213,9 @@ impl Sim {
             }
             if self.in_backpack(h) {
                 self.hands[h].pressed = false;
-                self.unstash(h, at);
+                if !self.draw_from_quiver(h, at) {
+                    self.unstash(h, at);
+                }
             }
         }
     }

@@ -69,6 +69,7 @@ mod shot {
             "write" => 6,
             "teleport" => 3,
             "pistol" => 8,
+            "bow" => 10,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -109,6 +110,7 @@ mod shot {
                 "lens" => 2.5,
                 "write" => 30.0,
                 "pistol" => 30.0,
+                "bow" => 30.0,
                 _ => 0.5,
             },
         );
@@ -132,9 +134,12 @@ mod shot {
             "pistol" => Some(vp_sim::script::pistol(&play.sim, rest_r)),
             _ => None,
         };
-        let frames = match &writing {
-            Some(w) => w.len().min((secs / FRAME).round() as usize),
-            None => (secs / FRAME).round().max(1.0) as usize,
+        let archery =
+            (scene_name == "bow").then(|| vp_sim::script::bow(&play.sim, [rest_l, rest_r]));
+        let frames = match (&writing, &archery) {
+            (Some(w), _) => w.len().min((secs / FRAME).round() as usize),
+            (_, Some(b)) => b.len().min((secs / FRAME).round() as usize),
+            _ => (secs / FRAME).round().max(1.0) as usize,
         };
         for k in 0..frames {
             let hands = match scene_name {
@@ -169,6 +174,7 @@ mod shot {
                 }
                 "write" | "pistol" => [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])],
                 "teleport" => [None, Some((teleport_hand, 0.0))],
+                "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
             };
             let t = touch(&play, hands);

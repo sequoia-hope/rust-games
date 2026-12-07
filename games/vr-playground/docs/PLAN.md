@@ -120,7 +120,7 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall, the armory and the target lane (below).
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall, the armory, the target lane and balloon archery (below).
 
 Where the build differs from the plan:
 
@@ -166,6 +166,16 @@ Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with
 - **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand on the back of the slide and pull it back to rack a round in.
 - **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
 - **Wrist pockets:** let go of a magazine or a box at the back of the other wrist and it rides there; take it again with the other hand.
+
+### Balloon archery
+
+Built 2026-12-07, station 10 in the game: a stand past the window wall facing +Z over a green field, the bow on a rack to the left, eight balloons drifting across 6 to 31 m out at different heights.
+
+- **Quiver:** with the bow in one hand, close the other over your shoulder (behind your head) and an arrow comes out, pinched at its nock. Let go of an arrow there and it goes back. There are twelve; when none is left, the one shot longest ago comes back.
+- **Nock, draw, loose:** bring the arrow's nock to the middle of the string and it clicks on; the pinching hand now holds the string. Draw back along the bow (up to 60 cm; the hand buzzes harder the further) and open the hand. The arrow leaves at a speed in proportion to the draw, 48 m/s at full draw; drawn less than 8 cm it just drops.
+- **Flight:** arrows fly on their own ballistic paths (not the physics engine's), nose along the path, and stop at the first thing a ray from the tip meets: a balloon pops (the arrow flies on), anything fixed holds the arrow stuck in it, a loose thing is knocked.
+- **Balloons** drift on set paths, bobbing; a popped one comes back three seconds later.
+- **Logged:** each loose's draw and speed; each pop's distance; pops out of arrows by distance band (under 12 m, 12 to 22, past 22) and the last and average draw.
 
 ### Target lane
 
