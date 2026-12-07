@@ -38,6 +38,10 @@ handle leans up and forward from where the fist points. Taken as the
 fingers' direction it made the hands point far too high (the owner,
 first try in the headset). The hand frame is the grip pose rolled palm
 down and pitched down `hand_pitch_deg` (60 by default; `dev.txt` sets it).
+The turn is about the grip's own X, through the palm, since the handle
+leans from the fist in the plane of the palm; then the roll. (First built
+the other way round, the turn was about the knuckles' line and swung the
+hand sideways: the owner's second report, 2026-12-07.)
 
 **P7. Ink follows the controller, not the marker's tip (2026-12-06).** A
 held marker is a physical body, so a tip pressed into the slick board

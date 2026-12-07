@@ -399,12 +399,41 @@ fn shifting_the_player_carries_the_hands_and_what_they_hold() {
 #[test]
 fn a_hand_pointing_ahead_holds_its_handle_leaning_up() {
     for h in [LEFT, RIGHT] {
-        let hand = Pose::new(Vec3::new(0.0, 1.2, -0.3), Quat::IDENTITY);
+        // A handshake: pointing ahead, level, the palm facing in.
+        let side = if h == RIGHT { 1.0 } else { -1.0 };
+        let turn = Quat::from_rotation_z(-side * std::f32::consts::FRAC_PI_2);
+        let hand = Pose::new(Vec3::new(0.0, 1.2, -0.3), turn);
+        let palm = turn * Vec3::NEG_Y;
+        assert!(
+            palm.y.abs() < 1e-4 && palm.x * side < 0.0,
+            "palm in: {palm}"
+        );
         let grip = vp_sim::HandInput::from_hand(h, hand, 0.0).pose.unwrap();
         let handle = grip.rotation * Vec3::NEG_Z;
         let up = handle.y.asin().to_degrees();
         assert!((up - vp_sim::HAND_PITCH_DEG).abs() < 0.5, "hand {h}: {up}°");
+        assert!(
+            handle.x.abs() < 1e-4,
+            "hand {h}: straight up, not aside: {handle}"
+        );
         assert!(handle.z < 0.0, "and still ahead");
+        // The controller isn't rolled: its X (through the palm) stays level.
+        assert!((grip.rotation * Vec3::X).y.abs() < 1e-4);
+    }
+}
+
+#[test]
+fn a_palm_down_hand_holds_its_handle_leaning_to_the_thumb() {
+    for h in [LEFT, RIGHT] {
+        let hand = Pose::new(Vec3::new(0.0, 1.2, -0.3), Quat::IDENTITY);
+        let grip = vp_sim::HandInput::from_hand(h, hand, 0.0).pose.unwrap();
+        let handle = grip.rotation * Vec3::NEG_Z;
+        let thumb = if h == RIGHT { -1.0 } else { 1.0 };
+        assert!(handle.y.abs() < 1e-4, "hand {h}: level {handle}");
+        assert!(
+            handle.x * thumb > 0.5,
+            "hand {h}: toward the thumb {handle}"
+        );
     }
 }
 
