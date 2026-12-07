@@ -14,8 +14,9 @@ use pk_xr::view::{Eye, Pose};
 use vp_sim::Tuning;
 
 use crate::draw::Scene;
+use crate::env_mesh;
 use crate::play::{Play, controls, to_sim};
-use crate::render::{Frame, Light, Renderer};
+use crate::render::{Frame, Renderer};
 use crate::scene;
 
 fn log(s: &str) {
@@ -132,7 +133,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     // SAFETY: the context is current and stays so.
     let mut r = unsafe { Renderer::new(gl, 2)? };
     let mut scene = Scene::new(&mut r)?;
-    let light = Light::default();
+    let mut audio = vp_audio::AudioEngine::new();
     let mut play = Play::new(tuning);
     let first = dev.num("station", 1usize).saturating_sub(1);
     hs.clocks(true);
@@ -193,6 +194,8 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         }
         let dt = (dt as f64 * 1e-9) as f32;
         play.update(dt, &c, &touch, head);
+        play.pump_audio(&mut audio);
+        let light = env_mesh::light_for_area(play.sim.area_of_head());
         let buzz = play.rumble();
         for hand in [LEFT, RIGHT] {
             if buzz[hand] > 0.0 {
@@ -222,11 +225,13 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             play.time,
         );
         scene.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
+        scene.panels(&mut r, &play.sim)?;
         let mut parts = parts;
         if let Some(aim) = &play.aim {
             parts.extend(scene::teleport_parts(aim));
         }
         parts.extend(scene::harpoon_parts(&play.sim));
+        parts.extend(scene::minigame_parts(&play.sim, play.time));
         let items = scene.items(&parts);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.

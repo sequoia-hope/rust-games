@@ -17,18 +17,27 @@
 mod shot {
     use std::collections::HashMap;
 
+    use std::time::Instant;
+
     use glam::{Quat, Vec3};
     use glow::HasContext as _;
     use pk_xr::headless::{Headless, Picture, save_png};
     use pk_xr::touch::{RIGHT, Touch};
     use pk_xr::view::{Eye, Fov};
     use vp_quest::draw::Scene;
+    use vp_quest::env_mesh;
     use vp_quest::play::{Controls, Play, head_pose, to_xr};
-    use vp_quest::render::{Frame, Light, Renderer};
+    use vp_quest::render::{Frame, Renderer};
     use vp_quest::scene;
+    use vp_sim::area::{BOW_ORIGIN, BOW_STATION, GUN_STATION, PORTAL_STATION};
+    use vp_sim::bow_area::{
+        BEACON_POSITIONS, BRAZIER_FIRE_POS, START_BUTTON_AT as BOW_START_BTN, ZIPLINE_END_POST,
+    };
+    use vp_sim::gun_area::START_BUTTON_AT as GUN_START_BTN;
+    use vp_sim::model::{self, Model};
     use vp_sim::room::{PropKind, STATIONS};
     use vp_sim::script::{FRAME, at, hand};
-    use vp_sim::{HandInput, LEFT, Pose, Tuning};
+    use vp_sim::{HandInput, LEFT, Pose, Tuning, facing};
 
     fn pair(s: Option<&String>, d: [f32; 2]) -> [f32; 2] {
         s.and_then(|s| {
@@ -71,9 +80,13 @@ mod shot {
             "pistol" => 8,
             "bow" => 10,
             "harpoon" => 11,
+            "portals" => PORTAL_STATION + 1,
+            "ridge-overview" | "ridge-panel" | "ridge-fire" | "ridge-zipline" => BOW_STATION + 1,
+            "depot-overview" | "depot-panel" | "depot-drones" => GUN_STATION + 1,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
+        let measure = num("measure", 0.0) != 0.0;
 
         let mut play = Play::new(Tuning::default());
         let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
@@ -113,6 +126,12 @@ mod shot {
                 "pistol" => 30.0,
                 "bow" => 30.0,
                 "harpoon" => 30.0,
+                "portals" => 0.4,
+                "ridge-overview" | "ridge-panel" => 0.5,
+                "ridge-fire" => 3.2,
+                "ridge-zipline" => 3.6,
+                "depot-overview" | "depot-panel" => 0.5,
+                "depot-drones" => 3.5,
                 _ => 0.5,
             },
         );
@@ -139,12 +158,224 @@ mod shot {
         };
         let archery =
             (scene_name == "bow").then(|| vp_sim::script::bow(&play.sim, [rest_l, rest_r]));
-        let frames = match (&writing, &archery) {
-            (Some(w), _) => w.len().min((secs / FRAME).round() as usize),
-            (_, Some(b)) => b.len().min((secs / FRAME).round() as usize),
+        let scripted_both: Option<Vec<[(Pose, f32); 2]>> = match scene_name {
+            "ridge-fire" | "ridge-zipline" => {
+                use vp_sim::script::{hand as h_pose, keyframes};
+                let b = play
+                    .sim
+                    .props_of(BOW_STATION)
+                    .into_iter()
+                    .find(|&i| play.sim.prop_kind(i) == PropKind::Model(Model::Bow))
+                    .expect("ridge bow");
+                let c = play.sim.prop_pose(b).position;
+                let r = h_pose(BOW_STATION, Vec3::ZERO, 0.0, 0.0).rotation;
+                let over = |up: f32| Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
+                let world_head = if scene_name == "ridge-zipline" {
+                    Pose::new(BOW_ORIGIN + Vec3::new(0.0, 1.6, -14.5), facing(0.0))
+                } else {
+                    play.rig.then(head)
+                };
+                let arrow_grip = Model::Arrow.grip(RIGHT).unwrap().inverse();
+                let shoulder = Pose::new(
+                    world_head.apply(Vec3::new(0.15, -0.1, 0.15)) - r * vp_sim::GRAB_POINT,
+                    r,
+                );
+                let (held, right_post) = if scene_name == "ridge-fire" {
+                    let aim_from = world_head.apply(Vec3::new(0.14, -0.18, -0.58));
+                    let aim_dir = (BEACON_POSITIONS[0] - aim_from).normalize();
+                    let held = Pose::new(
+                        aim_from,
+                        facing(aim_dir.x.atan2(-aim_dir.z))
+                            * Quat::from_rotation_x(aim_dir.y.asin() + 0.08),
+                    );
+                    let tip_dir = r * Quat::from_rotation_x(-0.15);
+                    let brazier_hold = Pose::new(
+                        BRAZIER_FIRE_POS - tip_dir * Vec3::NEG_Z * (model::ARROW_HALF - 0.02),
+                        tip_dir,
+                    )
+                    .then(arrow_grip);
+                    let nock = |d: f32| held.then(model::nocked(d)).then(arrow_grip);
+                    let rp = vec![
+                        (shoulder, 0.0, 20),
+                        (shoulder, 1.0, 10),
+                        (brazier_hold, 1.0, 18),
+                        (brazier_hold, 1.0, 48),
+                        (nock(0.10), 1.0, 16),
+                        (nock(0.32), 1.0, 28),
+                    ];
+                    (held, rp)
+                } else {
+                    let target = ZIPLINE_END_POST + Vec3::Y * 0.55;
+                    let from = world_head.apply(Vec3::new(-0.15, -0.12, -0.55));
+                    let d = (target - from).normalize();
+                    let held = Pose::new(
+                        from,
+                        facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.asin() + 0.08),
+                    );
+                    let nock = |dist: f32| held.then(model::nocked(dist)).then(arrow_grip);
+                    let rp = vec![
+                        (shoulder, 0.0, 18),
+                        (shoulder, 1.0, 10),
+                        (nock(0.15), 1.0, 20),
+                        (nock(0.0), 1.0, 15),
+                        (nock(0.55), 1.0, 25),
+                        (nock(0.55), 0.0, 80),
+                    ];
+                    (held, rp)
+                };
+                let bow_hand = held.then(Model::Bow.grip(LEFT).unwrap().inverse());
+                if scene_name == "ridge-zipline" {
+                    let delta = Vec3::new(0.0, 0.0, -14.5);
+                    let mut left_kf = keyframes(
+                        (rest_l, 0.0),
+                        &[
+                            (rest_l, 0.0, 32),
+                            (over(0.14), 0.0, 20),
+                            (over(0.03), 0.0, 15),
+                            (over(0.03), 1.0, 10),
+                            (over(0.25), 1.0, 15),
+                        ],
+                    );
+                    let shifted_l = Pose::new(over(0.25).position + delta, over(0.25).rotation);
+                    left_kf.extend(keyframes(
+                        (shifted_l, 1.0),
+                        &[(bow_hand, 1.0, 25), (bow_hand, 1.0, 145)],
+                    ));
+                    let mut right_kf = keyframes(
+                        (rest_r, 0.0),
+                        &[
+                            (
+                                Pose::new(
+                                    BOW_START_BTN + Vec3::Y * 0.12 - r * vp_sim::GRAB_POINT,
+                                    r,
+                                ),
+                                0.0,
+                                15,
+                            ),
+                            (
+                                Pose::new(BOW_START_BTN - r * vp_sim::GRAB_POINT, r),
+                                0.0,
+                                15,
+                            ),
+                            (rest_r, 0.0, 62),
+                        ],
+                    );
+                    let shifted_r = Pose::new(rest_r.position + delta, rest_r.rotation);
+                    right_kf.extend(keyframes((shifted_r, 0.0), &right_post));
+                    Some(
+                        left_kf
+                            .into_iter()
+                            .zip(right_kf)
+                            .map(|(l, r)| [l, r])
+                            .collect(),
+                    )
+                } else {
+                    let left_kf = keyframes(
+                        (rest_l, 0.0),
+                        &[
+                            (rest_l, 0.0, 32),
+                            (over(0.14), 0.0, 20),
+                            (over(0.03), 0.0, 15),
+                            (over(0.03), 1.0, 10),
+                            (over(0.25), 1.0, 15),
+                            (bow_hand, 1.0, 25),
+                            (bow_hand, 1.0, 115),
+                        ],
+                    );
+                    let mut r_keys = vec![
+                        (
+                            Pose::new(BOW_START_BTN + Vec3::Y * 0.12 - r * vp_sim::GRAB_POINT, r),
+                            0.0,
+                            15,
+                        ),
+                        (
+                            Pose::new(BOW_START_BTN - r * vp_sim::GRAB_POINT, r),
+                            0.0,
+                            15,
+                        ),
+                        (rest_r, 0.0, 62),
+                    ];
+                    r_keys.extend(right_post);
+                    let right_kf = keyframes((rest_r, 0.0), &r_keys);
+                    Some(
+                        left_kf
+                            .into_iter()
+                            .zip(right_kf)
+                            .map(|(l, r)| [l, r])
+                            .collect(),
+                    )
+                }
+            }
+            "depot-drones" => {
+                use vp_sim::script::{hand as h_pose, keyframes};
+                let g_prop = play
+                    .sim
+                    .props_of(GUN_STATION)
+                    .into_iter()
+                    .find(|&i| play.sim.prop_kind(i) == PropKind::Model(Model::Pistol))
+                    .expect("depot pistol");
+                let c = play.sim.prop_pose(g_prop).position;
+                let r = h_pose(GUN_STATION, Vec3::ZERO, 0.0, 0.0).rotation;
+                let over = |up: f32| Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
+                let world_head = play.rig.then(head);
+                let aim_gun =
+                    Pose::new(world_head.apply(Vec3::new(0.22, -0.18, -0.45)), facing(0.1))
+                        .then(Model::Pistol.grip(RIGHT).unwrap().inverse());
+                let shield_pose = Pose::new(
+                    world_head.apply(Vec3::new(-0.22, -0.18, -0.40)),
+                    facing(0.0) * Quat::from_rotation_x(0.4),
+                );
+                let left_kf = keyframes(
+                    (rest_l, 0.0),
+                    &[
+                        (rest_l, 0.0, 100),
+                        (shield_pose, 0.0, 30),
+                        (shield_pose, 0.0, 122),
+                    ],
+                );
+                let right_kf = keyframes(
+                    (rest_r, 0.0),
+                    &[
+                        (
+                            Pose::new(GUN_START_BTN + Vec3::Y * 0.12 - r * vp_sim::GRAB_POINT, r),
+                            0.0,
+                            15,
+                        ),
+                        (
+                            Pose::new(GUN_START_BTN - r * vp_sim::GRAB_POINT, r),
+                            0.0,
+                            15,
+                        ),
+                        (over(0.14), 0.0, 25),
+                        (over(0.03), 0.0, 15),
+                        (over(0.03), 1.0, 10),
+                        (over(0.25), 1.0, 20),
+                        (aim_gun, 1.0, 25),
+                        (aim_gun, 1.0, 127),
+                    ],
+                );
+                Some(
+                    left_kf
+                        .into_iter()
+                        .zip(right_kf)
+                        .map(|(l, r)| [l, r])
+                        .collect(),
+                )
+            }
+            _ => None,
+        };
+        let frames = match (&writing, &archery, &scripted_both) {
+            (Some(w), _, _) => w.len().min((secs / FRAME).round() as usize),
+            (_, Some(b), _) => b.len().min((secs / FRAME).round() as usize),
+            (_, _, Some(sb)) => sb.len().min((secs / FRAME).round() as usize),
             _ => (secs / FRAME).round().max(1.0) as usize,
         };
         for k in 0..frames {
+            if scene_name == "ridge-zipline" && k == 92 {
+                play.stand(BOW_ORIGIN + Vec3::new(0.0, 0.0, -14.5), 0.0, head);
+            }
+            let mut trig = [0.0f32; 2];
+            let mut btn_face = [false; 2];
             let hands = match scene_name {
                 "aim" => [Some((rest_l, 0.0)), Some((pointing, 0.0))],
                 "pull" => {
@@ -159,8 +390,6 @@ mod shot {
                     ]
                 }
                 "lens" => {
-                    // Reach to the lens's handle, close, and hold it up
-                    // before the eyes.
                     let l = lens.ok_or("no lens")?;
                     let lp = play.sim.prop_pose(l);
                     let grab_at = lp.apply(Vec3::new(0.0, 0.04, -0.15));
@@ -180,9 +409,36 @@ mod shot {
                 }
                 "teleport" => [None, Some((teleport_hand, 0.0))],
                 "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
+                "ridge-fire" => scripted_both
+                    .as_ref()
+                    .map_or([None, None], |sb| sb[k].map(Some)),
+                "ridge-zipline" => {
+                    btn_face[LEFT] = (105..130).contains(&k);
+                    scripted_both
+                        .as_ref()
+                        .map_or([None, None], |sb| sb[k].map(Some))
+                }
+                "depot-drones" => {
+                    if k > 130 {
+                        trig[RIGHT] = if k % 30 < 10 { 1.0 } else { 0.0 };
+                    }
+                    scripted_both
+                        .as_ref()
+                        .map_or([None, None], |sb| sb[k].map(Some))
+                }
                 _ => [Some((rest_l, grip)), Some((rest_r, grip))],
             };
-            let t = touch(&play, hands);
+            let mut t = touch(&play, hands);
+            for h in [LEFT, RIGHT] {
+                t.hands[h].trigger = trig[h];
+                if btn_face[h] {
+                    t.buttons |= if h == LEFT {
+                        pk_xr::touch::button::X
+                    } else {
+                        pk_xr::touch::button::A
+                    };
+                }
+            }
             let mut c = Controls::default();
             if scene_name == "teleport" {
                 c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
@@ -196,6 +452,14 @@ mod shot {
             match scene_name {
                 "lens" => [0.0, 0.0],
                 "write" => [0.0, -10.0],
+                "portals" => [0.0, 4.0],
+                "ridge-overview" => [-4.0, -6.0],
+                "ridge-panel" => [-24.0, 4.0],
+                "ridge-fire" => [-14.0, -8.0],
+                "ridge-zipline" => [0.0, 2.0],
+                "depot-overview" => [4.0, -6.0],
+                "depot-panel" => [24.0, 4.0],
+                "depot-drones" => [0.0, -3.0],
                 _ => [0.0, -20.0],
             },
         );
@@ -212,6 +476,7 @@ mod shot {
         let mut r = unsafe { Renderer::new(ctx.gl, 1)? };
         let mut sc = Scene::new(&mut r)?;
         sc.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
+        sc.panels(&mut r, &play.sim)?;
         let (parts, blobs) = scene::parts(
             &play.sim.prop_views(),
             &play.sim.hand_views(),
@@ -228,13 +493,14 @@ mod shot {
             parts.extend(scene::teleport_parts(aim));
         }
         parts.extend(scene::harpoon_parts(&play.sim));
+        parts.extend(scene::minigame_parts(&play.sim, play.time));
         let items = sc.items(&parts);
-        let light = Light::default();
+        let light = env_mesh::light_for_area(play.sim.area_of_head());
         // SAFETY: plain GL on the current context.
-        let mut px = unsafe {
+        let (render_stats, mut px) = unsafe {
             let pic = Picture::new(&r.gl, w, h)?;
             pic.bind(&r.gl);
-            r.draw(&Frame {
+            let stats = r.draw(&Frame {
                 eyes: &[eye],
                 items: &items,
                 light: &light,
@@ -244,8 +510,27 @@ mod shot {
                 time: play.time,
                 blobs: &blobs,
             });
-            pic.read(&r.gl)?
+            (stats, pic.read(&r.gl)?)
         };
+        let held_summary = (
+            play.sim.holding(LEFT).map(|p| play.sim.prop_kind(p).name()),
+            play.sim
+                .holding(RIGHT)
+                .map(|p| play.sim.prop_kind(p).name()),
+        );
+        let stats_line = play.sim.stats.line();
+        if measure {
+            let bench_t = touch(&play, [Some((rest_l, 0.0)), Some((rest_r, 0.0))]);
+            let t_start = Instant::now();
+            for _ in 0..600 {
+                play.update(FRAME, &Controls::default(), &bench_t, head);
+            }
+            let step_ms = t_start.elapsed().as_secs_f64() * 1000.0 / 600.0;
+            println!(
+                "measure: scene={scene_name} draw_calls={} triangles={} sim_step_ms={step_ms:.4}",
+                render_stats.draw_calls, render_stats.triangles
+            );
+        }
         // The real room's stand-in under the clear parts (premultiplied
         // over): grey, with a diagonal weave so it reads as "the cameras".
         let mut clear = 0usize;
@@ -276,15 +561,11 @@ mod shot {
             "no GL_OVR_multiview2 here to check the two-eye programs"
         };
         println!(
-            "{out}: station {} ({}), {scene_name}, {:.0}% clear (passthrough), fade {:.2}; holding {:?}; {}; {two}",
+            "{out}: station {} ({}), {scene_name}, {:.0}% clear (passthrough), fade {:.2}; holding {held_summary:?}; {stats_line}; {two}",
             s + 1,
             STATIONS[s].name,
             100.0 * clear as f32 / (w * h) as f32,
             play.fade(),
-            play.sim
-                .holding(RIGHT)
-                .map(|p| play.sim.prop_kind(p).name()),
-            play.sim.stats.line(),
         );
         for n in &play.notices {
             if n.starts_with("stroke") {

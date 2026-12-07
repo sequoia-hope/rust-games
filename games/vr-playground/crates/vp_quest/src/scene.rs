@@ -87,6 +87,25 @@ pub enum Shape {
     Gauge,
     Segment,
     Beam,
+    /// Minigame area static + environmental geometry.
+    BowStatics,
+    GunStatics,
+    /// Stylized characters, FX, drones, wrist shield, glider, portals, and UI panels.
+    MarenTorso,
+    MarenHead,
+    MarenArm,
+    TinkerTorso,
+    TinkerHead,
+    TinkerArm,
+    Flame,
+    Drone,
+    Carrier,
+    WeakPoint,
+    StunOrb,
+    WristShield,
+    Glider,
+    PortalArch,
+    Panel(usize),
 }
 
 /// One thing to draw, before it has a mesh on the GPU.
@@ -97,6 +116,7 @@ pub struct Part {
     pub srgb: [u8; 3],
     pub tint: Vec4,
     pub keep: bool,
+    pub cull_pos: Option<Vec3>,
 }
 
 impl Part {
@@ -107,7 +127,13 @@ impl Part {
             srgb,
             tint: Vec4::new(0.0, 0.0, 0.0, 1.0),
             keep: false,
+            cull_pos: None,
         }
+    }
+
+    fn cull_at(mut self, pos: Vec3) -> Self {
+        self.cull_pos = Some(pos);
+        self
     }
 }
 
@@ -163,13 +189,19 @@ pub fn parts(
         };
         // The marker's barrel is white, its cap and tip its ink; the eraser
         // has colours of its own.
-        let srgb = match p.kind {
+        let mut srgb = match p.kind {
             PropKind::Marker | PropKind::Eraser => [255; 3],
             _ => p.color,
         };
+        if p.burn_progress > 0.0 {
+            let k = (1.0 - 0.78 * p.burn_progress.clamp(0.0, 1.0)).max(0.15);
+            srgb = srgb.map(|c| (c as f32 * k) as u8);
+        }
         let mut part = Part::new(shape, model, srgb);
         let glow = if p.locked {
             Vec3::new(0.5, 0.32, 0.06)
+        } else if p.burning {
+            Vec3::new(0.35, 0.14, 0.02)
         } else if p.aimed {
             Vec3::new(0.12, 0.08, 0.02) * (0.6 + 0.8 * pulse)
         } else if p.hover {
@@ -184,10 +216,15 @@ pub fn parts(
         if let PropKind::Model(m) = p.kind {
             let mut own = part;
             own.shape = Shape::Model(m, false);
-            own.srgb = [255; 3];
+            own.srgb = if p.burn_progress > 0.0 {
+                let k = (1.0 - 0.78 * p.burn_progress.clamp(0.0, 1.0)).max(0.15);
+                [255, 255, 255].map(|c| (c as f32 * k) as u8)
+            } else {
+                [255; 3]
+            };
             out.push(part);
             out.push(own);
-            out.extend(fixture_parts(m, p.x));
+            out.extend(fixture_parts(m, p.pose, p.x));
             if m == vp_sim::model::Model::Pistol {
                 let mut slide = own;
                 slide.shape = Shape::Model(vp_sim::model::Model::Slide, false);
@@ -408,20 +445,25 @@ fn bow_string(bow: vp_sim::Pose, x: Option<f32>) -> Vec<Part> {
 
 /// What a fixture shows besides itself: the lamp the lever lights, the
 /// gauge the valve fills.
-fn fixture_parts(m: vp_sim::model::Model, x: Option<f32>) -> Vec<Part> {
+fn fixture_parts(m: vp_sim::model::Model, pose: vp_sim::Pose, x: Option<f32>) -> Vec<Part> {
     use vp_sim::model::{self, Model};
     let x = x.unwrap_or(0.0);
+    let in_hub = pose.position.length() < 30.0;
     match m {
         Model::Lever => {
             let on = x > 0.0;
             let lamp = if on { [255, 190, 60] } else { [40, 30, 14] };
-            vec![Part::new(
-                Shape::Lamp,
-                Mat4::from_translation(room::LEVER_LAMP),
-                lamp,
-            )]
+            let at = if in_hub {
+                room::LEVER_LAMP
+            } else {
+                pose.position + Vec3::Y * 0.45
+            };
+            vec![Part::new(Shape::Lamp, Mat4::from_translation(at), lamp)]
         }
         Model::Valve => {
+            if !in_hub {
+                return Vec::new();
+            }
             let open = (x / (model::VALVE_TURNS * std::f32::consts::TAU)).clamp(0.0, 1.0);
             let h = 0.5 * room::GAUGE_HEIGHT * open.max(0.01);
             let g = room::GAUGE_BOTTOM;
@@ -435,6 +477,245 @@ fn fixture_parts(m: vp_sim::model::Model, x: Option<f32>) -> Vec<Part> {
         }
         _ => Vec::new(),
     }
+}
+
+/// Minigame world additions: per-area environment meshes, hub portals, friendly
+/// characters, fire flames, sagging ropes, drones/orbs, wrist shield, supply
+/// glider, and 3D UI panels.
+pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
+    use vp_sim::area::{
+        BOW_ORIGIN, BOW_START_SPOT, GUN_ORIGIN, GUN_START_SPOT, MAREN_POS, PORTAL_SPOT, PORTALS,
+        TINKER7_POS,
+    };
+    use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
+
+    let mut out = Vec::new();
+
+    // 1. Batched static + environmental area meshes (culled when > 85 m away).
+    out.push(Part::new(Shape::BowStatics, Mat4::IDENTITY, [255; 3]).cull_at(BOW_ORIGIN));
+    out.push(Part::new(Shape::GunStatics, Mat4::IDENTITY, [255; 3]).cull_at(GUN_ORIGIN));
+
+    // 2. Hub portal arches and translucent shimmering portal curtains.
+    for p in PORTALS {
+        out.push(Part::new(
+            Shape::PortalArch,
+            Mat4::from_translation(p.arch),
+            [255; 3],
+        ));
+        let mut curtain = Part::new(
+            Shape::Cube,
+            Mat4::from_translation(p.arch + Vec3::Y * 1.10)
+                * Mat4::from_scale(Vec3::new(0.62, 1.04, 0.03)),
+            p.color,
+        );
+        let shimmer = 0.25 + 0.12 * (time * 3.0).sin();
+        curtain.tint = Vec4::new(0.15, 0.18, 0.22, shimmer);
+        out.push(curtain);
+    }
+
+    // 3. Friendly characters (Maren at Beacon Ridge, Tinker-7 at Relay Depot).
+    for ch in sim.character_views() {
+        let base = ch.pose.to_mat4();
+        let (torso_s, head_s, arm_s, neck_y, sh_y, sh_x) = match ch.id {
+            CharacterId::Maren => (
+                Shape::MarenTorso,
+                Shape::MarenHead,
+                Shape::MarenArm,
+                1.36,
+                1.28,
+                0.21,
+            ),
+            CharacterId::Tinker7 => (
+                Shape::TinkerTorso,
+                Shape::TinkerHead,
+                Shape::TinkerArm,
+                1.02,
+                0.96,
+                0.22,
+            ),
+        };
+        out.push(Part::new(torso_s, base, [255; 3]));
+        let head_m = Mat4::from_rotation_translation(
+            vp_sim::facing(ch.head_yaw),
+            ch.pose.position + Vec3::Y * neck_y,
+        );
+        out.push(Part::new(head_s, head_m, [255; 3]));
+
+        let wave_r = if ch.speaking {
+            0.35 + 0.55 * ch.gesture
+        } else {
+            0.08 * (time * 1.5).sin()
+        };
+        let wave_l = if ch.speaking {
+            0.15 + 0.25 * ch.gesture
+        } else {
+            -0.06 * (time * 1.5).sin()
+        };
+        for (side, pitch) in [(-1.0f32, wave_l), (1.0f32, wave_r)] {
+            let arm_m = base
+                * Mat4::from_translation(Vec3::new(side * sh_x, sh_y, 0.0))
+                * Mat4::from_rotation_x(pitch);
+            out.push(Part::new(arm_s, arm_m, [255; 3]));
+        }
+    }
+
+    // 4. Flames on braziers, torches, beacons, kindling, and burning arrows.
+    for f in sim.flame_views() {
+        let flick = f.scale * (0.9 + 0.16 * (time * 14.0 + f.pos.x * 3.1).sin());
+        let mut part = Part::new(
+            Shape::Flame,
+            Mat4::from_translation(f.pos) * Mat4::from_scale(Vec3::splat(flick)),
+            [255; 3],
+        );
+        part.keep = true;
+        out.push(part);
+    }
+
+    // 5. Sagging ropes and ziplines.
+    for r in sim.rope_views() {
+        let color = if r.is_zipline {
+            [90, 210, 235]
+        } else {
+            [196, 158, 96]
+        };
+        let thick = if r.is_zipline { 0.012 } else { 0.008 };
+        for w in r.points.windows(2) {
+            if let Some(seg) = line(w[0], w[1], thick, Shape::Segment, color) {
+                out.push(seg);
+            }
+        }
+        if let Some(tail) = r.tail {
+            let mut knot = Part::new(
+                Shape::Ball,
+                Mat4::from_translation(tail) * Mat4::from_scale(Vec3::splat(1.1)),
+                [235, 190, 80],
+            );
+            knot.keep = true;
+            out.push(knot);
+        }
+    }
+
+    // 6. Unmanned drones, carrier weak points, and stun orbs.
+    for d in sim.drone_views() {
+        let shape = if d.is_carrier {
+            Shape::Carrier
+        } else {
+            Shape::Drone
+        };
+        let mut p = Part::new(shape, d.pose.to_mat4(), [255; 3]);
+        if d.telegraph > 0.0 {
+            let flash = 0.4 + 0.6 * (time * 18.0).sin().abs();
+            p.tint = Vec4::new(0.8 * flash, 0.25 * flash, 0.05, 1.0);
+        }
+        out.push(p);
+        for wp in d.weak_points {
+            out.push(Part::new(
+                Shape::WeakPoint,
+                Mat4::from_translation(wp),
+                [255; 3],
+            ));
+        }
+    }
+    for orb in sim.stun_orb_views() {
+        out.push(Part::new(
+            Shape::StunOrb,
+            Mat4::from_translation(orb.pos),
+            [255; 3],
+        ));
+    }
+
+    // 7. Wrist shield HUD on the non-pistol hand (or left hand) in Relay Depot.
+    let gun_view = sim.minigame_view(MinigameId::Gun);
+    let hands = sim.hand_views();
+    let shield_hand = if sim
+        .holding(vp_sim::LEFT)
+        .is_some_and(|p| sim.prop_kind(p) == PropKind::Model(vp_sim::model::Model::Pistol))
+    {
+        vp_sim::RIGHT
+    } else {
+        vp_sim::LEFT
+    };
+    if let Some(hp) = hands[shield_hand].pose
+        && (sim.area_of_head() == vp_sim::area::AreaId::RelayDepot
+            || gun_view.state == MinigameState::Playing)
+    {
+        let wrist = hp.to_mat4()
+            * Mat4::from_translation(Vec3::new(0.0, 0.048, 0.085))
+            * Mat4::from_rotation_x(-0.35);
+        out.push(Part::new(Shape::WristShield, wrist, [255; 3]));
+        for pip in 0..gun_view.max_shield {
+            let x = (pip as f32 - 1.0) * 0.028;
+            let active = pip < gun_view.shield;
+            let col = if active { [70, 225, 255] } else { [36, 40, 48] };
+            out.push(Part::new(
+                Shape::Cube,
+                wrist
+                    * Mat4::from_translation(Vec3::new(x, 0.012, 0.0))
+                    * Mat4::from_scale(Vec3::new(0.010, 0.005, 0.009)),
+                col,
+            ));
+        }
+    }
+
+    // 8. Supply glider circling overhead on Beacon Ridge victory.
+    let bow_view = sim.minigame_view(MinigameId::Bow);
+    if bow_view.state == MinigameState::Won {
+        let ang = time * 0.35;
+        let center = BOW_ORIGIN + Vec3::new(0.0, 9.5, -18.0);
+        let pos = center + Vec3::new(9.0 * ang.cos(), 0.5 * (time * 1.1).sin(), 9.0 * ang.sin());
+        let yaw = ang + std::f32::consts::FRAC_PI_2;
+        out.push(Part::new(
+            Shape::Glider,
+            Mat4::from_rotation_translation(vp_sim::facing(yaw), pos),
+            [255; 3],
+        ));
+    }
+
+    // 9. World-space 3D text panels (dialogue, objectives, score, hub portals sign).
+    // Panel 0: Maren dialogue panel beside Maren.
+    out.push(Part::new(
+        Shape::Panel(0),
+        Mat4::from_rotation_translation(
+            vp_sim::facing(0.35),
+            MAREN_POS + Vec3::new(0.1, 2.08, 0.2),
+        ),
+        [255; 3],
+    ));
+    // Panel 1: Beacon Ridge objectives & score panel.
+    out.push(Part::new(
+        Shape::Panel(1),
+        Mat4::from_rotation_translation(
+            vp_sim::facing(-0.55),
+            BOW_START_SPOT + Vec3::new(2.0, 1.55, -2.0),
+        ),
+        [255; 3],
+    ));
+    // Panel 2: Tinker-7 dialogue panel beside Tinker-7.
+    out.push(Part::new(
+        Shape::Panel(2),
+        Mat4::from_rotation_translation(
+            vp_sim::facing(-0.35),
+            TINKER7_POS + Vec3::new(-0.1, 1.98, 0.2),
+        ),
+        [255; 3],
+    ));
+    // Panel 3: Relay Depot objectives, wave & score panel.
+    out.push(Part::new(
+        Shape::Panel(3),
+        Mat4::from_rotation_translation(
+            vp_sim::facing(0.55),
+            GUN_START_SPOT + Vec3::new(-2.0, 1.55, -2.0),
+        ),
+        [255; 3],
+    ));
+    // Panel 4: Hub portal alcove header sign.
+    out.push(Part::new(
+        Shape::Panel(4),
+        Mat4::from_translation(PORTAL_SPOT + Vec3::new(0.0, 3.30, -2.05)),
+        [255; 3],
+    ));
+
+    out
 }
 
 /// The pose a part is in, for tests: its model's translation.
