@@ -32,6 +32,7 @@ impl Scene {
             (Shape::MarkerEnds, p.marker_ends),
             (Shape::Eraser, p.eraser),
             (Shape::Ink, mesh::Mesh::default()),
+            (Shape::TeleportMark, mesh::teleport_mark()),
             (Shape::Segment, mesh::segment()),
             (Shape::Beam, mesh::beam()),
         ];

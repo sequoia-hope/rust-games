@@ -130,7 +130,7 @@ Where the build differs from the plan:
 - **The hand points 60° below the controller's handle.** OpenXR's grip pose runs along the handle, which leans up from where the fist points; taken as is, the hands pointed far too high. The angle is a tuning number (`hand_pitch_deg`).
 - **Physics hands are velocity-driven:** each step the hand body gets the velocity that reaches the controller. A ghost hand shows the controller while the real hand is held back. Past 0.4 m the hand jumps to the controller, unless that would put it inside the level.
 - **Tuning without a rebuild:** every feel number (catch radius, pull time, flick threshold, grip thresholds and more) can be set in a `dev.txt` file on the headset. That stands in for the live sliders until there is a wrist panel.
-- **Getting between stations:** you walk, or jump with X and B. The right stick snap-turns 30°, and clicking it puts you back at the station. Teleport is not built yet.
+- **Getting between stations:** you walk, teleport (below), or jump with X and B. The right stick snap-turns 30°, and clicking it puts you back at the station.
 
 ### Passthrough stations
 
@@ -138,6 +138,16 @@ The Quest 1 supports `XR_FB_passthrough`. Its runtime only offers it to an app w
 
 - **Passthrough window:** a framed window in a wall shows the real room. A lens on a stand shows it too, wherever you hold it.
 - **Floating orb:** a circle on the floor 2 m across. Walk in and the virtual room fades away, leaving a glowing orb floating in your real room. Grab it, let go, and it drifts back to its spot.
+
+### Teleport
+
+Built 2026-12-06, as the plan's *Teleport locomotion* describes, with its test course: a platform 0.3 m high, a ramp leaning 40°, and a slab on posts 1.2 m up, in the open corner past the lens stand. Smooth locomotion is not built.
+
+- **Aim:** push either stick forward and an arc leaves that hand (7 m/s, under gravity; about 5 m on level ground). It is blue where it may land and red where not, and a ring with an arrow marks the landing.
+- **Valid landings:** the floor and platforms only (tables, shelves and walls are refused), no steeper than 30°, with room for a standing body: a capsule 0.2 m round from knee height (0.4 m) to 1.6 m, clear of the level. The knee height lets you land right beside the platform.
+- **Facing:** the stick's way turns the arrow: pushed straight ahead you land facing along the arc; pushed right, a quarter turn right of that.
+- **Arrival:** let go of the stick. The view blinks dark for 0.07 s, you are moved (your head over the landing, the tracking floor at its height, so you stand on the platform), and it fades back in over 0.12 s. Held props come along.
+- The snap turn ignores the right stick while it is pushed forward, so aiming never turns you.
 
 ### Whiteboard
 

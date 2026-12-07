@@ -87,7 +87,7 @@ void main() {
         } else {
             // No passthrough: a dark screen with slow scanlines.
             float l = 0.04 + 0.03 * lines(v_world.y * 40.0 + u_params.z, 0.2);
-            o_color = vec4(vec3(l) * a, a);
+            o_color = vec4(vec3(l) * a * (1.0 - u_params.w), a);
         }
         return;
     }
@@ -112,5 +112,5 @@ void main() {
     c += u_tint.rgb;
     float f = 1.0 - exp(-u_horizon.w * length(v_rel));
     c = mix(c, u_horizon.rgb, f);
-    o_color = vec4(tonemap(c) * a, a);
+    o_color = vec4(tonemap(c) * a * (1.0 - u_params.w), a);
 }

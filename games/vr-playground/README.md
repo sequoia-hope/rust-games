@@ -18,7 +18,9 @@ wanted.
 
 ## Controls
 
-Walk, or: **X** next station, **B** the one before, **right stick** a 30°
+Walk, or teleport: push **either stick forward** to aim an arc from that
+hand (blue lands, red doesn't; the stick's way turns where you'll face),
+let go to go. Or: **X** next station, **B** the one before, **right stick** a 30°
 turn, **its click** back to the station's spot, **Y** put the station's
 props back, **menu** log the gloves' catch rate. **Grip** grabs and locks
 the gloves; **trigger** curls the index finger.
@@ -37,4 +39,5 @@ options for a run, one `key=value` a line: `station=3`, `stats=1`,
 
 Pictures without a headset:
 `cargo run --release -p vp_quest --bin playground-quest-shot -- shots/write.png scene=write`
-(scenes `hands`, `aim`, `pull`, `lens`, `write`; `station=1..6`).
+(scenes `hands`, `aim`, `pull`, `lens`, `write`, `teleport` with
+`aim=<yaw>,<pitch>` for its hand; `station=1..6`).

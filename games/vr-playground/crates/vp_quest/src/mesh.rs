@@ -269,7 +269,7 @@ pub fn statics() -> Mesh {
     for p in room::pieces() {
         m.append(
             &Mesh::cuboid(p.half)
-                .transformed(Mat4::from_translation(p.center))
+                .transformed(Mat4::from_rotation_translation(p.turn, p.center))
                 .painted(p.color, Look::of(p.surface)),
         );
     }
@@ -508,6 +508,17 @@ fn smooth(p: &[Vec2]) -> Vec<Vec2> {
         }
     }
     out
+}
+
+/// The teleport landing's mark, lying flat facing +Y: a ring, and an
+/// arrow inside it toward -Z (the way you will face).
+pub fn teleport_mark() -> Mesh {
+    let mut m = Mesh::annulus(0.2, 0.25, 0.0, false, 32);
+    let tip = m.push(Vec3::new(0.0, 0.0, -0.17), Vec3::Y);
+    let l = m.push(Vec3::new(-0.08, 0.0, -0.02), Vec3::Y);
+    let r = m.push(Vec3::new(0.08, 0.0, -0.02), Vec3::Y);
+    m.indices.extend([tip, l, r]);
+    m.painted(WHITE, Look::Glow)
 }
 
 /// A unit box from z = 0 to z = -1, x and y ±0.5: scaled into a finger's
