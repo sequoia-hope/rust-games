@@ -13,6 +13,7 @@ A room of stations for trying hand interactions in a standalone headset
 | 6 | Whiteboard | three markers and an eraser on the tray: a marker snaps into a pencil grip wherever you take it; its tip on the board draws, the eraser rubs out. Each stroke's length, top speed and point spacing are logged; **Y** wipes the board |
 | 7 | Door and drawer wall | a door, three drawers, a lever and a valve wheel, taken by their handles: each follows the hand along its hinge or rail, and settles into its detents when let go (the door latches, a drawer soft-closes, the lever snaps up or down and lights its lamp, the valve clicks and fills its gauge) |
 | 8 | Armory | the pistol and its reload loop: fire, **A** drops the magazine, reach over your shoulder for a fresh one from the backpack, seat it at the foot of the grip, rack the slide with the other hand. Let go of rounds over the shoulder to stash them, or at the back of the other wrist to pocket them |
+| 9 | Target lane | steel plates at 2.5, 4 and 5.5 m: a hit knocks one flat, and they come back up once all are down. Hits out of shots at each distance are logged; the other hand on the pistol steadies it |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
 the Quest 1 has it), only where the picture is clear and only while it is
@@ -42,4 +43,4 @@ options for a run, one `key=value` a line: `station=3`, `stats=1`,
 Pictures without a headset:
 `cargo run --release -p vp_quest --bin playground-quest-shot -- shots/write.png scene=write`
 (scenes `hands`, `aim`, `pull`, `lens`, `write`, `teleport` with
-`aim=<yaw>,<pitch>` for its hand, `pistol`; `station=1..8`).
+`aim=<yaw>,<pitch>` for its hand, `pistol`; `station=1..9`).

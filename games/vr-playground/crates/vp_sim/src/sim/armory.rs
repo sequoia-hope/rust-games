@@ -27,6 +27,9 @@ const RACK_REACH: f32 = 0.07;
 const SEAT_REACH: f32 = 0.05;
 /// How near the back of a wrist a thing is let go of to pocket it, m.
 const POCKET_REACH: f32 = 0.12;
+/// How much of the way to its controller a steadied pistol's hand goes
+/// each step.
+const STEADY: f32 = 0.2;
 
 /// A wrist pocket in its hand's frame: on the back of the wrist, a thing
 /// in it lying along the forearm.
@@ -45,6 +48,13 @@ pub(super) struct Gun {
     /// How far the slide is back, m.
     pub slide: f32,
     pub mag: Option<usize>,
+}
+
+/// A hand steadying a pistol another holds: where it is on the pistol.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Support {
+    pub gun: usize,
+    pub hand: Pose,
 }
 
 /// A hand racking a pistol's slide.
@@ -183,8 +193,21 @@ impl Sim {
                     });
                     self.hands[h].pressed = false;
                     self.hands[h].buzz = self.hands[h].buzz.max(0.3);
-                    let c = self.props[gun].collider;
-                    self.world.colliders[c].set_collision_groups(prop_groups(false));
+                    self.gun_hands(gun);
+                    continue;
+                }
+                // Anywhere else on it: the second hand steadies it.
+                let c = &self.world.colliders[self.props[gun].collider];
+                let d = c.shape().distance_to_point(c.position(), rv(at), true);
+                if d < self.tuning.grab_radius {
+                    let hand = self.hand_pose(h);
+                    self.hands[h].support = Some(Support {
+                        gun,
+                        hand: pose.inverse().then(hand),
+                    });
+                    self.hands[h].pressed = false;
+                    self.hands[h].buzz = self.hands[h].buzz.max(0.3);
+                    self.gun_hands(gun);
                     continue;
                 }
             }
@@ -257,6 +280,46 @@ impl Sim {
 
     /// The pistols in hand: racking, the trigger, the magazine's button,
     /// seating a magazine, the slide springing back.
+    /// Whether the hands pass through a pistol: while one racks or steadies
+    /// it.
+    fn gun_hands(&mut self, gun: usize) {
+        let busy = self.hands.iter().any(|h| {
+            h.rack.is_some_and(|r| r.gun == gun) || h.support.is_some_and(|s| s.gun == gun)
+        });
+        let c = self.props[gun].collider;
+        self.world.colliders[c].set_collision_groups(prop_groups(!busy));
+    }
+
+    /// A steadying hand lets go when it opens or the pistol leaves the
+    /// other hand; the hand holding a steadied pistol is smoothed (each
+    /// step a part of the way to its controller), so the aim holds still.
+    pub(super) fn steady(&mut self) {
+        for h in 0..2 {
+            let Some(sup) = self.hands[h].support else {
+                continue;
+            };
+            let held = self.props[sup.gun].held_by.is_some_and(|g| g != h);
+            if !held || !self.hands[h].closed || self.hands[h].target.is_none() {
+                self.hands[h].support = None;
+                self.gun_hands(sup.gun);
+            }
+        }
+        for h in 0..2 {
+            let steadied = self
+                .gun_in(h)
+                .is_some_and(|g| self.hands[1 - h].support.is_some_and(|s| s.gun == g));
+            let hand = &mut self.hands[h];
+            match (steadied, hand.target) {
+                (true, Some(raw)) => {
+                    let kept = hand.steady.unwrap_or(raw).lerp(raw, STEADY);
+                    hand.steady = Some(kept);
+                    hand.target = Some(kept);
+                }
+                _ => hand.steady = None,
+            }
+        }
+    }
+
     pub(super) fn armory(&mut self) {
         let dt = self.tuning.dt();
         for h in 0..2 {
@@ -310,8 +373,7 @@ impl Sim {
         let at = self.reach_of(h);
         let (Some(at), true, true) = (at, held, self.hands[h].closed) else {
             self.hands[h].rack = None;
-            let c = self.props[r.gun].collider;
-            self.world.colliders[c].set_collision_groups(prop_groups(true));
+            self.gun_hands(r.gun);
             return;
         };
         let along = self.prop_pose(r.gun).inverse().apply(at).z;
@@ -390,6 +452,7 @@ impl Sim {
         g.locked_back = empty;
         self.props[gun].gun = Some(g);
         self.hands[h].buzz = 1.0;
+        self.on_shot(from, dir, struck);
         self.events.push(Event::Shot {
             hand: h,
             gun,

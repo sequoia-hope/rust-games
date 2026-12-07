@@ -76,7 +76,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 8] = [
+pub const STATIONS: [Station; 9] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -117,6 +117,23 @@ pub const STATIONS: [Station; 8] = [
         spot: Vec3::new(ARMORY_BENCH.x - 0.75, 0.0, ARMORY_BENCH.z),
         yaw: FRAC_PI_2,
     },
+    Station {
+        name: "target lane",
+        spot: LANE_SPOT,
+        yaw: FRAC_PI_2,
+    },
+];
+
+/// The target lane's station: you stand at its counter and shoot down
+/// +X at steel plates.
+pub const LANE: usize = 8;
+pub const LANE_SPOT: Vec3 = Vec3::new(4.95, 0.0, 3.0);
+/// The plates' middles: 2.5, 4 and 5.5 m out, at different heights.
+pub const PLATES: [Vec3; 4] = [
+    Vec3::new(7.45, 1.1, 2.6),
+    Vec3::new(8.95, 1.45, 3.3),
+    Vec3::new(10.45, 1.0, 2.8),
+    Vec3::new(10.45, 1.65, 3.5),
 ];
 
 /// The armory's station, and its bench's top's middle (facing -X, back
@@ -483,6 +500,32 @@ pub fn pieces() -> Vec<Piece> {
         DARK_OAK,
     ));
     legs(c, ARMORY_BENCH_HALF, &mut out);
+    // The lane: a counter to lean on, a stand under each plate, a
+    // backstop.
+    let top = Vec3::new(LANE_SPOT.x + 0.5, 1.0, LANE_SPOT.z);
+    let half = Vec3::new(0.15, 0.03, 0.6);
+    out.push(piece(
+        (top - Vec3::Y * half.y).to_array(),
+        half.to_array(),
+        Surface::Wood,
+        OAK,
+    ));
+    legs(top - Vec3::Y * half.y, half, &mut out);
+    for p in PLATES {
+        let foot = p.y - model::PLATE_ARM - 0.025;
+        out.push(piece(
+            [p.x + 0.01, 0.5 * foot, p.z],
+            [0.03, 0.5 * foot, 0.03],
+            Surface::Metal,
+            STEEL,
+        ));
+    }
+    out.push(piece(
+        [11.7, 1.25, 3.0],
+        [0.1, 1.25, 1.6],
+        Surface::Wall,
+        [120, 96, 74],
+    ));
     out
 }
 
@@ -922,6 +965,18 @@ pub fn props() -> Vec<PropSpawn> {
     for k in 0..3 {
         let z = b.z + 0.3 + 0.1 * k as f32;
         out.push(lying(Model::Magazine, b.x + 0.15, z, side, true, mag));
+    }
+    // Station 9: the plates.
+    for p in PLATES {
+        out.push(PropSpawn {
+            kind: PropKind::Model(Model::Plate),
+            at: p,
+            yaw: 0.0,
+            turn: Quat::IDENTITY,
+            stashed: false,
+            station: LANE,
+            color: [236, 232, 220],
+        });
     }
     out
 }

@@ -120,7 +120,7 @@ The first milestone is stations 1 to 3: physical hands, grabbing and the gravity
 
 ## Built so far
 
-As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall and the armory (below).
+As of Dec 6, 2026, the first milestone runs on the Quest 1 at 72 fps. It is in rust-games under `games/vr-playground`: `vp_sim` holds the physics and every interaction, with headless tests, and `vp_quest` is the headset app on `pk_xr`. Stations 1 to 3 are built, plus two passthrough stations that are not in the list above, the whiteboard, teleport, the door and drawer wall, the armory and the target lane (below).
 
 Where the build differs from the plan:
 
@@ -166,6 +166,14 @@ Built 2026-12-07, station 8 in the game: a bench past the whiteboard's wall with
 - **Reload loop:** **A** (or **X** with the pistol in the left hand, which then doesn't step stations) drops the magazine. Bring a magazine's top to the foot of the grip and it seats itself; seated with the slide locked back, the slide runs home on a round. Close the other hand on the back of the slide and pull it back to rack a round in.
 - **Backpack:** let go of a magazine or a box of rounds over your shoulder (behind your head) and its rounds go in; close a hand there and a magazine comes out loaded with up to 10 of them. The log says how many rounds are left.
 - **Wrist pockets:** let go of a magazine or a box at the back of the other wrist and it rides there; take it again with the other hand.
+
+### Target lane
+
+Built 2026-12-07, station 9 in the game: a counter beside the armory, facing four steel plates on stands at 2.5, 4 and 5.5 m, at different heights, before a backstop.
+
+- **Knock-down plates:** a hit knocks a plate flat backward on its hinge; once all four have been down two seconds they come back up (**Y** too).
+- **No crosshair:** you aim down the pistol. Each shot counts against the plate nearest the barrel's line (within about 11°), and a hit for the plate it struck; the log gives hits out of shots for each distance.
+- **Two-handed steadying:** close the other hand on the pistol anywhere but the back of the slide and it steadies it: the pistol hand is smoothed toward its controller, which takes out most of the shake (in the tests, the barrel wanders less than 60 % as far). Open the hand to let go; the pistol stays in the other.
 
 ### Whiteboard
 

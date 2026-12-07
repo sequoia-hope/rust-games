@@ -170,9 +170,12 @@ pub enum Model {
     Magazine,
     /// A box of loose rounds, to stash in the backpack.
     AmmoBox,
+    /// A steel plate on an arm, hinged at the arm's foot: knocked flat
+    /// backward (+X) by a hit; it faces -X.
+    Plate,
 }
 
-pub const MODELS: [Model; 8] = [
+pub const MODELS: [Model; 9] = [
     Model::Door,
     Model::Drawer,
     Model::Lever,
@@ -181,7 +184,14 @@ pub const MODELS: [Model; 8] = [
     Model::Slide,
     Model::Magazine,
     Model::AmmoBox,
+    Model::Plate,
 ];
+
+pub const PLATE_RADIUS: f32 = 0.11;
+/// From the plate's middle down to its hinge.
+pub const PLATE_ARM: f32 = 0.3;
+/// How fast a hit knocks a plate over, rad/s.
+pub const PLATE_KNOCK: f32 = 9.0;
 
 /// The pistol's grip leans back this far from its frame's Y, radians.
 pub const GRIP_LEAN: f32 = 0.25;
@@ -442,6 +452,34 @@ impl Model {
                     ),
                 ]
             }
+            Model::Plate => vec![
+                turned(
+                    part(
+                        Prim::Cylinder {
+                            radius: PLATE_RADIUS,
+                            half: 0.006,
+                        },
+                        Vec3::ZERO,
+                        None,
+                        Plain,
+                    ),
+                    Quat::from_rotation_z(FRAC_PI_2),
+                ),
+                rod(
+                    Vec3::new(0.01, -PLATE_RADIUS + 0.02, 0.0),
+                    Vec3::new(0.01, -PLATE_ARM, 0.0),
+                    0.012,
+                    Some(DARK),
+                    Metal,
+                ),
+                rod(
+                    Vec3::new(0.01, -PLATE_ARM, -0.05),
+                    Vec3::new(0.01, -PLATE_ARM, 0.05),
+                    0.02,
+                    Some(DARK),
+                    Metal,
+                ),
+            ],
             Model::AmmoBox => {
                 let h = AMMO_BOX_HALF;
                 vec![
@@ -498,6 +536,7 @@ impl Model {
             Model::Pistol | Model::Slide => 0.8,
             Model::Magazine => 0.15,
             Model::AmmoBox => 0.3,
+            Model::Plate => 3.0,
         }
     }
 
@@ -590,6 +629,19 @@ impl Model {
                 friction: 6.0,
                 start: 0.0,
             },
+            // Up it stays until hit; knocked past a little, it goes down.
+            Model::Plate => Joint {
+                motion: Motion::Hinge,
+                anchor: Vec3::new(0.0, -PLATE_ARM, 0.0),
+                axis: Vec3::NEG_Z,
+                range: (0.0, FRAC_PI_2),
+                detents: &[(0.0, 0.1), (FRAC_PI_2, FRAC_PI_2 - 0.1)],
+                snap: 120.0,
+                latch: false,
+                click: 0.0,
+                friction: 1.0,
+                start: 0.0,
+            },
             _ => return None,
         };
         Some(joint)
@@ -605,6 +657,7 @@ impl Model {
             Model::Pistol | Model::Slide => 0.0175,
             Model::Magazine => MAGAZINE_HALF.x + 0.002,
             Model::AmmoBox => AMMO_BOX_HALF.y,
+            Model::Plate => PLATE_ARM,
         }
     }
 
@@ -618,6 +671,7 @@ impl Model {
             Model::Pistol | Model::Slide => 0.03,
             Model::Magazine => MAGAZINE_HALF.x,
             Model::AmmoBox => AMMO_BOX_HALF.y,
+            Model::Plate => PLATE_RADIUS,
         }
     }
 
@@ -631,6 +685,7 @@ impl Model {
             Model::Slide => "slide",
             Model::Magazine => "magazine",
             Model::AmmoBox => "box of rounds",
+            Model::Plate => "plate",
         }
     }
 }

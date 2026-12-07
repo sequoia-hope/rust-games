@@ -39,9 +39,11 @@ use rapier3d::prelude::*;
 use crate::model::{self, Model, Motion, Prim};
 
 mod armory;
+mod lane;
 use crate::room::{self, PropKind, PropSpawn};
 use crate::{LEFT, Pose, RIGHT, Tuning};
 pub use armory::BACKPACK_START;
+pub use lane::LaneStats;
 
 type RPose = rapier3d::prelude::Pose;
 
@@ -296,6 +298,8 @@ pub enum Event {
         prop: usize,
         hand: usize,
     },
+    /// The lane's plates, all knocked down, came back up.
+    PlatesUp,
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -444,8 +448,11 @@ struct Hand {
     button: bool,
     button_pressed: bool,
     trigger_pulled: bool,
-    /// Racking a pistol's slide.
+    /// Racking a pistol's slide, or steadying one the other hand holds
+    /// (and, holding a steadied pistol, where the hand is kept).
     rack: Option<armory::Rack>,
+    support: Option<armory::Support>,
+    steady: Option<Pose>,
     /// The strongest haptic of this frame, 0..1.
     buzz: f32,
 }
@@ -565,6 +572,9 @@ pub struct Sim {
     ink_rev: u64,
     /// Rounds in the backpack.
     backpack: u32,
+    pub lane: LaneStats,
+    /// How long every plate has been down, s.
+    plates_down: f32,
 }
 
 impl Sim {
@@ -712,6 +722,8 @@ impl Sim {
             strokes: Vec::new(),
             ink_rev: 0,
             backpack: BACKPACK_START,
+            lane: LaneStats::default(),
+            plates_down: 0.0,
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
@@ -771,6 +783,8 @@ impl Sim {
             button_pressed: false,
             trigger_pulled: false,
             rack: None,
+            support: None,
+            steady: None,
         }
     }
 
@@ -992,6 +1006,8 @@ impl Sim {
             self.backpack = BACKPACK_START;
             for h in &mut self.hands {
                 h.rack = None;
+                h.support = None;
+                h.steady = None;
             }
             for i in self.props_of(s) {
                 if self.props[i].spawn.stashed {
@@ -1009,6 +1025,7 @@ impl Sim {
         for h in 0..2 {
             self.read_hand(h, &input.hands[h]);
         }
+        self.steady();
         self.before_hands();
         for h in 0..2 {
             self.hand_logic(h);
@@ -1021,6 +1038,7 @@ impl Sim {
         self.float(dt);
         self.follow_head();
         self.crush(dt);
+        self.plates(dt);
         self.fixtures(dt);
         self.carry();
         self.world.step();
@@ -1795,12 +1813,19 @@ impl Sim {
     fn drive_hand(&mut self, h: usize, dt: f32) {
         let (max_v, max_w) = (self.tuning.hand_max_speed, self.tuning.hand_max_spin);
         let hand = &self.hands[h];
-        // On a fixture, the hand stays on its handle.
-        let on_fixture = hand.held.as_ref().and_then(|held| {
-            let prop = &self.props[held.prop];
-            let g = prop.fixture.as_ref()?.grasp.as_ref()?;
-            Some(to_g(self.world.bodies[prop.body].position()).then(g.hand))
-        });
+        // On a fixture, the hand stays on its handle; steadying a pistol,
+        // on the pistol.
+        let on_fixture = hand
+            .held
+            .as_ref()
+            .and_then(|held| {
+                let prop = &self.props[held.prop];
+                let g = prop.fixture.as_ref()?.grasp.as_ref()?;
+                Some(to_g(self.world.bodies[prop.body].position()).then(g.hand))
+            })
+            .or(hand
+                .support
+                .map(|s| to_g(self.world.bodies[self.props[s.gun].body].position()).then(s.hand)));
         let body = &mut self.world.bodies[hand.body];
         let Some(t) = hand.target.map(|t| on_fixture.unwrap_or(t)) else {
             body.set_linvel(Vector::ZERO, true);

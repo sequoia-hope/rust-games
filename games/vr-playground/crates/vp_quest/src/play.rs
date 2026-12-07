@@ -296,10 +296,21 @@ impl Play {
                 1000.0 * length / points.max(1) as f32,
             ),
             Event::Erase { .. } => "erasing".into(),
-            Event::Shot { hit, distance, .. } => match hit {
-                Some(p) => format!("shot: hit the {} at {distance:.1} m", name(p)),
-                None => format!("shot: {distance:.1} m"),
-            },
+            Event::Shot { hit, distance, .. } => {
+                let what = match hit {
+                    Some(p) => format!("shot: hit the {} at {distance:.1} m", name(p)),
+                    None => format!("shot: {distance:.1} m"),
+                };
+                // At the lane, the tally too.
+                if self.sim.lane.shots.iter().sum::<u32>() > 0
+                    && (self.head.position - room::LANE_SPOT).length() < 3.0
+                {
+                    format!("{what}; {}", self.sim.lane.line())
+                } else {
+                    what
+                }
+            }
+            Event::PlatesUp => "the plates are back up".into(),
             Event::DryFire { .. } => "click: nothing chambered".into(),
             Event::Empty { .. } => "empty: the slide locks back".into(),
             Event::Seat { mag, .. } => {
@@ -331,6 +342,7 @@ impl Play {
                 PropKind::Model(Model::Lever) => {
                     format!("the lever: {}", if x > 0.0 { "on" } else { "off" })
                 }
+                PropKind::Model(Model::Plate) if x > 1.0 => "a plate down".into(),
                 _ => return None,
             },
             // Every quarter turn of the valve.
