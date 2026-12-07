@@ -1,0 +1,708 @@
+//! The headset: its OpenXR runtime, the EGL context, the session and its
+//! frame loop, the eyes' swapchain with its multisampled multiview
+//! framebuffers, and the Touch controllers.
+//!
+//! A frame, in a game's loop:
+//!
+//! ```ignore
+//! if !hs.poll()? { return Ok(()) }                // the runtime's events
+//! if !hs.running { sleep; continue }
+//! let state = hs.begin_frame()?;
+//! let t = state.predicted_display_time;
+//! let touch = hs.touch(t, Space::Stage);                 // the controllers
+//! // ... the game's update ...
+//! if state.should_render {
+//!     let (views, eyes_now) = hs.locate(t, Space::Stage)?;
+//!     let fbo = eyes.acquire()?;                  // both eyes, one draw
+//!     // ... draw with `eyes_now` into `fbo` ...
+//!     eyes.release()?;
+//!     hs.end_frame(t, Space::Stage, Some((&eyes, &views)))?;
+//! } else {
+//!     hs.end_frame(t, Space::Stage, None)?;
+//! }
+//! ```
+
+use glam::{Quat, Vec2, Vec3};
+use khronos_egl as egl;
+use openxr as xr;
+
+pub use crate::runtime::Activity;
+use crate::runtime::{Platform, load, proc_addr};
+use crate::touch::{Hand, Touch, button};
+use crate::view::{Eye, Fov, Pose};
+
+type Egl = egl::DynamicInstance<egl::EGL1_4>;
+
+/// Which of the headset's spaces poses are given in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Space {
+    /// Seated: its origin where the head was at the start (or the last
+    /// recentre), its height unknown.
+    Local,
+    /// The play area: its origin on the floor at the area's middle. Where
+    /// the runtime has none, [`Space::Local`] stands in.
+    Stage,
+}
+
+/// The app's name as the runtime is told it.
+#[derive(Clone, Copy, Debug)]
+pub struct AppInfo {
+    pub name: &'static str,
+    pub version: u32,
+}
+
+/// The controllers' actions.
+struct Controls {
+    set: xr::ActionSet,
+    stick: [xr::Action<xr::Vector2f>; 2],
+    trigger: [xr::Action<f32>; 2],
+    squeeze: [xr::Action<f32>; 2],
+    buttons: Vec<(u32, xr::Action<bool>)>,
+    haptic: [xr::Action<xr::Haptic>; 2],
+    grip: [xr::Space; 2],
+}
+
+pub struct Headset {
+    pub instance: xr::Instance,
+    pub session: xr::Session<xr::OpenGlEs>,
+    pub waiter: xr::FrameWaiter,
+    pub stream: xr::FrameStream<xr::OpenGlEs>,
+    /// Seated space: its origin where the head was at the start (or the
+    /// last recentre), its height unknown.
+    pub local: xr::Space,
+    /// The play area's space, its origin on the floor at the area's middle,
+    /// where the runtime has one (the Quest does, once Guardian is set up).
+    pub stage: Option<xr::Space>,
+    /// Between the runtime's READY and STOPPING: frames are wanted.
+    pub running: bool,
+    /// The app has the controllers (not under the system's menu).
+    pub focused: bool,
+    controls: Controls,
+    events: xr::EventDataBuffer,
+    egl: Egl,
+}
+
+fn e<T, E: std::fmt::Display>(what: &str, r: Result<T, E>) -> Result<T, String> {
+    r.map_err(|e| format!("{what}: {e}"))
+}
+
+/// A pose from the runtime's.
+pub fn pose(p: xr::Posef) -> Pose {
+    let (o, q) = (p.position, p.orientation);
+    Pose::new(
+        Vec3::new(o.x, o.y, o.z),
+        Quat::from_xyzw(q.x, q.y, q.z, q.w).normalize(),
+    )
+}
+
+/// A frustum from the runtime's.
+pub fn fov(f: xr::Fovf) -> Fov {
+    Fov {
+        left: f.angle_left,
+        right: f.angle_right,
+        up: f.angle_up,
+        down: f.angle_down,
+    }
+}
+
+impl Headset {
+    /// The runtime, a GLES 3 context for it (current on this thread from
+    /// here on), a session, its spaces and the controllers.
+    ///
+    /// # Safety
+    /// `a` is the running activity, and this thread is attached to its VM.
+    pub unsafe fn new(a: Activity, app: AppInfo) -> Result<(Headset, glow::Context), String> {
+        let egl = unsafe { Egl::load_required_from_filename("libEGL.so") };
+        let egl = e("EGL", egl)?;
+        let display = unsafe { egl.get_display(egl::DEFAULT_DISPLAY) }.ok_or("no EGL display")?;
+        e("eglInitialize", egl.initialize(display))?;
+        // The window this config would be for is never drawn to: the eyes
+        // are the swapchain's.
+        let config = egl.choose_first_config(
+            display,
+            &[
+                egl::SURFACE_TYPE,
+                egl::PBUFFER_BIT,
+                egl::RENDERABLE_TYPE,
+                egl::OPENGL_ES3_BIT,
+                egl::RED_SIZE,
+                8,
+                egl::GREEN_SIZE,
+                8,
+                egl::BLUE_SIZE,
+                8,
+                egl::ALPHA_SIZE,
+                8,
+                egl::DEPTH_SIZE,
+                0,
+                egl::SAMPLES,
+                0,
+                egl::NONE,
+            ],
+        );
+        let config = e("eglChooseConfig", config)?.ok_or("no EGL config")?;
+        let attrs = [egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE];
+        let context = e(
+            "eglCreateContext",
+            egl.create_context(display, config, None, &attrs),
+        )?;
+        let tiny = [egl::WIDTH, 16, egl::HEIGHT, 16, egl::NONE];
+        let surface = e(
+            "eglCreatePbufferSurface",
+            egl.create_pbuffer_surface(display, config, &tiny),
+        )?;
+        e(
+            "eglMakeCurrent",
+            egl.make_current(display, Some(surface), Some(surface), Some(context)),
+        )?;
+        let gl = unsafe {
+            glow::Context::from_loader_function(|n| {
+                egl.get_proc_address(n)
+                    .map_or(std::ptr::null(), |f| f as *const _)
+            })
+        };
+
+        let entry = unsafe {
+            load(a)?;
+            e(
+                "the runtime's entry points",
+                xr::Entry::from_get_instance_proc_addr(proc_addr, &Platform(a)),
+            )?
+        };
+        let have = e("extensions", entry.enumerate_extensions())?;
+        if !have.khr_opengl_es_enable {
+            return Err("the runtime can't show OpenGL ES".into());
+        }
+        let mut ext = xr::ExtensionSet::default();
+        ext.khr_opengl_es_enable = true;
+        ext.khr_android_create_instance = true;
+        ext.ext_performance_settings = have.ext_performance_settings;
+        ext.fb_swapchain_update_state = have.fb_swapchain_update_state;
+        ext.fb_foveation = have.fb_foveation && have.fb_foveation_configuration;
+        ext.fb_foveation_configuration = ext.fb_foveation;
+        let info = xr::ApplicationInfo {
+            application_name: app.name,
+            application_version: app.version,
+            engine_name: "pk_xr",
+            engine_version: 1,
+            api_version: xr::Version::new(1, 0, 0),
+        };
+        let instance = e(
+            "xrCreateInstance",
+            entry.create_instance(&info, &ext, &[], &Platform(a)),
+        )?;
+        let system = e(
+            "xrGetSystem",
+            instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY),
+        )?;
+        // Asking is compulsory before a session.
+        e(
+            "graphics requirements",
+            instance.graphics_requirements::<xr::OpenGlEs>(system),
+        )?;
+        let (session, waiter, stream) = e("xrCreateSession", unsafe {
+            instance.create_session::<xr::OpenGlEs>(
+                system,
+                &xr::opengles::SessionCreateInfo::Android {
+                    display: display.as_ptr(),
+                    config: config.as_ptr(),
+                    context: context.as_ptr(),
+                },
+            )
+        })?;
+        let local = e(
+            "xrCreateReferenceSpace",
+            session.create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY),
+        )?;
+        let stage = session
+            .enumerate_reference_spaces()
+            .ok()
+            .filter(|s| s.contains(&xr::ReferenceSpaceType::STAGE))
+            .and_then(|_| {
+                session
+                    .create_reference_space(xr::ReferenceSpaceType::STAGE, xr::Posef::IDENTITY)
+                    .ok()
+            });
+        let controls = e("the controllers", controls(&instance, &session))?;
+        Ok((
+            Headset {
+                instance,
+                session,
+                waiter,
+                stream,
+                local,
+                stage,
+                running: false,
+                focused: false,
+                controls,
+                events: xr::EventDataBuffer::new(),
+                egl,
+            },
+            gl,
+        ))
+    }
+
+    /// The runtime's space for `s` (the stage falls back to the local one).
+    pub fn space(&self, s: Space) -> &xr::Space {
+        match s {
+            Space::Stage => self.stage.as_ref().unwrap_or(&self.local),
+            Space::Local => &self.local,
+        }
+    }
+
+    /// A function of the GL extensions `glow` has no name for.
+    pub fn proc(&self, name: &str) -> Option<extern "system" fn()> {
+        self.egl.get_proc_address(name)
+    }
+
+    /// The CPU's clocks held high (`busy`) or low; the GPU's high.
+    pub fn clocks(&self, busy: bool) {
+        use xr::sys::{PerfSettingsDomainEXT as D, PerfSettingsLevelEXT as L};
+        let Some(f) = self.instance.exts().ext_performance_settings else {
+            return;
+        };
+        let cpu = if busy {
+            L::SUSTAINED_HIGH
+        } else {
+            L::SUSTAINED_LOW
+        };
+        for (d, level) in [(D::CPU, cpu), (D::GPU, L::SUSTAINED_HIGH)] {
+            // SAFETY: the session is alive; a refusal only means other clocks.
+            unsafe { (f.perf_settings_set_performance_level)(self.session.as_raw(), d, level) };
+        }
+    }
+
+    /// The runtime's events. False once the app should end.
+    pub fn poll(&mut self) -> Result<bool, String> {
+        while let Some(ev) = e("xrPollEvent", self.instance.poll_event(&mut self.events))? {
+            match ev {
+                xr::Event::SessionStateChanged(s) => match s.state() {
+                    xr::SessionState::READY => {
+                        e(
+                            "xrBeginSession",
+                            self.session
+                                .begin(xr::ViewConfigurationType::PRIMARY_STEREO),
+                        )?;
+                        self.running = true;
+                    }
+                    xr::SessionState::FOCUSED => self.focused = true,
+                    xr::SessionState::VISIBLE => self.focused = false,
+                    xr::SessionState::STOPPING => {
+                        self.running = false;
+                        self.focused = false;
+                        e("xrEndSession", self.session.end())?;
+                    }
+                    xr::SessionState::EXITING | xr::SessionState::LOSS_PENDING => {
+                        return Ok(false);
+                    }
+                    _ => {}
+                },
+                xr::Event::InstanceLossPending(_) => return Ok(false),
+                _ => {}
+            }
+        }
+        Ok(true)
+    }
+
+    /// Waits for the runtime's moment to start a frame, and starts it.
+    pub fn begin_frame(&mut self) -> Result<xr::FrameState, String> {
+        let state = e("xrWaitFrame", self.waiter.wait())?;
+        e("xrBeginFrame", self.stream.begin())?;
+        Ok(state)
+    }
+
+    /// The eyes at `time` in `space`: the runtime's views (for
+    /// [`Headset::end_frame`]) and the same as [`Eye`]s, left then right.
+    pub fn locate(
+        &self,
+        time: xr::Time,
+        space: Space,
+    ) -> Result<(Vec<xr::View>, Vec<Eye>), String> {
+        let space = self.space(space);
+        let (_, views) = e(
+            "xrLocateViews",
+            self.session
+                .locate_views(xr::ViewConfigurationType::PRIMARY_STEREO, time, space),
+        )?;
+        let eyes = views
+            .iter()
+            .map(|v| Eye {
+                pose: pose(v.pose),
+                fov: fov(v.fov),
+            })
+            .collect();
+        Ok((views, eyes))
+    }
+
+    /// Ends the frame: shows the eyes' images drawn for `views`, or nothing
+    /// (when the runtime said not to render).
+    pub fn end_frame(
+        &mut self,
+        time: xr::Time,
+        space: Space,
+        shown: Option<(&Eyes, &[xr::View])>,
+    ) -> Result<(), String> {
+        // The fields themselves, not `space()`: the stream is borrowed too.
+        let space = match (space, &self.stage) {
+            (Space::Stage, Some(s)) => s,
+            _ => &self.local,
+        };
+        let Some((eyes, views)) = shown else {
+            return e(
+                "xrEndFrame",
+                self.stream.end(time, xr::EnvironmentBlendMode::OPAQUE, &[]),
+            );
+        };
+        let rect = xr::Rect2Di {
+            offset: xr::Offset2Di { x: 0, y: 0 },
+            extent: xr::Extent2Di {
+                width: eyes.w,
+                height: eyes.h,
+            },
+        };
+        let layers: Vec<_> = views
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                xr::CompositionLayerProjectionView::new()
+                    .pose(v.pose)
+                    .fov(v.fov)
+                    .sub_image(
+                        xr::SwapchainSubImage::new()
+                            .swapchain(&eyes.swapchain)
+                            .image_array_index(i as u32)
+                            .image_rect(rect),
+                    )
+            })
+            .collect();
+        e(
+            "xrEndFrame",
+            self.stream.end(
+                time,
+                xr::EnvironmentBlendMode::OPAQUE,
+                &[&xr::CompositionLayerProjection::new()
+                    .space(space)
+                    .views(&layers)],
+            ),
+        )
+    }
+
+    /// The controllers now, their hands located in `space` at `time`.
+    /// Everything reads as at rest while the app is not focused.
+    pub fn touch(&self, time: xr::Time, space: Space) -> Touch {
+        let space = self.space(space);
+        let c = &self.controls;
+        let s = &self.session;
+        if !self.focused || s.sync_actions(&[xr::ActiveActionSet::new(&c.set)]).is_err() {
+            return Touch::default();
+        }
+        let none = xr::Path::NULL;
+        let f = |x: &xr::Action<f32>| x.state(s, none).map_or(0.0, |v| v.current_state);
+        let hands = [0, 1].map(|i| Hand {
+            stick: c.stick[i].state(s, none).map_or(Vec2::ZERO, |v| {
+                Vec2::new(v.current_state.x, v.current_state.y)
+            }),
+            trigger: f(&c.trigger[i]),
+            squeeze: f(&c.squeeze[i]),
+            pose: c.grip[i].locate(space, time).ok().and_then(|l| {
+                l.location_flags
+                    .contains(
+                        xr::SpaceLocationFlags::POSITION_VALID
+                            | xr::SpaceLocationFlags::ORIENTATION_VALID,
+                    )
+                    .then(|| pose(l.pose))
+            }),
+        });
+        let buttons = c
+            .buttons
+            .iter()
+            .filter(|(_, a)| a.state(s, none).is_ok_and(|v| v.current_state))
+            .fold(0, |bits, (b, _)| bits | b);
+        Touch { hands, buttons }
+    }
+
+    /// A buzz in a hand ([`crate::touch::LEFT`] or `RIGHT`), 0..1 for
+    /// `seconds`; an amplitude of 0 stops it.
+    pub fn rumble(&self, hand: usize, amplitude: f32, seconds: f32) {
+        let h = &self.controls.haptic[hand.min(1)];
+        let _ = if amplitude > 0.0 {
+            h.apply_feedback(
+                &self.session,
+                xr::Path::NULL,
+                &xr::HapticVibration::new()
+                    .amplitude(amplitude.min(1.0))
+                    .frequency(xr::FREQUENCY_UNSPECIFIED)
+                    .duration(xr::Duration::from_nanos((seconds.max(0.0) * 1e9) as i64)),
+            )
+        } else {
+            h.stop_feedback(&self.session, xr::Path::NULL)
+        };
+    }
+}
+
+fn controls(i: &xr::Instance, s: &xr::Session<xr::OpenGlEs>) -> xr::Result<Controls> {
+    let set = i.create_action_set("play", "Play", 0)?;
+    macro_rules! pair {
+        ($ty:ty, $name:literal, $label:literal) => {
+            [
+                set.create_action::<$ty>(concat!("left_", $name), concat!("Left ", $label), &[])?,
+                set.create_action::<$ty>(concat!("right_", $name), concat!("Right ", $label), &[])?,
+            ]
+        };
+    }
+    let stick = pair!(xr::Vector2f, "stick", "stick");
+    let trigger = pair!(f32, "trigger", "trigger");
+    let squeeze = pair!(f32, "squeeze", "grip");
+    let grip = pair!(xr::Posef, "hand", "hand");
+    let haptic = pair!(xr::Haptic, "haptic", "rumble");
+    let path = |p: &str| i.string_to_path(p);
+    let mut binds = Vec::new();
+    for (k, hand) in ["/user/hand/left", "/user/hand/right"].iter().enumerate() {
+        let p = |s: &str| path(&format!("{hand}{s}"));
+        binds.push(xr::Binding::new(&stick[k], p("/input/thumbstick")?));
+        binds.push(xr::Binding::new(&trigger[k], p("/input/trigger/value")?));
+        binds.push(xr::Binding::new(&squeeze[k], p("/input/squeeze/value")?));
+        binds.push(xr::Binding::new(&grip[k], p("/input/grip/pose")?));
+        binds.push(xr::Binding::new(&haptic[k], p("/output/haptic")?));
+    }
+    let mut buttons = Vec::new();
+    for (bit, name, label, at) in [
+        (button::A, "a", "A", "/user/hand/right/input/a/click"),
+        (button::B, "b", "B", "/user/hand/right/input/b/click"),
+        (button::X, "x", "X", "/user/hand/left/input/x/click"),
+        (button::Y, "y", "Y", "/user/hand/left/input/y/click"),
+        (
+            button::MENU,
+            "menu",
+            "Menu",
+            "/user/hand/left/input/menu/click",
+        ),
+        (
+            button::LEFT_STICK,
+            "left_stick_click",
+            "Left stick click",
+            "/user/hand/left/input/thumbstick/click",
+        ),
+        (
+            button::RIGHT_STICK,
+            "right_stick_click",
+            "Right stick click",
+            "/user/hand/right/input/thumbstick/click",
+        ),
+    ] {
+        buttons.push((bit, set.create_action::<bool>(name, label, &[])?, path(at)?));
+    }
+    for (_, action, at) in &buttons {
+        binds.push(xr::Binding::new(action, *at));
+    }
+    i.suggest_interaction_profile_bindings(
+        path("/interaction_profiles/oculus/touch_controller")?,
+        &binds,
+    )?;
+    s.attach_action_sets(&[&set])?;
+    let buttons = buttons.into_iter().map(|(b, a, _)| (b, a)).collect();
+    let space = |g: &xr::Action<xr::Posef>| g.create_space(s, xr::Path::NULL, xr::Posef::IDENTITY);
+    let grip = [space(&grip[0])?, space(&grip[1])?];
+    Ok(Controls {
+        set,
+        stick,
+        trigger,
+        squeeze,
+        buttons,
+        haptic,
+        grip,
+    })
+}
+
+/// Two layers of sRGB, with fewer pixels shaded toward the edges the lenses
+/// blur: `foveation` is the runtime's level, 0 to 3.
+fn swapchain(
+    hs: &Headset,
+    width: u32,
+    height: u32,
+    foveation: i32,
+) -> xr::Result<xr::Swapchain<xr::OpenGlEs>> {
+    use xr::sys::{self, Handle as _};
+    let exts = hs.instance.exts();
+    let update = exts
+        .fb_swapchain_update_state
+        .filter(|_| exts.fb_foveation.is_some() && foveation > 0);
+    let fov = sys::SwapchainCreateInfoFoveationFB {
+        ty: sys::SwapchainCreateInfoFoveationFB::TYPE,
+        next: std::ptr::null_mut(),
+        flags: sys::SwapchainCreateFoveationFlagsFB::SCALED_BIN,
+    };
+    let info = sys::SwapchainCreateInfo {
+        ty: sys::SwapchainCreateInfo::TYPE,
+        next: if update.is_some() {
+            &fov as *const _ as *const _
+        } else {
+            std::ptr::null()
+        },
+        create_flags: xr::SwapchainCreateFlags::EMPTY,
+        usage_flags: xr::SwapchainUsageFlags::COLOR_ATTACHMENT | xr::SwapchainUsageFlags::SAMPLED,
+        format: i64::from(glow::SRGB8_ALPHA8),
+        sample_count: 1,
+        width,
+        height,
+        face_count: 1,
+        array_size: 2,
+        mip_count: 1,
+    };
+    let check = |r: sys::Result| {
+        if r.into_raw() >= 0 { Ok(()) } else { Err(r) }
+    };
+    let mut raw = sys::Swapchain::NULL;
+    // SAFETY: the session is alive and the structures are whole; the handle
+    // is the new object's only owner.
+    let chain = unsafe {
+        check((hs.instance.fp().create_swapchain)(
+            hs.session.as_raw(),
+            &info,
+            &mut raw,
+        ))?;
+        xr::Swapchain::from_raw(hs.session.clone(), raw)
+    };
+    if let Some(f) = update {
+        let profile = hs
+            .session
+            .create_foveation_profile(Some(xr::FoveationLevelProfile {
+                level: xr::FoveationLevelFB::from_raw(foveation),
+                vertical_offset: 0.0,
+                // As much of it as the GPU's load asks for.
+                dynamic: xr::FoveationDynamicFB::LEVEL_ENABLED,
+            }))?;
+        let state = sys::SwapchainStateFoveationFB {
+            ty: sys::SwapchainStateFoveationFB::TYPE,
+            next: std::ptr::null_mut(),
+            flags: sys::SwapchainStateFoveationFlagsFB::EMPTY,
+            profile: profile.as_raw(),
+        };
+        // SAFETY: as above.
+        check(unsafe { (f.update_swapchain)(raw, &state as *const _ as *const _) })?;
+    }
+    Ok(chain)
+}
+
+/// The eyes' images: a two-layer swapchain, and a framebuffer per image
+/// that resolves its multisampling within the GPU's tiles. Draw both eyes
+/// at once with a [`crate::gl::header`] of two views.
+pub struct Eyes {
+    pub swapchain: xr::Swapchain<xr::OpenGlEs>,
+    pub w: i32,
+    pub h: i32,
+    pub fbos: Vec<glow::Framebuffer>,
+}
+
+impl Eyes {
+    /// `scale` on the runtime's recommended size, `samples` of MSAA (4 is
+    /// usual), `foveation` 0 to 3.
+    ///
+    /// # Safety
+    /// The headset's GL context is current.
+    pub unsafe fn new(
+        hs: &Headset,
+        gl: &glow::Context,
+        scale: f32,
+        samples: i32,
+        foveation: i32,
+    ) -> Result<Eyes, String> {
+        use glow::HasContext as _;
+        let system = e(
+            "xrGetSystem",
+            hs.instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY),
+        )?;
+        let views = e(
+            "the eyes' sizes",
+            hs.instance.enumerate_view_configuration_views(
+                system,
+                xr::ViewConfigurationType::PRIMARY_STEREO,
+            ),
+        )?;
+        let v = views.first().ok_or("the headset has no eyes")?;
+        let size = |x: u32| ((x as f32 * scale) as u32).next_multiple_of(4);
+        let (w, h) = (
+            size(v.recommended_image_rect_width),
+            size(v.recommended_image_rect_height),
+        );
+        let swapchain = e("xrCreateSwapchain", swapchain(hs, w, h, foveation))?;
+        let images = e("the swapchain's images", swapchain.enumerate_images())?;
+        type Multiview = extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
+        let attach = hs
+            .proc("glFramebufferTextureMultisampleMultiviewOVR")
+            .ok_or("no GL_OVR_multiview_multisampled_render_to_texture")?;
+        // SAFETY: the extension's signature.
+        let attach: Multiview = unsafe { std::mem::transmute(attach) };
+        let mut fbos = Vec::new();
+        for img in images {
+            unsafe {
+                let tex = std::num::NonZeroU32::new(img).ok_or("a null swapchain image")?;
+                gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(glow::NativeTexture(tex)));
+                for (k, v) in [
+                    (glow::TEXTURE_MIN_FILTER, glow::LINEAR),
+                    (glow::TEXTURE_MAG_FILTER, glow::LINEAR),
+                    (glow::TEXTURE_WRAP_S, glow::CLAMP_TO_EDGE),
+                    (glow::TEXTURE_WRAP_T, glow::CLAMP_TO_EDGE),
+                ] {
+                    gl.tex_parameter_i32(glow::TEXTURE_2D_ARRAY, k, v as i32);
+                }
+                let depth = gl.create_texture()?;
+                gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(depth));
+                gl.tex_storage_3d(
+                    glow::TEXTURE_2D_ARRAY,
+                    1,
+                    glow::DEPTH_COMPONENT24,
+                    w as i32,
+                    h as i32,
+                    2,
+                );
+                let fbo = gl.create_framebuffer()?;
+                gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(fbo));
+                attach(
+                    glow::DRAW_FRAMEBUFFER,
+                    glow::COLOR_ATTACHMENT0,
+                    img,
+                    0,
+                    samples,
+                    0,
+                    2,
+                );
+                attach(
+                    glow::DRAW_FRAMEBUFFER,
+                    glow::DEPTH_ATTACHMENT,
+                    depth.0.get(),
+                    0,
+                    samples,
+                    0,
+                    2,
+                );
+                let s = gl.check_framebuffer_status(glow::DRAW_FRAMEBUFFER);
+                if s != glow::FRAMEBUFFER_COMPLETE {
+                    return Err(format!("the eyes' framebuffer is incomplete: 0x{s:x}"));
+                }
+                fbos.push(fbo);
+            }
+        }
+        Ok(Eyes {
+            swapchain,
+            w: w as i32,
+            h: h as i32,
+            fbos,
+        })
+    }
+
+    /// The next image's framebuffer, once the compositor is done with it.
+    pub fn acquire(&mut self) -> Result<glow::Framebuffer, String> {
+        let k = e("xrAcquireSwapchainImage", self.swapchain.acquire_image())?;
+        e(
+            "xrWaitSwapchainImage",
+            self.swapchain.wait_image(xr::Duration::INFINITE),
+        )?;
+        Ok(self.fbos[k as usize])
+    }
+
+    /// Hands the image drawn back to the compositor.
+    pub fn release(&mut self) -> Result<(), String> {
+        e("xrReleaseSwapchainImage", self.swapchain.release_image())
+    }
+}

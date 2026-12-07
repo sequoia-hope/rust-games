@@ -354,3 +354,35 @@ plenty worth reading.
   deliberately leaves the libraries off). This page is local only, which is
   also why it may render docs that cite private paths — `dist/` is ignored
   and nothing here is published.
+
+## D11 (2026-12-06). pk_xr: the headset shell, for a game's own renderer
+
+Rover's milestone 1 asks for a VR mode, and the owner's headset is a Quest 1.
+Midnight Playground had already found (its D1258) that Bevy's renderer wants
+about a hundred times that GPU, and wrote `mp_quest`: a GLES 3 renderer of
+its own and an OpenXR shell round its simulation. Rover's scene is small,
+but the same budget holds, so it takes the same road; the shell is the part
+two games would otherwise copy, so it is here.
+
+- **What is in it is what is not a game's**: the runtime found with no
+  loader library (the Quest publishes its runtime as a system library; the
+  negotiation is every runtime's), the EGL context, the session's events and
+  frame calls, the multiview swapchain, the Touch controllers as plain data
+  (`Touch`, so a game's control mapping is unit-tested on a desktop), the
+  frustum maths, a GLSL header that makes one source draw one view or two,
+  and a headless context for pictures. The renderer, the `android_main`, the
+  manifest and the game loop stay the game's: each game's scene is its own,
+  and a loop is short once the shell's calls exist.
+- **No Bevy** (`deps.toml`: `no_bevy`). A Bevy game that wants a headset
+  wants `bevy_mod_openxr` and a different budget; that is a separate
+  decision, not this crate.
+- **Spaces by name** (`Space::Local`, `Space::Stage`, the stage falling back
+  to local): the frame's calls borrow the session mutably, and naming the
+  space instead of passing a borrowed `xr::Space` keeps a game's loop free of
+  borrow juggling.
+- **Lifted, not shared yet**: `mp_quest` is on an unlanded branch and keeps
+  its own `xr.rs`; when it lands it can move onto `pk_xr` (its renderer
+  needs `Headset::proc` for the multiview attachment, which is here).
+- **Costs**: only the Quest's runtime is known to work (the library name is
+  Meta's); a PC headset through a desktop OpenXR loader is not covered.
+
