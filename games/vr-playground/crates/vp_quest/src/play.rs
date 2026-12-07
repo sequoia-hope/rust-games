@@ -363,6 +363,9 @@ impl Play {
             if let Event::Hooked { anchor, .. } = e {
                 self.start_pull(anchor);
             }
+            if let Event::Portal { target_station } = e {
+                self.go_to(target_station, head);
+            }
         }
     }
 
@@ -465,6 +468,24 @@ impl Play {
             }
             Event::Release { prop, speed, .. } if speed > 2.0 => {
                 format!("threw the {} at {speed:.1} m/s", name(prop))
+            }
+            Event::ArrowIgnite { .. } => "arrow tip lit".into(),
+            Event::Ignite { prop } => format!("ignited the {}", name(prop)),
+            Event::BurnCollapse { prop } => format!("the {} burned down", name(prop)),
+            Event::BeaconLit { beacon } => format!("signal beacon {} lit!", beacon + 1),
+            Event::DrawbridgeDown { .. } => "drawbridge lowered!".into(),
+            Event::ZiplineRigged { .. } => "zipline rigged".into(),
+            Event::ZiplineStart { .. } => "riding the zipline".into(),
+            Event::PadlockBreak { .. } => "padlock broken".into(),
+            Event::Shatter { prop } => format!("shattered the {}", name(prop)),
+            Event::DroneDestroyed { .. } => "drone disabled".into(),
+            Event::CarrierDestroyed { .. } => "carrier drone disabled!".into(),
+            Event::ShieldHit { remaining } => format!("shield hit ({remaining} left)"),
+            Event::PlayerStunned => "shield depleted: resetting wave".into(),
+            Event::MinigameStart { id } => format!("started {}", id.name()),
+            Event::MinigameWin { id, score } => format!("{} complete! score {score}", id.name()),
+            Event::Portal { target_station } => {
+                format!("entering {}", STATIONS[target_station].name)
             }
             _ => return None,
         })

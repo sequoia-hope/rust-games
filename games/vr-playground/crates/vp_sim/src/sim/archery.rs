@@ -67,12 +67,17 @@ impl ArcheryStats {
 
 impl Sim {
     /// Whether prop `i` is a `m`.
-    fn is(&self, i: usize, m: Model) -> bool {
+    pub(super) fn is(&self, i: usize, m: Model) -> bool {
         self.props[i].spawn.kind == PropKind::Model(m)
     }
 
+    /// Whether prop `i` is any kind of arrow (standard or rope).
+    pub(super) fn is_arrow(&self, i: usize) -> bool {
+        self.is(i, Model::Arrow) || self.is(i, Model::RopeArrow)
+    }
+
     /// The bow hand `h` holds.
-    fn bow_in(&self, h: usize) -> Option<usize> {
+    pub(super) fn bow_in(&self, h: usize) -> Option<usize> {
         self.holding(h).filter(|&p| self.is(p, Model::Bow))
     }
 
@@ -112,26 +117,34 @@ impl Sim {
     }
 
     /// Hand `h` closing over the shoulder while the other holds a bow: an
-    /// arrow out of the quiver. Whether it did.
+    /// arrow out of the quiver (rope arrow if the bow hand's face button is
+    /// held and one is available). Whether it did.
     pub(super) fn draw_from_quiver(&mut self, h: usize, at: Vec3) -> bool {
         if self.bow_in(1 - h).is_none() || !self.in_backpack(h) {
             return false;
         }
-        let arrows: Vec<usize> = (0..self.props.len())
-            .filter(|&i| self.is(i, Model::Arrow))
-            .collect();
-        let spare = arrows.iter().copied().find(|&i| self.props[i].stashed);
-        // None left: the one shot longest ago comes back.
-        let a = spare.or_else(|| {
-            arrows
-                .iter()
-                .copied()
-                .filter(|&i| {
-                    self.props[i].held_by.is_none()
-                        && !matches!(self.props[i].arrow, Some(Arrow::Nocked { .. }))
-                })
-                .min_by_key(|&i| self.props[i].shot_at)
-        });
+        let want_rope = self.hands[1 - h].button;
+        let pick_kind = |target_model: Model| -> Option<usize> {
+            let arrows: Vec<usize> = (0..self.props.len())
+                .filter(|&i| self.is(i, target_model))
+                .collect();
+            let spare = arrows.iter().copied().find(|&i| self.props[i].stashed);
+            spare.or_else(|| {
+                arrows
+                    .iter()
+                    .copied()
+                    .filter(|&i| {
+                        self.props[i].held_by.is_none()
+                            && !matches!(self.props[i].arrow, Some(Arrow::Nocked { .. }))
+                    })
+                    .min_by_key(|&i| self.props[i].shot_at)
+            })
+        };
+        let a = if want_rope {
+            pick_kind(Model::RopeArrow).or_else(|| pick_kind(Model::Arrow))
+        } else {
+            pick_kind(Model::Arrow)
+        };
         let Some(a) = a else { return false };
         let p = &mut self.props[a];
         p.stashed = false;
@@ -147,7 +160,7 @@ impl Sim {
 
     /// An arrow let go of over the shoulder goes back in the quiver.
     pub(super) fn put_in_quiver(&mut self, h: usize, p: usize) {
-        if self.is(p, Model::Arrow) && self.in_backpack(h) {
+        if self.is_arrow(p) && self.in_backpack(h) {
             self.hide(p);
         }
     }
@@ -178,7 +191,7 @@ impl Sim {
         let (Some(a), Some(bow)) = (self.holding(h), self.bow_in(1 - h)) else {
             return;
         };
-        if !self.is(a, Model::Arrow) || self.nocked_on(bow).is_some() {
+        if !self.is_arrow(a) || self.nocked_on(bow).is_some() {
             return;
         }
         let nock = self.prop_pose(a).apply(Vec3::Z * model::ARROW_HALF);
@@ -266,6 +279,7 @@ impl Sim {
         if let Some(holder) = self.props[bow].held_by {
             self.hands[holder].buzz = self.hands[holder].buzz.max(0.6);
         }
+        self.on_arrow_loose_rope(a, bow);
         self.events.push(Event::Loose {
             arrow: a,
             draw,
@@ -331,6 +345,9 @@ impl Sim {
             });
             return;
         }
+        self.on_arrow_hit_fire(a, at);
+        self.on_arrow_hit_rope(a, c, struck, at);
+        self.on_arrow_hit_destruct(struck, at, v);
         // In a little way, and stuck there.
         let sunk = Pose::new(
             at - dir * (model::ARROW_HALF - 0.04),

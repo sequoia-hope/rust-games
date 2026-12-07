@@ -10,6 +10,8 @@
 //!
 //! Metres, +Y up, -Z ahead at the start; the room's floor is y = 0.
 
+pub mod area;
+pub mod minigame;
 pub mod model;
 pub mod room;
 pub mod script;
@@ -19,9 +21,9 @@ pub mod tuning;
 
 pub use glam::{Quat, Vec2, Vec3};
 pub use sim::{
-    ArcheryStats, BACKPACK_START, ButtonView, Event, GRAB_POINT, HAND_ROLL_DEG, HOOK_LINE,
-    HandInput, HandView, HookAim, HookView, Input, LaneStats, MAX_INK, PropView, PullStats, Sim,
-    Stroke,
+    ArcheryStats, BACKPACK_START, ButtonView, DroneView, Event, FlameView, GRAB_POINT,
+    HAND_ROLL_DEG, HOOK_LINE, HandInput, HandView, HookAim, HookView, Input, LaneStats, MAX_DEBRIS,
+    MAX_INK, PropView, PullStats, RopeView, Sim, Stroke, StunOrbView,
 };
 pub use tuning::{HAND_PITCH_DEG, Tuning};
 

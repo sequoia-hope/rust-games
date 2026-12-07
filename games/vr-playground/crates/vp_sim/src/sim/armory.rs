@@ -470,16 +470,21 @@ impl Sim {
             .cast_ray(&Ray::new(rv(from), rv(dir)), 80.0, true, filter);
         let mut struck = None;
         let mut distance = 80.0;
+        let mut hit_at = from + dir * distance;
         if let Some((c, toi)) = hit {
             distance = toi;
-            let at = from + dir * toi;
+            hit_at = from + dir * toi;
             if let Some(i) = self.props.iter().position(|p| p.collider == c) {
                 struck = Some(i);
                 let b = &mut self.world.bodies[self.props[i].body];
                 if b.is_dynamic() {
-                    b.apply_impulse_at_point(rv(dir * 1.5), rv(at), true);
+                    b.apply_impulse_at_point(rv(dir * 1.5), rv(hit_at), true);
                 }
             }
+        }
+        let drone_hit = self.on_shot_drones(from, dir, distance);
+        if !drone_hit && hit.is_some() {
+            self.on_shot_destruct(from, dir, struck, hit_at);
         }
         g.chambered = false;
         g.slide = model::SLIDE_TRAVEL;

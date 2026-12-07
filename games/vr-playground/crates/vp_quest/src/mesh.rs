@@ -27,7 +27,7 @@ impl Look {
     pub fn of(s: Surface) -> Self {
         match s {
             Surface::Floor => Look::Floor,
-            Surface::Wood => Look::Wood,
+            Surface::Wood | Surface::RopeHold => Look::Wood,
             Surface::Wall => Look::Wall,
             Surface::Metal => Look::Metal,
             Surface::Board | Surface::Anchor => Look::Plain,

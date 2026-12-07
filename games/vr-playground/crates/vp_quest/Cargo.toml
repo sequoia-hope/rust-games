@@ -15,7 +15,9 @@ path = "src/bin/playground_quest_shot.rs"
 
 [dependencies]
 vp_sim.workspace = true
+vp_audio.workspace = true
 pk_xr.workspace = true
+pk_math.workspace = true
 glam.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

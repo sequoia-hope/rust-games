@@ -186,9 +186,34 @@ pub enum Model {
     /// Its grappling hook, its point at -Z (drawn in the tube, or out on
     /// its line).
     Hook,
+    /// A rope arrow along Z: grapple-barbed tip at -Z, coiled line collar at +Z.
+    RopeArrow,
+    /// A hinged wooden drawbridge across a chasm: `zero` is flat along -Z,
+    /// `start` is raised upright and swings down flat to latch.
+    Drawbridge,
+    /// A brass padlock on a locker or cabinet hasp; breaks when shot.
+    Padlock,
+    /// A hinged metal locker or breaker cabinet door.
+    LockerDoor,
+    /// A breakable wooden supply crate.
+    Crate,
+    /// A breakable wooden plank barricade.
+    Barricade,
+    /// A breakable glass booth window pane.
+    GlassPane,
+    /// A short-lived shatter fragment from a broken crate, glass, or drone.
+    Debris,
+    /// A stone-and-iron signal beacon brazier stand.
+    Beacon,
+    /// A bundle of dry flammable kindling brushwood.
+    Kindling,
+    /// A pitch-wrapped torch.
+    PitchTorch,
+    /// A wooden rope/zipline anchor post.
+    RopePost,
 }
 
-pub const MODELS: [Model; 14] = [
+pub const MODELS: [Model; 26] = [
     Model::Door,
     Model::Drawer,
     Model::Lever,
@@ -203,6 +228,18 @@ pub const MODELS: [Model; 14] = [
     Model::Balloon,
     Model::Harpoon,
     Model::Hook,
+    Model::RopeArrow,
+    Model::Drawbridge,
+    Model::Padlock,
+    Model::LockerDoor,
+    Model::Crate,
+    Model::Barricade,
+    Model::GlassPane,
+    Model::Debris,
+    Model::Beacon,
+    Model::Kindling,
+    Model::PitchTorch,
+    Model::RopePost,
 ];
 
 /// Where the hook sits in the harpoon's tube (its base), in the harpoon's
@@ -281,6 +318,16 @@ pub const LEVER_THROW: f32 = 0.6;
 
 pub const VALVE_RADIUS: f32 = 0.17;
 pub const VALVE_TURNS: f32 = 3.0;
+
+pub const DRAWBRIDGE_HALF: Vec3 = Vec3::new(0.85, 0.06, 1.65);
+pub const LOCKER_DOOR_HALF: Vec3 = Vec3::new(0.28, 0.42, 0.02);
+const LOCKER_HANDLE: Vec3 = Vec3::new(0.20, 0.0, 0.05);
+pub const CRATE_HALF: Vec3 = Vec3::splat(0.28);
+pub const BARRICADE_HALF: Vec3 = Vec3::new(0.60, 0.45, 0.045);
+pub const GLASS_PANE_HALF: Vec3 = Vec3::new(0.45, 0.36, 0.015);
+pub const DEBRIS_HALF: Vec3 = Vec3::new(0.06, 0.04, 0.03);
+pub const KINDLING_HALF: Vec3 = Vec3::new(0.22, 0.10, 0.22);
+pub const ROPE_POST_HALF: Vec3 = Vec3::new(0.10, 0.55, 0.10);
 
 impl Model {
     pub fn parts(self) -> Vec<Part> {
@@ -647,6 +694,230 @@ impl Model {
                     ),
                 ]
             }
+            Model::RopeArrow => {
+                let h = ARROW_HALF;
+                let mut v = vec![
+                    rod(
+                        Vec3::Z * (-h + 0.04),
+                        Vec3::Z * h,
+                        0.0045,
+                        Some([182, 152, 108]),
+                        Wood,
+                    ),
+                    // Heavy grapple tip + barb collar.
+                    rod(
+                        Vec3::Z * -h,
+                        Vec3::Z * (-h + 0.045),
+                        0.011,
+                        Some(STEEL),
+                        Metal,
+                    ),
+                    // Coiled braided rope collar near the nock.
+                    rod(
+                        Vec3::Z * (h - 0.12),
+                        Vec3::Z * (h - 0.05),
+                        0.011,
+                        None,
+                        Plain,
+                    ),
+                ];
+                for a in [0.0, 2.1, 4.2f32] {
+                    let out = Vec3::new(a.cos(), a.sin(), 0.0) * 0.013;
+                    v.push(Part {
+                        prim: Prim::Box(Vec3::new(0.0015, 0.009, 0.04)),
+                        at: Pose::new(
+                            Vec3::Z * (h - 0.06) + out,
+                            Quat::from_rotation_z(a - FRAC_PI_2),
+                        ),
+                        color: Some([240, 195, 70]),
+                        finish: Plain,
+                    });
+                }
+                v
+            }
+            Model::Drawbridge => {
+                let h = DRAWBRIDGE_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Wood),
+                    // Side stringers and the rope-hold crossbar at the far end (-Z).
+                    part(
+                        Prim::Box(Vec3::new(0.06, h.y + 0.03, h.z)),
+                        Vec3::new(-h.x + 0.06, 0.02, 0.0),
+                        Some([98, 68, 42]),
+                        Wood,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.06, h.y + 0.03, h.z)),
+                        Vec3::new(h.x - 0.06, 0.02, 0.0),
+                        Some([98, 68, 42]),
+                        Wood,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(h.x, 0.05, 0.08)),
+                        Vec3::new(0.0, 0.10, -h.z + 0.14),
+                        Some([210, 155, 75]),
+                        Wood,
+                    ),
+                ]
+            }
+            Model::Padlock => vec![
+                part(
+                    Prim::Box(Vec3::new(0.028, 0.030, 0.014)),
+                    Vec3::new(0.0, -0.01, 0.0),
+                    None,
+                    Metal,
+                ),
+                rod(
+                    Vec3::new(-0.016, 0.018, 0.0),
+                    Vec3::new(-0.016, 0.045, 0.0),
+                    0.005,
+                    Some(STEEL),
+                    Metal,
+                ),
+                rod(
+                    Vec3::new(0.016, 0.018, 0.0),
+                    Vec3::new(0.016, 0.045, 0.0),
+                    0.005,
+                    Some(STEEL),
+                    Metal,
+                ),
+                rod(
+                    Vec3::new(-0.018, 0.045, 0.0),
+                    Vec3::new(0.018, 0.045, 0.0),
+                    0.005,
+                    Some(STEEL),
+                    Metal,
+                ),
+            ],
+            Model::LockerDoor => {
+                let h = LOCKER_DOOR_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Metal),
+                    rod(
+                        Vec3::new(LOCKER_HANDLE.x, LOCKER_HANDLE.y - 0.08, LOCKER_HANDLE.z),
+                        Vec3::new(LOCKER_HANDLE.x, LOCKER_HANDLE.y + 0.08, LOCKER_HANDLE.z),
+                        0.011,
+                        Some(STEEL),
+                        Metal,
+                    ),
+                ]
+            }
+            Model::Crate => {
+                let h = CRATE_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Wood),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.006, 0.035, h.z + 0.006)),
+                        Vec3::Y * (h.y - 0.035),
+                        Some([112, 82, 50]),
+                        Wood,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.006, 0.035, h.z + 0.006)),
+                        Vec3::Y * (-h.y + 0.035),
+                        Some([112, 82, 50]),
+                        Wood,
+                    ),
+                ]
+            }
+            Model::Barricade => {
+                let h = BARRICADE_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Wood),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.02, 0.07, 0.02)),
+                        Vec3::new(0.0, 0.20, h.z + 0.015),
+                        Some([124, 90, 56]),
+                        Wood,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.02, 0.07, 0.02)),
+                        Vec3::new(0.0, -0.18, h.z + 0.015),
+                        Some([124, 90, 56]),
+                        Wood,
+                    ),
+                ]
+            }
+            Model::GlassPane => vec![part(Prim::Box(GLASS_PANE_HALF), Vec3::ZERO, None, Metal)],
+            Model::Debris => vec![part(Prim::Box(DEBRIS_HALF), Vec3::ZERO, None, Plain)],
+            Model::Beacon => vec![
+                // Pedestal base and column (bottom at -0.55, bowl rim at +0.50).
+                part(
+                    Prim::Box(Vec3::new(0.38, 0.08, 0.38)),
+                    Vec3::new(0.0, -0.47, 0.0),
+                    Some([96, 100, 108]),
+                    Plain,
+                ),
+                part(
+                    Prim::Cylinder {
+                        radius: 0.16,
+                        half: 0.38,
+                    },
+                    Vec3::new(0.0, -0.02, 0.0),
+                    Some([110, 114, 122]),
+                    Plain,
+                ),
+                // Iron brazier bowl at top.
+                part(
+                    Prim::Cylinder {
+                        radius: 0.34,
+                        half: 0.12,
+                    },
+                    Vec3::new(0.0, 0.42, 0.0),
+                    None,
+                    Metal,
+                ),
+            ],
+            Model::Kindling => {
+                let h = KINDLING_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Wood),
+                    turned(
+                        part(
+                            Prim::Cylinder {
+                                radius: 0.035,
+                                half: 0.24,
+                            },
+                            Vec3::new(0.0, 0.07, 0.0),
+                            Some([138, 100, 62]),
+                            Wood,
+                        ),
+                        Quat::from_rotation_z(FRAC_PI_2),
+                    ),
+                ]
+            }
+            Model::PitchTorch => vec![
+                part(
+                    Prim::Cylinder {
+                        radius: 0.018,
+                        half: 0.22,
+                    },
+                    Vec3::new(0.0, -0.04, 0.0),
+                    Some([118, 84, 52]),
+                    Wood,
+                ),
+                part(
+                    Prim::Cylinder {
+                        radius: 0.038,
+                        half: 0.06,
+                    },
+                    Vec3::new(0.0, 0.20, 0.0),
+                    None,
+                    Plain,
+                ),
+            ],
+            Model::RopePost => {
+                let h = ROPE_POST_HALF;
+                vec![
+                    part(Prim::Box(h), Vec3::ZERO, None, Wood),
+                    part(
+                        Prim::Box(Vec3::new(h.x + 0.025, 0.04, h.z + 0.025)),
+                        Vec3::new(0.0, h.y + 0.02, 0.0),
+                        Some([210, 155, 75]),
+                        Wood,
+                    ),
+                ]
+            }
         }
     }
 
@@ -673,7 +944,9 @@ impl Model {
                 ))
             }
             // Pinched at the nock, pointing where the fist points.
-            Model::Arrow => Some(Pose::at(crate::GRAB_POINT + Vec3::Z * (0.02 - ARROW_HALF))),
+            Model::Arrow | Model::RopeArrow => {
+                Some(Pose::at(crate::GRAB_POINT + Vec3::Z * (0.02 - ARROW_HALF)))
+            }
             _ => None,
         }
     }
@@ -711,10 +984,21 @@ impl Model {
             Model::AmmoBox => 0.3,
             Model::Plate => 3.0,
             Model::Bow => 0.7,
-            Model::Arrow => 0.03,
+            Model::Arrow | Model::RopeArrow => 0.035,
             Model::Balloon => 0.01,
             Model::Harpoon => 1.2,
             Model::Hook => 0.2,
+            Model::Drawbridge => 45.0,
+            Model::Padlock => 0.25,
+            Model::LockerDoor => 4.0,
+            Model::Crate => 8.0,
+            Model::Barricade => 14.0,
+            Model::GlassPane => 3.0,
+            Model::Debris => 0.4,
+            Model::Beacon => 40.0,
+            Model::Kindling => 1.5,
+            Model::PitchTorch => 0.5,
+            Model::RopePost => 25.0,
         }
     }
 
@@ -750,6 +1034,11 @@ impl Model {
                 radius: VALVE_RADIUS,
                 thick: 0.014,
             }],
+            Model::LockerDoor => vec![Zone::Segment(
+                Vec3::new(LOCKER_HANDLE.x, LOCKER_HANDLE.y - 0.08, LOCKER_HANDLE.z),
+                Vec3::new(LOCKER_HANDLE.x, LOCKER_HANDLE.y + 0.08, LOCKER_HANDLE.z),
+                0.016,
+            )],
             _ => Vec::new(),
         }
     }
@@ -820,6 +1109,30 @@ impl Model {
                 friction: 1.0,
                 start: 0.0,
             },
+            Model::Drawbridge => Joint {
+                motion: Motion::Hinge,
+                anchor: Vec3::new(0.0, 0.0, DRAWBRIDGE_HALF.z),
+                axis: Vec3::X,
+                range: (0.0, 1.38),
+                detents: &[],
+                snap: 0.0,
+                latch: true,
+                click: 0.0,
+                friction: 2.5,
+                start: 1.32,
+            },
+            Model::LockerDoor => Joint {
+                motion: Motion::Hinge,
+                anchor: Vec3::new(-LOCKER_DOOR_HALF.x, 0.0, LOCKER_DOOR_HALF.z),
+                axis: Vec3::NEG_Y,
+                range: (0.0, 1.85),
+                detents: &[],
+                snap: 0.0,
+                latch: false,
+                click: 0.0,
+                friction: 1.4,
+                start: 0.0,
+            },
             _ => return None,
         };
         Some(joint)
@@ -838,11 +1151,22 @@ impl Model {
             Model::Plate => PLATE_ARM,
             // Lying flat.
             Model::Bow => 0.018,
-            Model::Arrow => 0.012,
+            Model::Arrow | Model::RopeArrow => 0.012,
             Model::Balloon => BALLOON_RADIUS,
             // On its side.
             Model::Harpoon => HARPOON_TUBE + 0.035,
             Model::Hook => 0.01,
+            Model::Drawbridge => DRAWBRIDGE_HALF.y,
+            Model::Padlock => 0.04,
+            Model::LockerDoor => LOCKER_DOOR_HALF.y,
+            Model::Crate => CRATE_HALF.y,
+            Model::Barricade => BARRICADE_HALF.y,
+            Model::GlassPane => GLASS_PANE_HALF.y,
+            Model::Debris => DEBRIS_HALF.y,
+            Model::Beacon => 0.55,
+            Model::Kindling => KINDLING_HALF.y,
+            Model::PitchTorch => 0.26,
+            Model::RopePost => ROPE_POST_HALF.y,
         }
     }
 
@@ -858,10 +1182,21 @@ impl Model {
             Model::AmmoBox => AMMO_BOX_HALF.y,
             Model::Plate => PLATE_RADIUS,
             Model::Bow => 0.02,
-            Model::Arrow => 0.01,
+            Model::Arrow | Model::RopeArrow => 0.01,
             Model::Balloon => BALLOON_RADIUS,
             Model::Harpoon => 0.04,
             Model::Hook => 0.05,
+            Model::Drawbridge => DRAWBRIDGE_HALF.y,
+            Model::Padlock => 0.04,
+            Model::LockerDoor => LOCKER_DOOR_HALF.z,
+            Model::Crate => CRATE_HALF.y,
+            Model::Barricade => BARRICADE_HALF.y,
+            Model::GlassPane => GLASS_PANE_HALF.y,
+            Model::Debris => DEBRIS_HALF.x,
+            Model::Beacon => 0.35,
+            Model::Kindling => KINDLING_HALF.y,
+            Model::PitchTorch => 0.04,
+            Model::RopePost => ROPE_POST_HALF.x,
         }
     }
 
@@ -881,6 +1216,18 @@ impl Model {
             Model::Balloon => "balloon",
             Model::Harpoon => "harpoon",
             Model::Hook => "hook",
+            Model::RopeArrow => "rope arrow",
+            Model::Drawbridge => "drawbridge",
+            Model::Padlock => "padlock",
+            Model::LockerDoor => "locker door",
+            Model::Crate => "crate",
+            Model::Barricade => "barricade",
+            Model::GlassPane => "glass pane",
+            Model::Debris => "debris",
+            Model::Beacon => "signal beacon",
+            Model::Kindling => "kindling",
+            Model::PitchTorch => "torch",
+            Model::RopePost => "rope post",
         }
     }
 }

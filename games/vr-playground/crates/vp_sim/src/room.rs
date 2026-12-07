@@ -37,6 +37,8 @@ pub enum Surface {
     Board,
     /// A harpoon's anchor plate: a hook bites here and nowhere else.
     Anchor,
+    /// A wooden surface or anchor post where rope arrows stick and attach.
+    RopeHold,
 }
 
 impl Surface {
@@ -78,7 +80,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 11] = [
+pub const STATIONS: [Station; 14] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -133,6 +135,21 @@ pub const STATIONS: [Station; 11] = [
         name: "harpoon tower",
         spot: TOWER_SPOT,
         yaw: PI,
+    },
+    Station {
+        name: "minigame portals",
+        spot: crate::area::PORTAL_SPOT,
+        yaw: 0.0,
+    },
+    Station {
+        name: "beacon ridge",
+        spot: crate::area::BOW_START_SPOT,
+        yaw: 0.0,
+    },
+    Station {
+        name: "relay depot",
+        spot: crate::area::GUN_START_SPOT,
+        yaw: 0.0,
     },
 ];
 
@@ -674,7 +691,53 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Floor,
         [112, 150, 92],
     ));
+    // Hub portal alcove (Station 12): two portal arch frames and pedestals for
+    // entering Beacon Ridge and Relay Depot.
+    for portal in crate::area::PORTALS {
+        let a = portal.arch;
+        for sx in [-0.72f32, 0.72] {
+            out.push(piece(
+                [a.x + sx, 1.15, a.z],
+                [0.12, 1.15, 0.14],
+                Surface::Wall,
+                [96, 104, 118],
+            ));
+        }
+        out.push(piece(
+            [a.x, 2.38, a.z],
+            [0.88, 0.14, 0.16],
+            Surface::Wall,
+            [96, 104, 118],
+        ));
+        let b = portal.button;
+        out.push(piece(
+            [b.x, 0.5 * b.y, b.z],
+            [0.18, 0.5 * b.y, 0.18],
+            Surface::Wood,
+            DARK_OAK,
+        ));
+    }
     out
+}
+
+/// Fixed physics pieces in Beacon Ridge (populated by `bow_area` in Phase 3).
+pub fn bow_pieces() -> Vec<Piece> {
+    Vec::new()
+}
+
+/// Fixed physics pieces in Relay Depot (populated by `gun_area` in Phase 3).
+pub fn gun_pieces() -> Vec<Piece> {
+    Vec::new()
+}
+
+/// Props in Beacon Ridge and Relay Depot (populated in Phase 3).
+pub fn minigame_props() -> Vec<PropSpawn> {
+    Vec::new()
+}
+
+/// Buttons in Beacon Ridge and Relay Depot (populated in Phase 3).
+pub fn minigame_buttons() -> Vec<ButtonSpawn> {
+    Vec::new()
 }
 
 /// Station 7's wall: a doorway, the cabinet against the wall, the lever's
@@ -1202,8 +1265,10 @@ pub const BUTTON_BASE: Vec3 = Vec3::new(0.045, 0.012, 0.045);
 pub const BUTTON_CAP: Vec3 = Vec3::new(0.032, 0.012, 0.032);
 pub const BUTTON_TRAVEL: f32 = 0.014;
 
+pub const PORTAL_BUTTON_START: usize = 3;
+
 pub fn buttons() -> Vec<ButtonSpawn> {
-    [
+    let mut out: Vec<ButtonSpawn> = [
         (-0.25, [220, 60, 50]),
         (0.0, [240, 200, 40]),
         (0.25, [60, 190, 90]),
@@ -1214,7 +1279,19 @@ pub fn buttons() -> Vec<ButtonSpawn> {
         lamp: Vec3::new(x, 1.45, WALL_FACE + 0.02),
         color,
     })
-    .collect()
+    .collect();
+    for portal in crate::area::PORTALS {
+        out.push(ButtonSpawn {
+            at: Vec3::new(
+                portal.button.x,
+                portal.button.y + 2.0 * BUTTON_BASE.y,
+                portal.button.z,
+            ),
+            lamp: Vec3::new(portal.arch.x, 2.38, portal.arch.z + 0.17),
+            color: portal.color,
+        });
+    }
+    out
 }
 
 #[cfg(test)]
