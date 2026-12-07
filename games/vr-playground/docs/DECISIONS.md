@@ -117,7 +117,7 @@ harpoon to stay in hand: holding the grip the whole time while working
 a trigger or a string is tiring. These three (`Model::sticky`) stay held with the
 grip let go, and the next squeeze drops them; the hand is drawn closed
 on them. Everything else is still held only while the grip is. The
-pistol also starts loaded, so the first trigger pull fires, and the
+pistol still starts empty: the owner is happy loading it first. The
 zones a hand reaches into blind (the slide's rear, the backpack and
 quiver over the shoulder, the string's nock point) are larger than the
 hands alone would need: two Touch controllers bump at about 10 cm

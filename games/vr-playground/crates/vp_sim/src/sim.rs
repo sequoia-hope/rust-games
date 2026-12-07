@@ -795,7 +795,6 @@ impl Sim {
             }
         }
         sim.balloons_start();
-        sim.load_pistols();
         sim.prev = sim.poses();
         sim
     }
@@ -1090,9 +1089,6 @@ impl Sim {
                     self.hide(i);
                 }
             }
-        }
-        if s == room::ARMORY {
-            self.load_pistols();
         }
         if s == room::ARCHERY {
             self.balloons_start();
