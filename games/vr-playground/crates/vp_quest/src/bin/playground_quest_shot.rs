@@ -4,6 +4,7 @@
 //! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
+//! [stand=<x>,<z> face=<deg>] [bowstep=<objectives done>]
 //! [h=960] [fov=90]`
 //!
 //! The head stands 1.6 m up at the station's spot, looking `look=` degrees
@@ -147,6 +148,20 @@ mod shot {
                 std::f32::consts::PI,
                 head,
             );
+        }
+        // `stand=x,z` (world, on the floor there) facing `face=` degrees,
+        // and `bowstep=N` starts Beacon Ridge with N objectives done.
+        if let Some([x, z]) = o.get("stand").map(|v| pair(Some(v), [0.0, 0.0])) {
+            let face = num("face", 0.0).to_radians();
+            let feet = play
+                .sim
+                .teleport_arc(Vec3::new(x, 8.0, z), Vec3::NEG_Y)
+                .landing
+                .map_or(Vec3::new(x, 0.0, z), |l| l.at);
+            play.stand(feet, face, head);
+        }
+        if let Some(n) = o.get("bowstep") {
+            play.sim.stage_bow_run(n.parse().unwrap_or(0));
         }
         let [aim_yaw, aim_pitch] = pair(o.get("aim"), [0.0, 15.0]);
         let teleport_hand = play.rig.then(Pose::new(

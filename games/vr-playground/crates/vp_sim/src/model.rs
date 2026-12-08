@@ -867,6 +867,27 @@ impl Model {
                     None,
                     Metal,
                 ),
+                // Glowing coals heaped in the bowl, so a beacon reads as a
+                // brazier waiting for fire even before it is lit.
+                part(
+                    Prim::Cylinder {
+                        radius: 0.27,
+                        half: 0.035,
+                    },
+                    Vec3::new(0.0, 0.555, 0.0),
+                    Some([255, 116, 40]),
+                    Glow,
+                ),
+                // A glowing band round the rim.
+                part(
+                    Prim::Cylinder {
+                        radius: 0.355,
+                        half: 0.02,
+                    },
+                    Vec3::new(0.0, 0.50, 0.0),
+                    Some([255, 160, 70]),
+                    Glow,
+                ),
             ],
             Model::Kindling => {
                 let h = KINDLING_HALF;

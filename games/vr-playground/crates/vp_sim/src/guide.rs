@@ -48,19 +48,19 @@ fn bow_hint(objective: &str) -> Guide {
         },
         "drawbridge" => Guide {
             step: "Lower the drawbridge",
-            how: "Hold the face button on your bow hand while you take an arrow: that's a rope arrow. Shoot the raised bridge, then pull the rope hand over hand.",
+            how: "Hold the face button on your bow hand while you take an arrow: that's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand.",
         },
         "beacon2" => Guide {
             step: "Light the mid-ridge beacon",
-            how: "Cross the drawbridge to the clearing. Light an arrow in a flame and shoot the second beacon.",
+            how: "Cross the drawbridge. Light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar.",
         },
         "zipline" => Guide {
-            step: "Ride the zipline up",
-            how: "Shoot a rope arrow (bow hand's face button held) at the summit post, then grab the line with both hands.",
+            step: "Ride the lift line up",
+            how: "Shoot a rope arrow (bow hand's face button held) at the summit post, then grab the line by its low post with both hands.",
         },
         _ => Guide {
             step: "Light the summit beacon",
-            how: "Light an arrow in a flame and shoot the summit beacon.",
+            how: "Light an arrow in the summit fire pit and shoot the summit beacon.",
         },
     }
 }
@@ -113,6 +113,15 @@ impl Sim {
                     MinigameId::Gun => gun_hint(next),
                 }
             }
+        }
+    }
+
+    /// Where the next step of the minigame you are in is done, for a marker
+    /// over it.
+    pub fn objective_marker(&self) -> Option<Vec3> {
+        match self.minigame_here()? {
+            MinigameId::Bow => self.bow_marker(),
+            MinigameId::Gun => None,
         }
     }
 

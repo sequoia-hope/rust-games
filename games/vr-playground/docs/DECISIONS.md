@@ -205,3 +205,30 @@ of a wrist when it is turned toward the eyes and looked at (`GUIDE_FACING`,
 silent; touching the character with an empty hand has them say it again.
 Inside a game X no longer steps stations and Y repeats the step instead of
 resetting the whole run.
+
+**P24. Beacon Ridge's targets are marked and its tools obey the body
+(2026-12-08).** From the owner's second playtest:
+- *The drawbridge.* Pulling its rope toward you pushed it away and down. It
+  was spawned unturned, so its hinge sat on the player's side and its free
+  end stood over the chasm; the pull lowers it, so it fell away. It is now
+  turned half round: hinged on the mid-ridge edge, raised there leaning
+  toward you, and pulled down toward you.
+- *What to shoot.* The next step's target (`Sim::objective_marker`) has a
+  soft beam over it and a chevron bobbing above it; beacons have glowing
+  coals. Maren stood in line with the first beacon from the start, so you
+  shot past her: she now stands to the left of it.
+- *The second beacon* could be walked up to: it now stands on a 3 m rock
+  pillar and has to be shot. Fire pits by the drawbridge's landing and on
+  the summit (always lit) light arrows there; the old way, lighting at a
+  beacon and carrying the arrow up, could not survive the ride.
+- *The "zipline" went uphill.* It is called a lift line and sounds like a
+  winch's ratchet; it rides up from the low post, and a fresh two-hand grip
+  at the top rides it back down (a grip still closed on arrival does not).
+- *The bow fell when its hand took the line.* A bow hand closing on a rigged
+  line now puts the bow on the back; it comes back to that hand when the
+  ride ends, or when the hand lets go without riding.
+- *Maren was left behind.* She goes ahead to the part of the ridge you are
+  on (watchtower, mid-ridge, summit) and says the next step there; her
+  panel turns to you.
+- *Fire spread* to kindling and the barricade is kept: it is flavour, and
+  nothing an objective needs (bow, arrows, bridge, posts) can burn.

@@ -22,6 +22,22 @@ const DRAWBRIDGE_LATCH_EPS: f32 = 0.06;
 const ZIPLINE_GRAB_RADIUS: f32 = 0.40;
 /// Cooldown after emitting `Event::ZiplineStart` so one grab emits once, s.
 const ZIPLINE_COOLDOWN: f32 = 2.0;
+/// How near an end of a line the head is to ride it from there, m.
+const ZIPLINE_HEAD_REACH: f32 = 2.4;
+/// How long a bow stays on the back at most before it comes back to hand, s.
+const SLING_MAX: f32 = 15.0;
+/// How near the end of the ride the head comes for the bow to come back, m
+/// (horizontally).
+const SLING_ARRIVE: f32 = 2.5;
+
+/// Where a slung bow rides, in the frame of the head turned to its yaw:
+/// across the back, string outward.
+fn sling_pose() -> Pose {
+    Pose::new(
+        Vec3::new(0.0, -0.40, 0.16),
+        Quat::from_rotation_z(0.5) * Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+    )
+}
 
 /// Visual description of a live rope or zipline curve.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +86,19 @@ struct Zipline {
     end_post: Vec3,
     rigged: bool,
     cooldown: f32,
+    /// Since the last ride, the hands have not let go: a new ride needs a
+    /// new grip (else arriving, hands still closed, would ride back).
+    regrip: bool,
+}
+
+/// A bow put on the back while its hand holds a line.
+#[derive(Clone, Copy, Debug)]
+struct Slung {
+    bow: usize,
+    hand: usize,
+    /// Where the ride it was slung for goes, once it started.
+    ride_to: Option<Vec3>,
+    since: f32,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -77,6 +106,7 @@ pub(super) struct RopeState {
     flying: Vec<FlyingRope>,
     pull_ropes: Vec<PullRope>,
     ziplines: Vec<Zipline>,
+    slung: Option<Slung>,
 }
 
 fn rope_curve(a: Vec3, b: Vec3, sag: f32) -> Vec<Vec3> {
@@ -110,6 +140,7 @@ impl Sim {
             end_post,
             rigged: false,
             cooldown: 0.0,
+            regrip: false,
         });
         idx
     }
@@ -259,34 +290,118 @@ impl Sim {
         }
     }
 
-    fn palm_on_zipline_start(palm: Vec3, start: Vec3, end: Vec3) -> bool {
-        let seg = end - start;
+    /// Whether `palm` holds the part of a line near `from` (the first 35 %
+    /// of the way to `to`).
+    fn palm_on_line_end(palm: Vec3, from: Vec3, to: Vec3) -> bool {
+        let seg = to - from;
         let len_sq = seg.length_squared();
         if len_sq < 1e-6 {
             return false;
         }
-        let t = (palm - start).dot(seg) / len_sq;
-        t <= 0.35 && point_segment_dist(palm, start, end) <= ZIPLINE_GRAB_RADIUS
+        let t = (palm - from).dot(seg) / len_sq;
+        t <= 0.35 && point_segment_dist(palm, from, to) <= ZIPLINE_GRAB_RADIUS
     }
 
-    /// True if both hands are currently closing at the launch end of an active zipline.
-    pub(super) fn hands_at_zipline_start(&self) -> bool {
-        let both_closed = self.hands[LEFT].closed
-            && self.hands[RIGHT].closed
-            && self.hands[LEFT].target.is_some()
-            && self.hands[RIGHT].target.is_some();
-        if !both_closed {
-            return false;
-        }
-        let palm_l = self.palm(LEFT);
-        let palm_r = self.palm(RIGHT);
+    /// Whether hand `h`'s palm is on a rigged line the head is at an end of.
+    pub(super) fn palm_on_rigged_line(&self, h: usize) -> bool {
+        let palm = self.palm(h);
+        let head = self.head.position;
         self.rope.ziplines.iter().any(|z| {
             z.rigged
-                && z.cooldown <= 0.0
-                && (self.head.position - z.start_post).length() <= 2.4
-                && Self::palm_on_zipline_start(palm_l, z.start_post, z.end_post)
-                && Self::palm_on_zipline_start(palm_r, z.start_post, z.end_post)
+                && ((head - z.start_post).length() <= ZIPLINE_HEAD_REACH
+                    || (head - z.end_post).length() <= ZIPLINE_HEAD_REACH)
+                && point_segment_dist(palm, z.start_post, z.end_post) <= ZIPLINE_GRAB_RADIUS
         })
+    }
+
+    /// The bow in hand `h` goes on the back: its hand closes on a line. It
+    /// comes back to that hand when the ride ends, or when the hand lets go
+    /// without riding.
+    pub(super) fn sling_bow(&mut self, h: usize) {
+        let Some(bow) = self.holding(h) else { return };
+        // Not with an arrow on its string: the drawing hand keeps it.
+        if self
+            .props
+            .iter()
+            .any(|p| matches!(p.arrow, Some(archery::Arrow::Nocked { bow: b, .. }) if b == bow))
+        {
+            return;
+        }
+        self.hand_over(h);
+        self.ride(bow);
+        self.rope.slung = Some(Slung {
+            bow,
+            hand: h,
+            ride_to: None,
+            since: 0.0,
+        });
+        let at = self.sling_at();
+        self.world.bodies[self.props[bow].body].set_position(to_r(at), true);
+        self.hands[h].buzz = self.hands[h].buzz.max(0.5);
+    }
+
+    /// The bow slung on the back, if one is.
+    pub fn slung_bow(&self) -> Option<usize> {
+        self.rope.slung.map(|s| s.bow)
+    }
+
+    fn sling_at(&self) -> Pose {
+        Pose::new(self.head.position, crate::facing(self.head.yaw())).then(sling_pose())
+    }
+
+    /// A slung bow rides on the back, and comes back to hand when it may.
+    fn step_sling(&mut self, dt: f32) {
+        let Some(mut sl) = self.rope.slung else {
+            return;
+        };
+        sl.since += dt;
+        if let Some(to) = self.events.iter().find_map(|e| match *e {
+            Event::ZiplineStart { to, .. } => Some(to),
+            _ => None,
+        }) {
+            sl.ride_to = Some(to);
+        }
+        let head = self.head.position;
+        let back = match sl.ride_to {
+            Some(to) => {
+                let flat = Vec3::new(head.x - to.x, 0.0, head.z - to.z);
+                sl.since > 0.5 && flat.length() <= SLING_ARRIVE
+            }
+            None => !self.hands[sl.hand].closed,
+        } || sl.since > SLING_MAX;
+        self.rope.slung = Some(sl);
+        if back {
+            let hand = [sl.hand, 1 - sl.hand]
+                .into_iter()
+                .find(|&h| self.hands[h].target.is_some() && self.hands[h].held.is_none());
+            if let Some(h) = hand {
+                self.unsling(h);
+                return;
+            }
+        }
+        let at = self.sling_at();
+        self.world.bodies[self.props[sl.bow].body].set_next_kinematic_position(to_r(at));
+    }
+
+    /// The slung bow back into hand `h`.
+    fn unsling(&mut self, h: usize) {
+        let Some(sl) = self.rope.slung.take() else {
+            return;
+        };
+        let p = &self.props[sl.bow];
+        let (body, collider) = (p.body, p.collider);
+        self.world.bodies[body].set_body_type(RigidBodyType::Dynamic, true);
+        self.world.colliders[collider].set_collision_groups(prop_groups(true));
+        self.grab(h, sl.bow, false);
+    }
+
+    /// A slung bow goes with the player when the rig moves.
+    pub(super) fn shift_sling(&mut self, delta: Pose) {
+        if let Some(sl) = self.rope.slung {
+            let b = &mut self.world.bodies[self.props[sl.bow].body];
+            let p = delta.then(to_g(b.position()));
+            b.set_position(to_r(p), true);
+        }
     }
 
     pub(super) fn on_arrow_loose_rope(&mut self, arrow: usize, bow: usize) {
@@ -609,15 +724,23 @@ impl Sim {
             if z.cooldown > 0.0 {
                 z.cooldown = (z.cooldown - dt).max(0.0);
             }
-            if !z.rigged || z.cooldown > 0.0 || !both_closed {
+            if !both_closed {
+                z.regrip = false;
+            }
+            if !z.rigged || z.cooldown > 0.0 || z.regrip || !both_closed {
                 continue;
             }
-            if (head_pos - z.start_post).length() <= 2.4
-                && Self::palm_on_zipline_start(palm_l, z.start_post, z.end_post)
-                && Self::palm_on_zipline_start(palm_r, z.start_post, z.end_post)
-            {
-                z.cooldown = ZIPLINE_COOLDOWN;
-                started.push((z.start_post, z.end_post));
+            // Up from the low post (the lift), or back down from the top.
+            for (from, to) in [(z.start_post, z.end_post), (z.end_post, z.start_post)] {
+                if (head_pos - from).length() <= ZIPLINE_HEAD_REACH
+                    && Self::palm_on_line_end(palm_l, from, to)
+                    && Self::palm_on_line_end(palm_r, from, to)
+                {
+                    z.cooldown = ZIPLINE_COOLDOWN;
+                    z.regrip = true;
+                    started.push((from, to));
+                    break;
+                }
             }
         }
         for (from, to) in started {
@@ -625,6 +748,7 @@ impl Sim {
             self.hands[RIGHT].buzz = self.hands[RIGHT].buzz.max(0.8);
             self.events.push(Event::ZiplineStart { from, to });
         }
+        self.step_sling(dt);
     }
 
     pub(super) fn reset_rope(&mut self, station: usize) {
@@ -652,7 +776,16 @@ impl Sim {
             if matches_station {
                 z.rigged = false;
                 z.cooldown = 0.0;
+                z.regrip = false;
             }
+        }
+        // `reset_station` has already put the bow back, dynamic.
+        if self
+            .rope
+            .slung
+            .is_some_and(|sl| self.props[sl.bow].spawn.station == station)
+        {
+            self.rope.slung = None;
         }
     }
 
