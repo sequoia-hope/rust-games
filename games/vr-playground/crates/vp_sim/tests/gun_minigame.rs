@@ -114,7 +114,7 @@ impl Player {
         self.grip[h] = 0.0;
         self.run(s, 0.06);
         self.grip[h] = 1.0;
-        self.run(s, 0.06);
+        self.run(s, 0.5);
         self.grip[h] = 0.0;
         self.run(s, 0.12);
         assert_eq!(s.holding(h), None, "dropped sticky prop");

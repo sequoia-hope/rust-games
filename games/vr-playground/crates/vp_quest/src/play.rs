@@ -5,11 +5,12 @@
 //!
 //! Walk between the stations in the room, teleport, or jump: push either
 //! stick forward to throw a teleport arc from that hand (the stick's way
-//! turns where you will face; let go to go, if the arc is blue), X to the
-//! next station (B to the one before), the right stick flicks a 30° turn,
-//! its click stands you at the station again, Y puts the station's props
-//! back. The hands and what they hold come along on a teleport, a jump or a
-//! turn.
+//! turns where you will face; let go to go, if the arc is blue), and the
+//! right stick flicks a 30° turn. The menu button opens a small menu (`hud`)
+//! for everything else: the hub, the next or previous station, putting props
+//! back, restarting a game. No face button leaves a game or changes
+//! station. The hands and what they hold come along on a teleport, a jump or
+//! a turn.
 
 use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
@@ -22,15 +23,13 @@ use vp_sim::room::{self, PropKind, STATIONS};
 use vp_sim::teleport::Arc;
 use vp_sim::{Event, HandInput, Input, Pose, Sim, Tuning, facing};
 
+use crate::hud::{Menu, MenuItem, Subtitle, WristDwell, item_station};
+
 /// What the player asked for this frame, besides the hands.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Controls {
-    pub next_station: bool,
-    pub prev_station: bool,
-    pub reset: bool,
-    pub come: bool,
-    pub stats: bool,
-    pub advance_a: bool,
+    /// The menu button: opens the menu, or closes it.
+    pub menu: bool,
     /// A snap turn: -1 left, 1 right.
     pub turn: i32,
     /// The thumbsticks, for teleporting.
@@ -94,17 +93,12 @@ pub struct Aim {
     pub yaw: f32,
 }
 
-/// X and B step through the stations, Y resets the station's props, the
-/// right stick flicks a turn and its click comes back to the station, the
-/// menu button logs the gloves' catch rate.
+/// The menu button opens the menu; the right stick flicks a turn. The
+/// face buttons are the game's alone (a rope arrow, a magazine out): none
+/// of them leaves a game or changes station.
 pub fn controls(now: &Touch, before: &Touch) -> Controls {
     Controls {
-        next_station: now.pressed(before, button::X),
-        prev_station: now.pressed(before, button::B),
-        reset: now.pressed(before, button::Y),
-        come: now.pressed(before, button::RIGHT_STICK),
-        stats: now.pressed(before, button::MENU),
-        advance_a: now.pressed(before, button::A),
+        menu: now.pressed(before, button::MENU),
         // Not while the stick is pushed forward: that is a teleport.
         turn: if now.hands[RIGHT].stick.y.abs() < 0.5 {
             now.flick(before, RIGHT, 0, 0.6)
@@ -114,6 +108,15 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
         sticks: [now.hands[LEFT].stick, now.hands[RIGHT].stick],
     }
 }
+
+/// How long a line's babble lasts: a short burst for its first words,
+/// never more than [`MAX_BABBLE`] s.
+pub fn babble_secs(text: &str) -> f32 {
+    (0.5 + 0.015 * text.len() as f32).min(MAX_BABBLE)
+}
+
+/// The longest a character babbles for one line, s.
+pub const MAX_BABBLE: f32 = 1.6;
 
 pub fn to_sim(p: XrPose) -> Pose {
     Pose::new(p.position, p.orientation)
@@ -154,6 +157,15 @@ pub struct Play {
     /// Last music state sent to the audio mixer, to avoid redundant transitions.
     last_music: Option<(AreaMusic, MusicMood)>,
     last_speaking: Option<CharacterVoice>,
+    /// The menu, while open.
+    pub menu: Option<Menu>,
+    /// A distant speaker's line, near the player.
+    pub subtitle: Subtitle,
+    /// The wrist guide, once a wrist is held in view.
+    pub wrist: WristDwell,
+    /// The line being voiced (its text's address) and when it began: the
+    /// babble plays once at its start, then the subtitle carries it.
+    voiced: Option<(usize, f32)>,
 }
 
 impl Play {
@@ -171,6 +183,10 @@ impl Play {
             stun_blink: 0.0,
             last_music: None,
             last_speaking: None,
+            menu: None,
+            subtitle: Subtitle::default(),
+            wrist: WristDwell::default(),
+            voiced: None,
         }
     }
 
@@ -332,6 +348,7 @@ impl Play {
     /// tracking space.
     pub fn go_to(&mut self, s: usize, head: Pose) {
         self.aim = None;
+        self.menu = None;
         self.going = None;
         if let Some(p) = self.pull.take()
             && p.anchor != usize::MAX
@@ -359,49 +376,6 @@ impl Play {
         if self.stun_blink > 0.0 {
             self.stun_blink = (self.stun_blink - dt).max(0.0);
         }
-        let n = STATIONS.len();
-        // X drops a pistol magazine OR draws a rope arrow when holding the bow
-        // in the left hand, so suppress station stepping in both cases.
-        let left_uses_x = self.sim.holding(LEFT).is_some_and(|p| {
-            matches!(
-                self.sim.prop_kind(p),
-                PropKind::Model(Model::Pistol | Model::Bow)
-            )
-        });
-        let left_open = self.sim.holding(LEFT).is_none();
-        let right_open = self.sim.holding(RIGHT).is_none();
-        let has_dialogue = self.sim.dialogue_line().is_some();
-
-        let x_for_dialogue = c.next_station && !left_uses_x && left_open && has_dialogue;
-        let a_for_dialogue = c.advance_a && right_open && has_dialogue;
-        if x_for_dialogue || a_for_dialogue {
-            self.sim.advance_dialogue();
-        }
-        // In a minigame, X never jumps away mid-game: you leave by the door.
-        let here = self.sim.minigame_here();
-        if c.next_station && !left_uses_x && !x_for_dialogue && here.is_none() {
-            self.go_to(self.station + 1, head);
-        }
-        if c.prev_station {
-            self.go_to(self.station + n - 1, head);
-        }
-        if c.come {
-            self.go_to(self.station, head);
-        }
-        if c.reset
-            && let Some(id) = here
-        {
-            // Y in a minigame says the next step again (the game's own Reset
-            // button restarts it), so a stray press never wipes a run.
-            self.sim.repeat_guide(id);
-        } else if c.reset {
-            self.sim.reset_station(self.station);
-            self.notices
-                .push(format!("station {}: props put back", self.station + 1));
-        }
-        if c.stats {
-            self.notices.push(self.sim.stats.line());
-        }
         if c.turn != 0 {
             // About the head, so it stays where it is.
             let pivot = self.rig.apply(head.position);
@@ -418,20 +392,48 @@ impl Play {
             self.teleport(dt, c, head);
         }
         self.head = self.rig.then(head);
+        if c.menu {
+            self.menu = match self.menu {
+                Some(_) => None,
+                None => {
+                    let in_game = vp_sim::area::area_of(self.head.position) != AreaId::Hub;
+                    Some(Menu::open(self.head, in_game))
+                }
+            };
+        }
+        // A menu left behind (a teleport, a jump) closes.
+        if self
+            .menu
+            .as_ref()
+            .is_some_and(|m| (m.pose.position - self.head.position).length() > 1.5)
+        {
+            self.menu = None;
+        }
         let mut input = Input {
             head: self.head,
             ..Input::default()
         };
+        // While the menu is open, the triggers point and pick: none of them
+        // fires a bow or a gun, and no face button reaches the game.
+        let menu_open = self.menu.is_some();
         for h in [LEFT, RIGHT] {
             let hand = &touch.hands[h];
             input.hands[h] = HandInput {
                 pose: hand.pose.map(|p| self.rig.then(to_sim(p))),
                 grip: hand.squeeze,
-                trigger: hand.trigger,
-                button: touch.held(if h == LEFT { button::X } else { button::A }),
+                trigger: if menu_open { 0.0 } else { hand.trigger },
+                button: !menu_open && touch.held(if h == LEFT { button::X } else { button::A }),
             };
         }
         self.sim.advance(dt, &input);
+        let triggers = [touch.hands[LEFT].trigger, touch.hands[RIGHT].trigger];
+        if let Some(menu) = &mut self.menu
+            && let Some(item) = menu.step(&self.sim, triggers)
+        {
+            self.pick(item, head);
+        }
+        self.subtitle.step(&self.sim, self.head, dt);
+        self.wrist.step(&self.sim, dt);
         for e in self.sim.events.clone() {
             if let Some(line) = self.say(e) {
                 self.notices.push(line);
@@ -455,6 +457,34 @@ impl Play {
             && let Some(p) = vp_sim::area::portal_at(self.head.position)
         {
             self.go_to(p.target_station, head);
+        }
+    }
+
+    /// Does what menu item `item` says, the head at `head` in the tracking
+    /// space; the menu closes.
+    fn pick(&mut self, item: MenuItem, head: Pose) {
+        self.menu = None;
+        if let Some(s) = item_station(item, self.station, STATIONS.len()) {
+            self.go_to(s, head);
+            return;
+        }
+        match item {
+            MenuItem::Repeat => {
+                if let Some(id) = self.sim.minigame_here() {
+                    self.sim.repeat_guide(id);
+                }
+            }
+            MenuItem::Restart | MenuItem::PutBack => {
+                let s = match self.sim.minigame_here() {
+                    Some(MinigameId::Bow) => vp_sim::area::BOW_STATION,
+                    Some(MinigameId::Gun) => vp_sim::area::GUN_STATION,
+                    None => self.station,
+                };
+                self.sim.reset_station(s);
+                self.notices
+                    .push(format!("station {}: props put back", s + 1));
+            }
+            _ => {}
         }
     }
 
@@ -489,7 +519,25 @@ impl Play {
             });
         }
 
-        let speaker = self.sim.dialogue_line().and_then(|l| {
+        // Each line babbles once, briefly, as it begins (a line said again
+        // babbles again); then the voice is quiet while it is read.
+        let line = self.sim.dialogue_line().copied();
+        let again = self
+            .sim
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::DialogueNext { .. }));
+        let key = line.map(|l| l.text.as_ptr() as usize);
+        match (key, self.voiced) {
+            (Some(k), Some((v, _))) if k == v && !again => {}
+            (Some(k), _) => self.voiced = Some((k, self.time)),
+            (None, _) => self.voiced = None,
+        }
+        let voicing = match (line, self.voiced) {
+            (Some(l), Some((_, start))) => self.time - start < babble_secs(l.text).min(l.duration),
+            _ => false,
+        };
+        let speaker = line.filter(|_| voicing).and_then(|l| {
             let in_area = matches!(
                 (area, l.speaker),
                 (AreaId::BeaconRidge, CharacterId::Maren)
@@ -578,6 +626,11 @@ impl Play {
 
         // One-shot SFX for every Event emitted this frame.
         for e in &self.sim.events {
+            // An arrow's hit has its own thwack (`ArrowHit`); the tick is
+            // the bullet's.
+            if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
+                continue;
+            }
             let pos = self.event_pos(*e);
             cmds.push(AudioCommand::TriggerSfx {
                 id: event_to_sound(e),
@@ -601,6 +654,7 @@ impl Play {
             | Event::Erase { prop }
             | Event::Snap { prop, .. }
             | Event::Click { prop, .. }
+            | Event::Holster { prop, .. }
             | Event::Ignite { prop }
             | Event::DrawbridgeDown { prop } => Some(self.sim.prop_pose(prop).position),
             Event::BurnCollapse { prop } | Event::Shatter { prop } => {
@@ -628,7 +682,8 @@ impl Play {
             | Event::DroneDestroyed { at, .. }
             | Event::CarrierWeakPoint { at, .. }
             | Event::CarrierDestroyed { at }
-            | Event::OrbShot { at } => Some(at),
+            | Event::OrbShot { at }
+            | Event::Impact { at, .. } => Some(at),
             Event::Bump { hand, .. } | Event::HookOut { hand } => Some(self.sim.palm(hand)),
             Event::Button { button, .. } => {
                 self.sim.button_views().get(button).map(|b| b.cap.position)
@@ -728,6 +783,10 @@ impl Play {
                 "{} in the {} wrist pocket",
                 name(prop),
                 if hand == LEFT { "left" } else { "right" }
+            ),
+            Event::Holster { hip, .. } => format!(
+                "the pistol in the {} holster",
+                if hip == LEFT { "left" } else { "right" }
             ),
             Event::Snap { prop, x } => match self.sim.prop_kind(prop) {
                 PropKind::Model(Model::Door) => "the door latched".into(),
@@ -855,24 +914,151 @@ mod tests {
         assert!(p.fade() > 0.99 && p.wants_passthrough(), "in the circle");
     }
 
+    /// Every face button and the right stick's click, pressed once.
+    fn every_face_button() -> Vec<(Touch, Touch)> {
+        [
+            button::A,
+            button::B,
+            button::X,
+            button::Y,
+            button::RIGHT_STICK,
+        ]
+        .into_iter()
+        .map(|b| {
+            let now = Touch {
+                buttons: b,
+                ..Touch::default()
+            };
+            (now, Touch::default())
+        })
+        .collect()
+    }
+
     #[test]
-    fn x_and_b_step_through_the_stations() {
+    fn no_face_button_changes_station_in_the_hub_or_a_game() {
+        use vp_sim::area::BOW_STATION;
+        for st in [1, BOW_STATION] {
+            let mut p = Play::new(Tuning::default());
+            let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+            p.go_to(st, head);
+            for (now, before) in every_face_button() {
+                let c = controls(&now, &before);
+                assert!(!c.menu, "a face button opened the menu");
+                for t in [&now, &before] {
+                    p.update(1.0 / 72.0, &c, t, head);
+                }
+                assert_eq!(p.station, st, "a face button moved from {st}");
+                assert!(p.menu.is_none());
+            }
+        }
+    }
+
+    /// The right hand at `from` (in the world), pointing at `to`, as the
+    /// Touch would say it in the tracking space, trigger `trigger`.
+    fn point(p: &Play, from: Vec3, to: Vec3, trigger: f32) -> Touch {
+        let turn = Quat::from_rotation_arc(Vec3::NEG_Z, (to - from).normalize());
+        let hand = Pose::new(from, turn);
+        let grip = HandInput::from_hand(RIGHT, hand, 0.0).pose.unwrap();
+        let mut t = Touch::default();
+        t.hands[RIGHT].pose = Some(to_xr(p.rig.inverse().then(grip)));
+        t.hands[RIGHT].trigger = trigger;
+        t
+    }
+
+    /// Opens the menu with the menu button.
+    fn open_menu(p: &mut Play, head: Pose) {
+        let now = Touch {
+            buttons: button::MENU,
+            ..Touch::default()
+        };
+        let c = controls(&now, &Touch::default());
+        assert!(c.menu);
+        p.update(1.0 / 72.0, &c, &now, head);
+        assert!(p.menu.is_some(), "the menu button opens the menu");
+    }
+
+    /// Points the right hand at item `item` and pulls the trigger.
+    fn pick(p: &mut Play, item: MenuItem, head: Pose) {
+        let menu = p.menu.clone().expect("open");
+        let k = menu.items.iter().position(|&i| i == item).expect("listed");
+        let to = menu.item_point(k);
+        let from = p.head.position + Vec3::new(0.2, -0.4, -0.15);
+        for trigger in [0.0, 0.0, 1.0] {
+            let t = point(p, from, to, trigger);
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        }
+    }
+
+    #[test]
+    fn the_menus_hub_item_goes_back_to_the_portals() {
+        use vp_sim::area::{BOW_STATION, PORTAL_STATION};
         let mut p = Play::new(Tuning::default());
         let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
-        let t = Touch::default();
-        let x = Controls {
-            next_station: true,
-            ..Controls::default()
+        p.go_to(BOW_STATION, head);
+        p.update(1.0 / 72.0, &Controls::default(), &Touch::default(), head);
+        open_menu(&mut p, head);
+        // Pointed at, it lights the item.
+        let menu = p.menu.clone().unwrap();
+        let k = menu.items.iter().position(|&i| i == MenuItem::Hub).unwrap();
+        let from = p.head.position + Vec3::new(0.2, -0.4, -0.15);
+        let t = point(&p, from, menu.item_point(k), 0.0);
+        p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        assert_eq!(p.menu.as_ref().unwrap().hover, Some(k), "pointed at");
+        pick(&mut p, MenuItem::Hub, head);
+        assert_eq!(p.station, PORTAL_STATION);
+        assert!(p.menu.is_none(), "a pick closes the menu");
+    }
+
+    #[test]
+    fn the_menu_button_again_or_close_shuts_it() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(1, head);
+        open_menu(&mut p, head);
+        p.update(1.0 / 72.0, &Controls::default(), &Touch::default(), head);
+        let now = Touch {
+            buttons: button::MENU,
+            ..Touch::default()
         };
-        let b = Controls {
-            prev_station: true,
-            ..Controls::default()
-        };
-        p.update(0.0, &x, &t, head);
+        p.update(1.0 / 72.0, &controls(&now, &Touch::default()), &now, head);
+        assert!(p.menu.is_none());
+        open_menu(&mut p, head);
+        pick(&mut p, MenuItem::Close, head);
+        assert!(p.menu.is_none());
         assert_eq!(p.station, 1);
-        p.update(0.0, &b, &t, head);
-        p.update(0.0, &b, &t, head);
-        assert_eq!(p.station, STATIONS.len() - 1);
+    }
+
+    #[test]
+    fn the_menu_repeats_the_next_step_in_a_game() {
+        use vp_sim::area::BOW_STATION;
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(BOW_STATION, head);
+        p.update(1.0 / 72.0, &Controls::default(), &Touch::default(), head);
+        open_menu(&mut p, head);
+        pick(&mut p, MenuItem::Repeat, head);
+        let line = p.sim.dialogue_line().expect("Maren repeats the next step");
+        assert_eq!(line.text, p.sim.guide(MinigameId::Bow).how);
+        assert_eq!(p.station, BOW_STATION);
+    }
+
+    #[test]
+    fn while_the_menu_is_open_a_trigger_never_reaches_the_game() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(1, head);
+        open_menu(&mut p, head);
+        let from = p.head.position + Vec3::new(0.2, -0.4, -0.15);
+        let t = point(&p, from, from + Vec3::new(1.0, -0.5, 0.0), 1.0);
+        for _ in 0..5 {
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        }
+        assert_eq!(
+            p.sim.hand_views()[RIGHT].trigger,
+            0.0,
+            "the sim saw a trigger"
+        );
+        assert!(p.menu.is_some(), "pulling off the menu picks nothing");
     }
 
     #[test]
@@ -896,29 +1082,34 @@ mod tests {
     }
 
     #[test]
-    fn in_a_minigame_x_stays_and_y_repeats_the_next_step() {
-        use vp_sim::area::BOW_STATION;
+    fn tinker7_babbles_once_per_line_then_goes_quiet() {
+        use vp_sim::area::GUN_STATION;
         let mut p = Play::new(Tuning::default());
         let t = Touch::default();
         let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
-        p.go_to(BOW_STATION, head);
-        p.update(1.0 / 72.0, &Controls::default(), &t, head);
-        let x = Controls {
-            next_station: true,
-            ..Controls::default()
-        };
-        for _ in 0..8 {
-            p.update(1.0 / 72.0, &x, &t, head);
+        p.go_to(GUN_STATION, head);
+        // 15 s of Tinker-7's welcome: three lines, 12.5 s of subtitles.
+        let (mut on, mut speaking, mut starts) = (false, 0.0, 0);
+        for _ in 0..(15 * 72) {
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+            for c in p.collect_audio_commands() {
+                if let AudioCommand::Speak { active, .. } = c {
+                    if active && !on {
+                        starts += 1;
+                    }
+                    on = active;
+                }
+            }
+            if on {
+                speaking += 1.0 / 72.0;
+            }
         }
-        assert_eq!(p.station, BOW_STATION, "X never jumps out of a game");
-        assert!(p.sim.dialogue_line().is_none(), "X skipped Maren's lines");
-        let y = Controls {
-            reset: true,
-            ..Controls::default()
-        };
-        p.update(1.0 / 72.0, &y, &t, head);
-        let line = p.sim.dialogue_line().expect("Maren repeats the next step");
-        assert_eq!(line.text, p.sim.guide(MinigameId::Bow).how);
+        assert!(starts >= 2, "each line starts its babble: {starts}");
+        assert!(
+            speaking <= starts as f32 * MAX_BABBLE + 0.1,
+            "babbled {speaking:.1} s over {starts} lines"
+        );
+        assert!(!on, "quiet once the lines are read");
     }
 
     #[test]
@@ -957,7 +1148,6 @@ mod tests {
         let mut touch_x = touch_at;
         touch_x.buttons = button::X;
         let ctrl = controls(&touch_x, &touch_at);
-        assert!(ctrl.next_station, "X button press produced next_station");
         p.update(1.0 / 72.0, &ctrl, &touch_x, head);
         assert_eq!(
             p.station, bow_station,

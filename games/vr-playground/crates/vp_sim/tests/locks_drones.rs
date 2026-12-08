@@ -168,11 +168,11 @@ fn g1_padlock_blocks_door_until_shot_then_door_opens_by_hand() {
         s.prop_pose(padlock).position.y
     );
 
-    // Drop the pistol (sticky prop: press grip again).
+    // Drop the pistol (sticky prop: squeeze the grip again and hold it).
     gun_hands.grip[RIGHT] = 0.0;
     gun_hands.run(&mut s, 0.08);
     gun_hands.grip[RIGHT] = 1.0;
-    gun_hands.run(&mut s, 0.08);
+    gun_hands.run(&mut s, 0.5);
     gun_hands.grip[RIGHT] = 0.0;
     gun_hands.run(&mut s, 0.15);
     assert_eq!(s.holding(RIGHT), None, "dropped pistol");

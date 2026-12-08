@@ -337,16 +337,19 @@ impl Sim {
             arrow: a,
             hit: struck,
         });
-        if let Some(b) = struck.filter(|&b| self.is(b, Model::Balloon)) {
+        let kind = if self.is(a, Model::RopeArrow) {
+            HitKind::RopeArrow
+        } else if self.is_arrow_burning(a) {
+            HitKind::FireArrow
+        } else {
+            HitKind::Arrow
+        };
+        let force = v.length() * model::Model::Arrow.mass();
+        let balloon = struck.is_some_and(|b| self.is(b, Model::Balloon));
+        // Knocks it, pops a balloon, sparks, sounds.
+        self.impact(kind, at, v, force, struck);
+        if balloon {
             // Through the balloon, on its way.
-            let d = (self.prop_pose(b).position - room::ARCHERY_SPOT).length();
-            self.hide(b);
-            self.popped.push((b, self.time()));
-            self.archery.pops.push(d);
-            self.events.push(Event::Pop {
-                balloon: b,
-                distance: d,
-            });
             return;
         }
         self.on_arrow_hit_fire(a, at);
@@ -359,10 +362,8 @@ impl Sim {
         );
         let body = self.props[a].body;
         let moving = struck.is_some_and(|i| self.world.bodies[self.props[i].body].is_dynamic());
-        if let Some(i) = struck.filter(|_| moving) {
-            // Loose things are knocked; the arrow falls off.
-            let b = &mut self.world.bodies[self.props[i].body];
-            b.apply_impulse_at_point(rv(v * model::Model::Arrow.mass()), rv(at), true);
+        if moving {
+            // Loose things are knocked (above); the arrow falls off.
             self.props[a].arrow = None;
             let b = &mut self.world.bodies[body];
             b.set_body_type(RigidBodyType::Dynamic, true);
@@ -374,6 +375,18 @@ impl Sim {
         self.props[a].arrow = Some(Arrow::Stuck);
         self.world.bodies[body].set_position(to_r(sunk), true);
         self.world.colliders[self.props[a].collider].set_collision_groups(prop_groups(true));
+    }
+
+    /// Balloon `b` pops: gone a while, counted from the stand.
+    pub(super) fn pop_balloon(&mut self, b: usize) {
+        let d = (self.prop_pose(b).position - room::ARCHERY_SPOT).length();
+        self.hide(b);
+        self.popped.push((b, self.time()));
+        self.archery.pops.push(d);
+        self.events.push(Event::Pop {
+            balloon: b,
+            distance: d,
+        });
     }
 
     /// Where balloon `k` (of `room::BALLOONS`) is at time `t`.

@@ -21,6 +21,8 @@ pub enum Look {
     Glow = 5,
     /// A hole onto the real room (passthrough).
     Hole = 6,
+    /// A hand: pale, see-through in the middle, bright at the rim.
+    Ghost = 7,
 }
 
 impl Look {
@@ -581,6 +583,20 @@ pub fn segment() -> Mesh {
     Mesh::cuboid(Vec3::splat(0.5))
         .transformed(Mat4::from_translation(Vec3::new(0.0, 0.0, -0.5)))
         .painted(WHITE, Look::Plain)
+}
+
+/// A rounded unit box from z = 0 to z = -1, x and y ±0.5: a sphere pushed
+/// out toward the box's corners, so a finger's segment is a soft rod and the
+/// palm a soft slab. Smooth normals: the hands' ghostly rim light.
+pub fn hand_part() -> Mesh {
+    let mut m = Mesh::sphere(0.5, 8, 12);
+    for v in &mut m.vertices {
+        let p = Vec3::from(v.pos) * 2.0;
+        let round = |x: f32| x.signum() * x.abs().powf(0.6);
+        let q = Vec3::new(round(p.x), round(p.y), round(p.z)) * 0.5;
+        v.pos = (q + Vec3::new(0.0, 0.0, -0.5)).to_array();
+    }
+    m.painted(WHITE, Look::Ghost)
 }
 
 /// A unit cylinder from z = 0 to z = -1, radius 0.5: the beam.

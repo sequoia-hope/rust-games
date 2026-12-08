@@ -8,6 +8,7 @@
 //! `playground-quest-shot` draws the same frames on a Linux desktop.
 
 pub mod char_mesh;
+pub mod hud;
 pub mod mesh;
 pub mod play;
 pub mod scene;

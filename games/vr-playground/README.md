@@ -12,12 +12,12 @@ A room of stations for trying hand interactions in a standalone headset
 | 5 | Floating orb | walk into the circle: the room fades away and the orb floats alone in your real room; grab it, let go, it drifts home |
 | 6 | Whiteboard | three markers and an eraser on the tray: a marker snaps into a pencil grip wherever you take it; its tip on the board draws, the eraser rubs out. Each stroke's length, top speed and point spacing are logged; **Y** wipes the board |
 | 7 | Door and drawer wall | a door, three drawers, a lever and a valve wheel, taken by their handles: each follows the hand along its hinge or rail, and settles into its detents when let go (the door latches, a drawer soft-closes, the lever snaps up or down and lights its lamp, the valve clicks and fills its gauge) |
-| 8 | Armory | the pistol (it stays in your hand until you squeeze the grip again) and its reload loop: fire, **A** drops the magazine, reach over your shoulder for a fresh one from the backpack, seat it at the foot of the grip, rack the slide with the other hand. Let go of rounds over the shoulder to stash them, or at the back of the other wrist to pocket them |
+| 8 | Armory | the pistol (it stays in your hand until you squeeze the grip again and hold it a moment) and its reload loop: fire, **A** drops the magazine (it falls clear), reach over your shoulder for a fresh one from the backpack (it sits upright in your fist however you took it), bring it near the foot of the grip and it seats, then close the other hand anywhere on the back half of the slide and pull it back a couple of centimetres (it glows while it wants racking; a bar across the back of the slide shows the rounds left). Take the pistol by the barrel with the other hand to pass it over; let go of it at a hip to holster it there. Let go of rounds over the shoulder to stash them, or at the back of the other wrist to pocket them |
 | 9 | Target lane | steel plates at 2.5, 4 and 5.5 m: a hit knocks one flat, and they come back up once all are down. Hits out of shots at each distance are logged; the other hand on the pistol steadies it |
-| 10 | Balloon archery | the bow from its rack in one hand (it stays there until you squeeze the grip again); close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop; pops by distance, and the draw, are logged |
+| 10 | Balloon archery | the bow from its rack in one hand (it stays there until you squeeze the grip again and hold it); close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop (to a bullet too); pops by distance, and the draw, are logged |
 | 11 | Harpoon tower | the harpoon from its stand (kept in hand like the pistol); a line shows where the hook would go, green into an orange anchor plate. The trigger fires it, and a hook that holds pulls you up to that platform (3, 6 and 10 m); bare walls refuse it |
 | 12 | Minigame portals | two portal archways in the hub alcove (Beacon Ridge left, Relay Depot right): press a pedestal button or walk into a portal curtain to travel to either story minigame |
-| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), lower the drawbridge and cross the summit zipline with rope arrows while Maren guides you |
+| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), pull the drawbridge down toward you and ride the lift line up to the summit with rope arrows (the bow rides on your back meanwhile), Maren going ahead to each part of the ridge and a beam of light over each next target |
 | 14 | Relay Depot | original story pistol minigame (-120 m twilight relay yard): blast padlocks off supply/breaker lockers, shatter barricades, clear 3 waves of unmanned patrol drones, dodge or shoot their stun orbs with your 3-pip wrist shield, and disable the heavy Carrier drone's 3 weak points while Tinker-7 guides you |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
@@ -28,21 +28,26 @@ wanted.
 
 Walk, or teleport: push **either stick forward** to aim an arc from that
 hand (blue lands, red doesn't; the stick's way turns where you'll face),
-let go to go. Or: **X** next station (also advances dialogue when the left
-hand is open and holds no pistol, or draws a rope arrow when held while
-drawing from the quiver), **A** advances dialogue when the right hand is open
-(or holds the bow-hand button for a rope arrow), **B** previous station,
-**right stick** a 30° turn, **its click** back to the station's spot, **Y** put
-the station's props back, **menu** log the gloves' catch rate. **Grip** grabs
-and locks the gloves; **trigger** curls the index finger.
+let go to go; the **right stick** flicks a 30° turn. **Grip** grabs and locks
+the gloves; **trigger** curls the index finger. The face buttons belong to
+the game alone (the lower one under the bow hand's thumb makes a rope arrow,
+the pistol hand's drops the magazine): **no face button leaves a game or
+changes station.**
 
-The two minigames need none of the buttons: **picking up the bow (or the
-pistol) starts the game**, **looking at the back of your wrist** shows the
-next step, **touching Maren (or Tinker-7)** with an empty hand makes them
-say it again, and **walking through the glowing door** behind the start
-leads back to the portals. Inside a game X never jumps to another station,
-and Y repeats the next step instead of putting the props back (the game's
-red Reset button restarts it).
+Everything else is in the **menu**: press the **menu button** (left hand)
+and a small panel opens in front of you; point either hand at an item and
+pull its trigger (the trigger fires nothing while the menu is open). Back to
+the hub, next or previous station, put the props back (outside a game), or
+repeat the instructions and restart the game (inside one); the menu button
+again, or Close, shuts it.
+
+The two minigames need no buttons either: **picking up the bow (or the
+pistol) starts the game**, **raising the back of your wrist to your eyes and
+holding it there** (about half a second) shows the next step beside it,
+**touching Maren (or Tinker-7)** with an empty hand makes them say it again,
+a character too far away to read is **subtitled near you**, a button the
+step needs **glows on your thumb**, and **walking through the glowing door**
+behind the start leads back to the portals.
 
 ## Build and run
 
@@ -62,6 +67,8 @@ Pictures without a headset:
 `aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`, `harpoon`, `portals`,
 `ridge-overview`, `ridge-panel`, `ridge-fire`, `ridge-zipline`,
 `depot-overview`, `depot-panel`, `depot-drones`; `station=1..14`,
+`stand=<x>,<z> face=<deg>` to stand anywhere, `bowstep=<n>` to start
+Beacon Ridge with n objectives done,
 `measure=1` for draw-call, triangle, and sim-step measurements).
 
 Offline mixed audio (SFX + music):

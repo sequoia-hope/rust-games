@@ -25,8 +25,9 @@ pub mod tuning;
 pub use glam::{Quat, Vec2, Vec3};
 pub use sim::{
     ArcheryStats, BACKPACK_START, ButtonView, DroneView, Event, FlameView, GRAB_POINT,
-    HAND_ROLL_DEG, HOOK_LINE, HandInput, HandView, HookAim, HookView, Input, LaneStats, MAX_DEBRIS,
-    MAX_INK, PropView, PullStats, RopeView, Sim, Stroke, StunOrbView,
+    HAND_ROLL_DEG, HOOK_LINE, HandInput, HandView, HitKind, HookAim, HookView, ImpactView, Input,
+    LaneStats, MAX_DEBRIS, MAX_IMPACTS, MAX_INK, PropView, PullStats, RopeView, Sim, Stroke,
+    StunOrbView,
 };
 pub use tuning::{HAND_PITCH_DEG, Tuning};
 

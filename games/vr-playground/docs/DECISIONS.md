@@ -205,3 +205,82 @@ of a wrist when it is turned toward the eyes and looked at (`GUIDE_FACING`,
 silent; touching the character with an empty hand has them say it again.
 Inside a game X no longer steps stations and Y repeats the step instead of
 resetting the whole run.
+
+**P24. One menu button for the system; the face buttons are the game's
+(2026-12-08).** The owner's playtest: the face button on the arrow hand
+(B) threw them out of Beacon Ridge, a stray press switched minigames while
+holding the pistol, the wrist guide popped up over the hand reaching for
+the pistol and over the left hand when they looked at it, and Maren's
+lines were unreadable from 5 m. So: X, B, Y and the right stick's click no
+longer step stations or reset anything; the left **menu button** opens a
+small panel (`vp_quest::hud`) 0.8 m ahead at chest height, its items
+picked by pointing a hand and pulling the trigger, which the simulation
+does not see while the menu is open (a pick never fires the bow or the
+gun). The wrist guide now wants an empty hand raised within 0.5 m of the
+eyes and no lower than 0.6 m below them, not within 0.25 m of a prop, held
+for 0.4 s (`hud::WRIST_DWELL`), and sits beside the wrist, out to that
+hand's side of the view, never over the fingers. A speaker more than 4.2 m
+away is subtitled 1.2 m ahead and 20° below the eye line; the subtitle
+follows the gaze only once it is 25° off. The rope-arrow steps light the
+button under the bow hand's thumb (`Sim::button_hint`), and the guide says
+where the button is ("under your bow-hand thumb") rather than its name.
+
+**P25. Beacon Ridge's targets are marked and its tools obey the body
+(2026-12-08).** From the owner's second playtest:
+- *The drawbridge.* Pulling its rope toward you pushed it away and down. It
+  was spawned unturned, so its hinge sat on the player's side and its free
+  end stood over the chasm; the pull lowers it, so it fell away. It is now
+  turned half round: hinged on the mid-ridge edge, raised there leaning
+  toward you, and pulled down toward you.
+- *What to shoot.* The next step's target (`Sim::objective_marker`) has a
+  soft beam over it and a chevron bobbing above it; beacons have glowing
+  coals. Maren stood in line with the first beacon from the start, so you
+  shot past her: she now stands to the left of it.
+- *The second beacon* could be walked up to: it now stands on a 3 m rock
+  pillar and has to be shot. Fire pits by the drawbridge's landing and on
+  the summit (always lit) light arrows there; the old way, lighting at a
+  beacon and carrying the arrow up, could not survive the ride.
+- *The "zipline" went uphill.* It is called a lift line and sounds like a
+  winch's ratchet; it rides up from the low post, and a fresh two-hand grip
+  at the top rides it back down (a grip still closed on arrival does not).
+- *The bow fell when its hand took the line.* A bow hand closing on a rigged
+  line now puts the bow on the back; it comes back to that hand when the
+  ride ends, or when the hand lets go without riding.
+- *Maren was left behind.* She goes ahead to the part of the ridge you are
+  on (watchtower, mid-ridge, summit) and says the next step there; her
+  panel turns to you.
+- *Fire spread* to kindling and the barricade is kept: it is flavour, and
+  nothing an objective needs (bow, arrows, bridge, posts) can burn.
+
+**P26. A forgiving pistol, and no silent hits (2026-12-08).** The owner's
+playtest of Relay Depot: racking was unreliable with no hint what to do,
+a magazine taken the wrong way round would not go in, an ejected one stuck
+between hand and gun, the support hand shoved the pistol, a stray press
+threw it, it could not change hands or be put down at the hip, there was
+no ammo count, Tinker-7 babbled the whole level, and shooting most things
+(the glider, balloons with the pistol) did nothing. So:
+- the slide racks from anywhere near its rear half, any side, on a 2.2 cm
+  pull (`rack_reach`, `rack_pull`), also for a hand already closed as it
+  arrives; it glows while it wants racking; both hands buzz;
+- a magazine snaps upright in the fist (`Model::grip`), seats within 9 cm
+  at any roughly upright angle (`seat_reach`, `seat_align`), and ejects
+  down and clear, passing hands and props for 0.6 s;
+- a held thing never collides with the hands (`held_pass_hands`);
+- a sticky thing (pistol, bow, harpoon) goes on a squeeze held 0.4 s
+  (`release_hold`), so a brief squeeze or a carried-over one never drops
+  it; the face button never does;
+- the other hand taking the pistol by the barrel (ahead of the rack zone,
+  above the frame) is a hand-over; elsewhere it still steadies;
+- let go within 20 cm of a hip (`holster_reach`), the pistol rides in a
+  holster on the body, whose yaw follows the head slowly
+  (`Sim::holster_pose`, `body_yaw`); the holsters reuse the wrist
+  pockets' riding (`Prop::pocket` 2 and 3);
+- a rounds bar across the back of a held pistol's slide and along both
+  sides of its frame;
+- each dialogue line babbles at most 1.6 s as it begins, then is quiet;
+- every weapon's every hit goes through `Sim::impact` (an `Event::Impact`
+  with its sound, sparks drawn for 0.35 s, a knock for loose things);
+  balloons pop to any weapon, bullets mark the whiteboard; `tests/hits.rs`
+  fires every weapon at one of every kind of thing and fails on a silent
+  pair;
+- the supply glider flies nose first (`scene::glider_pose`).

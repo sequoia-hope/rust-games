@@ -43,6 +43,8 @@ mod destruct;
 mod drones;
 mod fire;
 mod harpoon;
+mod impact;
+pub use impact::{HitKind, ImpactView, MAX_IMPACTS};
 mod rope;
 pub use destruct::MAX_DEBRIS;
 pub use drones::{DroneView, StunOrbView};
@@ -310,6 +312,12 @@ pub enum Event {
         prop: usize,
         hand: usize,
     },
+    /// A pistol went into the holster on a hip ([`crate::LEFT`] or
+    /// [`crate::RIGHT`]).
+    Holster {
+        prop: usize,
+        hip: usize,
+    },
     /// The lane's plates, all knocked down, came back up.
     PlatesUp,
     /// An arrow out of the quiver into this hand.
@@ -463,6 +471,14 @@ pub enum Event {
     /// A hub portal button was pressed.
     Portal {
         target_station: usize,
+    },
+    /// A shot struck something (`hit`: a prop, or the room) at `at`: every
+    /// weapon's every hit, with how hard it knocked, N·s.
+    Impact {
+        at: Vec3,
+        kind: HitKind,
+        hit: Option<usize>,
+        force: f32,
     },
 }
 
@@ -622,6 +638,9 @@ struct Hand {
     /// The place an empty hand is in where closing it does something
     /// (a slide to rack, the backpack): a tick on the way in.
     cue: Option<armory::Cue>,
+    /// Holding a sticky thing: how long the grip has been squeezed again
+    /// (it goes at [`Tuning::release_hold`]); `None` until a new squeeze.
+    letting_go: Option<f32>,
 }
 
 struct Flight {
@@ -704,6 +723,10 @@ pub struct PropView {
     pub burn_progress: f32,
     /// Ephemeral debris fragment.
     pub is_debris: bool,
+    /// A pistol with rounds in its magazine and none chambered: its slide
+    /// wants racking (drawn glowing); `rack_near`, a hand is on it.
+    pub needs_rack: bool,
+    pub rack_near: bool,
 }
 
 /// A hand as drawn.
@@ -764,6 +787,9 @@ pub struct Sim {
     /// Popped balloons, and when.
     popped: Vec<(usize, f32)>,
     hook: Option<harpoon::Hook>,
+    /// Which way the body faces: the head's yaw, followed slowly (the
+    /// holsters go with it, not with every glance).
+    pub(crate) body_yaw: f32,
     pub(crate) bow_game: crate::minigame::MinigameTracker,
     pub(crate) gun_game: crate::minigame::MinigameTracker,
     pub(crate) dialogue: crate::minigame::DialogueQueue,
@@ -772,6 +798,7 @@ pub struct Sim {
     pub(crate) guide_touch: [bool; 2],
     pub(crate) stun_timer: f32,
     fire: fire::FireState,
+    impacts: impact::Impacts,
     rope: rope::RopeState,
     destruct: destruct::DestructState,
     drones: drones::DroneState,
@@ -944,13 +971,14 @@ impl Sim {
             archery: ArcheryStats::default(),
             popped: Vec::new(),
             hook: None,
+            body_yaw: 0.0,
             bow_game: crate::minigame::MinigameTracker::new(
                 crate::minigame::MinigameId::Bow,
                 vec![
                     crate::minigame::Objective::new("beacon1", "Light the Watchtower Beacon"),
                     crate::minigame::Objective::new("drawbridge", "Lower the Valley Drawbridge"),
                     crate::minigame::Objective::new("beacon2", "Light the Mid-Ridge Beacon"),
-                    crate::minigame::Objective::new("zipline", "Rig and Ride the Summit Zipline"),
+                    crate::minigame::Objective::new("zipline", "Ride the Lift Line to the Summit"),
                     crate::minigame::Objective::new("beacon3", "Light the Summit Beacon"),
                 ],
             ),
@@ -969,6 +997,7 @@ impl Sim {
             guide_touch: [false; 2],
             stun_timer: 0.0,
             fire: fire::FireState::default(),
+            impacts: impact::Impacts::default(),
             rope: rope::RopeState::default(),
             destruct: destruct::DestructState::default(),
             drones: drones::DroneState::default(),
@@ -1035,6 +1064,7 @@ impl Sim {
             cue: None,
             button: false,
             button_pressed: false,
+            letting_go: None,
             trigger_pulled: false,
             rack: None,
             support: None,
@@ -1229,6 +1259,7 @@ impl Sim {
                 *t = delta.then(*t);
             }
         }
+        self.shift_sling(delta);
         if let Some(last) = &mut self.last {
             for hi in &mut last.hands {
                 if let Some(p) = &mut hi.pose {
@@ -1334,8 +1365,10 @@ impl Sim {
 
     /// One fixed step with the controllers at `input`.
     fn step(&mut self, input: &Input) {
+        let first = self.steps == 0;
         self.head = input.head;
         let dt = self.tuning.dt();
+        self.follow_body(dt, first);
         for h in 0..2 {
             self.read_hand(h, &input.hands[h]);
         }
@@ -1356,12 +1389,14 @@ impl Sim {
         self.archery(dt);
         self.harpoon(dt);
         self.step_fire(dt);
+        self.age_impacts(dt);
         self.step_rope(dt);
         self.step_destruct(dt);
         self.step_drones(dt);
         self.fixtures(dt);
         self.carry();
         self.step_minigames(dt);
+        self.held_pass_hands();
         self.world.step();
         self.steps += 1;
         self.catch();
@@ -1791,14 +1826,36 @@ impl Sim {
                 self.release(h, true);
             }
         }
-        // A sticky thing goes when the grip squeezes again, except keeping
-        // the bow when closing both hands at a rigged zipline start post.
-        let keep_bow_for_zipline = self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
-            && self.hands_at_zipline_start();
-        if sticky && self.hands[h].pressed && !keep_bow_for_zipline {
+        // A bow hand closing on a rigged line puts the bow on the back (it
+        // comes back after the ride) instead of dropping it.
+        if sticky
+            && self.hands[h].pressed
+            && self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
+            && self.palm_on_rigged_line(h)
+        {
             self.hands[h].pressed = false;
-            self.release(h, true);
-            return;
+            self.sling_bow(h);
+            if self.hands[h].held.is_none() {
+                return;
+            }
+        }
+        // A sticky thing goes when the grip is squeezed again and held a
+        // moment (a brief squeeze, or one carried over from taking it,
+        // keeps it).
+        if !sticky || !self.hands[h].closed {
+            self.hands[h].letting_go = None;
+        } else if self.hands[h].pressed {
+            self.hands[h].pressed = false;
+            self.hands[h].letting_go = Some(0.0);
+        } else if let Some(t) = self.hands[h].letting_go {
+            let t = t + self.tuning.dt();
+            self.hands[h].letting_go = Some(t);
+            if t >= self.tuning.release_hold {
+                self.hands[h].letting_go = None;
+                self.hands[h].buzz = self.hands[h].buzz.max(0.4);
+                self.release(h, true);
+                return;
+            }
         }
         if self.hands[h].held.is_some() {
             let hand = &mut self.hands[h];
@@ -2279,10 +2336,35 @@ impl Sim {
         body.set_angvel(rv(w), true);
     }
 
+    /// A held thing never meets the hands: the other hand coming to it
+    /// (to steady a pistol, to rack it, to draw a bow) can't shove it about.
+    fn held_pass_hands(&mut self) {
+        for h in 0..2 {
+            let Some(held) = &self.hands[h].held else {
+                continue;
+            };
+            let p = &self.props[held.prop];
+            if p.fixture.is_some() {
+                continue;
+            }
+            let c = &mut self.world.colliders[p.collider];
+            if c.collision_groups() != prop_groups(false) {
+                c.set_collision_groups(prop_groups(false));
+            }
+        }
+    }
+
     fn after_step(&mut self) {
         // Props let go of take the hands again.
         for p in &mut self.props {
-            if p.hands_off_until != 0 && self.steps >= p.hands_off_until && !p.worn {
+            if p.hands_off_until != 0
+                && self.steps >= p.hands_off_until
+                && !p.worn
+                && p.held_by.is_none()
+                && p.pocket.is_none()
+                && p.seated.is_none()
+                && !p.stashed
+            {
                 p.hands_off_until = 0;
                 self.world.colliders[p.collider].set_collision_groups(prop_groups(true));
             }
@@ -2424,6 +2506,15 @@ impl Sim {
                     burning,
                     burn_progress,
                     is_debris: self.is_debris(i),
+                    needs_rack: p.gun.is_some_and(|g| {
+                        !g.chambered && g.mag.is_some_and(|m| self.props[m].rounds > 0)
+                    }),
+                    rack_near: p.gun.is_some()
+                        && self.hands.iter().enumerate().any(|(h, hand)| {
+                            hand.rack.is_some_and(|r| r.gun == i)
+                                || (hand.cue == Some(armory::Cue::Rack)
+                                    && self.props[i].held_by == Some(1 - h))
+                        }),
                 }
             })
             .collect()

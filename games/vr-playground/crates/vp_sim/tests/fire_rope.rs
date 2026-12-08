@@ -104,7 +104,7 @@ fn drop_bow(hands: &mut Hands, s: &mut Sim) {
         hands.grip[LEFT] = 0.0;
         hands.run(s, 0.05);
         hands.grip[LEFT] = 1.0;
-        hands.run(s, 0.05);
+        hands.run(s, 0.5);
         hands.grip[LEFT] = 0.0;
         hands.run(s, 0.1);
     }
@@ -596,8 +596,9 @@ fn b2_rope_arrow_zipline_rig_and_two_hand_start() {
         "zipline curve should sag slightly below chord"
     );
 
-    // Reach up with BOTH hands to grab the rigged zipline segment and trigger ZiplineStart.
-    drop_bow(&mut hands, &mut s);
+    // Reach up with BOTH hands to grab the rigged zipline segment and trigger
+    // ZiplineStart; the bow hand's bow goes on the back for the ride.
+    let bow = s.holding(LEFT).expect("bow in the left hand");
     let r = hand(ARCHERY, Vec3::ZERO, 0.0, 0.0).rotation;
     let grab_l = start_post.lerp(end_post, 0.02) + Vec3::new(-0.08, 0.0, 0.0);
     let grab_r = start_post.lerp(end_post, 0.02) + Vec3::new(0.08, 0.0, 0.0);
@@ -631,4 +632,5 @@ fn b2_rope_arrow_zipline_rig_and_two_hand_start() {
         "two-hand grab should emit ZiplineStart exactly once within cooldown: {starts:?}"
     );
     assert_eq!(starts[0], (start_post, end_post));
+    assert_eq!(s.slung_bow(), Some(bow), "the bow rides on the back");
 }

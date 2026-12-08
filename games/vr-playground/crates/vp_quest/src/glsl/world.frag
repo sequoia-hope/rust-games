@@ -18,6 +18,7 @@ out vec4 o_color;
 #define METAL 4
 #define GLOW 5
 #define HOLE 6
+#define GHOST 7
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -94,7 +95,14 @@ void main() {
     vec3 n = normalize(v_normal);
     vec3 albedo = detail(v_albedo * u_color, v_world, n);
     vec3 c;
-    if (v_look == GLOW) {
+    if (v_look == GHOST) {
+        // A hand: faintly lit and see-through face on, bright and solid at
+        // the rim where it is seen edge-on.
+        float rim = 1.0 - abs(dot(n, normalize(-v_rel)));
+        float sun = max(dot(n, u_sun.xyz), 0.0);
+        c = albedo * (0.35 + 0.35 * sun) + albedo * 1.4 * rim * rim;
+        a *= 0.45 + 0.55 * rim;
+    } else if (v_look == GLOW) {
         // Bright at the rim where it is seen edge-on, breathing slowly.
         float rim = 1.0 - abs(dot(n, normalize(-v_rel)));
         c = albedo * (1.6 + 3.0 * rim * rim) * (0.9 + 0.1 * sin(u_params.z * 2.0));

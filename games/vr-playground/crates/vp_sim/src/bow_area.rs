@@ -4,7 +4,7 @@
 //! needs three signal beacons lit across the watchtower, mid-ridge clearing,
 //! and summit so an incoming supply glider can land safely.
 
-use std::f32::consts::FRAC_PI_2;
+use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec3};
 
@@ -65,14 +65,35 @@ pub const WATCHTOWER_DRAWER_AT: Vec3 = Vec3::new(
 );
 
 /// Flat (`x = 0.0`) center of the chasm drawbridge.
-/// Hinged at `z = -5.5` (watchtower edge), flat spans `-5.5..-8.8` to mid-ridge.
+/// Flat it spans `-5.5..-8.8` to the mid-ridge; it is hinged at the
+/// mid-ridge edge (`z = -8.8`) and starts raised there.
 pub const DRAWBRIDGE_ZERO_AT: Vec3 = Vec3::new(OX, 0.0, OZ - 5.5 - model::DRAWBRIDGE_HALF.z);
 
-/// Positions of the three signal beacons: watchtower spur, mid-ridge, summit.
+/// Top of the rock pillar the mid-ridge beacon stands on, m: out of reach,
+/// so it has to be shot.
+pub const BEACON_PILLAR_TOP: f32 = 3.0;
+
+/// Positions of the three signal beacons: watchtower spur, mid-ridge (up on
+/// its rock pillar), summit.
 pub const BEACON_POSITIONS: [Vec3; 3] = [
     Vec3::new(OX - 3.2, 0.55, OZ - 4.4),
-    Vec3::new(OX, 0.55, OZ - 19.2),
+    Vec3::new(OX - 3.6, BEACON_PILLAR_TOP + 0.55, OZ - 15.5),
     Vec3::new(OX, SUMMIT_Y + 0.55, OZ - 31.5),
+];
+
+/// Always-lit fire pits to light arrows at: one where the drawbridge lands on
+/// the mid-ridge, one where the lift line lands on the summit.
+pub const MID_FIRE_POS: Vec3 = Vec3::new(OX + 1.5, FIRE_PIT_TOP + 0.22, OZ - 11.2);
+pub const SUMMIT_FIRE_POS: Vec3 = Vec3::new(OX - 1.4, SUMMIT_Y + FIRE_PIT_TOP + 0.22, OZ - 27.6);
+/// Top of the fire pits' stone pedestals above their floor, m.
+const FIRE_PIT_TOP: f32 = 0.84;
+
+/// Where Maren waits on each part of the ridge: off to the right of the way
+/// on, so no target sits behind her.
+pub const MAREN_PERCHES: [Vec3; 3] = [
+    crate::area::MAREN_POS,
+    Vec3::new(OX + 3.2, 0.0, OZ - 13.5),
+    Vec3::new(OX + 2.2, SUMMIT_Y, OZ - 28.6),
 ];
 
 /// Dry kindling bundles placed within fire-spread radius (< 1.0 m) of each beacon.
@@ -100,7 +121,7 @@ pub const LEDGE_TORCH_POS: Vec3 = Vec3::new(
 /// Mid-ridge and summit rope posts and zipline endpoints.
 pub const MID_ROPE_POST_POS: Vec3 = Vec3::new(OX, model::ROPE_POST_HALF.y, OZ - 20.4);
 pub const SUMMIT_ROPE_POST_POS: Vec3 = Vec3::new(OX, SUMMIT_Y + model::ROPE_POST_HALF.y, OZ - 26.0);
-pub const ZIPLINE_START_POST: Vec3 = Vec3::new(OX, 1.25, OZ - 20.4);
+pub const ZIPLINE_START_POST: Vec3 = Vec3::new(OX, 1.15, OZ - 20.4);
 pub const ZIPLINE_END_POST: Vec3 = Vec3::new(OX, SUMMIT_Y + 1.15, OZ - 26.0);
 
 /// Palette matching alpine timber, mountain slate, and ironwork.
@@ -158,6 +179,10 @@ pub(crate) struct BowAreaState {
     pub(crate) mid_post_prop: Option<usize>,
     pub(crate) summit_post_prop: Option<usize>,
     pub(crate) brazier_fire_idx: Option<usize>,
+    /// The mid-ridge and summit fire pits.
+    pit_fire_idx: [Option<usize>; 2],
+    /// Which of [`MAREN_PERCHES`] Maren is at.
+    perch: usize,
     pub(crate) zipline_idx: Option<usize>,
     /// Pinned stationary props and their initial poses (re-pinned on reset).
     pinned: Vec<(usize, Pose)>,
@@ -280,6 +305,28 @@ pub fn pieces() -> Vec<Piece> {
             ROPE_HOLD_COLOR,
         ),
     ];
+
+    // The mid-ridge beacon's rock pillar, too tall to reach up to.
+    out.push(box_piece(
+        [
+            BEACON_POSITIONS[1].x,
+            0.5 * BEACON_PILLAR_TOP,
+            BEACON_POSITIONS[1].z,
+        ],
+        [0.45, 0.5 * BEACON_PILLAR_TOP, 0.45],
+        Surface::Wall,
+        CHASM_ROCK,
+    ));
+    // Stone pedestals of the mid-ridge and summit fire pits.
+    for fire in [MID_FIRE_POS, SUMMIT_FIRE_POS] {
+        let floor = fire.y - FIRE_PIT_TOP - 0.22;
+        out.push(box_piece(
+            [fire.x, floor + 0.5 * FIRE_PIT_TOP, fire.z],
+            [0.24, 0.5 * FIRE_PIT_TOP, 0.24],
+            Surface::Wall,
+            SUMMIT_STONE,
+        ));
+    }
 
     // Watchtower bow & rope-arrow bench on the player's right (`y = BENCH_TOP = 0.88`).
     let bench_c = Vec3::new(OX + 0.85, BOW_BENCH_TOP - 0.03, OZ - 0.35);
@@ -430,10 +477,13 @@ pub fn props() -> Vec<PropSpawn> {
     );
 
     // 6. Chasm drawbridge (starts raised upright at `start = 1.32`, lowers flat to `0.0`).
+    // Turned half round so its hinge is on the far (mid-ridge) edge: raised, it
+    // stands over there leaning toward you, and pulling its rope toward you
+    // brings it down across the chasm.
     push(
         PropKind::Model(Model::Drawbridge),
         DRAWBRIDGE_ZERO_AT,
-        Quat::IDENTITY,
+        Quat::from_rotation_y(PI),
         false,
         [142, 98, 60],
     );
@@ -541,6 +591,87 @@ impl Sim {
         }
     }
 
+    /// The watchtower brazier and both fire pits burn all game.
+    fn light_bow_fires(&mut self) {
+        let st = &self.bow_area_state;
+        let fires: Vec<usize> = st
+            .brazier_fire_idx
+            .into_iter()
+            .chain(st.pit_fire_idx.into_iter().flatten())
+            .collect();
+        for f in fires {
+            self.set_fire_source_active(f, true);
+        }
+    }
+
+    /// The part of the ridge the head is on: 0 watchtower, 1 mid-ridge,
+    /// 2 summit.
+    fn ridge_part(&self) -> usize {
+        let h = self.head().position;
+        if h.z < OZ - 24.0 && h.y > SUMMIT_Y + 0.8 {
+            2
+        } else if h.z < OZ - 7.5 {
+            1
+        } else {
+            0
+        }
+    }
+
+    /// Maren goes ahead to the part of the ridge you are on, so her words
+    /// are never far away, and says what to do there.
+    fn follow_with_maren(&mut self) {
+        let part = self.ridge_part();
+        if part == self.bow_area_state.perch {
+            return;
+        }
+        self.bow_area_state.perch = part;
+        self.characters
+            .set_position(CharacterId::Maren, MAREN_PERCHES[part]);
+        if self.bow_game.state == MinigameState::Playing {
+            let how = self.guide(MinigameId::Bow).how;
+            self.queue_maren(&[(how, 6.0)], true);
+        }
+    }
+
+    /// Where the next step is done in Beacon Ridge, for the marker over it:
+    /// the bow to pick up, then each objective's target.
+    pub(crate) fn bow_marker(&self) -> Option<Vec3> {
+        let st = &self.bow_area_state;
+        if !st.initialized || self.area_of_head() != AreaId::BeaconRidge {
+            return None;
+        }
+        let beacon = |k: usize| st.beacons[k].map(|p| self.prop_pose(p).position + Vec3::Y * 0.6);
+        match self.bow_game.state {
+            MinigameState::Idle | MinigameState::Intro => st
+                .bow_prop
+                .filter(|&b| {
+                    self.holding(crate::LEFT) != Some(b) && self.holding(crate::RIGHT) != Some(b)
+                })
+                .map(|b| self.prop_pose(b).position + Vec3::Y * 0.1),
+            MinigameState::Won => None,
+            MinigameState::Playing => {
+                let view = self.bow_game.view();
+                match view.objectives.iter().find(|o| !o.done)?.id {
+                    "beacon1" => beacon(0),
+                    "drawbridge" => st.drawbridge_prop.map(|p| {
+                        // The crossbar on its free end, where the rope goes.
+                        let h = model::DRAWBRIDGE_HALF;
+                        self.prop_pose(p).apply(Vec3::new(0.0, 0.1, -h.z + 0.14))
+                    }),
+                    "beacon2" => beacon(1),
+                    "zipline" => Some(
+                        if st.zipline_idx.is_some_and(|z| self.is_zipline_rigged(z)) {
+                            ZIPLINE_START_POST
+                        } else {
+                            ZIPLINE_END_POST + Vec3::Y * 0.2
+                        },
+                    ),
+                    _ => beacon(2),
+                }
+            }
+        }
+    }
+
     fn pin_bow_stationary_props(&mut self) {
         let pinned = self.bow_area_state.pinned.clone();
         for (p, pose) in pinned {
@@ -551,9 +682,7 @@ impl Sim {
     pub(crate) fn init_bow_area(&mut self) {
         if self.bow_area_state.initialized {
             self.pin_bow_stationary_props();
-            if let Some(fire_idx) = self.bow_area_state.brazier_fire_idx {
-                self.set_fire_source_active(fire_idx, true);
-            }
+            self.light_bow_fires();
             return;
         }
 
@@ -618,6 +747,9 @@ impl Sim {
         // Register watchtower brazier fire source (active from start).
         let fire_idx = self.add_fire_source(BRAZIER_FIRE_POS, BRAZIER_FIRE_RADIUS, true);
         state.brazier_fire_idx = Some(fire_idx);
+        for (k, pos) in [MID_FIRE_POS, SUMMIT_FIRE_POS].into_iter().enumerate() {
+            state.pit_fire_idx[k] = Some(self.add_fire_source(pos, 0.3, true));
+        }
 
         // Register the 3 signal beacons.
         for (idx, beacon_opt) in state.beacons.into_iter().enumerate() {
@@ -666,6 +798,22 @@ impl Sim {
         }
     }
 
+    /// For pictures: starts a Beacon Ridge run with its first `done`
+    /// objectives done (the world is left as it is).
+    pub fn stage_bow_run(&mut self, done: usize) {
+        self.start_bow_run();
+        let ids: Vec<&'static str> = self
+            .bow_game
+            .view()
+            .objectives
+            .iter()
+            .map(|o| o.id)
+            .collect();
+        for id in ids.into_iter().take(done) {
+            self.bow_game.complete_objective(id);
+        }
+    }
+
     pub(crate) fn step_bow_area(&mut self, dt: f32) {
         if !self.bow_area_state.initialized {
             return;
@@ -675,6 +823,8 @@ impl Sim {
         let in_area = self.area_of_head() == AreaId::BeaconRidge;
         if !in_area {
             self.bow_area_state.suppress_intro = false;
+        } else {
+            self.follow_with_maren();
         }
 
         // 1. Arrival intro when player enters Beacon Ridge while Idle.
@@ -743,8 +893,8 @@ impl Sim {
         // 5. Track objectives and bonus milestones while Playing.
         let beacon_ids = ["beacon1", "beacon2", "beacon3"];
         let beacon_lines = [
-            "Watchtower beacon is burning bright! Now lower the chasm drawbridge with a rope arrow.",
-            "Mid-ridge beacon lit! Rig a rope arrow to the summit post and ride the zipline up.",
+            "Watchtower beacon is burning bright! Now the drawbridge: shoot a rope arrow into the top of the raised bridge, then pull it down toward you.",
+            "Mid-ridge beacon lit! Shoot a rope arrow into the summit post, then grab the lift line with both hands.",
             "Summit beacon is blazing across the ridge!",
         ];
         for idx in 0..3 {
@@ -756,7 +906,7 @@ impl Sim {
                 self.bow_game.add_score(SCORE_BEACON);
                 // Keep beacon 3's victory dialogue cleanly separated below.
                 if idx < 2 {
-                    self.queue_maren(&[(beacon_lines[idx], 3.8)], true);
+                    self.queue_maren(&[(beacon_lines[idx], 5.0)], true);
                 }
             }
         }
@@ -781,7 +931,7 @@ impl Sim {
             );
         }
 
-        // Zipline rigged announcement.
+        // Lift line rigged announcement.
         if !self.bow_area_state.zipline_rigged_announced
             && self
                 .bow_area_state
@@ -791,14 +941,14 @@ impl Sim {
             self.bow_area_state.zipline_rigged_announced = true;
             self.queue_maren(
                 &[(
-                    "Zipline cable is anchored! Grab the line with both hands to ride up to the summit.",
-                    3.8,
+                    "Lift line anchored! Grab it by this post with both hands and the winch hauls you up. Your bow goes on your back for the ride.",
+                    5.0,
                 )],
                 true,
             );
         }
 
-        // Zipline ridden (`Event::ZiplineStart`).
+        // Lift line ridden (`Event::ZiplineStart`).
         if !self.bow_area_state.zipline_ridden
             && self
                 .events
@@ -808,13 +958,7 @@ impl Sim {
             self.bow_area_state.zipline_ridden = true;
             self.bow_game.complete_objective("zipline");
             self.bow_game.add_score(SCORE_ZIPLINE);
-            self.queue_maren(
-                &[(
-                    "Smooth ride to the summit! Light the final signal beacon to guide the glider home.",
-                    3.8,
-                )],
-                true,
-            );
+            self.queue_maren(&[("Up you go! I'll meet you at the summit.", 3.0)], true);
         }
 
         // Bonus: watchtower damper lever thrown ON.
@@ -934,9 +1078,7 @@ impl Sim {
         self.bow_area_state.won = false;
         self.bow_area_state.suppress_intro = self.area_of_head() == AreaId::BeaconRidge;
 
-        if let Some(fire_idx) = self.bow_area_state.brazier_fire_idx {
-            self.set_fire_source_active(fire_idx, true);
-        }
+        self.light_bow_fires();
         if let Some(drawer) = self.bow_area_state.drawer_prop {
             self.set_prop_locked(drawer, false);
         }

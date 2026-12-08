@@ -119,3 +119,55 @@ fn the_guide_follows_the_objectives_and_the_win() {
         assert!(g.how.contains("glowing door"), "{id:?}: {}", g.how);
     }
 }
+
+#[test]
+fn a_marker_shows_where_the_next_bow_step_is() {
+    use vp_sim::bow_area::BEACON_POSITIONS;
+    let mut s = Sim::new(Tuning::default());
+    let mut hands = Hands::at(BOW_STATION);
+    hands.run(&mut s, 0.2);
+    let bow = find_at(&s, BOW_STATION, Model::Bow);
+    // First the bow on the bench.
+    let m = s.objective_marker().expect("a marker before the game");
+    assert!((m - s.prop_pose(bow).position).length() < 0.3, "{m:?}");
+    // Then the watchtower beacon.
+    hands.take(&mut s, LEFT, bow);
+    let m = s.objective_marker().expect("a marker in play");
+    let flat = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+    assert!(
+        (flat(m) - flat(BEACON_POSITIONS[0])).length() < 0.1,
+        "{m:?}"
+    );
+    // None in the hub.
+    let hub = Sim::new(Tuning::default());
+    assert_eq!(hub.objective_marker(), None);
+}
+
+#[test]
+fn maren_is_not_in_line_with_the_first_beacon() {
+    use vp_sim::bow_area::BEACON_POSITIONS;
+    let flat =
+        |v: Vec3| Vec3::new(v.x, 0.0, v.z) - Vec3::new(BOW_START_SPOT.x, 0.0, BOW_START_SPOT.z);
+    let to_maren = flat(MAREN_POS).normalize();
+    let to_beacon = flat(BEACON_POSITIONS[0]).normalize();
+    let apart = to_maren.angle_between(to_beacon).to_degrees();
+    assert!(apart > 30.0, "Maren is {apart:.0}° from the beacon's line");
+}
+
+#[test]
+fn squeezing_the_bow_hand_away_from_a_line_still_drops_it() {
+    // Only closing on a rigged line puts the bow on the back.
+    let mut s = Sim::new(Tuning::default());
+    let mut hands = Hands::at(BOW_STATION);
+    let bow = find_at(&s, BOW_STATION, Model::Bow);
+    hands.take(&mut s, LEFT, bow);
+    hands.grip[LEFT] = 0.0;
+    hands.run(&mut s, 0.1);
+    assert_eq!(s.holding(LEFT), Some(bow), "sticky");
+    assert_eq!(s.slung_bow(), None);
+    // Squeezing (and holding the squeeze) away from any line still lets it go.
+    hands.grip[LEFT] = 1.0;
+    hands.run(&mut s, 0.6);
+    assert_eq!(s.holding(LEFT), None);
+    assert_eq!(s.slung_bow(), None);
+}

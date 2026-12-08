@@ -6,7 +6,7 @@
 //! Touch controllers have no finger curl: the grip curls the middle, ring
 //! and little fingers, the trigger the index finger, and both the thumb.
 
-use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use vp_sim::room::{self, PropKind};
 use vp_sim::{ButtonView, GRAB_POINT, HandView, PropView, RIGHT};
 
@@ -86,6 +86,8 @@ pub enum Shape {
     /// A glowing unit box (half extents 1): the valve's gauge.
     Gauge,
     Segment,
+    /// A rounded box (`mesh::hand_part`): the hands' fingers and palms.
+    HandPart,
     Beam,
     /// Minigame area static + environmental geometry.
     BowStatics,
@@ -151,7 +153,10 @@ pub(crate) fn smoke_part() -> Part {
 /// How many soft shadows a frame has (the shader's `u_blobs`).
 pub const BLOBS: usize = 8;
 
-const GLOVE: [u8; 3] = [92, 98, 110];
+/// The hands: pale blue-white, ghostly (`mesh::Look::Ghost`).
+const GLOVE: [u8; 3] = [170, 205, 240];
+/// How opaque the hands are face-on (the shader makes the rim solid).
+const GLOVE_ALPHA: f32 = 0.92;
 const GHOST: [u8; 3] = [150, 200, 255];
 const BEAM: [u8; 3] = [255, 190, 90];
 
@@ -239,7 +244,17 @@ pub fn parts(
                 let mut slide = own;
                 slide.shape = Shape::Model(vp_sim::model::Model::Slide, false);
                 slide.model = model * Mat4::from_translation(Vec3::Z * p.x.unwrap_or(0.0));
+                // Loaded but not chambered: the slide glows to be racked,
+                // brighter while a hand is on it.
+                if p.rack_near {
+                    slide.tint = Vec4::new(0.32, 0.26, 0.08, 1.0);
+                } else if p.needs_rack {
+                    slide.tint = (Vec3::new(0.16, 0.12, 0.03) * (0.4 + 0.6 * pulse)).extend(1.0);
+                }
                 out.push(slide);
+                if p.held.is_some() {
+                    out.extend(ammo_parts(p.pose, p.rounds));
+                }
             }
             if m == vp_sim::model::Model::Bow {
                 out.extend(bow_string(p.pose, p.x));
@@ -260,7 +275,8 @@ pub fn parts(
     for (h, v) in hands.iter().enumerate() {
         let Some(pose) = v.pose else { continue };
         for m in hand_parts(h, v.grip, v.trigger) {
-            let mut part = Part::new(Shape::Segment, pose.to_mat4() * m, GLOVE);
+            let mut part = Part::new(Shape::HandPart, pose.to_mat4() * m, GLOVE);
+            part.tint = Vec4::new(0.0, 0.0, 0.0, GLOVE_ALPHA);
             part.keep = true;
             out.push(part);
         }
@@ -269,7 +285,7 @@ pub fn parts(
         if let Some(t) = v.target.filter(|_| v.lag > 0.02) {
             let a = ((v.lag - 0.02) / 0.06).clamp(0.0, 1.0) * 0.35;
             for m in hand_parts(h, v.grip, v.trigger) {
-                let mut part = Part::new(Shape::Segment, t.to_mat4() * m, GHOST);
+                let mut part = Part::new(Shape::HandPart, t.to_mat4() * m, GHOST);
                 part.tint = Vec4::new(0.05, 0.08, 0.12, a);
                 part.keep = true;
                 out.push(part);
@@ -317,6 +333,127 @@ pub fn parts(
         blobs.push(b);
     }
     (out, blobs)
+}
+
+/// The rounds counter on a held pistol: a lit bar as long as the rounds
+/// left (in the magazine and the chamber) of a full load, over a dark one,
+/// across the back of the slide (where the eyes are when aiming) and along
+/// both sides of the frame; empty, a short red mark.
+pub(crate) fn ammo_parts(pose: vp_sim::Pose, rounds: u32) -> Vec<Part> {
+    let full = (vp_sim::model::MAGAZINE_ROUNDS + 1) as f32;
+    let frac = (rounds as f32 / full).clamp(0.0, 1.0);
+    let gun = pose.to_mat4();
+    let color = if rounds == 0 {
+        [255, 60, 50]
+    } else {
+        [255, 196, 70]
+    };
+    let mut out = Vec::with_capacity(6);
+    // (centre of the dark bar, its half size, the axis it fills along,
+    // the way out of the surface)
+    const SIDE: f32 = 0.0185;
+    let bars = [
+        (
+            Vec3::new(0.0, 0.079, 0.0405),
+            Vec3::new(0.013, 0.004, 0.0008),
+            Vec3::X,
+            Vec3::Z,
+        ),
+        (
+            Vec3::new(-SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::NEG_X,
+        ),
+        (
+            Vec3::new(SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::X,
+        ),
+    ];
+    for (c, half, along, out_of) in bars {
+        out.push(Part::new(
+            Shape::Cube,
+            gun * Mat4::from_translation(c) * Mat4::from_scale(half),
+            [20, 22, 26],
+        ));
+        let span = half.dot(along.abs());
+        let fill = if rounds == 0 { 0.15 } else { frac };
+        let across = half - along.abs() * span;
+        let lit_half = across * 0.75 + along.abs() * span * fill;
+        let start = c - along * span;
+        let centre = start + along * span * fill + out_of * 0.0009;
+        let mut lit = Part::new(
+            Shape::Gauge,
+            gun * Mat4::from_translation(centre) * Mat4::from_scale(lit_half),
+            color,
+        );
+        lit.keep = true;
+        out.push(lit);
+    }
+    out
+}
+
+/// Sparks where a shot struck: a few short glowing streaks flying out of
+/// the surface and fading (a bullet's bright, an arrow's a dusty puff, a
+/// burning one's embers). Three or four parts a hit, a third of a second.
+pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
+    use vp_sim::HitKind;
+    let mut out = Vec::with_capacity(views.len() * 4);
+    for v in views {
+        let (color, n, reach) = match v.kind {
+            HitKind::Bullet => ([255, 226, 150], 4, 0.16),
+            HitKind::FireArrow => ([255, 140, 40], 4, 0.12),
+            HitKind::Arrow | HitKind::RopeArrow => ([196, 170, 130], 3, 0.07),
+        };
+        let normal = v.normal.normalize_or(Vec3::Y);
+        let (t1, t2) = normal.any_orthonormal_pair();
+        let fade = 1.0 - v.age;
+        for k in 0..n {
+            let h = v
+                .seed
+                .wrapping_add(k * 0x9E37_79B9)
+                .wrapping_mul(0x85EB_CA6B);
+            let a = (h & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU;
+            let spread = 0.5 + 0.5 * ((h >> 16) & 0xFF) as f32 / 255.0;
+            let dir = (normal + spread * (t1 * a.cos() + t2 * a.sin())).normalize();
+            let at = v.at + dir * (0.01 + reach * v.age.sqrt());
+            let len = 0.012 + 0.035 * fade;
+            let w = 0.004 + 0.003 * fade;
+            let mut part = Part::new(
+                Shape::Beam,
+                Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::NEG_Z, dir), at)
+                    * Mat4::from_scale(Vec3::new(w, w, len)),
+                color,
+            );
+            part.tint = Vec4::new(0.0, 0.0, 0.0, fade);
+            part.keep = true;
+            out.push(part);
+        }
+    }
+    out
+}
+
+/// The supply glider circling over Beacon Ridge at time `t`: its nose
+/// (the mesh's -Z) along its path, banked into the turn.
+pub fn glider_pose(origin: Vec3, t: f32) -> vp_sim::Pose {
+    const RATE: f32 = 0.35;
+    const RADIUS: f32 = 9.0;
+    let ang = t * RATE;
+    let center = origin + Vec3::new(0.0, 9.5, -18.0);
+    let pos = center
+        + Vec3::new(
+            RADIUS * ang.cos(),
+            0.5 * (t * 1.1).sin(),
+            RADIUS * ang.sin(),
+        );
+    // d/dt of the circle: (-sin, cos) in x, z. `facing(yaw)` points -Z at
+    // (sin yaw, -cos yaw), so yaw = ang + PI.
+    let yaw = ang + std::f32::consts::PI;
+    // The circle's centre is on its right: roll the right wing down.
+    let bank = Quat::from_rotation_z(-0.22);
+    vp_sim::Pose::new(pos, vp_sim::facing(yaw) * bank)
 }
 
 const ARC_OK: [u8; 3] = [90, 180, 255];
@@ -495,60 +632,84 @@ pub const WRIST_GUIDE_PANEL: usize = 7;
 /// How high over the floor the exit sign's middle hangs, m.
 const EXIT_SIGN_HEIGHT: f32 = 3.55;
 /// The back of the wrist, in the hand's frame (+Y the back of the hand,
-/// +Z toward the elbow), and how far over it the guide floats, m.
+/// +Z toward the elbow).
 const WRIST: Vec3 = Vec3::new(0.0, 0.03, 0.10);
-const GUIDE_LIFT: f32 = 0.11;
+/// How far the guide sits out from the wrist to that hand's side of the
+/// view (away from the other hand, never over the fingers), and toward the
+/// eyes, m.
+const GUIDE_OUT: f32 = 0.19;
+const GUIDE_TOWARD: f32 = 0.04;
 /// How squarely the back of the wrist faces the eyes for the guide to show
-/// (cosine), and how near it is, m.
+/// (cosine), and how near it is, m: a wrist raised to be read, as a watch.
 const GUIDE_FACING: f32 = 0.45;
-const GUIDE_NEAR: f32 = 0.8;
+const GUIDE_NEAR: f32 = 0.5;
+/// How far below the eyes the wrist may be, m: a hand reaching low for a
+/// prop on a bench is not being read.
+const GUIDE_LOW: f32 = 0.6;
 /// How near the middle of the view the wrist is for the guide to show
 /// (cosine of the angle off the way the head faces, about 28°): a hand
 /// resting low, palm down, is not being looked at.
 const GUIDE_GAZE: f32 = 0.88;
+/// A hand this near a prop it could take is reaching for it, m.
+const GUIDE_CLEAR: f32 = 0.25;
 
-/// The wrist guide's place, facing the eyes, when the player is in a
-/// minigame and looks at the back of a wrist (the one without the pistol),
-/// turned toward the eyes;
-/// `None` otherwise.
-pub fn wrist_guide_model(sim: &vp_sim::Sim) -> Option<Mat4> {
+/// The wrist a player in a minigame is reading, and where its guide goes:
+/// an empty hand, raised near the eyes, the back of its wrist turned to
+/// them and looked at, not reaching for a prop. `None` otherwise. The
+/// client shows it after [`crate::hud::WRIST_DWELL`] of this.
+pub fn wrist_guide_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     sim.minigame_here()?;
     let head = sim.head();
     let eye = head.position;
     let ahead = head.rotation * Vec3::NEG_Z;
     let hands = sim.hand_views();
-    let mut best: Option<(f32, Mat4)> = None;
+    let props = sim.prop_views();
+    let mut best: Option<(f32, usize, Mat4)> = None;
     for h in [vp_sim::LEFT, RIGHT] {
-        let pistol = sim
-            .holding(h)
-            .is_some_and(|p| sim.prop_kind(p) == PropKind::Model(vp_sim::model::Model::Pistol));
-        let Some(hp) = hands[h].pose else { continue };
-        if pistol {
+        if sim.holding(h).is_some() {
             continue;
         }
+        let Some(hp) = hands[h].pose else { continue };
         let wrist = hp.apply(WRIST);
         let back = hp.rotation * Vec3::Y;
         let to_eye = eye - wrist;
         let d = to_eye.length();
-        if d > GUIDE_NEAR || d < 1e-3 {
+        if d > GUIDE_NEAR || d < 1e-3 || wrist.y < eye.y - GUIDE_LOW {
             continue;
         }
-        let facing = back.dot(to_eye / d);
         if ahead.dot(-to_eye / d) < GUIDE_GAZE {
             continue;
         }
-        if facing < GUIDE_FACING || best.is_some_and(|(f, _)| f >= facing) {
+        let facing = back.dot(to_eye / d);
+        if facing < GUIDE_FACING || best.is_some_and(|(f, _, _)| f >= facing) {
             continue;
         }
-        // Over the wrist toward the eyes, upright, turned to face them.
-        let at = wrist + back * GUIDE_LIFT * 0.5 + Vec3::Y * GUIDE_LIFT * 0.5;
-        let look = eye - at;
-        let yaw = look.x.atan2(look.z);
-        let pitch = -(look.y).atan2(Vec2::new(look.x, look.z).length());
-        let rot = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
-        best = Some((facing, Mat4::from_rotation_translation(rot, at)));
+        let palm = sim.palm(h);
+        let reaching = props.iter().any(|p| {
+            !p.hidden
+                && p.held.is_none()
+                && !p.worn
+                && (p.pose.position - palm).length() < GUIDE_CLEAR
+        });
+        if reaching {
+            continue;
+        }
+        // Beside the wrist, out to that hand's side of the view (away from
+        // the other hand and the fingers), a little toward the eyes,
+        // upright, turned to face them.
+        let side = if h == RIGHT { 1.0 } else { -1.0 };
+        let right = head.rotation * Vec3::X;
+        let out = Vec3::new(right.x, 0.0, right.z).normalize_or(Vec3::X) * side;
+        let at = wrist + out * GUIDE_OUT + to_eye / d * GUIDE_TOWARD;
+        let m = Mat4::from_rotation_translation(crate::hud::facing_eye(at, eye), at);
+        best = Some((facing, h, m));
     }
-    best.map(|(_, m)| m)
+    best.map(|(_, h, m)| (h, m))
+}
+
+/// [`wrist_guide_candidate`]'s place alone.
+pub fn wrist_guide_model(sim: &vp_sim::Sim) -> Option<Mat4> {
+    wrist_guide_candidate(sim).map(|(_, m)| m)
 }
 
 /// Minigame world additions: per-area environment meshes, hub portals, friendly
@@ -653,6 +814,12 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         out.push(part);
     }
 
+    // 4b. Where the next step is done: a soft beam over it, seen from afar,
+    // and a bobbing chevron pointing down at it.
+    if let Some(at) = sim.objective_marker() {
+        out.extend(objective_marker_parts(at, sim.head().position, time));
+    }
+
     // 5. Sagging ropes and ziplines.
     for r in sim.rope_views() {
         let color = if r.is_zipline {
@@ -750,25 +917,33 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     // 8. Supply glider circling overhead on Beacon Ridge victory.
     let bow_view = sim.minigame_view(MinigameId::Bow);
     if bow_view.state == MinigameState::Won {
-        let ang = time * 0.35;
-        let center = BOW_ORIGIN + Vec3::new(0.0, 9.5, -18.0);
-        let pos = center + Vec3::new(9.0 * ang.cos(), 0.5 * (time * 1.1).sin(), 9.0 * ang.sin());
-        let yaw = ang + std::f32::consts::FRAC_PI_2;
         out.push(Part::new(
             Shape::Glider,
-            Mat4::from_rotation_translation(vp_sim::facing(yaw), pos),
+            glider_pose(BOW_ORIGIN, time).to_mat4(),
             [255; 3],
         ));
     }
 
     // 9. World-space 3D text panels (dialogue, objectives, score, hub portals sign).
     // Note: panels face local `+Z`, so positive Y-rotation aims toward `+X`.
-    // Panel 0: Maren dialogue panel beside and above Maren's cap.
+    // Panel 0: Maren dialogue panel above her cap, wherever on the ridge
+    // she is, turned to the player.
+    let maren = sim
+        .character_views()
+        .iter()
+        .find(|c| c.id == CharacterId::Maren)
+        .map_or(MAREN_POS, |c| c.pose.position);
+    // Away from the ridge, it faces the start.
+    let viewer = match sim.area_of_head() {
+        vp_sim::area::AreaId::BeaconRidge => sim.head().position,
+        _ => BOW_START_SPOT + Vec3::Y * 1.6,
+    };
+    let to_head = viewer - maren;
     out.push(Part::new(
         Shape::Panel(0),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(0.38),
-            MAREN_POS + Vec3::new(0.1, 2.26, 0.2),
+            Quat::from_rotation_y(to_head.x.atan2(to_head.z)),
+            maren + Vec3::new(0.0, 2.26, 0.0),
         ),
         [255; 3],
     ));
@@ -817,17 +992,149 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
             [255; 3],
         ));
     }
-    // Panel 7: the next step, over the back of a wrist when you look at it.
-    if let Some(m) = wrist_guide_model(sim) {
+
+    // Sparks where shots struck.
+    out.extend(impact_parts(&sim.impact_views()));
+    out
+}
+
+/// Where on the thumb's last segment (its unit box: half extents 0.5, from
+/// z 0 to -1) the button light sits: on the nail, near the tip, where the
+/// thumb rests on the face button.
+const THUMB_NAIL: Vec3 = Vec3::new(0.0, 0.75, -0.8);
+const RAY_IDLE: [u8; 3] = [150, 175, 205];
+const RAY_ON: [u8; 3] = [120, 220, 255];
+const MENU_HOVER: [u8; 3] = [40, 95, 140];
+
+/// What floats near the player (`hud`): the wrist guide once dwelt on, a
+/// distant speaker's subtitle, the open menu with its highlight and the
+/// hands' rays, and a pulsing light on a button the next step needs.
+pub fn hud_parts(play: &crate::play::Play) -> Vec<Part> {
+    use crate::hud::{MENU_PANEL, SUBTITLE_PANEL, menu_body, menu_spec};
+    let mut out = Vec::new();
+    if let Some(m) = play.wrist.shown {
         out.push(Part::new(Shape::Panel(WRIST_GUIDE_PANEL), m, [255; 3]));
     }
+    if let Some(m) = play.subtitle.model() {
+        let mut p = Part::new(Shape::Panel(SUBTITLE_PANEL), m, [255; 3]);
+        p.keep = true;
+        out.push(p);
+    }
+    if let Some(menu) = &play.menu {
+        let m = Mat4::from_rotation_translation(menu.pose.rotation, menu.pose.position);
+        let mut p = Part::new(Shape::Panel(MENU_PANEL), m, [255; 3]);
+        p.keep = true;
+        out.push(p);
+        if let Some(k) = menu.hover {
+            let body = menu_body(&menu.items);
+            let spec = menu_spec(&body);
+            let y = crate::text::body_line_center_y(&spec, k);
+            let half = Vec3::new(
+                0.5 * spec.width - 0.02,
+                0.5 * crate::text::body_line_step(&spec) - 0.002,
+                0.0008,
+            );
+            let mut hl = Part::new(
+                Shape::Gauge,
+                m * Mat4::from_translation(Vec3::new(0.0, y, 0.002)) * Mat4::from_scale(half),
+                MENU_HOVER,
+            );
+            hl.keep = true;
+            out.push(hl);
+        }
+        for r in menu.rays.iter().flatten() {
+            let color = if r.item.is_some() { RAY_ON } else { RAY_IDLE };
+            out.extend(line(r.from, r.to, 0.004, Shape::Beam, color));
+        }
+    }
+    if let Some(hint) = play.sim.button_hint()
+        && let v = play.sim.hand_views()[hint.hand]
+        && let Some(hp) = v.pose
+        && let Some(tip) = hand_parts(hint.hand, v.grip, v.trigger).last()
+    {
+        let at = hp.apply(tip.transform_point3(THUMB_NAIL));
+        // A soft pulse, twice a second, so it catches the eye.
+        let pulse = 0.5 + 0.5 * (play.time * std::f32::consts::TAU * 2.0).sin();
+        let r = 0.010 + 0.005 * pulse;
+        let glow = [
+            255,
+            (190.0 + 50.0 * pulse) as u8,
+            (60.0 + 80.0 * pulse) as u8,
+        ];
+        let mut p = Part::new(
+            Shape::Gauge,
+            Mat4::from_rotation_translation(hp.rotation, at)
+                * Mat4::from_scale(Vec3::new(r, 0.004, r)),
+            glow,
+        );
+        p.keep = true;
+        out.push(p);
+    }
+    out
+}
 
+/// The marker over `at`, the head at `head`: a tall soft beam of light (left
+/// out up close, where it would fill the view) and a chevron bobbing over
+/// it, sized to stay visible from across the area.
+pub fn objective_marker_parts(at: Vec3, head: Vec3, time: f32) -> Vec<Part> {
+    const GOLD: [u8; 3] = [255, 214, 120];
+    let mut out = Vec::new();
+    let dist = (at - head).length();
+    if dist > 3.0
+        && let Some(mut beam) = line(at, at + Vec3::Y * 9.0, 0.16, Shape::Beam, GOLD)
+    {
+        beam.tint = Vec4::new(0.0, 0.0, 0.0, 0.22 + 0.06 * (time * 2.0).sin());
+        out.push(beam);
+    }
+    let size = (dist * 0.035).clamp(0.08, 0.5);
+    let above = at + Vec3::Y * (0.25 + 0.8 * size + 0.06 * (time * 3.0).sin());
+    let to_head = head - above;
+    let face = Quat::from_rotation_y(to_head.x.atan2(to_head.z));
+    for side in [-1.0f32, 1.0] {
+        let arm = Mat4::from_rotation_translation(
+            // Each arm leans out to its side: a V pointing down.
+            face * Quat::from_rotation_z(-side * std::f32::consts::FRAC_PI_4),
+            above + face * Vec3::new(side * 0.32 * size, 0.32 * size, 0.0),
+        ) * Mat4::from_scale(Vec3::new(0.09 * size, 0.45 * size, 0.03 * size));
+        let mut part = Part::new(Shape::Gauge, arm, GOLD);
+        part.keep = true;
+        out.push(part);
+    }
     out
 }
 
 /// The pose a part is in, for tests: its model's translation.
 pub fn origin(m: Mat4) -> Vec3 {
     m.transform_point3(Vec3::ZERO)
+}
+
+#[cfg(test)]
+mod glider_tests {
+    use super::*;
+
+    #[test]
+    fn the_glider_flies_nose_first_banked_into_its_turn() {
+        for k in 0..12 {
+            let t = k as f32 * 1.7;
+            let now = glider_pose(Vec3::ZERO, t);
+            let next = glider_pose(Vec3::ZERO, t + 0.01);
+            let mut v = next.position - now.position;
+            v.y = 0.0;
+            let nose = now.rotation * Vec3::NEG_Z;
+            assert!(
+                nose.dot(v.normalize()) > 0.97,
+                "t {t}: nose {nose} vs path {v}"
+            );
+            let right = now.rotation * Vec3::X;
+            let centre = Vec3::new(0.0, 9.5, -18.0);
+            let inward = (centre - now.position).with_y(0.0).normalize();
+            assert!(
+                right.with_y(0.0).normalize().dot(inward) > 0.9,
+                "t {t}: turns right"
+            );
+            assert!(right.y < -0.1, "t {t}: banked into the turn");
+        }
+    }
 }
 
 #[cfg(test)]
