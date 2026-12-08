@@ -190,3 +190,18 @@ and audibly for 1.0 s, and fire visible 3.5 m/s shootable stun orbs against
 the player's 3-pip wrist shield. Depleting the shield dims the view for
 a 3 s recovery stun and restarts the current drone wave with full shield
 and supplies (`R2`/`R4`).
+
+**P23. Minigames are started, followed and left in the world, not with
+buttons (2026-12-07).** The owner, after playing Beacon Ridge: they could
+not recall Maren's instructions or get them back, did not know which button
+left the game, and do not remember which button is which; they asked to
+start by picking up the bow and to leave through a door behind them. So:
+picking up the area's weapon starts its game (the Start button still
+works); a "back to hub" door with a sign stands 2.4 m behind each start
+(`area::EXIT_PORTALS`, walked through like the hub's portals); the next
+step, from the first objective not done (`Sim::guide`), floats over the back
+of a wrist when it is turned toward the eyes and looked at (`GUIDE_FACING`,
+`GUIDE_GAZE`), and the character's dialogue panel shows it when they are
+silent; touching the character with an empty hand has them say it again.
+Inside a game X no longer steps stations and Y repeats the step instead of
+resetting the whole run.

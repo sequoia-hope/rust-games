@@ -6,7 +6,7 @@
 //! Touch controllers have no finger curl: the grip curls the middle, ring
 //! and little fingers, the trigger the index finger, and both the thumb.
 
-use glam::{Mat4, Quat, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use vp_sim::room::{self, PropKind};
 use vp_sim::{ButtonView, GRAB_POINT, HandView, PropView, RIGHT};
 
@@ -489,13 +489,75 @@ fn fixture_parts(m: vp_sim::model::Model, pose: vp_sim::Pose, x: Option<f32>) ->
     }
 }
 
+/// The first of the two exit-door signs' panels, and the wrist guide's.
+pub const EXIT_SIGN_PANEL: usize = 5;
+pub const WRIST_GUIDE_PANEL: usize = 7;
+/// How high over the floor the exit sign's middle hangs, m.
+const EXIT_SIGN_HEIGHT: f32 = 3.55;
+/// The back of the wrist, in the hand's frame (+Y the back of the hand,
+/// +Z toward the elbow), and how far over it the guide floats, m.
+const WRIST: Vec3 = Vec3::new(0.0, 0.03, 0.10);
+const GUIDE_LIFT: f32 = 0.11;
+/// How squarely the back of the wrist faces the eyes for the guide to show
+/// (cosine), and how near it is, m.
+const GUIDE_FACING: f32 = 0.45;
+const GUIDE_NEAR: f32 = 0.8;
+/// How near the middle of the view the wrist is for the guide to show
+/// (cosine of the angle off the way the head faces, about 28°): a hand
+/// resting low, palm down, is not being looked at.
+const GUIDE_GAZE: f32 = 0.88;
+
+/// The wrist guide's place, facing the eyes, when the player is in a
+/// minigame and looks at the back of a wrist (the one without the pistol),
+/// turned toward the eyes;
+/// `None` otherwise.
+pub fn wrist_guide_model(sim: &vp_sim::Sim) -> Option<Mat4> {
+    sim.minigame_here()?;
+    let head = sim.head();
+    let eye = head.position;
+    let ahead = head.rotation * Vec3::NEG_Z;
+    let hands = sim.hand_views();
+    let mut best: Option<(f32, Mat4)> = None;
+    for h in [vp_sim::LEFT, RIGHT] {
+        let pistol = sim
+            .holding(h)
+            .is_some_and(|p| sim.prop_kind(p) == PropKind::Model(vp_sim::model::Model::Pistol));
+        let Some(hp) = hands[h].pose else { continue };
+        if pistol {
+            continue;
+        }
+        let wrist = hp.apply(WRIST);
+        let back = hp.rotation * Vec3::Y;
+        let to_eye = eye - wrist;
+        let d = to_eye.length();
+        if d > GUIDE_NEAR || d < 1e-3 {
+            continue;
+        }
+        let facing = back.dot(to_eye / d);
+        if ahead.dot(-to_eye / d) < GUIDE_GAZE {
+            continue;
+        }
+        if facing < GUIDE_FACING || best.is_some_and(|(f, _)| f >= facing) {
+            continue;
+        }
+        // Over the wrist toward the eyes, upright, turned to face them.
+        let at = wrist + back * GUIDE_LIFT * 0.5 + Vec3::Y * GUIDE_LIFT * 0.5;
+        let look = eye - at;
+        let yaw = look.x.atan2(look.z);
+        let pitch = -(look.y).atan2(Vec2::new(look.x, look.z).length());
+        let rot = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
+        best = Some((facing, Mat4::from_rotation_translation(rot, at)));
+    }
+    best.map(|(_, m)| m)
+}
+
 /// Minigame world additions: per-area environment meshes, hub portals, friendly
 /// characters, fire flames, sagging ropes, drones/orbs, wrist shield, supply
 /// glider, and 3D UI panels.
 pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     use vp_sim::area::{
-        BOW_ORIGIN, BOW_START_SPOT, GUN_ORIGIN, GUN_START_SPOT, MAREN_POS, PORTAL_SPOT, PORTALS,
-        TINKER7_POS,
+        BOW_ORIGIN, BOW_START_SPOT, EXIT_PORTALS, GUN_ORIGIN, GUN_START_SPOT, MAREN_POS,
+        PORTAL_SPOT, PORTALS, TINKER7_POS,
     };
     use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
 
@@ -505,13 +567,23 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     out.push(Part::new(Shape::BowStatics, Mat4::IDENTITY, [255; 3]).cull_at(BOW_ORIGIN));
     out.push(Part::new(Shape::GunStatics, Mat4::IDENTITY, [255; 3]).cull_at(GUN_ORIGIN));
 
-    // 2. Hub portal arches and translucent shimmering portal curtains.
-    for p in PORTALS {
-        out.push(Part::new(
+    // 2. Portal arches and translucent shimmering portal curtains: the hub's
+    // two, and each minigame's exit door behind its start (turned to face it).
+    for (k, p) in PORTALS.into_iter().chain(EXIT_PORTALS).enumerate() {
+        let turn = if k < PORTALS.len() {
+            Quat::IDENTITY
+        } else {
+            Quat::from_rotation_y(std::f32::consts::PI)
+        };
+        let mut arch = Part::new(
             Shape::PortalArch,
-            Mat4::from_translation(p.arch),
+            Mat4::from_rotation_translation(turn, p.arch),
             [255; 3],
-        ));
+        );
+        if k >= PORTALS.len() {
+            arch = arch.cull_at(p.arch);
+        }
+        out.push(arch);
         let mut curtain = Part::new(
             Shape::Cube,
             Mat4::from_translation(p.arch + Vec3::Y * 1.10)
@@ -733,6 +805,22 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         Mat4::from_translation(PORTAL_SPOT + Vec3::new(0.0, 3.30, -2.05)),
         [255; 3],
     ));
+    // Panels 5 and 6: "back to the hub" over each minigame's exit door,
+    // facing the start.
+    for (k, p) in EXIT_PORTALS.into_iter().enumerate() {
+        out.push(Part::new(
+            Shape::Panel(EXIT_SIGN_PANEL + k),
+            Mat4::from_rotation_translation(
+                Quat::from_rotation_y(std::f32::consts::PI),
+                p.arch + Vec3::new(0.0, EXIT_SIGN_HEIGHT, -0.25),
+            ),
+            [255; 3],
+        ));
+    }
+    // Panel 7: the next step, over the back of a wrist when you look at it.
+    if let Some(m) = wrist_guide_model(sim) {
+        out.push(Part::new(Shape::Panel(WRIST_GUIDE_PANEL), m, [255; 3]));
+    }
 
     out
 }
@@ -746,6 +834,105 @@ pub fn origin(m: Mat4) -> Vec3 {
 mod tests {
     use super::*;
     use vp_sim::{LEFT, Sim, Tuning};
+
+    #[test]
+    fn every_guide_and_exit_sign_fits_its_panel() {
+        use crate::draw::{WRIST_CAP_HEIGHT, WRIST_GUIDE_SIZE};
+        use crate::text::{DEFAULT_CAP_HEIGHT, PanelSpec, fits};
+        let sim = Sim::new(Tuning::default());
+        for g in vp_sim::guide::all_guides(&sim) {
+            let title = g.step.to_uppercase();
+            let spec = PanelSpec {
+                title: &title,
+                body: g.how,
+                footer: "",
+                width: WRIST_GUIDE_SIZE.0,
+                height: WRIST_GUIDE_SIZE.1,
+                cap_height: WRIST_CAP_HEIGHT,
+                accent: [255; 3],
+                bg: [0; 3],
+            };
+            assert!(fits(&spec), "{g:?} does not fit the wrist");
+        }
+        let exit = PanelSpec {
+            title: "BACK TO HUB",
+            body: "Walk through this door to leave the game.",
+            footer: "",
+            width: 1.30,
+            height: 0.62,
+            cap_height: DEFAULT_CAP_HEIGHT,
+            accent: [255; 3],
+            bg: [0; 3],
+        };
+        assert!(fits(&exit));
+    }
+
+    #[test]
+    fn the_wrist_guide_shows_when_you_look_at_your_wrist() {
+        use vp_sim::area::BOW_STATION;
+        use vp_sim::script::input;
+        let mut sim = Sim::new(Tuning::default());
+        let feet = room::STATIONS[BOW_STATION].spot;
+        let eye = feet + Vec3::Y * 1.6;
+        let wrist_at = eye + Vec3::new(-0.05, -0.35, -0.3);
+        // Looking down at the wrist.
+        let head = vp_sim::Pose::new(eye, Quat::from_rotation_x(-0.85));
+        // The back of the left hand up toward the eyes, fingers to the right.
+        let up = vp_sim::Pose::new(
+            wrist_at,
+            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        );
+        // The palm up: its back faces the floor.
+        let down = vp_sim::Pose::new(
+            wrist_at,
+            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)
+                * Quat::from_rotation_z(std::f32::consts::PI),
+        );
+        for _ in 0..30 {
+            sim.advance(1.0 / 72.0, &input(head, Some((up, 0.0)), None));
+        }
+        let m = wrist_guide_model(&sim).expect("shown when looking at the wrist");
+        let at = origin(m);
+        let normal = m.transform_vector3(Vec3::Z);
+        assert!(
+            normal.dot((head.position - at).normalize()) > 0.99,
+            "it faces the eyes"
+        );
+        assert!((at - head.position).length() < 0.6, "near: {at}");
+        for _ in 0..30 {
+            sim.advance(1.0 / 72.0, &input(head, Some((down, 0.0)), None));
+        }
+        assert!(wrist_guide_model(&sim).is_none(), "hidden palm up");
+        // Back up again, but looking ahead, not at it.
+        let ahead = vp_sim::Pose::new(eye, Quat::IDENTITY);
+        for _ in 0..30 {
+            sim.advance(1.0 / 72.0, &input(ahead, Some((up, 0.0)), None));
+        }
+        assert!(
+            wrist_guide_model(&sim).is_none(),
+            "hidden when not looked at"
+        );
+        // Never in the hub.
+        let mut hub = Sim::new(Tuning::default());
+        let hub_head = vp_sim::Pose::new(Vec3::Y * 1.6, Quat::from_rotation_x(-0.85));
+        for _ in 0..30 {
+            hub.advance(
+                1.0 / 72.0,
+                &input(
+                    hub_head,
+                    Some((
+                        vp_sim::Pose::new(
+                            hub_head.position + Vec3::new(-0.05, -0.35, -0.3),
+                            up.rotation,
+                        ),
+                        0.0,
+                    )),
+                    None,
+                ),
+            );
+        }
+        assert!(wrist_guide_model(&hub).is_none(), "not in the hub");
+    }
 
     #[test]
     fn a_closing_hand_curls_its_fingers_under_the_palm() {

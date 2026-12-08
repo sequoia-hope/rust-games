@@ -15,7 +15,7 @@ use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose as XrPose;
 use vp_audio::{AreaMusic, AudioCommand, CharacterVoice, LoopKind, MusicMood, event_to_sound};
-use vp_sim::area::{AreaId, PORTALS};
+use vp_sim::area::AreaId;
 use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
 use vp_sim::model::Model;
 use vp_sim::room::{self, PropKind, STATIONS};
@@ -377,7 +377,9 @@ impl Play {
         if x_for_dialogue || a_for_dialogue {
             self.sim.advance_dialogue();
         }
-        if c.next_station && !left_uses_x && !x_for_dialogue {
+        // In a minigame, X never jumps away mid-game: you leave by the door.
+        let here = self.sim.minigame_here();
+        if c.next_station && !left_uses_x && !x_for_dialogue && here.is_none() {
             self.go_to(self.station + 1, head);
         }
         if c.prev_station {
@@ -386,7 +388,13 @@ impl Play {
         if c.come {
             self.go_to(self.station, head);
         }
-        if c.reset {
+        if c.reset
+            && let Some(id) = here
+        {
+            // Y in a minigame says the next step again (the game's own Reset
+            // button restarts it), so a stray press never wipes a run.
+            self.sim.repeat_guide(id);
+        } else if c.reset {
             self.sim.reset_station(self.station);
             self.notices
                 .push(format!("station {}: props put back", self.station + 1));
@@ -441,19 +449,12 @@ impl Play {
                 self.go_to(target_station, head);
             }
         }
-        // Step-through hub portals when standing close to a portal archway.
-        if self.sim.area_of_head() == AreaId::Hub && self.going.is_none() && self.pull.is_none() {
-            for p in PORTALS {
-                let d = glam::Vec2::new(
-                    self.head.position.x - p.arch.x,
-                    self.head.position.z - p.arch.z,
-                )
-                .length();
-                if d < 0.72 {
-                    self.go_to(p.target_station, head);
-                    break;
-                }
-            }
+        // Walking through a portal's arch: the hub's two, or a minigame's exit door.
+        if self.going.is_none()
+            && self.pull.is_none()
+            && let Some(p) = vp_sim::area::portal_at(self.head.position)
+        {
+            self.go_to(p.target_station, head);
         }
     }
 
@@ -872,6 +873,52 @@ mod tests {
         p.update(0.0, &b, &t, head);
         p.update(0.0, &b, &t, head);
         assert_eq!(p.station, STATIONS.len() - 1);
+    }
+
+    #[test]
+    fn walking_through_a_minigames_exit_door_goes_back_to_the_portals() {
+        use vp_sim::area::{BOW_STATION, EXIT_BEHIND, GUN_STATION, PORTAL_STATION};
+        for st in [BOW_STATION, GUN_STATION] {
+            let mut p = Play::new(Tuning::default());
+            let t = Touch::default();
+            let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+            p.go_to(st, head);
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+            assert_eq!(p.station, st);
+            // A step back is not enough; walking into the door is.
+            let back = head_pose(Vec3::new(0.0, 1.6, 1.0), 0.0);
+            p.update(1.0 / 72.0, &Controls::default(), &t, back);
+            assert_eq!(p.station, st, "a step back stays");
+            let door = head_pose(Vec3::new(0.0, 1.6, EXIT_BEHIND), 0.0);
+            p.update(1.0 / 72.0, &Controls::default(), &t, door);
+            assert_eq!(p.station, PORTAL_STATION, "through the door from {st}");
+        }
+    }
+
+    #[test]
+    fn in_a_minigame_x_stays_and_y_repeats_the_next_step() {
+        use vp_sim::area::BOW_STATION;
+        let mut p = Play::new(Tuning::default());
+        let t = Touch::default();
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(BOW_STATION, head);
+        p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        let x = Controls {
+            next_station: true,
+            ..Controls::default()
+        };
+        for _ in 0..8 {
+            p.update(1.0 / 72.0, &x, &t, head);
+        }
+        assert_eq!(p.station, BOW_STATION, "X never jumps out of a game");
+        assert!(p.sim.dialogue_line().is_none(), "X skipped Maren's lines");
+        let y = Controls {
+            reset: true,
+            ..Controls::default()
+        };
+        p.update(1.0 / 72.0, &y, &t, head);
+        let line = p.sim.dialogue_line().expect("Maren repeats the next step");
+        assert_eq!(line.text, p.sim.guide(MinigameId::Bow).how);
     }
 
     #[test]

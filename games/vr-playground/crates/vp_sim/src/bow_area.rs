@@ -642,6 +642,30 @@ impl Sim {
         self.pin_bow_stationary_props();
     }
 
+    fn start_bow_run(&mut self) {
+        if self.bow_game.start().is_some() {
+            self.bow_area_state.suppress_intro = false;
+            self.bow_area_state.won = false;
+            self.bow_area_state.glider_t = 0.0;
+            self.events.push(Event::MinigameStart {
+                id: MinigameId::Bow,
+            });
+            self.queue_maren(
+                &[
+                    (
+                        "Light the watchtower beacon first: reach over your shoulder for an arrow, hold its tip in the brazier until it catches, then shoot the beacon.",
+                        5.5,
+                    ),
+                    (
+                        "Your wrist shows what's next whenever you look at it, and you can tap me to hear it again.",
+                        4.5,
+                    ),
+                ],
+                true,
+            );
+        }
+    }
+
     pub(crate) fn step_bow_area(&mut self, dt: f32) {
         if !self.bow_area_state.initialized {
             return;
@@ -666,42 +690,35 @@ impl Sim {
                         3.8,
                     ),
                     (
-                        "Press the green Start button and help me light all three signal beacons so the supply glider can land safely.",
-                        4.2,
+                        "Help me light all three signal beacons so the supply glider can land. Pick up the bow from the bench to begin.",
+                        4.6,
+                    ),
+                    (
+                        "If you need to leave, the glowing door behind you goes back to the hub.",
+                        3.8,
                     ),
                 ],
                 true,
             );
         }
 
-        // 2. Check Start button edge (`BOW_BUTTON_START = 5`).
+        // 2. Start on the Start button's edge, or on picking up the bow.
         let start_on = self.button_on(BOW_BUTTON_START);
         if start_on != self.bow_area_state.last_start_on {
             self.bow_area_state.last_start_on = start_on;
             if self.bow_game.state == MinigameState::Won {
                 self.reset_station(BOW_STATION);
             }
-            if self.bow_game.start().is_some() {
-                self.bow_area_state.suppress_intro = false;
-                self.bow_area_state.won = false;
-                self.bow_area_state.glider_t = 0.0;
-                self.events.push(Event::MinigameStart {
-                    id: MinigameId::Bow,
-                });
-                self.queue_maren(
-                    &[
-                        (
-                            "Take the bow from the bench, warm an arrow tip in the brazier, and light the watchtower beacon first!",
-                            4.5,
-                        ),
-                        (
-                            "Then fire a rope arrow into the raised drawbridge and haul it down hand over hand.",
-                            4.2,
-                        ),
-                    ],
-                    true,
-                );
-            }
+            self.start_bow_run();
+        } else if matches!(
+            self.bow_game.state,
+            MinigameState::Idle | MinigameState::Intro
+        ) && in_area
+            && self.bow_area_state.bow_prop.is_some_and(|b| {
+                self.holding(crate::LEFT) == Some(b) || self.holding(crate::RIGHT) == Some(b)
+            })
+        {
+            self.start_bow_run();
         }
 
         // 3. Check Reset button edge (`BOW_BUTTON_RESET = 6`).
@@ -894,7 +911,7 @@ impl Sim {
                         4.8,
                     ),
                     (
-                        "Thank you for saving the ridge! Press Reset or Start anytime for another run.",
+                        "Thank you for saving the ridge! Press Start for another run, or walk through the glowing door to leave.",
                         3.8,
                     ),
                 ],

@@ -110,6 +110,43 @@ pub const PORTALS: [Portal; 2] = [
     },
 ];
 
+/// How far behind each minigame's start spot its exit door stands, m
+/// (the start faces -Z, so behind is +Z).
+pub const EXIT_BEHIND: f32 = 2.4;
+
+/// How near the head comes to a portal's arch to go through it, m
+/// (horizontally).
+pub const PORTAL_REACH: f32 = 0.72;
+
+/// The exit doors, one behind each minigame's start spot: walk through one
+/// to go back to the hub's portal alcove (`PORTAL_STATION`).
+pub const EXIT_PORTALS: [Portal; 2] = [
+    Portal {
+        name: "Back to the hub",
+        arch: Vec3::new(BOW_START_SPOT.x, 0.0, BOW_START_SPOT.z + EXIT_BEHIND),
+        button: Vec3::new(BOW_START_SPOT.x, 0.0, BOW_START_SPOT.z + EXIT_BEHIND),
+        target_station: PORTAL_STATION,
+        color: [150, 235, 170],
+    },
+    Portal {
+        name: "Back to the hub",
+        arch: Vec3::new(GUN_START_SPOT.x, 0.0, GUN_START_SPOT.z + EXIT_BEHIND),
+        button: Vec3::new(GUN_START_SPOT.x, 0.0, GUN_START_SPOT.z + EXIT_BEHIND),
+        target_station: PORTAL_STATION,
+        color: [150, 235, 170],
+    },
+];
+
+/// The portal whose arch the head at `head` is walking through, if any:
+/// the hub's two in the hub, the exit door in a minigame area.
+pub fn portal_at(head: Vec3) -> Option<Portal> {
+    let near = |p: &Portal| Vec2::new(head.x - p.arch.x, head.z - p.arch.z).length() < PORTAL_REACH;
+    match area_of(head) {
+        AreaId::Hub => PORTALS.into_iter().find(near),
+        _ => EXIT_PORTALS.into_iter().find(near),
+    }
+}
+
 /// Classifies a world position into its [`AreaId`].
 ///
 /// Returns [`AreaId::BeaconRidge`] within 60 m (horizontal) of [`BOW_ORIGIN`],

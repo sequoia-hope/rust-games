@@ -141,6 +141,43 @@ pub fn build_text_mesh(text: &str, cap_height: f32, max_width: f32, color: [u8; 
     build_text_block(&lines, cap_height, origin_x, top_y, TEXT_Z, color)
 }
 
+/// Whether a panel shows all of its text: the title on one line and every
+/// line of the wrapped body (the mesh drops what does not fit).
+pub fn fits(spec: &PanelSpec<'_>) -> bool {
+    let w = spec.width.max(0.2);
+    let h = spec.height.max(0.15);
+    let cap = spec.cap_height.max(0.01);
+    let pad = (w * 0.05).clamp(0.03, 0.08);
+    let inner_w = (w - 2.0 * pad).max(cap);
+    let title_cap = (cap * 1.2).min(h * 0.22);
+    let has_title = !spec.title.trim().is_empty();
+    let header_h = if has_title {
+        (title_cap * 1.65).min(h * 0.34)
+    } else {
+        (h * 0.08).clamp(0.02, 0.045)
+    };
+    let title_cols = (inner_w / (title_cap * CHAR_ADVANCE)).floor().max(1.0) as usize;
+    if word_wrap(spec.title, title_cols).len() > 1 {
+        return false;
+    }
+    let footer_cap = (cap * 0.82).max(0.02);
+    let footer_band_h = if spec.footer.trim().is_empty() {
+        0.0
+    } else {
+        footer_cap * 1.7
+    };
+    let footer_cols = (inner_w / (footer_cap * CHAR_ADVANCE)).floor().max(1.0) as usize;
+    if word_wrap(spec.footer, footer_cols).len() > 1 {
+        return false;
+    }
+    let body_top_y = 0.5 * h - header_h - pad * 0.75;
+    let body_bottom_limit = -0.5 * h + pad * 0.7 + footer_band_h;
+    let avail_h = (body_top_y - body_bottom_limit).max(cap);
+    let max_lines = (((avail_h - cap) / (cap * LINE_HEIGHT)).floor().max(0.0) as usize) + 1;
+    let body_cols = (inner_w / (cap * CHAR_ADVANCE)).floor().max(1.0) as usize;
+    word_wrap(spec.body, body_cols).len() <= max_lines
+}
+
 /// Builds a complete 3D VR UI panel centered at `(0, 0, 0)` facing `+Z`:
 /// dark backing slab, colored accent header bar, rendered title, word-wrapped
 /// body text at `spec.cap_height`, and an optional footer line.

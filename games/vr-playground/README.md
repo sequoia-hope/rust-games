@@ -36,6 +36,14 @@ drawing from the quiver), **A** advances dialogue when the right hand is open
 the station's props back, **menu** log the gloves' catch rate. **Grip** grabs
 and locks the gloves; **trigger** curls the index finger.
 
+The two minigames need none of the buttons: **picking up the bow (or the
+pistol) starts the game**, **looking at the back of your wrist** shows the
+next step, **touching Maren (or Tinker-7)** with an empty hand makes them
+say it again, and **walking through the glowing door** behind the start
+leads back to the portals. Inside a game X never jumps to another station,
+and Y repeats the next step instead of putting the props back (the game's
+red Reset button restarts it).
+
 ## Build and run
 
 ```sh
