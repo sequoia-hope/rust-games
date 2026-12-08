@@ -405,6 +405,27 @@ pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
     out
 }
 
+/// The supply glider circling over Beacon Ridge at time `t`: its nose
+/// (the mesh's -Z) along its path, banked into the turn.
+pub fn glider_pose(origin: Vec3, t: f32) -> vp_sim::Pose {
+    const RATE: f32 = 0.35;
+    const RADIUS: f32 = 9.0;
+    let ang = t * RATE;
+    let center = origin + Vec3::new(0.0, 9.5, -18.0);
+    let pos = center
+        + Vec3::new(
+            RADIUS * ang.cos(),
+            0.5 * (t * 1.1).sin(),
+            RADIUS * ang.sin(),
+        );
+    // d/dt of the circle: (-sin, cos) in x, z. `facing(yaw)` points -Z at
+    // (sin yaw, -cos yaw), so yaw = ang + PI.
+    let yaw = ang + std::f32::consts::PI;
+    // The circle's centre is on its right: roll the right wing down.
+    let bank = Quat::from_rotation_z(-0.22);
+    vp_sim::Pose::new(pos, vp_sim::facing(yaw) * bank)
+}
+
 const ARC_OK: [u8; 3] = [90, 180, 255];
 const ARC_BAD: [u8; 3] = [255, 80, 70];
 
@@ -836,13 +857,9 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     // 8. Supply glider circling overhead on Beacon Ridge victory.
     let bow_view = sim.minigame_view(MinigameId::Bow);
     if bow_view.state == MinigameState::Won {
-        let ang = time * 0.35;
-        let center = BOW_ORIGIN + Vec3::new(0.0, 9.5, -18.0);
-        let pos = center + Vec3::new(9.0 * ang.cos(), 0.5 * (time * 1.1).sin(), 9.0 * ang.sin());
-        let yaw = ang + std::f32::consts::FRAC_PI_2;
         out.push(Part::new(
             Shape::Glider,
-            Mat4::from_rotation_translation(vp_sim::facing(yaw), pos),
+            glider_pose(BOW_ORIGIN, time).to_mat4(),
             [255; 3],
         ));
     }
@@ -916,6 +933,35 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
 /// The pose a part is in, for tests: its model's translation.
 pub fn origin(m: Mat4) -> Vec3 {
     m.transform_point3(Vec3::ZERO)
+}
+
+#[cfg(test)]
+mod glider_tests {
+    use super::*;
+
+    #[test]
+    fn the_glider_flies_nose_first_banked_into_its_turn() {
+        for k in 0..12 {
+            let t = k as f32 * 1.7;
+            let now = glider_pose(Vec3::ZERO, t);
+            let next = glider_pose(Vec3::ZERO, t + 0.01);
+            let mut v = next.position - now.position;
+            v.y = 0.0;
+            let nose = now.rotation * Vec3::NEG_Z;
+            assert!(
+                nose.dot(v.normalize()) > 0.97,
+                "t {t}: nose {nose} vs path {v}"
+            );
+            let right = now.rotation * Vec3::X;
+            let centre = Vec3::new(0.0, 9.5, -18.0);
+            let inward = (centre - now.position).with_y(0.0).normalize();
+            assert!(
+                right.with_y(0.0).normalize().dot(inward) > 0.9,
+                "t {t}: turns right"
+            );
+            assert!(right.y < -0.1, "t {t}: banked into the turn");
+        }
+    }
 }
 
 #[cfg(test)]
