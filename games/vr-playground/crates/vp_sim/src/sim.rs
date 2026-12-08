@@ -950,7 +950,7 @@ impl Sim {
                     crate::minigame::Objective::new("beacon1", "Light the Watchtower Beacon"),
                     crate::minigame::Objective::new("drawbridge", "Lower the Valley Drawbridge"),
                     crate::minigame::Objective::new("beacon2", "Light the Mid-Ridge Beacon"),
-                    crate::minigame::Objective::new("zipline", "Rig and Ride the Summit Zipline"),
+                    crate::minigame::Objective::new("zipline", "Ride the Lift Line to the Summit"),
                     crate::minigame::Objective::new("beacon3", "Light the Summit Beacon"),
                 ],
             ),
@@ -1229,6 +1229,7 @@ impl Sim {
                 *t = delta.then(*t);
             }
         }
+        self.shift_sling(delta);
         if let Some(last) = &mut self.last {
             for hi in &mut last.hands {
                 if let Some(p) = &mut hi.pose {
@@ -1791,11 +1792,21 @@ impl Sim {
                 self.release(h, true);
             }
         }
-        // A sticky thing goes when the grip squeezes again, except keeping
-        // the bow when closing both hands at a rigged zipline start post.
-        let keep_bow_for_zipline = self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
-            && self.hands_at_zipline_start();
-        if sticky && self.hands[h].pressed && !keep_bow_for_zipline {
+        // A bow hand closing on a rigged line puts the bow on the back (it
+        // comes back after the ride) instead of dropping it.
+        if sticky
+            && self.hands[h].pressed
+            && self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
+            && self.palm_on_rigged_line(h)
+        {
+            self.hands[h].pressed = false;
+            self.sling_bow(h);
+            if self.hands[h].held.is_none() {
+                return;
+            }
+        }
+        // A sticky thing goes when the grip squeezes again.
+        if sticky && self.hands[h].pressed {
             self.hands[h].pressed = false;
             self.release(h, true);
             return;

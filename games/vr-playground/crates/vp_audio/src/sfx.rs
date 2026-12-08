@@ -842,14 +842,23 @@ impl SfxVoice {
                     + 0.35 * (self.phase2 * TAU).sin()
                     + 0.25 * (self.phase3 * TAU).sin())
             }
-            // Pulley zip-wheel takeoff
+            // Lift-line winch taking up the load: a ratchet's pawl clicking
+            // over its teeth on a low geared hum (not a rising whistle: the
+            // line hauls you up, it is no slide).
             SoundId::ZiplineStart => {
-                let env = (1.0 - (-t * 50.0).exp()) * (-t * 4.5).exp();
-                let f = 420.0 + 780.0 * u;
-                self.phase1 = wrap_phase(self.phase1 + f * inv_sr);
-                let (_, bp, _) =
-                    svf_step(n, 1600.0 + 1800.0 * u, 2.4, sr, &mut self.lp, &mut self.bp);
-                env * (0.45 * (self.phase1 * TAU).sin() + 0.6 * bp)
+                let env = (1.0 - (-t * 40.0).exp()) * (1.0 - u).powf(0.7);
+                // Clicks speeding up as the drum takes the strain.
+                let tooth = (t * (9.0 + 7.0 * u)).fract();
+                let click = if tooth < 0.06 {
+                    1.0 - tooth / 0.06
+                } else {
+                    0.0
+                };
+                let (_, bp, _) = svf_step(n * click, 2600.0, 3.0, sr, &mut self.lp, &mut self.bp);
+                self.phase1 = wrap_phase(self.phase1 + 68.0 * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 136.5 * inv_sr);
+                let hum = 0.35 * (self.phase1 * TAU).sin() + 0.18 * (self.phase2 * TAU).sin();
+                env * (0.9 * bp + hum)
             }
             // Sharp metallic padlock shackle snap
             SoundId::PadlockBreak => {
@@ -1085,12 +1094,12 @@ fn sound_duration_secs(id: SoundId) -> f32 {
         | SoundId::DroneTelegraph
         | SoundId::DroneDestroyed
         | SoundId::ZiplineRigged
-        | SoundId::ZiplineStart
         | SoundId::PlayerStunned
         | SoundId::MinigameStart => 0.55,
         SoundId::BurnCollapse
         | SoundId::BeaconLit
         | SoundId::DrawbridgeDown
+        | SoundId::ZiplineStart
         | SoundId::CarrierDestroyed
         | SoundId::MinigameWin => 0.85,
     }

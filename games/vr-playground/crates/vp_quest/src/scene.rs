@@ -677,6 +677,12 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         out.push(part);
     }
 
+    // 4b. Where the next step is done: a soft beam over it, seen from afar,
+    // and a bobbing chevron pointing down at it.
+    if let Some(at) = sim.objective_marker() {
+        out.extend(objective_marker_parts(at, sim.head().position, time));
+    }
+
     // 5. Sagging ropes and ziplines.
     for r in sim.rope_views() {
         let color = if r.is_zipline {
@@ -787,12 +793,24 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
 
     // 9. World-space 3D text panels (dialogue, objectives, score, hub portals sign).
     // Note: panels face local `+Z`, so positive Y-rotation aims toward `+X`.
-    // Panel 0: Maren dialogue panel beside and above Maren's cap.
+    // Panel 0: Maren dialogue panel above her cap, wherever on the ridge
+    // she is, turned to the player.
+    let maren = sim
+        .character_views()
+        .iter()
+        .find(|c| c.id == CharacterId::Maren)
+        .map_or(MAREN_POS, |c| c.pose.position);
+    // Away from the ridge, it faces the start.
+    let viewer = match sim.area_of_head() {
+        vp_sim::area::AreaId::BeaconRidge => sim.head().position,
+        _ => BOW_START_SPOT + Vec3::Y * 1.6,
+    };
+    let to_head = viewer - maren;
     out.push(Part::new(
         Shape::Panel(0),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(0.38),
-            MAREN_POS + Vec3::new(0.1, 2.26, 0.2),
+            Quat::from_rotation_y(to_head.x.atan2(to_head.z)),
+            maren + Vec3::new(0.0, 2.26, 0.0),
         ),
         [255; 3],
     ));
@@ -916,6 +934,36 @@ pub fn hud_parts(play: &crate::play::Play) -> Vec<Part> {
         );
         p.keep = true;
         out.push(p);
+    }
+    out
+}
+
+/// The marker over `at`, the head at `head`: a tall soft beam of light (left
+/// out up close, where it would fill the view) and a chevron bobbing over
+/// it, sized to stay visible from across the area.
+pub fn objective_marker_parts(at: Vec3, head: Vec3, time: f32) -> Vec<Part> {
+    const GOLD: [u8; 3] = [255, 214, 120];
+    let mut out = Vec::new();
+    let dist = (at - head).length();
+    if dist > 3.0
+        && let Some(mut beam) = line(at, at + Vec3::Y * 9.0, 0.16, Shape::Beam, GOLD)
+    {
+        beam.tint = Vec4::new(0.0, 0.0, 0.0, 0.22 + 0.06 * (time * 2.0).sin());
+        out.push(beam);
+    }
+    let size = (dist * 0.035).clamp(0.08, 0.5);
+    let above = at + Vec3::Y * (0.25 + 0.8 * size + 0.06 * (time * 3.0).sin());
+    let to_head = head - above;
+    let face = Quat::from_rotation_y(to_head.x.atan2(to_head.z));
+    for side in [-1.0f32, 1.0] {
+        let arm = Mat4::from_rotation_translation(
+            // Each arm leans out to its side: a V pointing down.
+            face * Quat::from_rotation_z(-side * std::f32::consts::FRAC_PI_4),
+            above + face * Vec3::new(side * 0.32 * size, 0.32 * size, 0.0),
+        ) * Mat4::from_scale(Vec3::new(0.09 * size, 0.45 * size, 0.03 * size));
+        let mut part = Part::new(Shape::Gauge, arm, GOLD);
+        part.keep = true;
+        out.push(part);
     }
     out
 }

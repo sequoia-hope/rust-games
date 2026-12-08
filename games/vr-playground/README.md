@@ -17,7 +17,7 @@ A room of stations for trying hand interactions in a standalone headset
 | 10 | Balloon archery | the bow from its rack in one hand (it stays there until you squeeze the grip again); close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop; pops by distance, and the draw, are logged |
 | 11 | Harpoon tower | the harpoon from its stand (kept in hand like the pistol); a line shows where the hook would go, green into an orange anchor plate. The trigger fires it, and a hook that holds pulls you up to that platform (3, 6 and 10 m); bare walls refuse it |
 | 12 | Minigame portals | two portal archways in the hub alcove (Beacon Ridge left, Relay Depot right): press a pedestal button or walk into a portal curtain to travel to either story minigame |
-| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), lower the drawbridge and cross the summit zipline with rope arrows while Maren guides you |
+| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), pull the drawbridge down toward you and ride the lift line up to the summit with rope arrows (the bow rides on your back meanwhile), Maren going ahead to each part of the ridge and a beam of light over each next target |
 | 14 | Relay Depot | original story pistol minigame (-120 m twilight relay yard): blast padlocks off supply/breaker lockers, shatter barricades, clear 3 waves of unmanned patrol drones, dodge or shoot their stun orbs with your 3-pip wrist shield, and disable the heavy Carrier drone's 3 weak points while Tinker-7 guides you |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
@@ -67,6 +67,8 @@ Pictures without a headset:
 `aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`, `harpoon`, `portals`,
 `ridge-overview`, `ridge-panel`, `ridge-fire`, `ridge-zipline`,
 `depot-overview`, `depot-panel`, `depot-drones`; `station=1..14`,
+`stand=<x>,<z> face=<deg>` to stand anywhere, `bowstep=<n>` to start
+Beacon Ridge with n objectives done,
 `measure=1` for draw-call, triangle, and sim-step measurements).
 
 Offline mixed audio (SFX + music):

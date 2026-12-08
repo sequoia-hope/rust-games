@@ -73,7 +73,7 @@ pub const BOW_START_SPOT: Vec3 = Vec3::new(120.0, 0.0, 0.0);
 pub const GUN_START_SPOT: Vec3 = Vec3::new(-120.0, 0.0, 0.0);
 
 /// Where Maren (the ridge keeper) stands on the Beacon Ridge watchtower deck.
-pub const MAREN_POS: Vec3 = Vec3::new(BOW_ORIGIN.x - 1.8, 0.0, BOW_ORIGIN.z - 2.6);
+pub const MAREN_POS: Vec3 = Vec3::new(BOW_ORIGIN.x - 2.8, 0.0, BOW_ORIGIN.z - 1.0);
 
 /// Where Tinker-7 (the maintenance robot) stands at the Relay Depot workshop.
 pub const TINKER7_POS: Vec3 = Vec3::new(GUN_ORIGIN.x + 1.8, 0.0, GUN_ORIGIN.z - 2.6);
