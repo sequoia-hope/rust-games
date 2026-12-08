@@ -229,7 +229,8 @@ no ammo count, Tinker-7 babbled the whole level, and shooting most things
   holster on the body, whose yaw follows the head slowly
   (`Sim::holster_pose`, `body_yaw`); the holsters reuse the wrist
   pockets' riding (`Prop::pocket` 2 and 3);
-- a rounds bar on both sides of a held pistol's frame;
+- a rounds bar across the back of a held pistol's slide and along both
+  sides of its frame;
 - each dialogue line babbles at most 1.6 s as it begins, then is quiet;
 - every weapon's every hit goes through `Sim::impact` (an `Event::Impact`
   with its sound, sparks drawn for 0.35 s, a knock for loose things);
