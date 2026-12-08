@@ -1,101 +1,79 @@
 {
- "about": "TEMPORARY sample lines for developing the voice tools; the script fork replaces this file with the game's real lines (generated from vp_sim).",
- "clips": [
-  {
-   "id": "sample-maren-warm-1",
-   "who": "maren",
-   "mood": "warm",
-   "text": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it."
-  },
-  {
-   "id": "sample-maren-warm-2",
-   "who": "maren",
-   "mood": "warm",
-   "text": "Easy now. Breathe out as you let go. The arrow knows the way better than you think."
-  },
-  {
-   "id": "sample-maren-urgent-1",
-   "who": "maren",
-   "mood": "urgent",
-   "text": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!"
-  },
-  {
-   "id": "sample-maren-urgent-2",
-   "who": "maren",
-   "mood": "urgent",
-   "text": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand."
-  },
-  {
-   "id": "sample-maren-proud-1",
-   "who": "maren",
-   "mood": "proud",
-   "text": "The watchtower's burning. My father would have liked to see that."
-  },
-  {
-   "id": "sample-maren-proud-2",
-   "who": "maren",
-   "mood": "proud",
-   "text": "All three beacons. The glider's turning toward us. You brought it home."
-  },
-  {
-   "id": "sample-maren-wry-1",
-   "who": "maren",
-   "mood": "wry",
-   "text": "That one's for the crows, I think. Try again."
-  },
-  {
-   "id": "sample-maren-wry-2",
-   "who": "maren",
-   "mood": "wry",
-   "text": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase."
-  },
-  {
-   "id": "sample-tinker7-chipper-1",
-   "who": "tinker7",
-   "mood": "chipper",
-   "text": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands."
-  },
-  {
-   "id": "sample-tinker7-chipper-2",
-   "who": "tinker7",
-   "mood": "chipper",
-   "text": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!"
-  },
-  {
-   "id": "sample-tinker7-anxious-1",
-   "who": "tinker7",
-   "mood": "anxious",
-   "text": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying."
-  },
-  {
-   "id": "sample-tinker7-anxious-2",
-   "who": "tinker7",
-   "mood": "anxious",
-   "text": "The cabinets are still locked, and the breaker is humming in a way I do not like."
-  },
-  {
-   "id": "sample-tinker7-proud-1",
-   "who": "tinker7",
-   "mood": "proud",
-   "text": "Relay power restored! Every light in the depot is green. Look at them!"
-  },
-  {
-   "id": "sample-tinker7-proud-2",
-   "who": "tinker7",
-   "mood": "proud",
-   "text": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list."
-  },
-  {
-   "id": "sample-tinker7-apologetic-1",
-   "who": "tinker7",
-   "mood": "apologetic",
-   "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip."
-  },
-  {
-   "id": "sample-tinker7-apologetic-2",
-   "who": "tinker7",
-   "mood": "apologetic",
-   "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left."
-  }
- ]
+  "clips": [
+    {"id": "maren-intro-1", "who": "maren", "mood": "warm", "text": "There you are. Thirty years I've kept these beacons, and tonight of all nights, my knee gives out."},
+    {"id": "maren-intro-2", "who": "maren", "mood": "urgent", "text": "There's a supply glider up in that storm, carrying medicine for the village. It can't find the landing field without the beacons."},
+    {"id": "maren-intro-3", "who": "maren", "mood": "warm", "text": "So you'll climb, and I'll talk. Take the bow from the bench when you're ready."},
+    {"id": "maren-intro-4", "who": "maren", "mood": "wry", "text": "And if it's all too much, the glowing door behind you goes back to the hub. No shame in it. Much."},
+    {"id": "maren-start-1", "who": "maren", "mood": "warm", "text": "That's it. She's an old bow, but she's honest."},
+    {"id": "maren-start-2", "who": "maren", "mood": "warm", "text": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again."},
+    {"id": "maren-step-bow", "who": "maren", "mood": "warm", "text": "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start."},
+    {"id": "maren-step-beacon1", "who": "maren", "mood": "warm", "text": "Reach over your shoulder for an arrow. Hold its tip in the brazier until it burns, then shoot the watchtower beacon."},
+    {"id": "maren-step-drawbridge", "who": "maren", "mood": "warm", "text": "Hold the glowing button under your bow-hand thumb as you take an arrow. That's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand."},
+    {"id": "maren-step-beacon2", "who": "maren", "mood": "warm", "text": "Cross the drawbridge. Light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar."},
+    {"id": "maren-step-zipline", "who": "maren", "mood": "warm", "text": "From the cliff edge, shoot a rope arrow down at the post on the landing field. The glowing button under your bow-hand thumb. Then grab the line with both hands, and ride it down."},
+    {"id": "maren-step-landing", "who": "maren", "mood": "urgent", "text": "Light an arrow in the fire pit on the landing field, then shoot both landing beacons beside the strip."},
+    {"id": "maren-step-won", "who": "maren", "mood": "warm", "text": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub."},
+    {"id": "maren-done-beacon1", "who": "maren", "mood": "proud", "text": "Look at her burn. First time in thirty years I didn't light that one myself."},
+    {"id": "maren-done-drawbridge", "who": "maren", "mood": "proud", "text": "Latched. My father built that bridge, and it still comes down sweet as anything."},
+    {"id": "maren-done-beacon2", "who": "maren", "mood": "proud", "text": "Two lit! They'll see that one from the village. They'll know we're working."},
+    {"id": "maren-rigged", "who": "maren", "mood": "urgent", "text": "Line's anchored. Grab it with both hands and go. Your bow rides on your back."},
+    {"id": "maren-ride", "who": "maren", "mood": "wry", "text": "Down you go! Hold on, and don't look at the gorge. Or do. It's lovely."},
+    {"id": "maren-landing-one", "who": "maren", "mood": "urgent", "text": "One side of the strip is burning. Now the other, quick."},
+    {"id": "maren-win-1", "who": "maren", "mood": "proud", "text": "Both landing beacons, burning bright. Hear that? The glider's coming in."},
+    {"id": "maren-win-2", "who": "maren", "mood": "warm", "text": "She's down, safe. Look at the valley, all those lanterns. That's the village, saying thank you."},
+    {"id": "maren-glider-heard", "who": "maren", "mood": "wry", "text": "Hear that drone up in the cloud? That's the glider. Poor pilot can't see her own hands."},
+    {"id": "maren-storm-1", "who": "maren", "mood": "urgent", "text": "Feel the wind turn? The storm's coming down the pass. We've time, but not a lot."},
+    {"id": "maren-storm-2", "who": "maren", "mood": "urgent", "text": "Snow's thickening, and the glider's still circling. Keep going."},
+    {"id": "maren-storm-3", "who": "maren", "mood": "urgent", "text": "It's nearly on us. Whatever's left, light it now!"},
+    {"id": "maren-turned-back-1", "who": "maren", "mood": "warm", "text": "That's it. The storm's closed the pass, and the glider's had to turn back."},
+    {"id": "maren-turned-back-2", "who": "maren", "mood": "warm", "text": "Don't hang your head. They'll try again, and so will we. Open the menu and choose Restart when you're ready."},
+    {"id": "maren-arrive-watchtower", "who": "maren", "mood": "warm", "text": "Back at the watchtower. Thirty years, and it still feels like home."},
+    {"id": "maren-arrive-mid", "who": "maren", "mood": "wry", "text": "There. I took the long way round, knee and all. Don't tell anyone."},
+    {"id": "maren-arrive-field", "who": "maren", "mood": "wry", "text": "I came down the goat path, mostly sitting. Right. The landing field."},
+    {"id": "maren-close-1", "who": "maren", "mood": "warm", "text": "Close. Breathe out, then let it go."},
+    {"id": "maren-close-2", "who": "maren", "mood": "warm", "text": "Nearly. Same again, a hair to the side."},
+    {"id": "maren-close-3", "who": "maren", "mood": "warm", "text": "Oh, that kissed it. Again."},
+    {"id": "maren-miss-1", "who": "maren", "mood": "wry", "text": "Well. The mountain had that coming."},
+    {"id": "maren-miss-2", "who": "maren", "mood": "wry", "text": "That one's for the crows."},
+    {"id": "maren-miss-3", "who": "maren", "mood": "wry", "text": "Don't fret. My first season, I shot my own hat."},
+    {"id": "maren-unlit-1", "who": "maren", "mood": "warm", "text": "Dead on! Shame it wasn't burning. Light the tip in the fire first."},
+    {"id": "maren-unlit-2", "who": "maren", "mood": "wry", "text": "Lovely shot. Now try it with fire on the end."},
+    {"id": "maren-praise-1", "who": "maren", "mood": "proud", "text": "Ha! Right in the coals."},
+    {"id": "maren-praise-2", "who": "maren", "mood": "proud", "text": "Beautiful. My old teacher would have wept."},
+    {"id": "maren-praise-3", "who": "maren", "mood": "proud", "text": "Now that's a shot."},
+    {"id": "maren-idle-1", "who": "maren", "mood": "wry", "text": "My mother lit these with a flint and a bad temper. I kept the temper."},
+    {"id": "maren-idle-2", "who": "maren", "mood": "warm", "text": "Thirty winters up here. You learn the wind's moods, like an old friend's."},
+    {"id": "maren-idle-3", "who": "maren", "mood": "warm", "text": "The pilot's called Ines. She's landed on that field in worse weather. Not much worse."},
+    {"id": "maren-idle-4", "who": "maren", "mood": "wry", "text": "No hurry. Well. Some hurry."},
+    {"id": "maren-damper", "who": "maren", "mood": "proud", "text": "Draft damper's open. That keeps the brazier roaring, wind or no wind."},
+    {"id": "maren-drawer", "who": "maren", "mood": "wry", "text": "My supply drawer. Take whatever helps. Leave the biscuits."},
+    {"id": "maren-gloves", "who": "maren", "mood": "proud", "text": "You pulled that torch clean off the crag. Thirty years, and I've never seen that."},
+    {"id": "maren-barricade", "who": "maren", "mood": "warm", "text": "The brush barricade's gone up. Trail's clear, and it smells like autumn."},
+    {"id": "tinker-intro-1", "who": "tinker7", "mood": "chipper", "text": "Oh! A visitor. Hello. I am Tinker-7, maintenance unit for Relay Depot."},
+    {"id": "tinker-intro-2", "who": "tinker7", "mood": "apologetic", "text": "Please excuse the mess. The security drones caught a bad update, and they've locked up all our gear."},
+    {"id": "tinker-intro-3", "who": "tinker7", "mood": "anxious", "text": "They're my coworkers, you understand. We only switch them off, gently. Nobody gets hurt."},
+    {"id": "tinker-intro-4", "who": "tinker7", "mood": "chipper", "text": "The pistol is on the workbench, whenever you're ready. The glowing door behind you goes back to the hub."},
+    {"id": "tinker-start-1", "who": "tinker7", "mood": "anxious", "text": "Here they come! And the pistol starts empty. I'm so sorry."},
+    {"id": "tinker-start-2", "who": "tinker7", "mood": "chipper", "text": "If you forget a step, look at the back of your wrist, or tap my chassis. I love repeating myself."},
+    {"id": "tinker-step-pistol", "who": "tinker7", "mood": "chipper", "text": "Take the pistol from the workbench to begin. To leave, walk through the glowing door behind the start."},
+    {"id": "tinker-step-lockers", "who": "tinker7", "mood": "chipper", "text": "Reach over your shoulder for a magazine, push it up into the grip, and pull the slide back. Then shoot the padlocks off both cabinets."},
+    {"id": "tinker-step-power", "who": "tinker7", "mood": "chipper", "text": "Flip the breaker lever up, then turn the coolant valve until it's open."},
+    {"id": "tinker-step-waves", "who": "tinker7", "mood": "anxious", "text": "Switch the drones off. When one glows, it's about to fire a slow orb. Step aside, or shoot the orb down."},
+    {"id": "tinker-step-carrier", "who": "tinker7", "mood": "anxious", "text": "Shoot the carrier drone's three glowing weak points."},
+    {"id": "tinker-step-won", "who": "tinker7", "mood": "chipper", "text": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub."},
+    {"id": "tinker-stunned", "who": "tinker7", "mood": "apologetic", "text": "Shield overloaded! Rebooting the wave. That one's on me, I should have warned you."},
+    {"id": "tinker-lockers", "who": "tinker7", "mood": "proud", "text": "Both cabinets open! Spare magazines inside. Next, the breaker lever, and the coolant valve."},
+    {"id": "tinker-power", "who": "tinker7", "mood": "proud", "text": "Relay power restored! Hear that hum? That's the valley's radio coming back on."},
+    {"id": "tinker-wave1", "who": "tinker7", "mood": "anxious", "text": "Wave one is resting. Oh no, three patrol units, coming in fast. Watch for their charge glow!"},
+    {"id": "tinker-wave2", "who": "tinker7", "mood": "anxious", "text": "Patrols are resting. And that rumble is the heavy carrier. Aim for its three glowing weak points."},
+    {"id": "tinker-carrier-down", "who": "tinker7", "mood": "proud", "text": "The carrier is offline! Now the cabinets and the power, and the depot is ours again."},
+    {"id": "tinker-win-1", "who": "tinker7", "mood": "proud", "text": "All drones offline, and relay power is steady. You saved the whole depot!"},
+    {"id": "tinker-win-2", "who": "tinker7", "mood": "chipper", "text": "When they reboot, they'll be themselves again. I'll tell them you were very gentle."},
+    {"id": "tinker-down-1", "who": "tinker7", "mood": "apologetic", "text": "Sorry, Unit Twelve. Just a little nap."},
+    {"id": "tinker-down-2", "who": "tinker7", "mood": "chipper", "text": "Gently does it. Good shot."},
+    {"id": "tinker-down-3", "who": "tinker7", "mood": "anxious", "text": "One more resting. Thank you for being careful with them."},
+    {"id": "tinker-idle-1", "who": "tinker7", "mood": "chipper", "text": "Fun fact. I have swept this courtyard forty thousand times. It is still dusty."},
+    {"id": "tinker-idle-2", "who": "tinker7", "mood": "anxious", "text": "No pressure! Except the drones. And the relay. Some pressure."},
+    {"id": "tinker-idle-3", "who": "tinker7", "mood": "apologetic", "text": "I would help, but my arms are only rated for brooms."}
+  ]
 }
