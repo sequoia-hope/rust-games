@@ -1,7 +1,7 @@
 {
  "clips": {
   "maren-arrive-field": {
-   "got": "I came down the goat path, mostly sitting, right? The landing field.",
+   "got": "I came down the goat path, mostly sitting right. The landing field.",
    "ok": true,
    "score": 1.0,
    "want": "I came down the goat path, mostly sitting. Right. The landing field."
@@ -193,7 +193,7 @@
    "want": "That's it. She's an old bow, but she's honest."
   },
   "maren-start-2": {
-   "got": "Loose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again.",
+   "got": "Lows track, and you can look at the back of your wrist or tap me on the shoulder. I'll say it again.",
    "ok": true,
    "score": 0.955,
    "want": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again."
