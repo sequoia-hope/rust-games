@@ -28,21 +28,26 @@ wanted.
 
 Walk, or teleport: push **either stick forward** to aim an arc from that
 hand (blue lands, red doesn't; the stick's way turns where you'll face),
-let go to go. Or: **X** next station (also advances dialogue when the left
-hand is open and holds no pistol, or draws a rope arrow when held while
-drawing from the quiver), **A** advances dialogue when the right hand is open
-(or holds the bow-hand button for a rope arrow), **B** previous station,
-**right stick** a 30° turn, **its click** back to the station's spot, **Y** put
-the station's props back, **menu** log the gloves' catch rate. **Grip** grabs
-and locks the gloves; **trigger** curls the index finger.
+let go to go; the **right stick** flicks a 30° turn. **Grip** grabs and locks
+the gloves; **trigger** curls the index finger. The face buttons belong to
+the game alone (the lower one under the bow hand's thumb makes a rope arrow,
+the pistol hand's drops the magazine): **no face button leaves a game or
+changes station.**
 
-The two minigames need none of the buttons: **picking up the bow (or the
-pistol) starts the game**, **looking at the back of your wrist** shows the
-next step, **touching Maren (or Tinker-7)** with an empty hand makes them
-say it again, and **walking through the glowing door** behind the start
-leads back to the portals. Inside a game X never jumps to another station,
-and Y repeats the next step instead of putting the props back (the game's
-red Reset button restarts it).
+Everything else is in the **menu**: press the **menu button** (left hand)
+and a small panel opens in front of you; point either hand at an item and
+pull its trigger (the trigger fires nothing while the menu is open). Back to
+the hub, next or previous station, put the props back (outside a game), or
+repeat the instructions and restart the game (inside one); the menu button
+again, or Close, shuts it.
+
+The two minigames need no buttons either: **picking up the bow (or the
+pistol) starts the game**, **raising the back of your wrist to your eyes and
+holding it there** (about half a second) shows the next step beside it,
+**touching Maren (or Tinker-7)** with an empty hand makes them say it again,
+a character too far away to read is **subtitled near you**, a button the
+step needs **glows on your thumb**, and **walking through the glowing door**
+behind the start leads back to the portals.
 
 ## Build and run
 

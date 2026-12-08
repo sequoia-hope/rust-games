@@ -1,7 +1,7 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist|menu|subtitle]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
@@ -85,7 +85,7 @@ mod shot {
                 BOW_STATION + 1
             }
             "depot-overview" | "depot-panel" | "depot-drones" => GUN_STATION + 1,
-            "wrist" => BOW_STATION + 1,
+            "wrist" | "menu" | "subtitle" => BOW_STATION + 1,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -147,6 +147,15 @@ mod shot {
                 std::f32::consts::PI,
                 head,
             );
+        }
+        // Subtitle: Maren speaks while the player stands well away from her.
+        if scene_name == "subtitle" {
+            play.stand(
+                vp_sim::area::MAREN_POS + Vec3::new(3.5, 0.0, 3.0),
+                0.0,
+                head,
+            );
+            play.sim.repeat_guide(vp_sim::minigame::MinigameId::Bow);
         }
         let [aim_yaw, aim_pitch] = pair(o.get("aim"), [0.0, 15.0]);
         let teleport_hand = play.rig.then(Pose::new(
@@ -400,6 +409,8 @@ mod shot {
                 "depot-panel" => [24.0, 4.0],
                 "depot-drones" => [0.0, -3.0],
                 "wrist" => [0.0, -40.0],
+                "menu" => [0.0, -18.0],
+                "subtitle" => [0.0, -8.0],
                 _ => [0.0, -20.0],
             },
         );
@@ -463,6 +474,20 @@ mod shot {
                     )),
                     None,
                 ],
+                // The menu open, the right hand pointing at its third item.
+                "menu" => {
+                    let from =
+                        play.head.position + play.head.rotation * Vec3::new(0.22, -0.42, -0.2);
+                    let to = play
+                        .menu
+                        .as_ref()
+                        .map_or(from + Vec3::NEG_Z, |m| m.item_point(2));
+                    let p = Pose::new(
+                        from,
+                        Quat::from_rotation_arc(Vec3::NEG_Z, (to - from).normalize()),
+                    );
+                    [Some((rest_l, 0.0)), Some((p, 0.0))]
+                }
                 "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
                 "ridge-fire" | "ridge-smoke" => scripted_both
                     .as_ref()
@@ -494,7 +519,10 @@ mod shot {
                     };
                 }
             }
-            let mut c = Controls::default();
+            let mut c = Controls {
+                menu: scene_name == "menu" && k == 0,
+                ..Controls::default()
+            };
             if scene_name == "teleport" {
                 c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
             }
@@ -513,7 +541,7 @@ mod shot {
         let mut r = unsafe { Renderer::new(ctx.gl, 1)? };
         let mut sc = Scene::new(&mut r)?;
         sc.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
-        sc.panels(&mut r, &play.sim)?;
+        sc.panels(&mut r, &play)?;
         let (parts, blobs) = scene::parts(
             &play.sim.prop_views(),
             &play.sim.hand_views(),
@@ -531,6 +559,7 @@ mod shot {
         }
         parts.extend(scene::harpoon_parts(&play.sim));
         parts.extend(scene::minigame_parts(&play.sim, play.time));
+        parts.extend(scene::hud_parts(&play));
         if let Some(smoke) = sc.smoke(&mut r, &play.sim, eye.pose.position, play.time)? {
             parts.push(smoke);
         }

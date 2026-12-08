@@ -225,13 +225,14 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             play.time,
         );
         scene.ink(&mut r, play.sim.strokes(), play.sim.ink_rev())?;
-        scene.panels(&mut r, &play.sim)?;
+        scene.panels(&mut r, &play)?;
         let mut parts = parts;
         if let Some(aim) = &play.aim {
             parts.extend(scene::teleport_parts(aim));
         }
         parts.extend(scene::harpoon_parts(&play.sim));
         parts.extend(scene::minigame_parts(&play.sim, play.time));
+        parts.extend(scene::hud_parts(&play));
         if let Some(smoke) = scene.smoke(&mut r, &play.sim, play.head.position, play.time)? {
             parts.push(smoke);
         }

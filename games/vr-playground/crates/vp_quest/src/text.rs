@@ -178,6 +178,29 @@ pub fn fits(spec: &PanelSpec<'_>) -> bool {
     word_wrap(spec.body, body_cols).len() <= max_lines
 }
 
+/// The middle of body line `row` (counted from 0, each body line one row of
+/// text, no wrapping) on the panel's face, in the panel's frame: the same
+/// layout as [`build_panel_mesh`], for pointing at a line (a menu's items).
+pub fn body_line_center_y(spec: &PanelSpec<'_>, row: usize) -> f32 {
+    let w = spec.width.max(0.2);
+    let h = spec.height.max(0.15);
+    let cap = spec.cap_height.max(0.01);
+    let pad = (w * 0.05).clamp(0.03, 0.08);
+    let title_cap = (cap * 1.2).min(h * 0.22);
+    let header_h = if spec.title.trim().is_empty() {
+        (h * 0.08).clamp(0.02, 0.045)
+    } else {
+        (title_cap * 1.65).min(h * 0.34)
+    };
+    let body_top_y = 0.5 * h - header_h - pad * 0.75;
+    body_top_y - 0.5 * cap - row as f32 * cap * LINE_HEIGHT
+}
+
+/// The height of one body line, m.
+pub fn body_line_step(spec: &PanelSpec<'_>) -> f32 {
+    spec.cap_height.max(0.01) * LINE_HEIGHT
+}
+
 /// Builds a complete 3D VR UI panel centered at `(0, 0, 0)` facing `+Z`:
 /// dark backing slab, colored accent header bar, rendered title, word-wrapped
 /// body text at `spec.cap_height`, and an optional footer line.

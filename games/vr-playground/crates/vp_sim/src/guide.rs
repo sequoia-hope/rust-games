@@ -18,6 +18,18 @@ pub const TOUCH_REACH: f32 = 0.45;
 const TOUCH_LOW: f32 = 0.5;
 const TOUCH_HIGH: f32 = 2.1;
 
+/// A button the next step needs, lit on the hand that presses it: the
+/// lower face button under that hand's thumb (the one the simulation reads
+/// as [`crate::HandInput::button`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ButtonHint {
+    pub hand: usize,
+}
+
+/// The objectives whose step needs the button on the bow hand (a rope
+/// arrow).
+const ROPE_STEPS: [&str; 2] = ["drawbridge", "zipline"];
+
 /// The next step of minigame `id`: a short heading and how to do it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Guide {
@@ -48,7 +60,7 @@ fn bow_hint(objective: &str) -> Guide {
         },
         "drawbridge" => Guide {
             step: "Lower the drawbridge",
-            how: "Hold the face button on your bow hand while you take an arrow: that's a rope arrow. Shoot the raised bridge, then pull the rope hand over hand.",
+            how: "Hold the glowing button under your bow-hand thumb while you take an arrow: that's a rope arrow. Shoot the raised bridge, then pull the rope hand over hand.",
         },
         "beacon2" => Guide {
             step: "Light the mid-ridge beacon",
@@ -56,7 +68,7 @@ fn bow_hint(objective: &str) -> Guide {
         },
         "zipline" => Guide {
             step: "Ride the zipline up",
-            how: "Shoot a rope arrow (bow hand's face button held) at the summit post, then grab the line with both hands.",
+            how: "Shoot a rope arrow (hold the glowing button under your bow-hand thumb) at the summit post, then grab the line with both hands.",
         },
         _ => Guide {
             step: "Light the summit beacon",
@@ -114,6 +126,31 @@ impl Sim {
                 }
             }
         }
+    }
+
+    /// The button the next step needs, on the hand that presses it: the
+    /// rope arrow's, on the hand holding the bow, while a step in Beacon
+    /// Ridge wants one. `None` when no step needs a button.
+    pub fn button_hint(&self) -> Option<ButtonHint> {
+        if self.minigame_here() != Some(MinigameId::Bow) {
+            return None;
+        }
+        let view = self.minigame_view(MinigameId::Bow);
+        if view.state != MinigameState::Playing {
+            return None;
+        }
+        let next = view.objectives.iter().find(|o| !o.done)?.id;
+        if !ROPE_STEPS.contains(&next) {
+            return None;
+        }
+        [crate::LEFT, crate::RIGHT]
+            .into_iter()
+            .find(|&h| {
+                self.holding(h).is_some_and(|p| {
+                    self.prop_kind(p) == crate::room::PropKind::Model(crate::model::Model::Bow)
+                })
+            })
+            .map(|hand| ButtonHint { hand })
     }
 
     /// The minigame of the area the head is in, if any.
@@ -200,5 +237,43 @@ mod tests {
         s.gun_game.start();
         s.gun_game.complete_objective("lockers");
         assert_eq!(s.guide(MinigameId::Gun).step, "Restore relay power");
+    }
+
+    #[test]
+    fn the_rope_steps_light_the_button_on_the_bow_hand() {
+        use crate::area::{BOW_START_SPOT, BOW_STATION};
+        use crate::model::Model;
+        use crate::room::PropKind;
+        use crate::script::input;
+        use crate::{GRAB_POINT, LEFT, Pose, facing};
+        let mut s = Sim::new(Tuning::default());
+        let head = Pose::new(BOW_START_SPOT + Vec3::Y * 1.6, facing(0.0));
+        let bow = s
+            .props_of(BOW_STATION)
+            .into_iter()
+            .find(|&i| s.prop_kind(i) == PropKind::Model(Model::Bow))
+            .expect("the ridge's bow");
+        let c = s.prop_pose(bow).position;
+        let r = facing(0.0);
+        let over = |up: f32| Pose::new(c + Vec3::Y * up - r * GRAB_POINT, r);
+        for (up, grip, n) in [(0.14, 0.0, 2), (0.03, 0.0, 8), (0.03, 1.0, 4)] {
+            for _ in 0..n {
+                s.advance(1.0 / 72.0, &input(head, Some((over(up), grip)), None));
+            }
+        }
+        assert_eq!(s.holding(LEFT), Some(bow));
+        assert_eq!(s.button_hint(), None, "lighting a beacon needs no button");
+        s.bow_game.complete_objective("beacon1");
+        assert_eq!(s.button_hint(), Some(ButtonHint { hand: LEFT }));
+        for o in ["drawbridge", "beacon2"] {
+            s.bow_game.complete_objective(o);
+        }
+        assert_eq!(
+            s.button_hint(),
+            Some(ButtonHint { hand: LEFT }),
+            "the zipline"
+        );
+        s.bow_game.complete_objective("zipline");
+        assert_eq!(s.button_hint(), None);
     }
 }

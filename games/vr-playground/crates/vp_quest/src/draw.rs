@@ -17,7 +17,7 @@ pub struct Scene {
     /// The ink revision on the GPU.
     ink_rev: Option<u64>,
     /// Cached panel text keys so dynamic panels only re-upload on change.
-    panel_keys: [String; 8],
+    panel_keys: [String; 10],
 }
 
 impl Scene {
@@ -73,6 +73,8 @@ impl Scene {
             (Shape::Panel(5), mesh::Mesh::default()),
             (Shape::Panel(6), mesh::Mesh::default()),
             (Shape::Panel(7), mesh::Mesh::default()),
+            (Shape::Panel(8), mesh::Mesh::default()),
+            (Shape::Panel(9), mesh::Mesh::default()),
         ];
         let models = vp_sim::model::MODELS.into_iter().flat_map(|m| {
             [true, false].map(|tinted| (Shape::Model(m, tinted), mesh::model(m, tinted)))
@@ -89,9 +91,12 @@ impl Scene {
     }
 
     /// Rebuilds any 3D UI text panel whose content changed since last frame
-    /// (panel 7, the wrist guide, is read from about 0.4 m: small text).
-    pub fn panels(&mut self, r: &mut Renderer, sim: &vp_sim::Sim) -> Result<(), String> {
+    /// (panel 7, the wrist guide, is read from about 0.4 m: small text;
+    /// 8 is the subtitle, 9 the menu: `hud`).
+    pub fn panels(&mut self, r: &mut Renderer, play: &crate::play::Play) -> Result<(), String> {
+        use crate::hud::{SUBTITLE_CAP, SUBTITLE_SIZE, menu_body, menu_spec, subtitle_text};
         use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
+        let sim = &play.sim;
 
         let chars = sim.character_views();
         let bow = sim.minigame_view(MinigameId::Bow);
@@ -204,6 +209,31 @@ impl Scene {
                 _ => [245, 165, 62],
             },
         );
+        let (sub_title, sub_body) = subtitle_text(sim).unwrap_or_default();
+        let subtitle = (
+            sub_title.as_str(),
+            sub_body.to_string(),
+            String::new(),
+            SUBTITLE_SIZE.0,
+            SUBTITLE_SIZE.1,
+            match sim.dialogue_line().map(|l| l.speaker) {
+                Some(CharacterId::Tinker7) => [72u8, 200, 235],
+                _ => [245, 165, 62],
+            },
+        );
+        let menu_text = play
+            .menu
+            .as_ref()
+            .map_or(String::new(), |m| menu_body(&m.items));
+        let ms = menu_spec(&menu_text);
+        let menu = (
+            ms.title,
+            menu_text.clone(),
+            String::new(),
+            ms.width,
+            ms.height,
+            ms.accent,
+        );
         let caps = [
             DEFAULT_CAP_HEIGHT,
             DEFAULT_CAP_HEIGHT,
@@ -213,10 +243,12 @@ impl Scene {
             DEFAULT_CAP_HEIGHT,
             DEFAULT_CAP_HEIGHT,
             WRIST_CAP_HEIGHT,
+            SUBTITLE_CAP,
+            ms.cap_height,
         ];
         let specs = specs
             .into_iter()
-            .chain([exit_sign.clone(), exit_sign, wrist]);
+            .chain([exit_sign.clone(), exit_sign, wrist, subtitle, menu]);
         for (idx, (title, body, footer, width, height, accent)) in specs.enumerate() {
             let key = format!("{title}\n{body}\n{footer}");
             if self.panel_keys[idx] != key {

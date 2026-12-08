@@ -6,7 +6,7 @@
 //! Touch controllers have no finger curl: the grip curls the middle, ring
 //! and little fingers, the trigger the index finger, and both the thumb.
 
-use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use vp_sim::room::{self, PropKind};
 use vp_sim::{ButtonView, GRAB_POINT, HandView, PropView, RIGHT};
 
@@ -495,60 +495,84 @@ pub const WRIST_GUIDE_PANEL: usize = 7;
 /// How high over the floor the exit sign's middle hangs, m.
 const EXIT_SIGN_HEIGHT: f32 = 3.55;
 /// The back of the wrist, in the hand's frame (+Y the back of the hand,
-/// +Z toward the elbow), and how far over it the guide floats, m.
+/// +Z toward the elbow).
 const WRIST: Vec3 = Vec3::new(0.0, 0.03, 0.10);
-const GUIDE_LIFT: f32 = 0.11;
+/// How far the guide sits out from the wrist to that hand's side of the
+/// view (away from the other hand, never over the fingers), and toward the
+/// eyes, m.
+const GUIDE_OUT: f32 = 0.19;
+const GUIDE_TOWARD: f32 = 0.04;
 /// How squarely the back of the wrist faces the eyes for the guide to show
-/// (cosine), and how near it is, m.
+/// (cosine), and how near it is, m: a wrist raised to be read, as a watch.
 const GUIDE_FACING: f32 = 0.45;
-const GUIDE_NEAR: f32 = 0.8;
+const GUIDE_NEAR: f32 = 0.5;
+/// How far below the eyes the wrist may be, m: a hand reaching low for a
+/// prop on a bench is not being read.
+const GUIDE_LOW: f32 = 0.6;
 /// How near the middle of the view the wrist is for the guide to show
 /// (cosine of the angle off the way the head faces, about 28°): a hand
 /// resting low, palm down, is not being looked at.
 const GUIDE_GAZE: f32 = 0.88;
+/// A hand this near a prop it could take is reaching for it, m.
+const GUIDE_CLEAR: f32 = 0.25;
 
-/// The wrist guide's place, facing the eyes, when the player is in a
-/// minigame and looks at the back of a wrist (the one without the pistol),
-/// turned toward the eyes;
-/// `None` otherwise.
-pub fn wrist_guide_model(sim: &vp_sim::Sim) -> Option<Mat4> {
+/// The wrist a player in a minigame is reading, and where its guide goes:
+/// an empty hand, raised near the eyes, the back of its wrist turned to
+/// them and looked at, not reaching for a prop. `None` otherwise. The
+/// client shows it after [`crate::hud::WRIST_DWELL`] of this.
+pub fn wrist_guide_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     sim.minigame_here()?;
     let head = sim.head();
     let eye = head.position;
     let ahead = head.rotation * Vec3::NEG_Z;
     let hands = sim.hand_views();
-    let mut best: Option<(f32, Mat4)> = None;
+    let props = sim.prop_views();
+    let mut best: Option<(f32, usize, Mat4)> = None;
     for h in [vp_sim::LEFT, RIGHT] {
-        let pistol = sim
-            .holding(h)
-            .is_some_and(|p| sim.prop_kind(p) == PropKind::Model(vp_sim::model::Model::Pistol));
-        let Some(hp) = hands[h].pose else { continue };
-        if pistol {
+        if sim.holding(h).is_some() {
             continue;
         }
+        let Some(hp) = hands[h].pose else { continue };
         let wrist = hp.apply(WRIST);
         let back = hp.rotation * Vec3::Y;
         let to_eye = eye - wrist;
         let d = to_eye.length();
-        if d > GUIDE_NEAR || d < 1e-3 {
+        if d > GUIDE_NEAR || d < 1e-3 || wrist.y < eye.y - GUIDE_LOW {
             continue;
         }
-        let facing = back.dot(to_eye / d);
         if ahead.dot(-to_eye / d) < GUIDE_GAZE {
             continue;
         }
-        if facing < GUIDE_FACING || best.is_some_and(|(f, _)| f >= facing) {
+        let facing = back.dot(to_eye / d);
+        if facing < GUIDE_FACING || best.is_some_and(|(f, _, _)| f >= facing) {
             continue;
         }
-        // Over the wrist toward the eyes, upright, turned to face them.
-        let at = wrist + back * GUIDE_LIFT * 0.5 + Vec3::Y * GUIDE_LIFT * 0.5;
-        let look = eye - at;
-        let yaw = look.x.atan2(look.z);
-        let pitch = -(look.y).atan2(Vec2::new(look.x, look.z).length());
-        let rot = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(pitch);
-        best = Some((facing, Mat4::from_rotation_translation(rot, at)));
+        let palm = sim.palm(h);
+        let reaching = props.iter().any(|p| {
+            !p.hidden
+                && p.held.is_none()
+                && !p.worn
+                && (p.pose.position - palm).length() < GUIDE_CLEAR
+        });
+        if reaching {
+            continue;
+        }
+        // Beside the wrist, out to that hand's side of the view (away from
+        // the other hand and the fingers), a little toward the eyes,
+        // upright, turned to face them.
+        let side = if h == RIGHT { 1.0 } else { -1.0 };
+        let right = head.rotation * Vec3::X;
+        let out = Vec3::new(right.x, 0.0, right.z).normalize_or(Vec3::X) * side;
+        let at = wrist + out * GUIDE_OUT + to_eye / d * GUIDE_TOWARD;
+        let m = Mat4::from_rotation_translation(crate::hud::facing_eye(at, eye), at);
+        best = Some((facing, h, m));
     }
-    best.map(|(_, m)| m)
+    best.map(|(_, h, m)| (h, m))
+}
+
+/// [`wrist_guide_candidate`]'s place alone.
+pub fn wrist_guide_model(sim: &vp_sim::Sim) -> Option<Mat4> {
+    wrist_guide_candidate(sim).map(|(_, m)| m)
 }
 
 /// Minigame world additions: per-area environment meshes, hub portals, friendly
@@ -817,11 +841,82 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
             [255; 3],
         ));
     }
-    // Panel 7: the next step, over the back of a wrist when you look at it.
-    if let Some(m) = wrist_guide_model(sim) {
+
+    out
+}
+
+/// Where on the thumb's last segment (its unit box: half extents 0.5, from
+/// z 0 to -1) the button light sits: on the nail, near the tip, where the
+/// thumb rests on the face button.
+const THUMB_NAIL: Vec3 = Vec3::new(0.0, 0.75, -0.8);
+const RAY_IDLE: [u8; 3] = [150, 175, 205];
+const RAY_ON: [u8; 3] = [120, 220, 255];
+const MENU_HOVER: [u8; 3] = [40, 95, 140];
+
+/// What floats near the player (`hud`): the wrist guide once dwelt on, a
+/// distant speaker's subtitle, the open menu with its highlight and the
+/// hands' rays, and a pulsing light on a button the next step needs.
+pub fn hud_parts(play: &crate::play::Play) -> Vec<Part> {
+    use crate::hud::{MENU_PANEL, SUBTITLE_PANEL, menu_body, menu_spec};
+    let mut out = Vec::new();
+    if let Some(m) = play.wrist.shown {
         out.push(Part::new(Shape::Panel(WRIST_GUIDE_PANEL), m, [255; 3]));
     }
-
+    if let Some(m) = play.subtitle.model() {
+        let mut p = Part::new(Shape::Panel(SUBTITLE_PANEL), m, [255; 3]);
+        p.keep = true;
+        out.push(p);
+    }
+    if let Some(menu) = &play.menu {
+        let m = Mat4::from_rotation_translation(menu.pose.rotation, menu.pose.position);
+        let mut p = Part::new(Shape::Panel(MENU_PANEL), m, [255; 3]);
+        p.keep = true;
+        out.push(p);
+        if let Some(k) = menu.hover {
+            let body = menu_body(&menu.items);
+            let spec = menu_spec(&body);
+            let y = crate::text::body_line_center_y(&spec, k);
+            let half = Vec3::new(
+                0.5 * spec.width - 0.02,
+                0.5 * crate::text::body_line_step(&spec) - 0.002,
+                0.0008,
+            );
+            let mut hl = Part::new(
+                Shape::Gauge,
+                m * Mat4::from_translation(Vec3::new(0.0, y, 0.002)) * Mat4::from_scale(half),
+                MENU_HOVER,
+            );
+            hl.keep = true;
+            out.push(hl);
+        }
+        for r in menu.rays.iter().flatten() {
+            let color = if r.item.is_some() { RAY_ON } else { RAY_IDLE };
+            out.extend(line(r.from, r.to, 0.004, Shape::Beam, color));
+        }
+    }
+    if let Some(hint) = play.sim.button_hint()
+        && let v = play.sim.hand_views()[hint.hand]
+        && let Some(hp) = v.pose
+        && let Some(tip) = hand_parts(hint.hand, v.grip, v.trigger).last()
+    {
+        let at = hp.apply(tip.transform_point3(THUMB_NAIL));
+        // A soft pulse, twice a second, so it catches the eye.
+        let pulse = 0.5 + 0.5 * (play.time * std::f32::consts::TAU * 2.0).sin();
+        let r = 0.010 + 0.005 * pulse;
+        let glow = [
+            255,
+            (190.0 + 50.0 * pulse) as u8,
+            (60.0 + 80.0 * pulse) as u8,
+        ];
+        let mut p = Part::new(
+            Shape::Gauge,
+            Mat4::from_rotation_translation(hp.rotation, at)
+                * Mat4::from_scale(Vec3::new(r, 0.004, r)),
+            glow,
+        );
+        p.keep = true;
+        out.push(p);
+    }
     out
 }
 

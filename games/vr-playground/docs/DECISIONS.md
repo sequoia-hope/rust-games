@@ -205,3 +205,23 @@ of a wrist when it is turned toward the eyes and looked at (`GUIDE_FACING`,
 silent; touching the character with an empty hand has them say it again.
 Inside a game X no longer steps stations and Y repeats the step instead of
 resetting the whole run.
+
+**P24. One menu button for the system; the face buttons are the game's
+(2026-12-08).** The owner's playtest: the face button on the arrow hand
+(B) threw them out of Beacon Ridge, a stray press switched minigames while
+holding the pistol, the wrist guide popped up over the hand reaching for
+the pistol and over the left hand when they looked at it, and Maren's
+lines were unreadable from 5 m. So: X, B, Y and the right stick's click no
+longer step stations or reset anything; the left **menu button** opens a
+small panel (`vp_quest::hud`) 0.8 m ahead at chest height, its items
+picked by pointing a hand and pulling the trigger, which the simulation
+does not see while the menu is open (a pick never fires the bow or the
+gun). The wrist guide now wants an empty hand raised within 0.5 m of the
+eyes and no lower than 0.6 m below them, not within 0.25 m of a prop, held
+for 0.4 s (`hud::WRIST_DWELL`), and sits beside the wrist, out to that
+hand's side of the view, never over the fingers. A speaker more than 4.2 m
+away is subtitled 1.2 m ahead and 20° below the eye line; the subtitle
+follows the gaze only once it is 25° off. The rope-arrow steps light the
+button under the bow hand's thumb (`Sim::button_hint`), and the guide says
+where the button is ("under your bow-hand thumb") rather than its name.
+
