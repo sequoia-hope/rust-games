@@ -6,31 +6,31 @@
    "warm": 174.7,
    "wry": 180.7
   },
-  "min_mood_pair": 0.652,
+  "min_mood_pair": 0.553,
   "mood_pairs": {
-   "proud~wry": 0.819,
-   "urgent~proud": 0.653,
-   "urgent~wry": 0.652,
-   "warm~proud": 0.736,
-   "warm~urgent": 0.654,
-   "warm~wry": 0.714
+   "proud~wry": 0.783,
+   "urgent~proud": 0.563,
+   "urgent~wry": 0.555,
+   "warm~proud": 0.678,
+   "warm~urgent": 0.553,
+   "warm~wry": 0.645
   }
  },
  "tinker7": {
   "median_f0_hz": {
-   "anxious": 372.9,
-   "apologetic": 394.9,
-   "chipper": 396.0,
-   "proud": 383.7
+   "anxious": 312.5,
+   "apologetic": 313.9,
+   "chipper": 310.5,
+   "proud": 272.6
   },
-  "min_mood_pair": 0.717,
+  "min_mood_pair": 0.628,
   "mood_pairs": {
-   "anxious~apologetic": 0.803,
-   "anxious~proud": 0.775,
-   "chipper~anxious": 0.781,
-   "chipper~apologetic": 0.824,
-   "chipper~proud": 0.717,
-   "proud~apologetic": 0.767
+   "anxious~apologetic": 0.764,
+   "anxious~proud": 0.727,
+   "chipper~anxious": 0.761,
+   "chipper~apologetic": 0.813,
+   "chipper~proud": 0.71,
+   "proud~apologetic": 0.628
   }
  }
 }

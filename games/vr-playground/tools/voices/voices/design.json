@@ -130,5 +130,75 @@
   ],
   "who": "tinker7",
   "words_per_sec": 3.64
+ },
+ "tinker-servo--anxious": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.9865,
+  "median_f0_hz": 268.9,
+  "mood": "anxious",
+  "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. Please hurry. Please, please hurry.",
+  "secs": 7.93,
+  "seed": 15,
+  "tried": [
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "who": "tinker7",
+  "words_per_sec": 3.53
+ },
+ "tinker-servo--apologetic": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.9844,
+  "median_f0_hz": 222.2,
+  "mood": "apologetic",
+  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I really am terribly sorry.",
+  "secs": 9.47,
+  "seed": 10,
+  "tried": [
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "who": "tinker7",
+  "words_per_sec": 3.49
+ },
+ "tinker-servo--chipper": {
+  "candidate": "tinker-servo",
+  "like_anchor": 1.0,
+  "median_f0_hz": 280.0,
+  "mood": "chipper",
+  "ref_text": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!",
+  "secs": 9.9,
+  "seed": 7,
+  "tried": [
+   7
+  ],
+  "who": "tinker7",
+  "words_per_sec": 2.73
+ },
+ "tinker-servo--proud": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.9893,
+  "median_f0_hz": 289.9,
+  "mood": "proud",
+  "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!",
+  "secs": 8.15,
+  "seed": 16,
+  "tried": [
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "who": "tinker7",
+  "words_per_sec": 4.05
  }
 }

@@ -74,79 +74,79 @@
   },
   "sample-tinker7-anxious-1": {
    "mood": "anxious",
-   "ref": "f50a22c85a+f85b3f0fa4",
-   "secs": 4.99,
+   "ref": "14428e4a05+c9d182f51d",
+   "secs": 4.73,
    "seed": 11,
    "text": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-anxious-2": {
    "mood": "anxious",
-   "ref": "f50a22c85a+f85b3f0fa4",
-   "secs": 4.28,
+   "ref": "14428e4a05+c9d182f51d",
+   "secs": 4.49,
    "seed": 11,
    "text": "The cabinets are still locked, and the breaker is humming in a way I do not like.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-apologetic-1": {
    "mood": "apologetic",
-   "ref": "8227848771+f85b3f0fa4",
-   "secs": 3.62,
-   "seed": 11,
+   "ref": "4fa35b652f+c9d182f51d",
+   "secs": 3.55,
+   "seed": 23,
    "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-apologetic-2": {
    "mood": "apologetic",
-   "ref": "8227848771+f85b3f0fa4",
-   "secs": 5.4,
+   "ref": "4fa35b652f+c9d182f51d",
+   "secs": 5.51,
    "seed": 11,
    "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-chipper-1": {
    "mood": "chipper",
-   "ref": "f85b3f0fa4+f85b3f0fa4",
-   "secs": 5.32,
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.1,
    "seed": 11,
    "text": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-chipper-2": {
    "mood": "chipper",
-   "ref": "f85b3f0fa4+f85b3f0fa4",
-   "secs": 4.45,
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 4.1,
    "seed": 11,
    "text": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-proud-1": {
    "mood": "proud",
-   "ref": "b79df52ec8+f85b3f0fa4",
-   "secs": 4.37,
+   "ref": "e817ab3399+c9d182f51d",
+   "secs": 3.77,
    "seed": 11,
    "text": "Relay power restored! Every light in the depot is green. Look at them!",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   },
   "sample-tinker7-proud-2": {
    "mood": "proud",
-   "ref": "b79df52ec8+f85b3f0fa4",
-   "secs": 5.94,
+   "ref": "e817ab3399+c9d182f51d",
+   "secs": 4.93,
    "seed": 11,
    "text": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list.",
    "timbre": "anchor",
-   "voice": "tinker-bright"
+   "voice": "tinker-servo"
   }
  },
  "voices": {
   "maren": "maren-cedar",
-  "tinker7": "tinker-bright"
+  "tinker7": "tinker-servo"
  }
 }
