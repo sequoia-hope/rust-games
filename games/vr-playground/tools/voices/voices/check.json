@@ -1,100 +1,454 @@
 {
  "clips": {
-  "sample-maren-proud-1": {
-   "got": "The watchtower's burning. My father would have liked to see that.",
+  "maren-arrive-field": {
+   "got": "I came down the goat path, mostly sitting, right the landing field.",
    "ok": true,
    "score": 1.0,
-   "want": "The watchtower's burning. My father would have liked to see that."
+   "want": "I came down the goat path, mostly sitting. Right. The landing field."
   },
-  "sample-maren-proud-2": {
-   "got": "All three beacons. The glider's turning toward us. You brought it home.",
+  "maren-arrive-mid": {
+   "got": "There, I took the long way round, knee and all. Don't tell anyone.",
    "ok": true,
    "score": 1.0,
-   "want": "All three beacons. The glider's turning toward us. You brought it home."
+   "want": "There. I took the long way round, knee and all. Don't tell anyone."
   },
-  "sample-maren-urgent-1": {
-   "got": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down.",
+  "maren-arrive-watchtower": {
+   "got": "Back at the watchtower, thirty years, and it still feels like home.",
    "ok": true,
    "score": 1.0,
-   "want": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!"
+   "want": "Back at the watchtower. Thirty years, and it still feels like home."
   },
-  "sample-maren-urgent-2": {
-   "got": "Don't stand on the bridge while it's falling. Pull it down toward you, hand over hand.",
+  "maren-barricade": {
+   "got": "The brush barricades gone up. Trail's clear, and it smells like autumn.",
    "ok": true,
-   "score": 1.0,
-   "want": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand."
+   "score": 0.917,
+   "want": "The brush barricade's gone up. Trail's clear, and it smells like autumn."
   },
-  "sample-maren-warm-1": {
-   "got": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it.",
+  "maren-close-1": {
+   "got": "Close. Breathe out, then let it go.",
    "ok": true,
    "score": 1.0,
-   "want": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it."
+   "want": "Close. Breathe out, then let it go."
   },
-  "sample-maren-warm-2": {
-   "got": "Easy now. Breathe out as you let go. The arrow knows the way better than you think.",
+  "maren-close-2": {
+   "got": "Nearly same again, a hair to the side.",
    "ok": true,
    "score": 1.0,
-   "want": "Easy now. Breathe out as you let go. The arrow knows the way better than you think."
+   "want": "Nearly. Same again, a hair to the side."
   },
-  "sample-maren-wry-1": {
-   "got": "That one's for the crows, I think. Try again.",
+  "maren-close-3": {
+   "got": "Oh, that kissed it again.",
    "ok": true,
    "score": 1.0,
-   "want": "That one's for the crows, I think. Try again."
+   "want": "Oh, that kissed it. Again."
   },
-  "sample-maren-wry-2": {
-   "got": "A lift line that goes uphill. Don't look at me. The winch was cheaper than a staircase.",
+  "maren-damper": {
+   "got": "Draft dampers open. That keeps the brazier roaring, wind or no wind.",
    "ok": true,
-   "score": 1.0,
-   "want": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase."
+   "score": 0.917,
+   "want": "Draft damper's open. That keeps the brazier roaring, wind or no wind."
   },
-  "sample-tinker7-anxious-1": {
-   "got": "Drones inbound. Three of them, maybe four. I'm not counting. I'm worrying.",
+  "maren-done-beacon1": {
+   "got": "Look at her burn. First time in thirty years, I didn't light that one myself.",
    "ok": true,
    "score": 1.0,
-   "want": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying."
+   "want": "Look at her burn. First time in thirty years I didn't light that one myself."
   },
-  "sample-tinker7-anxious-2": {
-   "got": "The cabinets are still locked, and the breaker is humming in a way I do not like.",
+  "maren-done-beacon2": {
+   "got": "Too lit. They'll see that one from the village. They'll know we're working.",
    "ok": true,
-   "score": 1.0,
-   "want": "The cabinets are still locked, and the breaker is humming in a way I do not like."
+   "score": 0.923,
+   "want": "Two lit! They'll see that one from the village. They'll know we're working."
   },
-  "sample-tinker7-apologetic-1": {
-   "got": "Sorry, I should have said the magazine goes in from the bottom of the grip.",
+  "maren-done-drawbridge": {
+   "got": "Latched. My father built that bridge, and it still comes down sweet as anything.",
    "ok": true,
    "score": 1.0,
-   "want": "Sorry! I should have said: the magazine goes in from the bottom of the grip."
+   "want": "Latched. My father built that bridge, and it still comes down sweet as anything."
   },
-  "sample-tinker7-apologetic-2": {
-   "got": "That wasn't a drone. That was me. I'm fine, mostly. Please aim a little to the left.",
+  "maren-drawer": {
+   "got": "My supply drawer. Take whatever helps. Leave the biscuits.",
    "ok": true,
    "score": 1.0,
-   "want": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left."
+   "want": "My supply drawer. Take whatever helps. Leave the biscuits."
   },
-  "sample-tinker7-chipper-1": {
-   "got": "Welcome to Relay Depot. I am Tinker Seven, and I have been waiting for someone with hands.",
+  "maren-glider-heard": {
+   "got": "Hear that drone up in the cloud? That's the glider. Poor pilot can't see her own hands.",
    "ok": true,
    "score": 1.0,
-   "want": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands."
+   "want": "Hear that drone up in the cloud? That's the glider. Poor pilot can't see her own hands."
   },
-  "sample-tinker7-chipper-2": {
-   "got": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer.",
+  "maren-gloves": {
+   "got": "You pulled that torch clean off the crag. Thirty years, and I've never seen that.",
    "ok": true,
    "score": 1.0,
-   "want": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!"
+   "want": "You pulled that torch clean off the crag. Thirty years, and I've never seen that."
   },
-  "sample-tinker7-proud-1": {
-   "got": "Relay power restored. Every light in the depot is green. Look at them.",
+  "maren-idle-1": {
+   "got": "My mother lit these with a flint and a bad temper. I kept the temper.",
    "ok": true,
    "score": 1.0,
-   "want": "Relay power restored! Every light in the depot is green. Look at them!"
+   "want": "My mother lit these with a flint and a bad temper. I kept the temper."
   },
-  "sample-tinker7-proud-2": {
-   "got": "Carrier drone offline. I am adding you to my list of favorite people. It is a short list.",
+  "maren-idle-2": {
+   "got": "Thirty winters up here. You learn the wind's moods like an old friend's.",
    "ok": true,
    "score": 1.0,
-   "want": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list."
+   "want": "Thirty winters up here. You learn the wind's moods, like an old friend's."
+  },
+  "maren-idle-3": {
+   "got": "The pilot's called Ines. She's landed on that field in worse weather. Not much worse.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The pilot's called Ines. She's landed on that field in worse weather. Not much worse."
+  },
+  "maren-idle-4": {
+   "got": "No hurry. Well, some hurry.",
+   "ok": true,
+   "score": 1.0,
+   "want": "No hurry. Well. Some hurry."
+  },
+  "maren-intro-1": {
+   "got": "There you are. Thirty years I've kept these beacons, and tonight of all nights, my knee gives out.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There you are. Thirty years I've kept these beacons, and tonight of all nights, my knee gives out."
+  },
+  "maren-intro-2": {
+   "got": "There's a supply glider up in that storm, carrying medicine for the village. It can't find the landing field without the beacons.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There's a supply glider up in that storm, carrying medicine for the village. It can't find the landing field without the beacons."
+  },
+  "maren-intro-3": {
+   "got": "So you'll climb, and I'll talk. Take the bow from the bench when you're ready.",
+   "ok": true,
+   "score": 1.0,
+   "want": "So you'll climb, and I'll talk. Take the bow from the bench when you're ready."
+  },
+  "maren-intro-4": {
+   "got": "And if it's all too much, the glowing door behind you goes back to the hub. No shame in it, much.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And if it's all too much, the glowing door behind you goes back to the hub. No shame in it. Much."
+  },
+  "maren-landing-one": {
+   "got": "One side of the strip is burning. Now the other. Quick.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One side of the strip is burning. Now the other, quick."
+  },
+  "maren-miss-1": {
+   "got": "Well, the mountain had that coming.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Well. The mountain had that coming."
+  },
+  "maren-miss-2": {
+   "got": "That one's for the crows.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That one's for the crows."
+  },
+  "maren-miss-3": {
+   "got": "Don't fret. My first season, I shot my own hat.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Don't fret. My first season, I shot my own hat."
+  },
+  "maren-praise-1": {
+   "got": "Ha! Right in the coals.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Ha! Right in the coals."
+  },
+  "maren-praise-2": {
+   "got": "Beautiful. My old teacher would have wept.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Beautiful. My old teacher would have wept."
+  },
+  "maren-praise-3": {
+   "got": "Now that's a shot.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Now that's a shot."
+  },
+  "maren-ride": {
+   "got": "Down you go. Hold on, and don't look at the gorge. Or do. It's lovely.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Down you go! Hold on, and don't look at the gorge. Or do. It's lovely."
+  },
+  "maren-rigged": {
+   "got": "Lines anchored. Grab it with both hands and go. Your bow rides on your back.",
+   "ok": true,
+   "score": 0.933,
+   "want": "Line's anchored. Grab it with both hands and go. Your bow rides on your back."
+  },
+  "maren-start-1": {
+   "got": "That's it. She's an old bow, but she's honest.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's it. She's an old bow, but she's honest."
+  },
+  "maren-start-2": {
+   "got": "Lose track, and you can look at the back of your wrist or tap me on the shoulder. I'll say it again.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again."
+  },
+  "maren-step-beacon1": {
+   "got": "Reach over your shoulder for an arrow. Hold its tip in the brazier until it burns. Then shoot the watchtower beacon.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Reach over your shoulder for an arrow. Hold its tip in the brazier until it burns, then shoot the watchtower beacon."
+  },
+  "maren-step-beacon2": {
+   "got": "Cross the drawbridge, light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Cross the drawbridge. Light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar."
+  },
+  "maren-step-bow": {
+   "got": "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start."
+  },
+  "maren-step-drawbridge": {
+   "got": "Hold the glowing button under your bow hand thumb as you take an arrow. That's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hold the glowing button under your bow-hand thumb as you take an arrow. That's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand."
+  },
+  "maren-step-landing": {
+   "got": "Light an arrow in the fire pit on the landing field, then shoot both landing beacons beside the strip.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Light an arrow in the fire pit on the landing field, then shoot both landing beacons beside the strip."
+  },
+  "maren-step-won": {
+   "got": "To go again, open the menu and choose restart, or walk through the glowing door to go back to the hub.",
+   "ok": true,
+   "score": 1.0,
+   "want": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub."
+  },
+  "maren-step-zipline": {
+   "got": "From the cliff edge, shoot a rope arrow down at the post on the landing field. The glowing button under your bow hand thumb. Then grab the line with both hands and ride it down.",
+   "ok": true,
+   "score": 1.0,
+   "want": "From the cliff edge, shoot a rope arrow down at the post on the landing field. The glowing button under your bow-hand thumb. Then grab the line with both hands, and ride it down."
+  },
+  "maren-storm-1": {
+   "got": "Feel the wind turn. The storm's coming down the pass. We've time, but not a lot.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Feel the wind turn? The storm's coming down the pass. We've time, but not a lot."
+  },
+  "maren-storm-2": {
+   "got": "Snow's thickening, and the gliders still circling. Keep going.",
+   "ok": true,
+   "score": 0.889,
+   "want": "Snow's thickening, and the glider's still circling. Keep going."
+  },
+  "maren-storm-3": {
+   "got": "It's nearly on us. Whatever's left, light it now.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's nearly on us. Whatever's left, light it now!"
+  },
+  "maren-turned-back-1": {
+   "got": "That's it. The storms closed the pass, and the gliders had to turn back.",
+   "ok": true,
+   "score": 0.857,
+   "want": "That's it. The storm's closed the pass, and the glider's had to turn back."
+  },
+  "maren-turned-back-2": {
+   "got": "Don't hang your head. They'll try again, and so will we. Open the menu and choose restart when you're ready.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Don't hang your head. They'll try again, and so will we. Open the menu and choose Restart when you're ready."
+  },
+  "maren-unlit-1": {
+   "got": "Dead on. Shame it wasn't burning. Light the tip in the fire first.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Dead on! Shame it wasn't burning. Light the tip in the fire first."
+  },
+  "maren-unlit-2": {
+   "got": "Lovely shot. Now try it with fire on the end.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Lovely shot. Now try it with fire on the end."
+  },
+  "maren-win-1": {
+   "got": "Both landing beacons burning bright. Hear that? The glider's coming in.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Both landing beacons, burning bright. Hear that? The glider's coming in."
+  },
+  "maren-win-2": {
+   "got": "She's down, safe. Look at the valley. All those lanterns. That's the village saying thank you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "She's down, safe. Look at the valley, all those lanterns. That's the village, saying thank you."
+  },
+  "tinker-carrier-down": {
+   "got": "The carrier is offline now. The cabinets and the power and the depot is ours again.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The carrier is offline! Now the cabinets and the power, and the depot is ours again."
+  },
+  "tinker-down-1": {
+   "got": "Sorry, Unit Twelve. Just a little nap.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Sorry, Unit Twelve. Just a little nap."
+  },
+  "tinker-down-2": {
+   "got": "Gently does it. Good shot.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Gently does it. Good shot."
+  },
+  "tinker-down-3": {
+   "got": "One more resting. Thank you for being careful with them.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One more resting. Thank you for being careful with them."
+  },
+  "tinker-idle-1": {
+   "got": "Fun fact! I have swept this courtyard forty thousand times. It is still dusty.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Fun fact. I have swept this courtyard forty thousand times. It is still dusty."
+  },
+  "tinker-idle-2": {
+   "got": "No pressure, except the drones and the relay. Some pressure.",
+   "ok": true,
+   "score": 1.0,
+   "want": "No pressure! Except the drones. And the relay. Some pressure."
+  },
+  "tinker-idle-3": {
+   "got": "I would help, but my arms are only rated for brooms.",
+   "ok": true,
+   "score": 1.0,
+   "want": "I would help, but my arms are only rated for brooms."
+  },
+  "tinker-intro-1": {
+   "got": "Oh, a visitor! Hello, I am Tinker Seven, maintenance unit for Relay Depot.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Oh! A visitor. Hello. I am Tinker-7, maintenance unit for Relay Depot."
+  },
+  "tinker-intro-2": {
+   "got": "Please excuse the mess. The security drones caught a bad update, and they've locked up all our gear.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Please excuse the mess. The security drones caught a bad update, and they've locked up all our gear."
+  },
+  "tinker-intro-3": {
+   "got": "They're my coworkers. You understand. We only switch them off gently. Nobody gets hurt.",
+   "ok": true,
+   "score": 1.0,
+   "want": "They're my coworkers, you understand. We only switch them off, gently. Nobody gets hurt."
+  },
+  "tinker-intro-4": {
+   "got": "The pistol is on the workbench. Whenever you're ready, the glowing door behind you goes back to the hub.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The pistol is on the workbench, whenever you're ready. The glowing door behind you goes back to the hub."
+  },
+  "tinker-lockers": {
+   "got": "Both cabinets open. Spare magazines inside. Next, the breaker lever and the coolant valve.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Both cabinets open! Spare magazines inside. Next, the breaker lever, and the coolant valve."
+  },
+  "tinker-power": {
+   "got": "Relay power restored. Hear that hum? That's the valley's radio coming back on.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Relay power restored! Hear that hum? That's the valley's radio coming back on."
+  },
+  "tinker-start-1": {
+   "got": "Here they come, and the pistol starts empty. I'm so sorry.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Here they come! And the pistol starts empty. I'm so sorry."
+  },
+  "tinker-start-2": {
+   "got": "If you forget a step, look at the back of your wrist, or tap my chassis. I love repeating myself.",
+   "ok": true,
+   "score": 1.0,
+   "want": "If you forget a step, look at the back of your wrist, or tap my chassis. I love repeating myself."
+  },
+  "tinker-step-carrier": {
+   "got": "Shoot the carrier drone's three glowing weak points.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Shoot the carrier drone's three glowing weak points."
+  },
+  "tinker-step-lockers": {
+   "got": "Reach over your shoulder for a magazine, push it up into the grip, and pull the slide back. Then shoot the padlocks off both cabinets.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Reach over your shoulder for a magazine, push it up into the grip, and pull the slide back. Then shoot the padlocks off both cabinets."
+  },
+  "tinker-step-pistol": {
+   "got": "Take the pistol from the workbench to begin. To leave, walk through the glowing door behind the start.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take the pistol from the workbench to begin. To leave, walk through the glowing door behind the start."
+  },
+  "tinker-step-power": {
+   "got": "Flip the breaker lever up, then turn the coolant valve until it's open.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Flip the breaker lever up, then turn the coolant valve until it's open."
+  },
+  "tinker-step-waves": {
+   "got": "Switch the drones off when one glows. It's about to fire a slow orb. Step aside or shoot the orb down.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Switch the drones off. When one glows, it's about to fire a slow orb. Step aside, or shoot the orb down."
+  },
+  "tinker-step-won": {
+   "got": "To go again, open the menu and choose restart, or walk through the glowing door to go back to the hub.",
+   "ok": true,
+   "score": 1.0,
+   "want": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub."
+  },
+  "tinker-stunned": {
+   "got": "Shield overloaded. Rebooting the wave. That one's on me. I should have warned you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Shield overloaded! Rebooting the wave. That one's on me, I should have warned you."
+  },
+  "tinker-wave1": {
+   "got": "Wave one is resting. Oh no! Three patrol units coming in fast. Watch for their charge glow.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Wave one is resting. Oh no, three patrol units, coming in fast. Watch for their charge glow!"
+  },
+  "tinker-wave2": {
+   "got": "Patrols are resting, and that rumble is the heavy carrier. Aim for its three glowing weak points.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Patrols are resting. And that rumble is the heavy carrier. Aim for its three glowing weak points."
+  },
+  "tinker-win-1": {
+   "got": "All drones offline, and relay power is steady. You saved the whole depot.",
+   "ok": true,
+   "score": 1.0,
+   "want": "All drones offline, and relay power is steady. You saved the whole depot!"
+  },
+  "tinker-win-2": {
+   "got": "When they reboot, they'll be themselves again. I'll tell them you were very gentle.",
+   "ok": true,
+   "score": 1.0,
+   "want": "When they reboot, they'll be themselves again. I'll tell them you were very gentle."
   }
  },
  "min": 0.8
