@@ -11,12 +11,12 @@
      "ref_text": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettle's on. You're doing just fine, you know."
     },
     "urgent": {
-     "delivery": "Right now she is urgent and focused, the storm is coming in fast; firm, clipped, a raised voice that carries across the ridge, but still steady, never panicked or shrill.",
-     "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit. Now, quickly, go!"
+     "delivery": "Right now she is urgent and focused because a storm is closing in fast; brisk, taut, firm and projected over mountain wind, speaking in her same low weathered alto register, never screaming, never shrill or higher-pitched.",
+     "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit now, quickly, go."
     },
     "proud": {
-     "delivery": "Right now she is moved and proud, her voice full and swelling with feeling, a little catch of emotion, smiling.",
-     "ref_text": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that!"
+     "delivery": "Right now she speaks with quiet pride and relief, grounded in her low weathered alto voice with a gentle smile, steady and sincere, never breathy, never gasping, never dramatic or higher-pitched.",
+     "ref_text": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that."
     },
     "wry": {
      "delivery": "Right now she is dry and wry, amused, deadpan, teasing with affection, a slow knowing delivery with a smile you can hear.",
@@ -28,7 +28,17 @@
      "instruct": "A woman in her late fifties with a low, weathered, warm alto voice, a little gravelly from years of mountain wind and woodsmoke, with a faint Scottish lilt. A beacon keeper on a mountain ridge: grounded, unhurried, plain-spoken and natural, never theatrical or sing-song, speaking in her lower register.",
      "seed": 7,
      "tries": 3,
-     "max_pause_s": 0.3
+     "max_pause_s": 0.3,
+     "moods": {
+      "urgent": {
+       "tries": 5,
+       "max_pause_s": 0.16
+      },
+      "proud": {
+       "tries": 5,
+       "max_pause_s": 0.25
+      }
+     }
     },
     "maren-plain": {
      "instruct": "A woman in her late fifties from the American mountain west with a deep, husky, slightly rough alto voice. A mountain beacon keeper who has spent her life outdoors: calm, practical, dry-humoured, unhurried and natural, never theatrical.",

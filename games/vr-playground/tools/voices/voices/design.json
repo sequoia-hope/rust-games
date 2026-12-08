@@ -1,35 +1,39 @@
 {
  "maren-cedar--proud": {
   "candidate": "maren-cedar",
-  "like_anchor": 0.9737,
-  "median_f0_hz": 235.5,
+  "like_anchor": 0.9796,
+  "median_f0_hz": 212.2,
   "mood": "proud",
-  "ref_text": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that!",
-  "secs": 10.15,
-  "seed": 8,
+  "ref_text": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that.",
+  "secs": 9.35,
+  "seed": 7,
   "tried": [
    7,
    8,
-   9
+   9,
+   10,
+   11
   ],
   "who": "maren",
-  "words_per_sec": 3.05
+  "words_per_sec": 3.32
  },
  "maren-cedar--urgent": {
   "candidate": "maren-cedar",
-  "like_anchor": 0.9735,
-  "median_f0_hz": 226.8,
+  "like_anchor": 0.9793,
+  "median_f0_hz": 153.6,
   "mood": "urgent",
-  "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit. Now, quickly, go!",
-  "secs": 8.94,
-  "seed": 9,
+  "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit now, quickly, go.",
+  "secs": 7.75,
+  "seed": 7,
   "tried": [
    7,
    8,
-   9
+   9,
+   10,
+   11
   ],
   "who": "maren",
-  "words_per_sec": 3.35
+  "words_per_sec": 3.87
  },
  "maren-cedar--warm": {
   "candidate": "maren-cedar",

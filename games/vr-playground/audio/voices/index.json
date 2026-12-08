@@ -2,8 +2,8 @@
  "clips": {
   "sample-maren-proud-1": {
    "mood": "proud",
-   "ref": "0e79545abb+b9318ae590",
-   "secs": 3.32,
+   "ref": "41fd701d3c+b9318ae590",
+   "secs": 3.68,
    "seed": 11,
    "text": "The watchtower's burning. My father would have liked to see that.",
    "timbre": "anchor",
@@ -11,8 +11,8 @@
   },
   "sample-maren-proud-2": {
    "mood": "proud",
-   "ref": "0e79545abb+b9318ae590",
-   "secs": 4.53,
+   "ref": "41fd701d3c+b9318ae590",
+   "secs": 4.45,
    "seed": 11,
    "text": "All three beacons. The glider's turning toward us. You brought it home.",
    "timbre": "anchor",
@@ -20,8 +20,8 @@
   },
   "sample-maren-urgent-1": {
    "mood": "urgent",
-   "ref": "f2dafbf5a7+b9318ae590",
-   "secs": 5.22,
+   "ref": "305819f0b7+b9318ae590",
+   "secs": 5.61,
    "seed": 11,
    "text": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!",
    "timbre": "anchor",
@@ -29,8 +29,8 @@
   },
   "sample-maren-urgent-2": {
    "mood": "urgent",
-   "ref": "f2dafbf5a7+b9318ae590",
-   "secs": 4.66,
+   "ref": "305819f0b7+b9318ae590",
+   "secs": 4.47,
    "seed": 11,
    "text": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand.",
    "timbre": "anchor",
