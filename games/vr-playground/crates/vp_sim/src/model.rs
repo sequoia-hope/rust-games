@@ -943,6 +943,14 @@ impl Model {
                     Quat::from_rotation_z(side * FRAC_PI_2),
                 ))
             }
+            // Upright in the fist, whichever way it was taken: its top out
+            // of the thumb's side, its front where the fingers point, so
+            // it goes straight up into a grip held level.
+            Model::Magazine => {
+                let side = if h == crate::RIGHT { 1.0 } else { -1.0 };
+                let turn = Quat::from_rotation_z(side * FRAC_PI_2);
+                Some(Pose::new(crate::GRAB_POINT + turn * Vec3::Y * 0.035, turn))
+            }
             // Pinched at the nock, pointing where the fist points.
             Model::Arrow | Model::RopeArrow => {
                 Some(Pose::at(crate::GRAB_POINT + Vec3::Z * (0.02 - ARROW_HALF)))

@@ -49,6 +49,24 @@ pub struct Tuning {
     /// How hard the grip must be squeezed to crush a can, and for how long.
     pub crush_grip: f32,
     pub crush_time: f32,
+    /// The pistol. How near the slide (its rear two thirds, above the
+    /// grip) a closing hand takes it to rack, m; how far back it must be
+    /// pulled to chamber a round, m.
+    pub rack_reach: f32,
+    pub rack_pull: f32,
+    /// How near a held magazine's top comes to the well's mouth to seat,
+    /// m, and how well it must line up with the grip (the cosine).
+    pub seat_reach: f32,
+    pub seat_align: f32,
+    /// An ejected magazine: how fast it is pushed down out of the grip,
+    /// m/s, and how long hands pass through it, s.
+    pub eject_push: f32,
+    pub eject_hands_off: f32,
+    /// How long the grip must be held squeezed to let go of a sticky thing
+    /// (pistol, bow, harpoon), s: a brief squeeze keeps it.
+    pub release_hold: f32,
+    /// How near a hip a pistol is let go of to holster it, m.
+    pub holster_reach: f32,
 }
 
 impl Default for Tuning {
@@ -74,6 +92,14 @@ impl Default for Tuning {
             pull_homing: true,
             crush_grip: 0.97,
             crush_time: 0.25,
+            rack_reach: 0.16,
+            rack_pull: 0.022,
+            seat_reach: 0.09,
+            seat_align: 0.3,
+            eject_push: 1.6,
+            eject_hands_off: 0.6,
+            release_hold: 0.4,
+            holster_reach: 0.2,
         }
     }
 }
@@ -107,6 +133,14 @@ impl Tuning {
             "pull_time_per_m" => &mut self.pull_time_per_m,
             "crush_grip" => &mut self.crush_grip,
             "crush_time" => &mut self.crush_time,
+            "rack_reach" => &mut self.rack_reach,
+            "rack_pull" => &mut self.rack_pull,
+            "seat_reach" => &mut self.seat_reach,
+            "seat_align" => &mut self.seat_align,
+            "eject_push" => &mut self.eject_push,
+            "eject_hands_off" => &mut self.eject_hands_off,
+            "release_hold" => &mut self.release_hold,
+            "holster_reach" => &mut self.holster_reach,
             "pull_homing" => {
                 return match value.trim() {
                     "1" | "true" | "on" => {

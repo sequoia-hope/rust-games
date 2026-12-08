@@ -601,6 +601,7 @@ impl Play {
             | Event::Erase { prop }
             | Event::Snap { prop, .. }
             | Event::Click { prop, .. }
+            | Event::Holster { prop, .. }
             | Event::Ignite { prop }
             | Event::DrawbridgeDown { prop } => Some(self.sim.prop_pose(prop).position),
             Event::BurnCollapse { prop } | Event::Shatter { prop } => {
@@ -728,6 +729,10 @@ impl Play {
                 "{} in the {} wrist pocket",
                 name(prop),
                 if hand == LEFT { "left" } else { "right" }
+            ),
+            Event::Holster { hip, .. } => format!(
+                "the pistol in the {} holster",
+                if hip == LEFT { "left" } else { "right" }
             ),
             Event::Snap { prop, x } => match self.sim.prop_kind(prop) {
                 PropKind::Model(Model::Door) => "the door latched".into(),

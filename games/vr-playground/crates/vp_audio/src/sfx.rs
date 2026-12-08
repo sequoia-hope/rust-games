@@ -167,7 +167,7 @@ pub fn event_to_sound(e: &vp_sim::Event) -> SoundId {
         vp_sim::Event::Stash { .. } => SoundId::Stash,
         vp_sim::Event::Unstash { .. } => SoundId::Unstash,
         vp_sim::Event::BackpackEmpty { .. } => SoundId::BackpackEmpty,
-        vp_sim::Event::Pocket { .. } => SoundId::Pocket,
+        vp_sim::Event::Pocket { .. } | vp_sim::Event::Holster { .. } => SoundId::Pocket,
         vp_sim::Event::PlatesUp => SoundId::PlatesUp,
         vp_sim::Event::Quiver { .. } => SoundId::Quiver,
         vp_sim::Event::Nock { .. } => SoundId::Nock,

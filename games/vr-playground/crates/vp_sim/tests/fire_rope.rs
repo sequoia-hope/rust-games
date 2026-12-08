@@ -104,7 +104,7 @@ fn drop_bow(hands: &mut Hands, s: &mut Sim) {
         hands.grip[LEFT] = 0.0;
         hands.run(s, 0.05);
         hands.grip[LEFT] = 1.0;
-        hands.run(s, 0.05);
+        hands.run(s, 0.5);
         hands.grip[LEFT] = 0.0;
         hands.run(s, 0.1);
     }

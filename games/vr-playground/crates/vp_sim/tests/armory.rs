@@ -25,7 +25,7 @@ fn the_pistol_snaps_into_the_hand_pointing_where_it_points() {
 }
 
 #[test]
-fn the_pistol_stays_in_hand_until_the_grip_squeezes_again() {
+fn the_pistol_stays_in_hand_until_the_grip_is_squeezed_and_held_again() {
     let mut s = Sim::new(Tuning::default());
     let mut hands = Hands::new();
     let gun = find(&s, Model::Pistol);
@@ -38,7 +38,9 @@ fn the_pistol_stays_in_hand_until_the_grip_squeezes_again() {
     assert_eq!(hands.count(|e| matches!(e, Event::DryFire { .. })), 1);
     hands.grip[RIGHT] = 1.0;
     hands.run(&mut s, 0.1);
-    assert_eq!(s.holding(RIGHT), None, "dropped on the next squeeze");
+    assert_eq!(s.holding(RIGHT), Some(gun), "kept through a brief squeeze");
+    hands.run(&mut s, 0.4);
+    assert_eq!(s.holding(RIGHT), None, "dropped on a held squeeze");
     // Letting the grip go again takes nothing.
     hands.grip[RIGHT] = 0.0;
     hands.run(&mut s, 0.1);

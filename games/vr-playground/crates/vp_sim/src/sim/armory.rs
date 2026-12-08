@@ -21,11 +21,10 @@ use super::*;
 
 /// Rounds in the backpack to start with.
 pub const BACKPACK_START: u32 = 20;
-/// How near a hand closes to the slide's rear to rack it (the controllers
-/// bump long before the hands would touch, so it is generous), and a
-/// magazine's top to the well's mouth to seat, m.
-const RACK_REACH: f32 = 0.13;
-const SEAT_REACH: f32 = 0.05;
+/// The front of the part of the slide a hand racks by, in the pistol's
+/// frame: its rear half (ahead of it, a hand takes the pistol by the
+/// barrel to pass it over).
+const RACK_FRONT_Z: f32 = -0.05;
 /// How near the back of a wrist a thing is let go of to pocket it, m.
 const POCKET_REACH: f32 = 0.12;
 /// How much of the way to its controller a steadied pistol's hand goes
@@ -39,6 +38,26 @@ fn pocket() -> Pose {
         Vec3::new(0.0, 0.05, 0.12),
         Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
     )
+}
+
+/// The holsters, as places in [`Prop::pocket`] after the two wrists'.
+pub(super) const HIP: usize = 2;
+/// How fast the body turns to follow the head, 1/s.
+const BODY_FOLLOW: f32 = 1.5;
+
+/// A holster's pose on the body (`hip`: [`crate::LEFT`] or
+/// [`crate::RIGHT`]): at the side, a little below the waist, the pistol's
+/// muzzle down and its grip to the back, where the hand drops onto it.
+pub fn holster(head: Vec3, body_yaw: f32, hip: usize) -> Pose {
+    let side = if hip == crate::RIGHT { 1.0 } else { -1.0 };
+    let body = Pose::new(
+        Vec3::new(head.x, (head.y - 0.68).max(0.35), head.z),
+        crate::facing(body_yaw),
+    );
+    body.then(Pose::new(
+        Vec3::new(side * 0.21, 0.0, 0.04),
+        Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+    ))
 }
 
 /// A pistol's state.
@@ -68,7 +87,7 @@ pub(super) struct Support {
 /// A hand racking a pistol's slide.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Rack {
-    gun: usize,
+    pub gun: usize,
     /// The controller's place along the pistol (its +Z) when it took hold.
     start: f32,
     cycled: bool,
@@ -115,7 +134,32 @@ impl Sim {
             return Some(drawn[g].then(model::magazine_seat()));
         }
         let h = p.pocket?;
+        if h >= HIP {
+            return Some(self.holster_pose(h - HIP));
+        }
         Some(drawn[self.props.len() + h].then(pocket()))
+    }
+
+    /// Where the holster on hip `hip` is now.
+    pub fn holster_pose(&self, hip: usize) -> Pose {
+        holster(self.head.position, self.body_yaw, hip)
+    }
+
+    /// The pistol in the holster on hip `hip`.
+    pub fn holstered(&self, hip: usize) -> Option<usize> {
+        (0..self.props.len()).find(|&i| self.props[i].pocket == Some(HIP + hip))
+    }
+
+    /// The body turns after the head, slowly; at the start it faces where
+    /// the head does.
+    pub(super) fn follow_body(&mut self, dt: f32, snap: bool) {
+        let yaw = self.head.yaw();
+        let d = wrap(yaw - self.body_yaw);
+        self.body_yaw = if snap {
+            yaw
+        } else {
+            wrap(self.body_yaw + d * (1.0 - (-BODY_FOLLOW * dt).exp()))
+        };
     }
 
     /// Puts prop `i` in the backpack: out of the world.
@@ -188,11 +232,26 @@ impl Sim {
 
     /// Whether a hand at `at` takes `gun`'s slide: above the grip and
     /// toward the back, near its rear.
+    /// (The controllers bump long before the hands would touch, so it is
+    /// generous: anywhere above the grip, near the slide's rear half, from
+    /// any side.)
     fn at_slide(&self, gun: usize, at: Vec3) -> bool {
         let l = self.prop_pose(gun).inverse().apply(at);
-        (l - model::SLIDE_REAR).length() < RACK_REACH
-            && l.y > 0.03
-            && l.z > model::SLIDE_REAR.z - 0.05
+        let front = Vec3::new(0.0, model::SLIDE_REAR.y, RACK_FRONT_Z);
+        let along = ((l.z - front.z) / (model::SLIDE_REAR.z - front.z)).clamp(0.0, 1.0);
+        let on = front.lerp(model::SLIDE_REAR, along);
+        (l - on).length() < self.tuning.rack_reach && l.y > 0.02 && l.z > RACK_FRONT_Z - 0.03
+    }
+
+    /// Whether a hand at `at` takes `gun` by its barrel, ahead of the
+    /// slide's rear half: to have it passed over.
+    fn at_barrel(&self, gun: usize, at: Vec3) -> bool {
+        let l = self.prop_pose(gun).inverse().apply(at);
+        if l.z > RACK_FRONT_Z - 0.03 || l.y < 0.05 {
+            return false;
+        }
+        let c = &self.world.colliders[self.props[gun].collider];
+        c.shape().distance_to_point(c.position(), rv(at), true) < self.tuning.grab_radius + 0.03
     }
 
     /// What closing empty hand `h` would do where it is.
@@ -202,7 +261,10 @@ impl Sim {
             return None;
         }
         let at = self.reach_of(h)?;
-        if self.gun_in(1 - h).is_some_and(|g| self.at_slide(g, at)) {
+        // Something else in reach (a magazine on the bench, one in the
+        // wrist pocket) is what the hand is for: the slide's zone is wide.
+        let other = hand.hover.is_some_and(|p| self.props[p].gun.is_none());
+        if !other && self.gun_in(1 - h).is_some_and(|g| self.at_slide(g, at)) {
             return Some(Cue::Rack);
         }
         self.in_backpack(h).then_some(Cue::Backpack)
@@ -217,24 +279,42 @@ impl Sim {
             if cue.is_some() && cue != self.hands[h].cue {
                 self.hands[h].buzz = self.hands[h].buzz.max(0.25);
             }
+            let was = self.hands[h].cue;
             self.hands[h].cue = cue;
             let hand = &self.hands[h];
-            if !hand.pressed || hand.held.is_some() || hand.rack.is_some() || self.drawing(h) {
+            // A hand already closed (it just seated a magazine, say) takes
+            // the slide too, as it comes onto it.
+            let onto_slide = hand.closed && cue == Some(Cue::Rack) && was != Some(Cue::Rack);
+            if !(hand.pressed || onto_slide)
+                || hand.held.is_some()
+                || hand.rack.is_some()
+                || self.drawing(h)
+            {
                 continue;
             }
             let Some(at) = self.reach_of(h) else { continue };
             if let Some(gun) = self.gun_in(1 - h) {
                 let pose = self.prop_pose(gun);
-                if self.at_slide(gun, at) {
+                if self.hands[h].cue == Some(Cue::Rack) {
                     let slide = self.props[gun].gun.expect("a pistol").slide;
+                    let pull = self.tuning.rack_pull.min(model::SLIDE_TRAVEL);
                     self.hands[h].rack = Some(Rack {
                         gun,
-                        start: pose.inverse().apply(at).z - slide,
+                        start: pose.inverse().apply(at).z - slide * pull / model::SLIDE_TRAVEL,
                         cycled: false,
                     });
                     self.hands[h].pressed = false;
                     self.hands[h].buzz = self.hands[h].buzz.max(0.3);
                     self.gun_hands(gun);
+                    continue;
+                }
+                if !self.hands[h].pressed {
+                    continue;
+                }
+                // By the barrel: passed over to this hand.
+                if self.at_barrel(gun, at) {
+                    self.hands[h].pressed = false;
+                    self.grab(h, gun, false);
                     continue;
                 }
                 // Anywhere else on it: the second hand steadies it.
@@ -289,6 +369,22 @@ impl Sim {
     /// After hand `h` let go of prop `p`: over the shoulder, into the
     /// backpack; at the back of the other wrist, into its pocket.
     pub(super) fn put_away(&mut self, h: usize, p: usize) {
+        if self.model_of(p) == Some(Model::Pistol) {
+            let at = self.prop_pose(p).position;
+            let hip = [crate::LEFT, crate::RIGHT]
+                .into_iter()
+                .filter(|&k| self.holstered(k).is_none())
+                .map(|k| (k, (self.holster_pose(k).position - at).length()))
+                .filter(|&(_, d)| d < self.tuning.holster_reach)
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((hip, _)) = hip {
+                self.props[p].pocket = Some(HIP + hip);
+                self.ride(p);
+                self.hands[h].buzz = self.hands[h].buzz.max(0.5);
+                self.events.push(Event::Holster { prop: p, hip });
+            }
+            return;
+        }
         if !self.model_of(p).is_some_and(Model::pocketable) {
             return;
         }
@@ -423,12 +519,24 @@ impl Sim {
             return;
         };
         let along = self.prop_pose(r.gun).inverse().apply(at).z;
-        let x = (along - r.start).clamp(0.0, model::SLIDE_TRAVEL);
+        let pull = self.tuning.rack_pull.min(model::SLIDE_TRAVEL);
+        // Pushed forward past where it took hold: the pull counts from
+        // there (wherever the hand came on, a pull back racks it).
+        let mut r = r;
+        if along < r.start {
+            r.start = along;
+        }
+        // Drawn back the whole way by the time the pull counts.
+        let x = ((along - r.start) * model::SLIDE_TRAVEL / pull).clamp(0.0, model::SLIDE_TRAVEL);
         let mut rack = r;
-        if x >= 0.85 * model::SLIDE_TRAVEL && !r.cycled {
+        if x >= model::SLIDE_TRAVEL - 1e-4 && !r.cycled {
             rack.cycled = true;
             self.cycle(r.gun);
-            self.hands[h].buzz = self.hands[h].buzz.max(0.5);
+            // Both hands feel it go home.
+            self.hands[h].buzz = self.hands[h].buzz.max(0.8);
+            if let Some(holder) = self.props[r.gun].held_by {
+                self.hands[holder].buzz = self.hands[holder].buzz.max(0.6);
+            }
         } else if x < 0.3 * model::SLIDE_TRAVEL {
             rack.cycled = false;
         }
@@ -525,15 +633,29 @@ impl Sim {
             g.mag = None;
         }
         let pose = self.prop_pose(gun);
-        let v = self.prop_velocity(gun) + pose.rotation * Vec3::new(0.0, -1.2, 0.0);
+        let seat = pose.then(model::magazine_seat());
+        // Out of the grip's foot and down: the hands, and the pistol it
+        // came out of, let it fall clear for a moment.
+        let out = seat.rotation * Vec3::NEG_Y;
+        let v = self.prop_velocity(gun)
+            + out * self.tuning.eject_push
+            + Vec3::NEG_Y * 0.5 * self.tuning.eject_push;
         let p = &mut self.props[m];
         p.seated = None;
-        p.hands_off_until = self.steps + (0.3 * self.tuning.physics_hz) as u64;
+        p.hands_off_until =
+            self.steps + (self.tuning.eject_hands_off * self.tuning.physics_hz) as u64;
         let b = &mut self.world.bodies[p.body];
         b.set_body_type(RigidBodyType::Dynamic, true);
-        b.set_position(to_r(pose.then(model::magazine_seat())), true);
+        b.set_position(
+            to_r(Pose::new(seat.position + out * 0.03, seat.rotation)),
+            true,
+        );
         b.set_linvel(rv(v), true);
-        self.world.colliders[p.collider].set_collision_groups(prop_groups(false));
+        b.set_angvel(Vector::ZERO, true);
+        self.world.colliders[p.collider].set_collision_groups(groups(G_PROP, G_WORLD | G_BUTTON));
+        if let Some(h) = self.props[gun].held_by {
+            self.hands[h].buzz = self.hands[h].buzz.max(0.4);
+        }
         self.events.push(Event::Eject { gun, mag: m });
     }
 
@@ -550,7 +672,7 @@ impl Sim {
         let mag = self.prop_pose(m);
         let top = mag.apply(Vec3::Y * model::MAGAZINE_HALF.y);
         let up = mag.rotation * Vec3::Y;
-        if (top - mouth).length() > SEAT_REACH || up.dot(way) < 0.6 {
+        if (top - mouth).length() > self.tuning.seat_reach || up.dot(way) < self.tuning.seat_align {
             return;
         }
         self.hand_over(h);
@@ -581,7 +703,11 @@ impl Sim {
             let to = if let Some(g) = p.seated {
                 to_g(self.world.bodies[self.props[g].body].position()).then(model::magazine_seat())
             } else if let Some(h) = p.pocket {
-                to_g(self.world.bodies[self.hands[h].body].position()).then(pocket())
+                if h >= HIP {
+                    self.holster_pose(h - HIP)
+                } else {
+                    to_g(self.world.bodies[self.hands[h].body].position()).then(pocket())
+                }
             } else {
                 continue;
             };

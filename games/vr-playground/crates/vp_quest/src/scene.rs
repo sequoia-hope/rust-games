@@ -239,7 +239,17 @@ pub fn parts(
                 let mut slide = own;
                 slide.shape = Shape::Model(vp_sim::model::Model::Slide, false);
                 slide.model = model * Mat4::from_translation(Vec3::Z * p.x.unwrap_or(0.0));
+                // Loaded but not chambered: the slide glows to be racked,
+                // brighter while a hand is on it.
+                if p.rack_near {
+                    slide.tint = Vec4::new(0.32, 0.26, 0.08, 1.0);
+                } else if p.needs_rack {
+                    slide.tint = (Vec3::new(0.16, 0.12, 0.03) * (0.4 + 0.6 * pulse)).extend(1.0);
+                }
                 out.push(slide);
+                if p.held.is_some() {
+                    out.extend(ammo_parts(p.pose, p.rounds));
+                }
             }
             if m == vp_sim::model::Model::Bow {
                 out.extend(bow_string(p.pose, p.x));
@@ -317,6 +327,42 @@ pub fn parts(
         blobs.push(b);
     }
     (out, blobs)
+}
+
+/// The rounds counter on both sides of a held pistol's frame: a lit bar,
+/// as long as the rounds left (in the magazine and the chamber) of a full
+/// load, over a dark one; empty, a red mark at its rear.
+pub(crate) fn ammo_parts(pose: vp_sim::Pose, rounds: u32) -> Vec<Part> {
+    const LEN: f32 = 0.1;
+    const REAR_Z: f32 = 0.004;
+    let full = (vp_sim::model::MAGAZINE_ROUNDS + 1) as f32;
+    let frac = (rounds as f32 / full).clamp(0.0, 1.0);
+    let gun = pose.to_mat4();
+    let mut out = Vec::with_capacity(4);
+    for side in [-1.0f32, 1.0] {
+        let x = side * 0.0185;
+        let back = Part::new(
+            Shape::Cube,
+            gun * Mat4::from_translation(Vec3::new(x, 0.054, REAR_Z - 0.5 * LEN))
+                * Mat4::from_scale(Vec3::new(0.0012, 0.0045, 0.5 * LEN)),
+            [24, 26, 30],
+        );
+        out.push(back);
+        let (len, color) = if rounds == 0 {
+            (0.012, [255, 60, 50])
+        } else {
+            (LEN * frac, [255, 196, 70])
+        };
+        let mut lit = Part::new(
+            Shape::Gauge,
+            gun * Mat4::from_translation(Vec3::new(x + side * 0.0008, 0.054, REAR_Z - 0.5 * len))
+                * Mat4::from_scale(Vec3::new(0.0008, 0.003, 0.5 * len)),
+            color,
+        );
+        lit.keep = true;
+        out.push(lit);
+    }
+    out
 }
 
 const ARC_OK: [u8; 3] = [90, 180, 255];
