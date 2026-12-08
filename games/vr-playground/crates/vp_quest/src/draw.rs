@@ -64,6 +64,11 @@ impl Scene {
             (Shape::StunOrb, char_mesh::stun_orb_mesh()),
             (Shape::WristShield, char_mesh::wrist_shield_mesh()),
             (Shape::Glider, char_mesh::glider_mesh()),
+            (Shape::Snow(0), crate::env_mesh::snow_mesh(700, 0x5A0F_1A4E)),
+            (Shape::Snow(1), crate::env_mesh::snow_mesh(900, 0x5A0F_2B5F)),
+            (Shape::StormWall, crate::env_mesh::storm_wall_mesh()),
+            (Shape::StripLights, crate::env_mesh::strip_lights_mesh()),
+            (Shape::Lanterns, crate::env_mesh::lantern_mesh()),
             (Shape::PortalArch, char_mesh::portal_arch_mesh()),
             (Shape::Smoke, mesh::Mesh::default()),
             (Shape::Panel(0), mesh::Mesh::default()),
@@ -125,8 +130,22 @@ impl Scene {
             MinigameState::Idle => "READY",
             MinigameState::Intro => "BRIEFING",
             MinigameState::Playing => "ACTIVE",
-            MinigameState::Won => "GLIDER CLEAR!",
+            MinigameState::Won => "GLIDER DOWN!",
+            MinigameState::Lost => "PASS CLOSED",
         };
+        // The storm's bar while a run is played: what is left of it.
+        let storm = sim.storm_left().map_or(String::new(), |left| {
+            let total = sim.tuning.storm_secs.max(1.0);
+            let bars = ((left / total) * 10.0).ceil().clamp(0.0, 10.0) as usize;
+            let secs = left.ceil() as u32;
+            format!(
+                "STORM {}{} {}:{:02} | ",
+                "|".repeat(bars),
+                ".".repeat(10 - bars),
+                secs / 60,
+                secs % 60
+            )
+        });
         let gun_status = if gun.stunned {
             "SHIELD REBOOTING"
         } else {
@@ -135,6 +154,7 @@ impl Scene {
                 MinigameState::Intro => "BRIEFING",
                 MinigameState::Playing => "ACTIVE",
                 MinigameState::Won => "DEPOT CLEAR!",
+                MinigameState::Lost => "OFFLINE",
             }
         };
 
@@ -151,7 +171,7 @@ impl Scene {
                 "BEACON RIDGE - OBJECTIVES",
                 format_objectives(&bow.objectives),
                 format!(
-                    "{bow_status} | SCORE: {} | BEST: {}",
+                    "{storm}{bow_status} | SCORE: {} | BEST: {}",
                     bow.score, bow.best_score
                 ),
                 2.05,

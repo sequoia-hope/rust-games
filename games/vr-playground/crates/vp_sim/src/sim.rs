@@ -465,6 +465,10 @@ pub enum Event {
         id: crate::minigame::MinigameId,
         score: u32,
     },
+    /// A minigame was lost (Beacon Ridge's storm closed the pass).
+    MinigameLost {
+        id: crate::minigame::MinigameId,
+    },
     /// Dialogue advanced to a line spoken by `speaker`.
     DialogueNext {
         speaker: crate::minigame::CharacterId,

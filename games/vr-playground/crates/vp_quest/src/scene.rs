@@ -106,6 +106,12 @@ pub enum Shape {
     StunOrb,
     WristShield,
     Glider,
+    /// Beacon Ridge's story: falling snow (two layers, light and heavy),
+    /// the storm's front, the landing strip's lamps, the village's lights.
+    Snow(u8),
+    StormWall,
+    StripLights,
+    Lanterns,
     PortalArch,
     Smoke,
     Panel(usize),
@@ -435,25 +441,71 @@ pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
     out
 }
 
-/// The supply glider circling over Beacon Ridge at time `t`: its nose
-/// (the mesh's -Z) along its path, banked into the turn.
-pub fn glider_pose(origin: Vec3, t: f32) -> vp_sim::Pose {
-    const RATE: f32 = 0.35;
-    const RADIUS: f32 = 9.0;
-    let ang = t * RATE;
-    let center = origin + Vec3::new(0.0, 9.5, -18.0);
-    let pos = center
-        + Vec3::new(
-            RADIUS * ang.cos(),
-            0.5 * (t * 1.1).sin(),
-            RADIUS * ang.sin(),
+/// How much bigger than its mesh the supply glider is drawn: a light
+/// aircraft of about 5 m span.
+const GLIDER_SCALE: f32 = 1.8;
+
+/// Beacon Ridge's weather and its far lights, for a frame of `sim` at
+/// `time`: snow round the head thickening with the storm, the storm's dark
+/// front coming down the pass, the strip's lamps and the village's lanterns.
+pub fn ridge_story_parts(sim: &vp_sim::Sim, time: f32, out: &mut Vec<Part>) {
+    use crate::env_mesh::SNOW_REPEAT;
+    use vp_sim::area::{AreaId, BOW_ORIGIN};
+    if sim.area_of_head() != AreaId::BeaconRidge {
+        return;
+    }
+    let storm = sim.storm();
+    let head = sim.head().position;
+    // Snow: a light layer once the storm is under way, a heavy one as it
+    // thickens, each falling at its own pace and following the head.
+    for (layer, from, speed) in [(0u8, 0.15f32, 1.1f32), (1, 0.5, 1.6)] {
+        let amount = ((storm - from) / 0.3).clamp(0.0, 1.0);
+        if amount <= 0.0 {
+            continue;
+        }
+        let fall = (time * speed).rem_euclid(SNOW_REPEAT);
+        let at = Vec3::new(head.x, head.y + 0.5 * SNOW_REPEAT - fall, head.z);
+        let mut p = Part::new(
+            Shape::Snow(layer),
+            Mat4::from_translation(at),
+            [205, 210, 220],
         );
-    // d/dt of the circle: (-sin, cos) in x, z. `facing(yaw)` points -Z at
-    // (sin yaw, -cos yaw), so yaw = ang + PI.
-    let yaw = ang + std::f32::consts::PI;
-    // The circle's centre is on its right: roll the right wing down.
-    let bank = Quat::from_rotation_z(-0.22);
-    vp_sim::Pose::new(pos, vp_sim::facing(yaw) * bank)
+        p.tint = Vec4::new(0.0, 0.0, 0.0, 0.85 * amount);
+        p.keep = true;
+        out.push(p);
+    }
+    // The storm's front: far down the pass at first, over the field when it
+    // closes; it pulls back a little once the glider is down.
+    let front_z = BOW_ORIGIN.z - 72.0 + 30.0 * storm;
+    let mut wall = Part::new(
+        Shape::StormWall,
+        Mat4::from_translation(Vec3::new(BOW_ORIGIN.x, 0.0, front_z)),
+        [30, 34, 44],
+    );
+    wall.tint = Vec4::new(0.0, 0.0, 0.0, 0.6 + 0.35 * storm);
+    let wall = wall.cull_at(BOW_ORIGIN);
+    out.push(wall);
+    // The landing strip's lamps: dim, then lit with the landing beacons.
+    let lit = sim.strip_lit();
+    let pulse = 0.85 + 0.15 * (time * 3.0).sin();
+    let lamp = if lit {
+        [255, (205.0 * pulse) as u8, (120.0 * pulse) as u8]
+    } else {
+        [70, 46, 30]
+    };
+    // (Meshes in world space: culled by the ridge's origin, not their own.)
+    out.push(Part::new(Shape::StripLights, Mat4::IDENTITY, lamp).cull_at(BOW_ORIGIN));
+    // The village's windows and lanterns: on once the glider is down.
+    let v = sim.village_lights();
+    let warm = |a: f32, b: f32| (a + (b - a) * v) as u8;
+    out.push(
+        Part::new(
+            Shape::Lanterns,
+            Mat4::IDENTITY,
+            [warm(22.0, 255.0), warm(18.0, 196.0), warm(14.0, 110.0)],
+        )
+        .cull_at(BOW_ORIGIN),
+    );
 }
 
 const ARC_OK: [u8; 3] = [90, 180, 255];
@@ -730,7 +782,12 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
 
     // 2. Portal arches and translucent shimmering portal curtains: the hub's
     // two, and each minigame's exit door behind its start (turned to face it).
-    for (k, p) in PORTALS.into_iter().chain(EXIT_PORTALS).enumerate() {
+    for (k, p) in PORTALS
+        .into_iter()
+        .chain(EXIT_PORTALS)
+        .chain([vp_sim::area::FIELD_EXIT])
+        .enumerate()
+    {
         let turn = if k < PORTALS.len() {
             Quat::IDENTITY
         } else {
@@ -914,15 +971,23 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         }
     }
 
-    // 8. Supply glider circling overhead on Beacon Ridge victory.
+    // 8. Beacon Ridge's story: the supply glider circling in the cloud (and
+    // coming down onto the strip once the landing beacons burn), the storm
+    // coming down the pass, the strip's lamps, the village's lights.
     let bow_view = sim.minigame_view(MinigameId::Bow);
-    if bow_view.state == MinigameState::Won {
-        out.push(Part::new(
-            Shape::Glider,
-            glider_pose(BOW_ORIGIN, time).to_mat4(),
-            [255; 3],
-        ));
+    if bow_view.state != MinigameState::Lost
+        && let Some(g) = sim.glider_pose()
+    {
+        out.push(
+            Part::new(
+                Shape::Glider,
+                g.to_mat4() * Mat4::from_scale(Vec3::splat(GLIDER_SCALE)),
+                [255; 3],
+            )
+            .cull_at(BOW_ORIGIN),
+        );
     }
+    ridge_story_parts(sim, time, &mut out);
 
     // 9. World-space 3D text panels (dialogue, objectives, score, hub portals sign).
     // Note: panels face local `+Z`, so positive Y-rotation aims toward `+X`.
@@ -982,7 +1047,13 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     ));
     // Panels 5 and 6: "back to the hub" over each minigame's exit door,
     // facing the start.
-    for (k, p) in EXIT_PORTALS.into_iter().enumerate() {
+    for (k, p) in EXIT_PORTALS
+        .into_iter()
+        .chain([vp_sim::area::FIELD_EXIT])
+        .enumerate()
+    {
+        // The field's door shares Beacon Ridge's sign (the same words).
+        let k = k % EXIT_PORTALS.len();
         out.push(Part::new(
             Shape::Panel(EXIT_SIGN_PANEL + k),
             Mat4::from_rotation_translation(
@@ -1106,35 +1177,6 @@ pub fn objective_marker_parts(at: Vec3, head: Vec3, time: f32) -> Vec<Part> {
 /// The pose a part is in, for tests: its model's translation.
 pub fn origin(m: Mat4) -> Vec3 {
     m.transform_point3(Vec3::ZERO)
-}
-
-#[cfg(test)]
-mod glider_tests {
-    use super::*;
-
-    #[test]
-    fn the_glider_flies_nose_first_banked_into_its_turn() {
-        for k in 0..12 {
-            let t = k as f32 * 1.7;
-            let now = glider_pose(Vec3::ZERO, t);
-            let next = glider_pose(Vec3::ZERO, t + 0.01);
-            let mut v = next.position - now.position;
-            v.y = 0.0;
-            let nose = now.rotation * Vec3::NEG_Z;
-            assert!(
-                nose.dot(v.normalize()) > 0.97,
-                "t {t}: nose {nose} vs path {v}"
-            );
-            let right = now.rotation * Vec3::X;
-            let centre = Vec3::new(0.0, 9.5, -18.0);
-            let inward = (centre - now.position).with_y(0.0).normalize();
-            assert!(
-                right.with_y(0.0).normalize().dot(inward) > 0.9,
-                "t {t}: turns right"
-            );
-            assert!(right.y < -0.1, "t {t}: banked into the turn");
-        }
-    }
 }
 
 #[cfg(test)]

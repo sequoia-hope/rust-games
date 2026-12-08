@@ -59,6 +59,7 @@ impl MinigameId {
 }
 
 const BOW_WON: Guide = guide("You won!", &lines::MAREN_STEP_WON);
+const BOW_LOST: Guide = guide("The glider turned back", &lines::MAREN_TURNED_BACK_2);
 const GUN_WON: Guide = guide("You won!", &lines::TINKER_STEP_WON);
 
 fn bow_hint(objective: &str) -> Guide {
@@ -91,6 +92,10 @@ impl Sim {
             },
             MinigameState::Won => match id {
                 MinigameId::Bow => BOW_WON,
+                MinigameId::Gun => GUN_WON,
+            },
+            MinigameState::Lost => match id {
+                MinigameId::Bow => BOW_LOST,
                 MinigameId::Gun => GUN_WON,
             },
             MinigameState::Playing => {

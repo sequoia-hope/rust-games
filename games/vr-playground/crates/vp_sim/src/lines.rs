@@ -316,19 +316,6 @@ pub const MAREN_IDLE: &[Line] = &[MAREN_IDLE_1, MAREN_IDLE_2, MAREN_IDLE_3, MARE
 pub const TINKER_DOWN: &[Line] = &[TINKER_DOWN_1, TINKER_DOWN_2, TINKER_DOWN_3];
 pub const TINKER_IDLE: &[Line] = &[TINKER_IDLE_1, TINKER_IDLE_2, TINKER_IDLE_3];
 
-/// Lines for beats the simulation does not play yet (the storm timer, the
-/// glider turning back, the landing field's two beacons, Maren arriving at
-/// the field): written for Beacon Ridge's rework, recorded with the rest.
-pub const NOT_YET_SPOKEN: &[Line] = &[
-    MAREN_GLIDER_HEARD,
-    MAREN_STORM_1,
-    MAREN_STORM_2,
-    MAREN_STORM_3,
-    MAREN_TURNED_BACK_1,
-    MAREN_TURNED_BACK_2,
-    MAREN_LANDING_ONE,
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;

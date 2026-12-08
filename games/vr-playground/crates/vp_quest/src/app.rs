@@ -208,7 +208,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         let dt = (dt as f64 * 1e-9) as f32;
         play.update(dt, &c, &touch, head);
         play.pump_audio(&mut audio);
-        let light = env_mesh::light_for_area(play.sim.area_of_head());
+        let light = env_mesh::light_for_sim(&play.sim);
         let buzz = play.rumble();
         for hand in [LEFT, RIGHT] {
             if buzz[hand] > 0.0 {

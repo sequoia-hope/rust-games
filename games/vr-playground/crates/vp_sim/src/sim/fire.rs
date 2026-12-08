@@ -119,6 +119,15 @@ impl Sim {
     }
 
     /// Whether arrow `arrow` is currently burning.
+    /// Sets flammable prop `prop` alight, as a flaming arrow would: for
+    /// staging a scene (pictures, tests). Does nothing to a prop that
+    /// cannot burn.
+    pub fn stage_ignite(&mut self, prop: usize) {
+        if let Some(idx) = self.fire.flammables.iter().position(|f| f.prop == prop) {
+            self.ignite_flammable(idx);
+        }
+    }
+
     pub fn is_arrow_burning(&self, arrow: usize) -> bool {
         self.fire
             .arrows

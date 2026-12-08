@@ -305,8 +305,18 @@ impl Play {
             self.head.position.z,
         );
         let horiz = Vec3::new(to.x - from.x, 0.0, to.z - from.z).normalize_or(Vec3::NEG_Z);
-        let land = Vec3::new(to.x, (to.y - 1.15).max(0.0), to.z) + horiz * 1.0;
-        let mid = feet.lerp(land, 0.5) + Vec3::Y * 0.25;
+        // Onto the floor just past the far post (which may be far below:
+        // Beacon Ridge's line runs down to its landing field).
+        let past = Vec3::new(to.x, to.y, to.z) + horiz * 1.0;
+        let land = self
+            .sim
+            .teleport_arc(past + Vec3::Y * 0.5, Vec3::NEG_Y)
+            .landing
+            .map_or(Vec3::new(past.x, (to.y - 1.15).max(0.0), past.z), |l| l.at);
+        // A line sags: the ride dips below the straight way between its ends
+        // when it runs down, and bows up a little when it runs level.
+        let sag = if land.y < feet.y - 0.5 { -0.6 } else { 0.25 };
+        let mid = feet.lerp(land, 0.5) + Vec3::Y * sag;
         let mut pull = Pull {
             anchor: usize::MAX,
             path: [feet, mid, land],
@@ -506,6 +516,7 @@ impl Play {
             MinigameState::Idle | MinigameState::Intro => MusicMood::Intro,
             MinigameState::Playing => MusicMood::Gameplay,
             MinigameState::Won => MusicMood::Victory,
+            MinigameState::Lost => MusicMood::Intro,
         };
         let target_music = match area {
             AreaId::Hub => (AreaMusic::Hub, MusicMood::Intro),
@@ -610,12 +621,13 @@ impl Play {
         // Ambient area loop in slot 0.
         match area {
             AreaId::Hub => cmds.push(AudioCommand::ClearLoop { slot: 0 }),
+            // The wind rises with the storm.
             AreaId::BeaconRidge => cmds.push(AudioCommand::SetLoop {
                 slot: 0,
                 kind: LoopKind::MountainWind,
                 pos: self.head.position,
                 vel: Vec3::ZERO,
-                gain: 0.45,
+                gain: 0.35 + 0.75 * self.sim.storm(),
             }),
             AreaId::RelayDepot => cmds.push(AudioCommand::SetLoop {
                 slot: 0,
@@ -665,6 +677,25 @@ impl Play {
             } else {
                 cmds.push(AudioCommand::ClearLoop { slot });
             }
+        }
+
+        // The supply glider's motor in slot 7, while it is in the air over
+        // Beacon Ridge.
+        match self.sim.glider_pose() {
+            Some(g)
+                if area == AreaId::BeaconRidge
+                    && self.sim.minigame_view(MinigameId::Bow).state != MinigameState::Lost =>
+            {
+                let landed = self.sim.village_lights() > 0.0;
+                cmds.push(AudioCommand::SetLoop {
+                    slot: 7,
+                    kind: LoopKind::GliderDrone,
+                    pos: g.position,
+                    vel: g.rotation * Vec3::NEG_Z * 9.0,
+                    gain: if landed { 0.0 } else { 1.4 },
+                });
+            }
+            _ => cmds.push(AudioCommand::ClearLoop { slot: 7 }),
         }
 
         // One-shot SFX for every Event emitted this frame.

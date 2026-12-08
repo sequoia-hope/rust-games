@@ -283,7 +283,7 @@ no ammo count, Tinker-7 babbled the whole level, and shooting most things
   balloons pop to any weapon, bullets mark the whiteboard; `tests/hits.rs`
   fires every weapon at one of every kind of thing and fails on a silent
   pair;
-- the supply glider flies nose first (`scene::glider_pose`).
+- the supply glider flies nose first (`scene::glider_pose`; since P28 `Sim::glider_pose`).
 
 **P27. The characters' lines are one script, recorded (2026-12-08).** The
 owner wanted real voiced lines, made as Midnight Playground's radio and
@@ -300,8 +300,8 @@ has kept the beacons thirty years, her knee has gone tonight, and a glider
 carrying medicine for the village circles in a closing storm; Tinker-7's
 drones are its coworkers, switched off and never harmed. Lines for beats
 Beacon Ridge's rework will add (the storm's three warnings, the glider
-turning back, the landing field's beacons) are recorded already
-(`lines::NOT_YET_SPOKEN`).
+turning back, the landing field's beacons) were recorded with the rest, and
+are spoken since P28.
 
 Clips are IMA ADPCM WAV (a quarter of 16-bit PCM, about 12 kB/s, decoded by
 a few lines of our own, bit-exact with ffmpeg) held as 16-bit samples once
@@ -313,3 +313,53 @@ made from older words is not loaded, so an edited line babbles until it is
 recorded again rather than saying the wrong thing. A line plays from its
 speaker's position, panned like other sounds but falling off more gently (a
 floor of 0.45), and ducks the music while it plays.
+
+**P28. Beacon Ridge has a purpose: bring the glider down before the storm
+(2026-12-08).** The owner could not tell what the level was for, and riding
+a line *up* to the summit made no sense. Now the story is the goal, and it
+is in view from the start: a storm is coming down the pass (a dark front
+creeping closer, the sky going over, snow thickening, the wind rising), a
+supply glider with the valley's medicine circles blind overhead (seen, and
+heard: its own drone loop), and down past the cliff lies a landing field
+whose windsock mast shows over the edge. Maren's knee is gone, so the
+player lights the way: the watchtower beacon, the drawbridge, the pillar
+beacon, then from the cliff a rope arrow *down* to the post on the field,
+7 m below, and the ride down the line; there both landing beacons beside
+the strip (`beacon3` is both; Maren cheers the first). The glider then
+descends onto the strip over 9 s and rolls out over 4 (`Sim::glider_pose`,
+a curve from where it was circling), the strip's lamps are lit, the
+village's windows come on in the valley as it stops, and the storm draws
+back. The summit, its deck, beacon and post are gone.
+
+- **The clock.** `Tuning::storm_secs` (360 s) from the start of a run;
+  Maren hears the glider at 20 s and warns at 40, 70 and 90 % (each with
+  the current step), the objectives panel shows a storm bar and the time
+  left, and a run's score gains a point for each second left. Out of time,
+  the run is `MinigameState::Lost` (`Event::MinigameLost`): the glider
+  turns back, Maren says so and that Restart is in the menu, and the
+  guide's step says the same. So every line P27 recorded for this rework
+  is now spoken, and `NOT_YET_SPOKEN` is gone.
+- **The line runs one way** (`Sim::register_one_way_zipline`): only from
+  its start post down to its end; a grip at the bottom does nothing. The
+  client's ride lands on the floor found under the far post (a drop of
+  the teleport arc there), no longer clamped to y ≥ 0, and sags on the way
+  down. The field has its own door back to the hub (`area::FIELD_EXIT`,
+  the ridge's exit sign again); a door is entered only within 3 m of its
+  height, so the field's door cannot be walked into from the cliff above.
+- **Crossings are earned.** A teleport onto a later part of the ridge is
+  refused (`Refusal::NotYet`) until its crossing is made: the mid-ridge
+  until the drawbridge is down, the field until the line has been ridden.
+  Going back is always allowed. The gorge before the field is 13 m wide
+  and 11 m deep, past any arc anyway, and its floor is not a floor. This
+  replaces F3's old check that an arc could cross the chasm before the
+  bridge (it is now refused, and the playthrough checks both refusals).
+- **Arrows and arcs reach lower.** An arrow is dropped 15 m below where it
+  was loosed (it was y < −5) and the teleport arc 14 m below its start (it
+  was y < −2), so both reach the field.
+- **Budget.** The story's look is cheap: the snow is two static meshes of
+  crossed flakes that follow the head and fall by translation (one draw
+  each, only as the storm thickens), the storm front one translucent
+  curtain, the strip's lamps and the village's lights one glowing mesh
+  each whose colour turns them on, the windsock mast and the village's
+  houses in the ridge's merged statics. The heaviest ridge view measured
+  103 draw calls and 54,877 triangles (E2: ≤ 150, ≤ 120,000).

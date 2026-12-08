@@ -65,6 +65,9 @@ pub struct Tuning {
     /// How long the grip must be held squeezed to let go of a sticky thing
     /// (pistol, bow, harpoon), s: a brief squeeze keeps it.
     pub release_hold: f32,
+    /// Beacon Ridge: how long the storm takes to close the pass once a run
+    /// starts, s.
+    pub storm_secs: f32,
     /// How near a hip a pistol is let go of to holster it, m.
     pub holster_reach: f32,
 }
@@ -99,6 +102,7 @@ impl Default for Tuning {
             eject_push: 1.6,
             eject_hands_off: 0.6,
             release_hold: 0.4,
+            storm_secs: 360.0,
             holster_reach: 0.2,
         }
     }
@@ -140,6 +144,7 @@ impl Tuning {
             "eject_push" => &mut self.eject_push,
             "eject_hands_off" => &mut self.eject_hands_off,
             "release_hold" => &mut self.release_hold,
+            "storm_secs" => &mut self.storm_secs,
             "holster_reach" => &mut self.holster_reach,
             "pull_homing" => {
                 return match value.trim() {

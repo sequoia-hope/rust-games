@@ -43,6 +43,9 @@ pub enum MinigameState {
     Intro,
     Playing,
     Won,
+    /// The run ran out of time (Beacon Ridge's storm closed the pass): the
+    /// objectives stop counting until the game is restarted.
+    Lost,
 }
 
 /// One checklist objective shown on a minigame's panel.
@@ -98,6 +101,9 @@ pub enum MinigameEvent {
         best_score: u32,
     },
     Reset {
+        id: MinigameId,
+    },
+    Lost {
         id: MinigameId,
     },
 }
@@ -211,6 +217,15 @@ impl MinigameTracker {
             score: self.score,
             best_score: self.best_score,
         })
+    }
+
+    /// Transitions `Playing -> Lost`: the run ran out of time.
+    pub fn lose(&mut self) -> Option<MinigameEvent> {
+        if self.state != MinigameState::Playing {
+            return None;
+        }
+        self.state = MinigameState::Lost;
+        Some(MinigameEvent::Lost { id: self.id })
     }
 
     /// Returns to [`MinigameState::Idle`] and clears run progress while keeping
