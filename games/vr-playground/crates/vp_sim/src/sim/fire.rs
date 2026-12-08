@@ -109,6 +109,15 @@ impl Sim {
         });
     }
 
+    /// Sets arrow `a` alight, as if held in a fire long enough.
+    pub(super) fn light_arrow(&mut self, a: usize) {
+        let slot = self.ensure_arrow_fire_slot(a);
+        let af = &mut self.fire.arrows[slot];
+        af.heat_time = 0.0;
+        af.flame_left = ARROW_FLAME_DURATION;
+        self.events.push(Event::ArrowIgnite { arrow: a });
+    }
+
     /// Whether arrow `arrow` is currently burning.
     pub fn is_arrow_burning(&self, arrow: usize) -> bool {
         self.fire

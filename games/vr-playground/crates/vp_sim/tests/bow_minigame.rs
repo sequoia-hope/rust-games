@@ -137,8 +137,9 @@ impl Rig {
         if s.holding(h).is_some() {
             self.grip[h] = 0.0;
             self.run(s, 0.05);
+            // Squeezed and held a moment: a brief squeeze keeps it.
             self.grip[h] = 1.0;
-            self.run(s, 0.05);
+            self.run(s, 0.5);
             self.grip[h] = 0.0;
             self.run(s, 0.1);
         }

@@ -76,6 +76,8 @@ pub enum SoundId {
     MinigameStart,
     MinigameWin,
     DialogueNext,
+    /// A bullet striking something: a bright tick and a gritty puff.
+    Impact,
 }
 
 /// Complete list of all [`SoundId`] variants (useful for verification and test sweeps).
@@ -139,6 +141,7 @@ pub const ALL_SOUNDS: &[SoundId] = &[
     SoundId::MinigameStart,
     SoundId::MinigameWin,
     SoundId::DialogueNext,
+    SoundId::Impact,
 ];
 
 /// Exhaustively maps every [`vp_sim::Event`] variant to a [`SoundId`].
@@ -167,7 +170,7 @@ pub fn event_to_sound(e: &vp_sim::Event) -> SoundId {
         vp_sim::Event::Stash { .. } => SoundId::Stash,
         vp_sim::Event::Unstash { .. } => SoundId::Unstash,
         vp_sim::Event::BackpackEmpty { .. } => SoundId::BackpackEmpty,
-        vp_sim::Event::Pocket { .. } => SoundId::Pocket,
+        vp_sim::Event::Pocket { .. } | vp_sim::Event::Holster { .. } => SoundId::Pocket,
         vp_sim::Event::PlatesUp => SoundId::PlatesUp,
         vp_sim::Event::Quiver { .. } => SoundId::Quiver,
         vp_sim::Event::Nock { .. } => SoundId::Nock,
@@ -204,6 +207,7 @@ pub fn event_to_sound(e: &vp_sim::Event) -> SoundId {
         vp_sim::Event::MinigameWin { .. } => SoundId::MinigameWin,
         vp_sim::Event::DialogueNext { .. } => SoundId::DialogueNext,
         vp_sim::Event::Portal { .. } => SoundId::ButtonOn,
+        vp_sim::Event::Impact { .. } => SoundId::Impact,
     }
 }
 
@@ -667,6 +671,14 @@ impl SfxVoice {
                     + 0.25 * (self.phase3 * TAU).sin();
                 0.55 * env_str * twang + 0.45 * env_air * bp
             }
+            // Bullet strike: a bright ricochet tick over a short gritty puff
+            SoundId::Impact => {
+                let env = (1.0 - (-t * 900.0).exp()) * (-t * 42.0).exp();
+                let f = 2300.0 + 900.0 * (-t * 60.0).exp();
+                self.phase1 = wrap_phase(self.phase1 + f * inv_sr);
+                let (_, bp, hp) = svf_step(n, 3600.0, 1.6, sr, &mut self.lp, &mut self.bp);
+                env * (0.35 * (self.phase1 * TAU).sin() + 0.5 * bp + 0.3 * hp)
+            }
             // Woody thwack of arrow embedding in target
             SoundId::ArrowHit => {
                 let env = (1.0 - (-t * 350.0).exp()) * (-t * 28.0).exp();
@@ -1053,6 +1065,7 @@ fn sound_duration_secs(id: SoundId) -> f32 {
         | SoundId::Pocket
         | SoundId::DialogueNext
         | SoundId::Pop
+        | SoundId::Impact
         | SoundId::Bump => 0.14,
         SoundId::Release
         | SoundId::Seat

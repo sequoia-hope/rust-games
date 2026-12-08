@@ -239,7 +239,17 @@ pub fn parts(
                 let mut slide = own;
                 slide.shape = Shape::Model(vp_sim::model::Model::Slide, false);
                 slide.model = model * Mat4::from_translation(Vec3::Z * p.x.unwrap_or(0.0));
+                // Loaded but not chambered: the slide glows to be racked,
+                // brighter while a hand is on it.
+                if p.rack_near {
+                    slide.tint = Vec4::new(0.32, 0.26, 0.08, 1.0);
+                } else if p.needs_rack {
+                    slide.tint = (Vec3::new(0.16, 0.12, 0.03) * (0.4 + 0.6 * pulse)).extend(1.0);
+                }
                 out.push(slide);
+                if p.held.is_some() {
+                    out.extend(ammo_parts(p.pose, p.rounds));
+                }
             }
             if m == vp_sim::model::Model::Bow {
                 out.extend(bow_string(p.pose, p.x));
@@ -317,6 +327,127 @@ pub fn parts(
         blobs.push(b);
     }
     (out, blobs)
+}
+
+/// The rounds counter on a held pistol: a lit bar as long as the rounds
+/// left (in the magazine and the chamber) of a full load, over a dark one,
+/// across the back of the slide (where the eyes are when aiming) and along
+/// both sides of the frame; empty, a short red mark.
+pub(crate) fn ammo_parts(pose: vp_sim::Pose, rounds: u32) -> Vec<Part> {
+    let full = (vp_sim::model::MAGAZINE_ROUNDS + 1) as f32;
+    let frac = (rounds as f32 / full).clamp(0.0, 1.0);
+    let gun = pose.to_mat4();
+    let color = if rounds == 0 {
+        [255, 60, 50]
+    } else {
+        [255, 196, 70]
+    };
+    let mut out = Vec::with_capacity(6);
+    // (centre of the dark bar, its half size, the axis it fills along,
+    // the way out of the surface)
+    const SIDE: f32 = 0.0185;
+    let bars = [
+        (
+            Vec3::new(0.0, 0.079, 0.0405),
+            Vec3::new(0.013, 0.004, 0.0008),
+            Vec3::X,
+            Vec3::Z,
+        ),
+        (
+            Vec3::new(-SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::NEG_X,
+        ),
+        (
+            Vec3::new(SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::X,
+        ),
+    ];
+    for (c, half, along, out_of) in bars {
+        out.push(Part::new(
+            Shape::Cube,
+            gun * Mat4::from_translation(c) * Mat4::from_scale(half),
+            [20, 22, 26],
+        ));
+        let span = half.dot(along.abs());
+        let fill = if rounds == 0 { 0.15 } else { frac };
+        let across = half - along.abs() * span;
+        let lit_half = across * 0.75 + along.abs() * span * fill;
+        let start = c - along * span;
+        let centre = start + along * span * fill + out_of * 0.0009;
+        let mut lit = Part::new(
+            Shape::Gauge,
+            gun * Mat4::from_translation(centre) * Mat4::from_scale(lit_half),
+            color,
+        );
+        lit.keep = true;
+        out.push(lit);
+    }
+    out
+}
+
+/// Sparks where a shot struck: a few short glowing streaks flying out of
+/// the surface and fading (a bullet's bright, an arrow's a dusty puff, a
+/// burning one's embers). Three or four parts a hit, a third of a second.
+pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
+    use vp_sim::HitKind;
+    let mut out = Vec::with_capacity(views.len() * 4);
+    for v in views {
+        let (color, n, reach) = match v.kind {
+            HitKind::Bullet => ([255, 226, 150], 4, 0.16),
+            HitKind::FireArrow => ([255, 140, 40], 4, 0.12),
+            HitKind::Arrow | HitKind::RopeArrow => ([196, 170, 130], 3, 0.07),
+        };
+        let normal = v.normal.normalize_or(Vec3::Y);
+        let (t1, t2) = normal.any_orthonormal_pair();
+        let fade = 1.0 - v.age;
+        for k in 0..n {
+            let h = v
+                .seed
+                .wrapping_add(k * 0x9E37_79B9)
+                .wrapping_mul(0x85EB_CA6B);
+            let a = (h & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU;
+            let spread = 0.5 + 0.5 * ((h >> 16) & 0xFF) as f32 / 255.0;
+            let dir = (normal + spread * (t1 * a.cos() + t2 * a.sin())).normalize();
+            let at = v.at + dir * (0.01 + reach * v.age.sqrt());
+            let len = 0.012 + 0.035 * fade;
+            let w = 0.004 + 0.003 * fade;
+            let mut part = Part::new(
+                Shape::Beam,
+                Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::NEG_Z, dir), at)
+                    * Mat4::from_scale(Vec3::new(w, w, len)),
+                color,
+            );
+            part.tint = Vec4::new(0.0, 0.0, 0.0, fade);
+            part.keep = true;
+            out.push(part);
+        }
+    }
+    out
+}
+
+/// The supply glider circling over Beacon Ridge at time `t`: its nose
+/// (the mesh's -Z) along its path, banked into the turn.
+pub fn glider_pose(origin: Vec3, t: f32) -> vp_sim::Pose {
+    const RATE: f32 = 0.35;
+    const RADIUS: f32 = 9.0;
+    let ang = t * RATE;
+    let center = origin + Vec3::new(0.0, 9.5, -18.0);
+    let pos = center
+        + Vec3::new(
+            RADIUS * ang.cos(),
+            0.5 * (t * 1.1).sin(),
+            RADIUS * ang.sin(),
+        );
+    // d/dt of the circle: (-sin, cos) in x, z. `facing(yaw)` points -Z at
+    // (sin yaw, -cos yaw), so yaw = ang + PI.
+    let yaw = ang + std::f32::consts::PI;
+    // The circle's centre is on its right: roll the right wing down.
+    let bank = Quat::from_rotation_z(-0.22);
+    vp_sim::Pose::new(pos, vp_sim::facing(yaw) * bank)
 }
 
 const ARC_OK: [u8; 3] = [90, 180, 255];
@@ -780,13 +911,9 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     // 8. Supply glider circling overhead on Beacon Ridge victory.
     let bow_view = sim.minigame_view(MinigameId::Bow);
     if bow_view.state == MinigameState::Won {
-        let ang = time * 0.35;
-        let center = BOW_ORIGIN + Vec3::new(0.0, 9.5, -18.0);
-        let pos = center + Vec3::new(9.0 * ang.cos(), 0.5 * (time * 1.1).sin(), 9.0 * ang.sin());
-        let yaw = ang + std::f32::consts::FRAC_PI_2;
         out.push(Part::new(
             Shape::Glider,
-            Mat4::from_rotation_translation(vp_sim::facing(yaw), pos),
+            glider_pose(BOW_ORIGIN, time).to_mat4(),
             [255; 3],
         ));
     }
@@ -860,6 +987,8 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         ));
     }
 
+    // Sparks where shots struck.
+    out.extend(impact_parts(&sim.impact_views()));
     out
 }
 
@@ -971,6 +1100,35 @@ pub fn objective_marker_parts(at: Vec3, head: Vec3, time: f32) -> Vec<Part> {
 /// The pose a part is in, for tests: its model's translation.
 pub fn origin(m: Mat4) -> Vec3 {
     m.transform_point3(Vec3::ZERO)
+}
+
+#[cfg(test)]
+mod glider_tests {
+    use super::*;
+
+    #[test]
+    fn the_glider_flies_nose_first_banked_into_its_turn() {
+        for k in 0..12 {
+            let t = k as f32 * 1.7;
+            let now = glider_pose(Vec3::ZERO, t);
+            let next = glider_pose(Vec3::ZERO, t + 0.01);
+            let mut v = next.position - now.position;
+            v.y = 0.0;
+            let nose = now.rotation * Vec3::NEG_Z;
+            assert!(
+                nose.dot(v.normalize()) > 0.97,
+                "t {t}: nose {nose} vs path {v}"
+            );
+            let right = now.rotation * Vec3::X;
+            let centre = Vec3::new(0.0, 9.5, -18.0);
+            let inward = (centre - now.position).with_y(0.0).normalize();
+            assert!(
+                right.with_y(0.0).normalize().dot(inward) > 0.9,
+                "t {t}: turns right"
+            );
+            assert!(right.y < -0.1, "t {t}: banked into the turn");
+        }
+    }
 }
 
 #[cfg(test)]

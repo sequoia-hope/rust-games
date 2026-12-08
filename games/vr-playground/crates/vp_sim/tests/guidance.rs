@@ -165,9 +165,9 @@ fn squeezing_the_bow_hand_away_from_a_line_still_drops_it() {
     hands.run(&mut s, 0.1);
     assert_eq!(s.holding(LEFT), Some(bow), "sticky");
     assert_eq!(s.slung_bow(), None);
-    // Squeezing away from any line still lets it go.
+    // Squeezing (and holding the squeeze) away from any line still lets it go.
     hands.grip[LEFT] = 1.0;
-    hands.run(&mut s, 0.1);
+    hands.run(&mut s, 0.6);
     assert_eq!(s.holding(LEFT), None);
     assert_eq!(s.slung_bow(), None);
 }

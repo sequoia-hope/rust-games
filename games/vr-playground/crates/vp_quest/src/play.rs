@@ -109,6 +109,15 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
     }
 }
 
+/// How long a line's babble lasts: a short burst for its first words,
+/// never more than [`MAX_BABBLE`] s.
+pub fn babble_secs(text: &str) -> f32 {
+    (0.5 + 0.015 * text.len() as f32).min(MAX_BABBLE)
+}
+
+/// The longest a character babbles for one line, s.
+pub const MAX_BABBLE: f32 = 1.6;
+
 pub fn to_sim(p: XrPose) -> Pose {
     Pose::new(p.position, p.orientation)
 }
@@ -154,6 +163,9 @@ pub struct Play {
     pub subtitle: Subtitle,
     /// The wrist guide, once a wrist is held in view.
     pub wrist: WristDwell,
+    /// The line being voiced (its text's address) and when it began: the
+    /// babble plays once at its start, then the subtitle carries it.
+    voiced: Option<(usize, f32)>,
 }
 
 impl Play {
@@ -174,6 +186,7 @@ impl Play {
             menu: None,
             subtitle: Subtitle::default(),
             wrist: WristDwell::default(),
+            voiced: None,
         }
     }
 
@@ -506,7 +519,25 @@ impl Play {
             });
         }
 
-        let speaker = self.sim.dialogue_line().and_then(|l| {
+        // Each line babbles once, briefly, as it begins (a line said again
+        // babbles again); then the voice is quiet while it is read.
+        let line = self.sim.dialogue_line().copied();
+        let again = self
+            .sim
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::DialogueNext { .. }));
+        let key = line.map(|l| l.text.as_ptr() as usize);
+        match (key, self.voiced) {
+            (Some(k), Some((v, _))) if k == v && !again => {}
+            (Some(k), _) => self.voiced = Some((k, self.time)),
+            (None, _) => self.voiced = None,
+        }
+        let voicing = match (line, self.voiced) {
+            (Some(l), Some((_, start))) => self.time - start < babble_secs(l.text).min(l.duration),
+            _ => false,
+        };
+        let speaker = line.filter(|_| voicing).and_then(|l| {
             let in_area = matches!(
                 (area, l.speaker),
                 (AreaId::BeaconRidge, CharacterId::Maren)
@@ -595,6 +626,11 @@ impl Play {
 
         // One-shot SFX for every Event emitted this frame.
         for e in &self.sim.events {
+            // An arrow's hit has its own thwack (`ArrowHit`); the tick is
+            // the bullet's.
+            if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
+                continue;
+            }
             let pos = self.event_pos(*e);
             cmds.push(AudioCommand::TriggerSfx {
                 id: event_to_sound(e),
@@ -618,6 +654,7 @@ impl Play {
             | Event::Erase { prop }
             | Event::Snap { prop, .. }
             | Event::Click { prop, .. }
+            | Event::Holster { prop, .. }
             | Event::Ignite { prop }
             | Event::DrawbridgeDown { prop } => Some(self.sim.prop_pose(prop).position),
             Event::BurnCollapse { prop } | Event::Shatter { prop } => {
@@ -645,7 +682,8 @@ impl Play {
             | Event::DroneDestroyed { at, .. }
             | Event::CarrierWeakPoint { at, .. }
             | Event::CarrierDestroyed { at }
-            | Event::OrbShot { at } => Some(at),
+            | Event::OrbShot { at }
+            | Event::Impact { at, .. } => Some(at),
             Event::Bump { hand, .. } | Event::HookOut { hand } => Some(self.sim.palm(hand)),
             Event::Button { button, .. } => {
                 self.sim.button_views().get(button).map(|b| b.cap.position)
@@ -745,6 +783,10 @@ impl Play {
                 "{} in the {} wrist pocket",
                 name(prop),
                 if hand == LEFT { "left" } else { "right" }
+            ),
+            Event::Holster { hip, .. } => format!(
+                "the pistol in the {} holster",
+                if hip == LEFT { "left" } else { "right" }
             ),
             Event::Snap { prop, x } => match self.sim.prop_kind(prop) {
                 PropKind::Model(Model::Door) => "the door latched".into(),
@@ -1037,6 +1079,37 @@ mod tests {
             p.update(1.0 / 72.0, &Controls::default(), &t, door);
             assert_eq!(p.station, PORTAL_STATION, "through the door from {st}");
         }
+    }
+
+    #[test]
+    fn tinker7_babbles_once_per_line_then_goes_quiet() {
+        use vp_sim::area::GUN_STATION;
+        let mut p = Play::new(Tuning::default());
+        let t = Touch::default();
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(GUN_STATION, head);
+        // 15 s of Tinker-7's welcome: three lines, 12.5 s of subtitles.
+        let (mut on, mut speaking, mut starts) = (false, 0.0, 0);
+        for _ in 0..(15 * 72) {
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+            for c in p.collect_audio_commands() {
+                if let AudioCommand::Speak { active, .. } = c {
+                    if active && !on {
+                        starts += 1;
+                    }
+                    on = active;
+                }
+            }
+            if on {
+                speaking += 1.0 / 72.0;
+            }
+        }
+        assert!(starts >= 2, "each line starts its babble: {starts}");
+        assert!(
+            speaking <= starts as f32 * MAX_BABBLE + 0.1,
+            "babbled {speaking:.1} s over {starts} lines"
+        );
+        assert!(!on, "quiet once the lines are read");
     }
 
     #[test]
