@@ -3,8 +3,8 @@
   "maren-arrive-field": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 3.91,
-   "seed": 31,
+   "secs": 4.63,
+   "seed": 11,
    "text": "I came down the goat path, mostly sitting. Right. The landing field.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -66,8 +66,8 @@
   "maren-damper": {
    "mood": "proud",
    "ref": "a384234122+b9318ae590",
-   "secs": 4.18,
-   "seed": 31,
+   "secs": 4.71,
+   "seed": 11,
    "text": "Draft damper's open. That keeps the brazier roaring, wind or no wind.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -291,8 +291,8 @@
   "maren-start-2": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 5.2,
-   "seed": 31,
+   "secs": 4.82,
+   "seed": 42,
    "text": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again.",
    "timbre": "anchor",
    "voice": "maren-cedar"
