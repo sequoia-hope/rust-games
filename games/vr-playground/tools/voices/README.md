@@ -17,8 +17,10 @@ What is new here is **mood**. Each character speaks in four moods:
 Every line in `lines.json` names its mood. `design.py` records one
 reference clip per mood in the chosen voice, and `render.py` clones each
 line from its mood's reference. The clone copies the reference's delivery
-as well as its voice, so a line sounds like that mood, and the voice stays
-one person.
+as well as its voice, so a line sounds like that mood. With `"timbre":
+"anchor"` (both characters), the clone takes its speaker embedding from the
+anchor mood instead, so the timbre stays one person across moods: this
+pulled Maren's moods from 0.17-0.59 to 0.43-0.77 alike (`compare.py --lines`).
 
 ## Files
 
@@ -63,6 +65,8 @@ again. `--help` on each lists its options. The common ones:
   `clip_seeds`. `--who maren` limits a run to one character, `--force`
   re-records everything.
 - `check.py --refs`: check the mood references themselves.
+- `compare.py --lines`: compare the recorded lines' moods, not the
+  references (`voices/compare-lines.json`).
 
 ## Changing a voice
 
