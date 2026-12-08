@@ -205,3 +205,35 @@ of a wrist when it is turned toward the eyes and looked at (`GUIDE_FACING`,
 silent; touching the character with an empty hand has them say it again.
 Inside a game X no longer steps stations and Y repeats the step instead of
 resetting the whole run.
+
+**P24. A forgiving pistol, and no silent hits (2026-12-08).** The owner's
+playtest of Relay Depot: racking was unreliable with no hint what to do,
+a magazine taken the wrong way round would not go in, an ejected one stuck
+between hand and gun, the support hand shoved the pistol, a stray press
+threw it, it could not change hands or be put down at the hip, there was
+no ammo count, Tinker-7 babbled the whole level, and shooting most things
+(the glider, balloons with the pistol) did nothing. So:
+- the slide racks from anywhere near its rear half, any side, on a 2.2 cm
+  pull (`rack_reach`, `rack_pull`), also for a hand already closed as it
+  arrives; it glows while it wants racking; both hands buzz;
+- a magazine snaps upright in the fist (`Model::grip`), seats within 9 cm
+  at any roughly upright angle (`seat_reach`, `seat_align`), and ejects
+  down and clear, passing hands and props for 0.6 s;
+- a held thing never collides with the hands (`held_pass_hands`);
+- a sticky thing (pistol, bow, harpoon) goes on a squeeze held 0.4 s
+  (`release_hold`), so a brief squeeze or a carried-over one never drops
+  it; the face button never does;
+- the other hand taking the pistol by the barrel (ahead of the rack zone,
+  above the frame) is a hand-over; elsewhere it still steadies;
+- let go within 20 cm of a hip (`holster_reach`), the pistol rides in a
+  holster on the body, whose yaw follows the head slowly
+  (`Sim::holster_pose`, `body_yaw`); the holsters reuse the wrist
+  pockets' riding (`Prop::pocket` 2 and 3);
+- a rounds bar on both sides of a held pistol's frame;
+- each dialogue line babbles at most 1.6 s as it begins, then is quiet;
+- every weapon's every hit goes through `Sim::impact` (an `Event::Impact`
+  with its sound, sparks drawn for 0.35 s, a knock for loose things);
+  balloons pop to any weapon, bullets mark the whiteboard; `tests/hits.rs`
+  fires every weapon at one of every kind of thing and fails on a silent
+  pair;
+- the supply glider flies nose first (`scene::glider_pose`).
