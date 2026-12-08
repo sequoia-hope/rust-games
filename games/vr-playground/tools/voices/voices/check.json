@@ -1,7 +1,7 @@
 {
  "clips": {
   "maren-arrive-field": {
-   "got": "I came down the goat path, mostly sitting, right the landing field.",
+   "got": "I came down the goat path, mostly sitting, right? The landing field.",
    "ok": true,
    "score": 1.0,
    "want": "I came down the goat path, mostly sitting. Right. The landing field."
@@ -31,7 +31,7 @@
    "want": "Close. Breathe out, then let it go."
   },
   "maren-close-2": {
-   "got": "Nearly same again, a hair to the side.",
+   "got": "Nearly same again. A hair to the side.",
    "ok": true,
    "score": 1.0,
    "want": "Nearly. Same again, a hair to the side."
@@ -91,7 +91,7 @@
    "want": "My mother lit these with a flint and a bad temper. I kept the temper."
   },
   "maren-idle-2": {
-   "got": "Thirty winters up here. You learn the wind's moods like an old friend's.",
+   "got": "Thirty winters up here, you learn the wind's moods like an old friend's.",
    "ok": true,
    "score": 1.0,
    "want": "Thirty winters up here. You learn the wind's moods, like an old friend's."
@@ -193,9 +193,9 @@
    "want": "That's it. She's an old bow, but she's honest."
   },
   "maren-start-2": {
-   "got": "Lose track, and you can look at the back of your wrist or tap me on the shoulder. I'll say it again.",
+   "got": "Loose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again.",
    "ok": true,
-   "score": 1.0,
+   "score": 0.955,
    "want": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again."
   },
   "maren-step-beacon1": {

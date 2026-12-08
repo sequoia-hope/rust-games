@@ -3,8 +3,8 @@
   "maren-arrive-field": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 4.63,
-   "seed": 11,
+   "secs": 4.13,
+   "seed": 21,
    "text": "I came down the goat path, mostly sitting. Right. The landing field.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -12,8 +12,8 @@
   "maren-arrive-mid": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 4.47,
-   "seed": 11,
+   "secs": 5.21,
+   "seed": 21,
    "text": "There. I took the long way round, knee and all. Don't tell anyone.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -30,8 +30,8 @@
   "maren-barricade": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 3.65,
-   "seed": 11,
+   "secs": 3.85,
+   "seed": 21,
    "text": "The brush barricade's gone up. Trail's clear, and it smells like autumn.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -48,8 +48,8 @@
   "maren-close-2": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 2.69,
-   "seed": 11,
+   "secs": 2.39,
+   "seed": 21,
    "text": "Nearly. Same again, a hair to the side.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -57,8 +57,8 @@
   "maren-close-3": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 1.27,
-   "seed": 11,
+   "secs": 1.72,
+   "seed": 21,
    "text": "Oh, that kissed it. Again.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -66,8 +66,8 @@
   "maren-damper": {
    "mood": "proud",
    "ref": "a384234122+b9318ae590",
-   "secs": 4.71,
-   "seed": 11,
+   "secs": 4.39,
+   "seed": 21,
    "text": "Draft damper's open. That keeps the brazier roaring, wind or no wind.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -138,8 +138,8 @@
   "maren-idle-2": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 3.88,
-   "seed": 11,
+   "secs": 4.39,
+   "seed": 21,
    "text": "Thirty winters up here. You learn the wind's moods, like an old friend's.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -147,8 +147,8 @@
   "maren-idle-3": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 4.77,
-   "seed": 11,
+   "secs": 5.28,
+   "seed": 21,
    "text": "The pilot's called Ines. She's landed on that field in worse weather. Not much worse.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -210,8 +210,8 @@
   "maren-miss-1": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 2.43,
-   "seed": 11,
+   "secs": 1.85,
+   "seed": 21,
    "text": "Well. The mountain had that coming.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -219,8 +219,8 @@
   "maren-miss-2": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 1.34,
-   "seed": 11,
+   "secs": 1.43,
+   "seed": 21,
    "text": "That one's for the crows.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -291,8 +291,8 @@
   "maren-start-2": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 5.11,
-   "seed": 11,
+   "secs": 4.45,
+   "seed": 21,
    "text": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -318,8 +318,8 @@
   "maren-step-bow": {
    "mood": "warm",
    "ref": "b9318ae590+b9318ae590",
-   "secs": 4.81,
-   "seed": 11,
+   "secs": 5.19,
+   "seed": 21,
    "text": "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start.",
    "timbre": "anchor",
    "voice": "maren-cedar"
