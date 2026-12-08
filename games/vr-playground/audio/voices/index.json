@@ -92,18 +92,18 @@
   },
   "sample-tinker7-apologetic-1": {
    "mood": "apologetic",
-   "ref": "da7cc0e94e+c9d182f51d",
-   "secs": 3.63,
-   "seed": 23,
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 4.22,
+   "seed": 42,
    "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip.",
    "timbre": "anchor",
    "voice": "tinker-servo"
   },
   "sample-tinker7-apologetic-2": {
    "mood": "apologetic",
-   "ref": "da7cc0e94e+c9d182f51d",
-   "secs": 5.66,
-   "seed": 11,
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 6.08,
+   "seed": 31,
    "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left.",
    "timbre": "anchor",
    "voice": "tinker-servo"
@@ -128,8 +128,8 @@
   },
   "sample-tinker7-proud-1": {
    "mood": "proud",
-   "ref": "e817ab3399+c9d182f51d",
-   "secs": 3.77,
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 4.06,
    "seed": 11,
    "text": "Relay power restored! Every light in the depot is green. Look at them!",
    "timbre": "anchor",
@@ -137,9 +137,9 @@
   },
   "sample-tinker7-proud-2": {
    "mood": "proud",
-   "ref": "e817ab3399+c9d182f51d",
-   "secs": 4.86,
-   "seed": 19,
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 5.53,
+   "seed": 31,
    "text": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list.",
    "timbre": "anchor",
    "voice": "tinker-servo"

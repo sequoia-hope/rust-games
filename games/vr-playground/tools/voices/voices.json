@@ -4,7 +4,9 @@
   "sample-maren-wry-1": 21,
   "sample-maren-wry-2": 21,
   "sample-tinker7-anxious-2": 25,
-  "sample-tinker7-proud-2": 19
+  "sample-tinker7-apologetic-1": 42,
+  "sample-tinker7-apologetic-2": 31,
+  "sample-tinker7-proud-2": 31
  },
  "characters": {
   "maren": {
@@ -83,11 +85,11 @@
     },
     "proud": {
      "delivery": "Right now he speaks in his lighter, brighter, youthful high-tenor register—beaming with pride, delighted, and a little overexcited, bright and glowing with buoyant emphasis, never deep, calm, or announcer-like, never shrill.",
-     "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!"
+     "ref_text": "Relay power is steady at one hundred percent, and I logged it twice just to be sure! What a wonderful day for the depot! We did it, we really did it!"
     },
     "apologetic": {
-     "delivery": "Right now he speaks in his same light, bright, youthful high-tenor register—never deep or baritone—but sheepish, quieter, softer, and noticeably slower, hesitant and embarrassed.",
-     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry."
+     "delivery": "Right now he speaks in his same light, bright, youthful high-tenor register—never deep or adult baritone—but timid, sheepish, quieter, and noticeably slower, hesitant and embarrassed.",
+     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm... I'm really sorry."
     }
    },
    "candidates": {
@@ -115,14 +117,14 @@
        "max_pause_s": 0.12
       },
       "proud": {
-       "seed": 14,
+       "seed": 20,
        "tries": 6,
        "max_pause_s": 0.16
       },
       "apologetic": {
        "seed": 20,
        "tries": 6,
-       "max_pause_s": 0.4
+       "max_pause_s": 0.42
       }
      }
     }

@@ -152,12 +152,12 @@
  },
  "tinker-servo--apologetic": {
   "candidate": "tinker-servo",
-  "like_anchor": 0.9872,
-  "median_f0_hz": 264.3,
+  "like_anchor": 0.9812,
+  "median_f0_hz": 249.5,
   "mood": "apologetic",
-  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry.",
-  "secs": 11.81,
-  "seed": 24,
+  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm... I'm really sorry.",
+  "secs": 11.07,
+  "seed": 21,
   "tried": [
    20,
    21,
@@ -167,7 +167,7 @@
    25
   ],
   "who": "tinker7",
-  "words_per_sec": 2.79
+  "words_per_sec": 2.89
  },
  "tinker-servo--chipper": {
   "candidate": "tinker-servo",
@@ -185,21 +185,21 @@
  },
  "tinker-servo--proud": {
   "candidate": "tinker-servo",
-  "like_anchor": 0.9893,
-  "median_f0_hz": 289.9,
+  "like_anchor": 0.992,
+  "median_f0_hz": 318.9,
   "mood": "proud",
-  "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!",
-  "secs": 8.15,
-  "seed": 16,
+  "ref_text": "Relay power is steady at one hundred percent, and I logged it twice just to be sure! What a wonderful day for the depot! We did it, we really did it!",
+  "secs": 9.61,
+  "seed": 22,
   "tried": [
-   14,
-   15,
-   16,
-   17,
-   18,
-   19
+   20,
+   21,
+   22,
+   23,
+   24,
+   25
   ],
   "who": "tinker7",
-  "words_per_sec": 4.05
+  "words_per_sec": 3.23
  }
 }

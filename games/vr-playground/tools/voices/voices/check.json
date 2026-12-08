@@ -43,9 +43,9 @@
    "want": "Relay power restored! Every light in the depot is green. Look at them!"
   },
   "sample-tinker7-proud-2": {
-   "got": "Carrier drone offline. I'm adding you to my list of favorite people. It is a short list.",
+   "got": "Carrier drone offline. I am adding you to my list of favorite people. It is a short list.",
    "ok": true,
-   "score": 0.889,
+   "score": 1.0,
    "want": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list."
   }
  },

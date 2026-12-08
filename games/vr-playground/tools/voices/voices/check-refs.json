@@ -7,10 +7,10 @@
    "want": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!"
   },
   "tinker-servo--apologetic": {
-   "got": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note—a very big note. I am really, truly sorry.",
+   "got": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm. I'm really sorry.",
    "ok": true,
    "score": 1.0,
-   "want": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry."
+   "want": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm... I'm really sorry."
   },
   "tinker-servo--chipper": {
    "got": "Hello, hello! Tinker Seven, depot maintenance at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!",
@@ -19,10 +19,10 @@
    "want": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!"
   },
   "tinker-servo--proud": {
-   "got": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it. We really did it.",
+   "got": "Relay power is steady at one hundred percent, and I logged it twice just to be sure. What a wonderful day for the depot! We did it. We really did it.",
    "ok": true,
    "score": 1.0,
-   "want": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!"
+   "want": "Relay power is steady at one hundred percent, and I logged it twice just to be sure! What a wonderful day for the depot! We did it, we really did it!"
   }
  },
  "min": 0.8
