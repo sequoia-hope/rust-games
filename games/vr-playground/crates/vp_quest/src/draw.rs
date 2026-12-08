@@ -49,6 +49,7 @@ impl Scene {
                 mesh::Mesh::cuboid(glam::Vec3::ONE).painted([255; 3], mesh::Look::Glow),
             ),
             (Shape::Segment, mesh::segment()),
+            (Shape::HandPart, mesh::hand_part()),
             (Shape::Beam, mesh::beam()),
             (Shape::MarenTorso, char_mesh::maren_torso()),
             (Shape::MarenHead, char_mesh::maren_head()),

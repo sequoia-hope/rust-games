@@ -86,6 +86,8 @@ pub enum Shape {
     /// A glowing unit box (half extents 1): the valve's gauge.
     Gauge,
     Segment,
+    /// A rounded box (`mesh::hand_part`): the hands' fingers and palms.
+    HandPart,
     Beam,
     /// Minigame area static + environmental geometry.
     BowStatics,
@@ -151,7 +153,10 @@ pub(crate) fn smoke_part() -> Part {
 /// How many soft shadows a frame has (the shader's `u_blobs`).
 pub const BLOBS: usize = 8;
 
-const GLOVE: [u8; 3] = [92, 98, 110];
+/// The hands: pale blue-white, ghostly (`mesh::Look::Ghost`).
+const GLOVE: [u8; 3] = [170, 205, 240];
+/// How opaque the hands are face-on (the shader makes the rim solid).
+const GLOVE_ALPHA: f32 = 0.92;
 const GHOST: [u8; 3] = [150, 200, 255];
 const BEAM: [u8; 3] = [255, 190, 90];
 
@@ -270,7 +275,8 @@ pub fn parts(
     for (h, v) in hands.iter().enumerate() {
         let Some(pose) = v.pose else { continue };
         for m in hand_parts(h, v.grip, v.trigger) {
-            let mut part = Part::new(Shape::Segment, pose.to_mat4() * m, GLOVE);
+            let mut part = Part::new(Shape::HandPart, pose.to_mat4() * m, GLOVE);
+            part.tint = Vec4::new(0.0, 0.0, 0.0, GLOVE_ALPHA);
             part.keep = true;
             out.push(part);
         }
@@ -279,7 +285,7 @@ pub fn parts(
         if let Some(t) = v.target.filter(|_| v.lag > 0.02) {
             let a = ((v.lag - 0.02) / 0.06).clamp(0.0, 1.0) * 0.35;
             for m in hand_parts(h, v.grip, v.trigger) {
-                let mut part = Part::new(Shape::Segment, t.to_mat4() * m, GHOST);
+                let mut part = Part::new(Shape::HandPart, t.to_mat4() * m, GHOST);
                 part.tint = Vec4::new(0.05, 0.08, 0.12, a);
                 part.keep = true;
                 out.push(part);
