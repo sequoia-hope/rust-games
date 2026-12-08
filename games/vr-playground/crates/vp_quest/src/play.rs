@@ -14,6 +14,9 @@
 use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose as XrPose;
+use vp_audio::{AreaMusic, AudioCommand, CharacterVoice, LoopKind, MusicMood, event_to_sound};
+use vp_sim::area::{AreaId, PORTALS};
+use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
 use vp_sim::model::Model;
 use vp_sim::room::{self, PropKind, STATIONS};
 use vp_sim::teleport::Arc;
@@ -27,6 +30,7 @@ pub struct Controls {
     pub reset: bool,
     pub come: bool,
     pub stats: bool,
+    pub advance_a: bool,
     /// A snap turn: -1 left, 1 right.
     pub turn: i32,
     /// The thumbsticks, for teleporting.
@@ -100,6 +104,7 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
         reset: now.pressed(before, button::Y),
         come: now.pressed(before, button::RIGHT_STICK),
         stats: now.pressed(before, button::MENU),
+        advance_a: now.pressed(before, button::A),
         // Not while the stick is pushed forward: that is a teleport.
         turn: if now.hands[RIGHT].stick.y.abs() < 0.5 {
             now.flick(before, RIGHT, 0, 0.6)
@@ -144,6 +149,11 @@ pub struct Play {
     going: Option<(Vec3, f32, f32)>,
     /// A harpoon's line pulling you up.
     pub pull: Option<Pull>,
+    /// Remaining stun view-dim timer (seconds) on shield depletion.
+    stun_blink: f32,
+    /// Last music state sent to the audio mixer, to avoid redundant transitions.
+    last_music: Option<(AreaMusic, MusicMood)>,
+    last_speaking: Option<CharacterVoice>,
 }
 
 impl Play {
@@ -158,20 +168,31 @@ impl Play {
             aim: None,
             going: None,
             pull: None,
+            stun_blink: 0.0,
+            last_music: None,
+            last_speaking: None,
         }
     }
 
-    /// How dark the view is for a teleport's blink (or dimmed for a pull),
+    /// How dark the view is for a teleport's blink (or dimmed for a pull/stun),
     /// 0..1.
     pub fn blink(&self) -> f32 {
-        if let Some(p) = &self.pull {
-            return PULL_DIM * (std::f32::consts::PI * (p.t / p.total).clamp(0.0, 1.0)).sin();
-        }
-        match self.going {
-            Some((_, _, t)) if t < BLINK_OUT => t / BLINK_OUT,
-            Some((_, _, t)) => (1.0 - (t - BLINK_OUT) / BLINK_IN).clamp(0.0, 1.0),
-            None => 0.0,
-        }
+        let stun_dim = if self.stun_blink > 0.0 {
+            let phase = (self.stun_blink / 3.0).clamp(0.0, 1.0);
+            0.65 * (std::f32::consts::PI * phase).sin().max(0.35)
+        } else {
+            0.0
+        };
+        let move_dim = if let Some(p) = &self.pull {
+            PULL_DIM * (std::f32::consts::PI * (p.t / p.total).clamp(0.0, 1.0)).sin()
+        } else {
+            match self.going {
+                Some((_, _, t)) if t < BLINK_OUT => t / BLINK_OUT,
+                Some((_, _, t)) => (1.0 - (t - BLINK_OUT) / BLINK_IN).clamp(0.0, 1.0),
+                None => 0.0,
+            }
+        };
+        move_dim.max(stun_dim)
     }
 
     /// Aims, lets go and carries out teleports, with the head at `head` in
@@ -253,6 +274,27 @@ impl Play {
         self.pull = Some(pull);
     }
 
+    /// Starts an eased, dimmed comfort traversal along a rigged zipline (R4).
+    pub fn start_zipline(&mut self, from: Vec3, to: Vec3) {
+        let feet = Vec3::new(
+            self.head.position.x,
+            self.rig.position.y,
+            self.head.position.z,
+        );
+        let horiz = Vec3::new(to.x - from.x, 0.0, to.z - from.z).normalize_or(Vec3::NEG_Z);
+        let land = Vec3::new(to.x, (to.y - 1.15).max(0.0), to.z) + horiz * 1.0;
+        let mid = feet.lerp(land, 0.5) + Vec3::Y * 0.25;
+        let mut pull = Pull {
+            anchor: usize::MAX,
+            path: [feet, mid, land],
+            t: 0.0,
+            total: 1.0,
+        };
+        pull.total = (pull.length() / PULL_SPEED).max(0.5);
+        self.aim = None;
+        self.pull = Some(pull);
+    }
+
     /// Carries a pull on, the head now at `head` in the tracking space.
     fn pulling(&mut self, dt: f32, head: Pose) {
         let Some(p) = &mut self.pull else { return };
@@ -263,15 +305,19 @@ impl Play {
         self.move_rig(rig_putting(head, feet, yaw));
         if p.t >= p.total {
             self.pull = None;
-            self.sim.let_go_hook();
-            self.notices.push(format!(
-                "pulled up to the {:.0} m platform: {:.1} m along the line in {:.1} s, {:.1} m/s on average, {:.1} at the most",
-                p.path[2].y,
-                p.length(),
-                p.total,
-                p.length() / p.total,
-                1.5 * p.length() / p.total,
-            ));
+            if p.anchor != usize::MAX {
+                self.sim.let_go_hook();
+                self.notices.push(format!(
+                    "pulled up to the {:.0} m platform: {:.1} m along the line in {:.1} s, {:.1} m/s on average, {:.1} at the most",
+                    p.path[2].y,
+                    p.length(),
+                    p.total,
+                    p.length() / p.total,
+                    1.5 * p.length() / p.total,
+                ));
+            } else {
+                self.notices.push("zipline arrival".into());
+            }
         }
     }
 
@@ -285,6 +331,13 @@ impl Play {
     /// Stands the player at station `s`, with the head now at `head` in the
     /// tracking space.
     pub fn go_to(&mut self, s: usize, head: Pose) {
+        self.aim = None;
+        self.going = None;
+        if let Some(p) = self.pull.take()
+            && p.anchor != usize::MAX
+        {
+            self.sim.let_go_hook();
+        }
         self.station = s % STATIONS.len();
         let st = STATIONS[self.station];
         let rig = rig_putting(head, st.spot, st.yaw);
@@ -303,13 +356,28 @@ impl Play {
     /// at `head`, both in the tracking space.
     pub fn update(&mut self, dt: f32, c: &Controls, touch: &Touch, head: Pose) {
         self.time += dt;
+        if self.stun_blink > 0.0 {
+            self.stun_blink = (self.stun_blink - dt).max(0.0);
+        }
         let n = STATIONS.len();
-        // X drops the magazine of a pistol in the left hand, not a jump.
-        let left_gun = self
-            .sim
-            .holding(LEFT)
-            .is_some_and(|p| self.sim.prop_kind(p) == PropKind::Model(Model::Pistol));
-        if c.next_station && !left_gun {
+        // X drops a pistol magazine OR draws a rope arrow when holding the bow
+        // in the left hand, so suppress station stepping in both cases.
+        let left_uses_x = self.sim.holding(LEFT).is_some_and(|p| {
+            matches!(
+                self.sim.prop_kind(p),
+                PropKind::Model(Model::Pistol | Model::Bow)
+            )
+        });
+        let left_open = self.sim.holding(LEFT).is_none();
+        let right_open = self.sim.holding(RIGHT).is_none();
+        let has_dialogue = self.sim.dialogue_line().is_some();
+
+        let x_for_dialogue = c.next_station && !left_uses_x && left_open && has_dialogue;
+        let a_for_dialogue = c.advance_a && right_open && has_dialogue;
+        if x_for_dialogue || a_for_dialogue {
+            self.sim.advance_dialogue();
+        }
+        if c.next_station && !left_uses_x && !x_for_dialogue {
             self.go_to(self.station + 1, head);
         }
         if c.prev_station {
@@ -363,6 +431,216 @@ impl Play {
             if let Event::Hooked { anchor, .. } = e {
                 self.start_pull(anchor);
             }
+            if let Event::ZiplineStart { from, to } = e {
+                self.start_zipline(from, to);
+            }
+            if let Event::PlayerStunned = e {
+                self.stun_blink = 3.0;
+            }
+            if let Event::Portal { target_station } = e {
+                self.go_to(target_station, head);
+            }
+        }
+        // Step-through hub portals when standing close to a portal archway.
+        if self.sim.area_of_head() == AreaId::Hub && self.going.is_none() && self.pull.is_none() {
+            for p in PORTALS {
+                let d = glam::Vec2::new(
+                    self.head.position.x - p.arch.x,
+                    self.head.position.z - p.arch.z,
+                )
+                .length();
+                if d < 0.72 {
+                    self.go_to(p.target_station, head);
+                    break;
+                }
+            }
+        }
+    }
+
+    /// Collects [`vp_audio::AudioCommand`]s for the current frame's simulation
+    /// events, listener pose, area music/mood, speech ducking, and loops.
+    pub fn collect_audio_commands(&mut self) -> Vec<AudioCommand> {
+        let mut cmds = Vec::new();
+        cmds.push(AudioCommand::SetListener(self.head));
+
+        let area = self.sim.area_of_head();
+        let mood_of = |state: MinigameState| match state {
+            MinigameState::Idle | MinigameState::Intro => MusicMood::Intro,
+            MinigameState::Playing => MusicMood::Gameplay,
+            MinigameState::Won => MusicMood::Victory,
+        };
+        let target_music = match area {
+            AreaId::Hub => (AreaMusic::Hub, MusicMood::Intro),
+            AreaId::BeaconRidge => (
+                AreaMusic::Bow,
+                mood_of(self.sim.minigame_view(MinigameId::Bow).state),
+            ),
+            AreaId::RelayDepot => (
+                AreaMusic::Gun,
+                mood_of(self.sim.minigame_view(MinigameId::Gun).state),
+            ),
+        };
+        if self.last_music != Some(target_music) {
+            self.last_music = Some(target_music);
+            cmds.push(AudioCommand::SetMusic {
+                area: target_music.0,
+                mood: target_music.1,
+            });
+        }
+
+        let speaker = self.sim.dialogue_line().and_then(|l| {
+            let in_area = matches!(
+                (area, l.speaker),
+                (AreaId::BeaconRidge, CharacterId::Maren)
+                    | (AreaId::RelayDepot, CharacterId::Tinker7)
+            );
+            in_area.then_some(match l.speaker {
+                CharacterId::Maren => CharacterVoice::Maren,
+                CharacterId::Tinker7 => CharacterVoice::Tinker7,
+            })
+        });
+        if speaker != self.last_speaking {
+            if let Some(prev) = self.last_speaking {
+                cmds.push(AudioCommand::Speak {
+                    voice: prev,
+                    active: false,
+                });
+            }
+            if let Some(next) = speaker {
+                cmds.push(AudioCommand::Speak {
+                    voice: next,
+                    active: true,
+                });
+            }
+            self.last_speaking = speaker;
+        }
+
+        // Ambient area loop in slot 0.
+        match area {
+            AreaId::Hub => cmds.push(AudioCommand::ClearLoop { slot: 0 }),
+            AreaId::BeaconRidge => cmds.push(AudioCommand::SetLoop {
+                slot: 0,
+                kind: LoopKind::MountainWind,
+                pos: self.head.position,
+                vel: Vec3::ZERO,
+                gain: 0.45,
+            }),
+            AreaId::RelayDepot => cmds.push(AudioCommand::SetLoop {
+                slot: 0,
+                kind: LoopKind::DepotHum,
+                pos: self.head.position,
+                vel: Vec3::ZERO,
+                gain: 0.40,
+            }),
+        }
+
+        // Nearest flame loop in slot 1.
+        let flames = self.sim.flame_views();
+        let nearest_flame = flames
+            .iter()
+            .filter(|f| (f.pos - self.head.position).length() < 30.0)
+            .min_by(|a, b| {
+                (a.pos - self.head.position)
+                    .length()
+                    .total_cmp(&(b.pos - self.head.position).length())
+            });
+        if let Some(f) = nearest_flame {
+            cmds.push(AudioCommand::SetLoop {
+                slot: 1,
+                kind: LoopKind::Fire,
+                pos: f.pos,
+                vel: Vec3::ZERO,
+                gain: 0.65,
+            });
+        } else {
+            cmds.push(AudioCommand::ClearLoop { slot: 1 });
+        }
+
+        // Active drones in slots 2..=6 (Doppler-shifted hum).
+        let drones = self.sim.drone_views();
+        for slot_off in 0..5usize {
+            let slot = 2 + slot_off as u8;
+            if let Some(d) = drones.get(slot_off)
+                && (d.pose.position - self.head.position).length() < 45.0
+            {
+                cmds.push(AudioCommand::SetLoop {
+                    slot,
+                    kind: LoopKind::DroneHum,
+                    pos: d.pose.position,
+                    vel: d.vel,
+                    gain: if d.is_carrier { 0.80 } else { 0.55 },
+                });
+            } else {
+                cmds.push(AudioCommand::ClearLoop { slot });
+            }
+        }
+
+        // One-shot SFX for every Event emitted this frame.
+        for e in &self.sim.events {
+            let pos = self.event_pos(*e);
+            cmds.push(AudioCommand::TriggerSfx {
+                id: event_to_sound(e),
+                pos,
+                gain: 1.0,
+            });
+        }
+        cmds
+    }
+
+    fn event_pos(&self, e: Event) -> Option<Vec3> {
+        match e {
+            Event::Grab { prop, .. }
+            | Event::Release { prop, .. }
+            | Event::Pull { prop, .. }
+            | Event::Catch { prop, .. }
+            | Event::Miss { prop, .. }
+            | Event::Crush { prop }
+            | Event::Wear { prop }
+            | Event::Stroke { prop, .. }
+            | Event::Erase { prop }
+            | Event::Snap { prop, .. }
+            | Event::Click { prop, .. }
+            | Event::Ignite { prop }
+            | Event::DrawbridgeDown { prop } => Some(self.sim.prop_pose(prop).position),
+            Event::BurnCollapse { prop } | Event::Shatter { prop } => {
+                Some(self.sim.event_prop_pos(prop))
+            }
+            Event::Shot { gun, .. }
+            | Event::DryFire { gun }
+            | Event::Empty { gun }
+            | Event::Seat { gun, .. }
+            | Event::Eject { gun, .. }
+            | Event::Chamber { gun, .. } => Some(self.sim.prop_pose(gun).position),
+            Event::Quiver { arrow, .. }
+            | Event::Nock { arrow, .. }
+            | Event::Loose { arrow, .. }
+            | Event::ArrowHit { arrow, .. }
+            | Event::ArrowIgnite { arrow }
+            | Event::ArrowExtinguish { arrow }
+            | Event::RopeAttach { arrow, .. } => Some(self.sim.prop_pose(arrow).position),
+            Event::Pop { balloon, .. } => Some(self.sim.event_prop_pos(balloon)),
+            Event::BalloonBack { balloon } => Some(self.sim.prop_pose(balloon).position),
+            Event::PadlockBreak { padlock, .. } => Some(self.sim.prop_pose(padlock).position),
+            Event::HookRefused { at, .. }
+            | Event::DroneTelegraph { at, .. }
+            | Event::DroneShot { at, .. }
+            | Event::DroneDestroyed { at, .. }
+            | Event::CarrierWeakPoint { at, .. }
+            | Event::CarrierDestroyed { at }
+            | Event::OrbShot { at } => Some(at),
+            Event::Bump { hand, .. } | Event::HookOut { hand } => Some(self.sim.palm(hand)),
+            Event::Button { button, .. } => {
+                self.sim.button_views().get(button).map(|b| b.cap.position)
+            }
+            _ => None,
+        }
+    }
+
+    /// Pushes this frame's audio commands onto the live [`vp_audio::AudioEngine`].
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn pump_audio(&mut self, audio: &mut vp_audio::AudioEngine) {
+        for cmd in self.collect_audio_commands() {
+            let _ = audio.push(cmd);
         }
     }
 
@@ -465,6 +743,24 @@ impl Play {
             }
             Event::Release { prop, speed, .. } if speed > 2.0 => {
                 format!("threw the {} at {speed:.1} m/s", name(prop))
+            }
+            Event::ArrowIgnite { .. } => "arrow tip lit".into(),
+            Event::Ignite { prop } => format!("ignited the {}", name(prop)),
+            Event::BurnCollapse { prop } => format!("the {} burned down", name(prop)),
+            Event::BeaconLit { beacon } => format!("signal beacon {} lit!", beacon + 1),
+            Event::DrawbridgeDown { .. } => "drawbridge lowered!".into(),
+            Event::ZiplineRigged { .. } => "zipline rigged".into(),
+            Event::ZiplineStart { .. } => "riding the zipline".into(),
+            Event::PadlockBreak { .. } => "padlock broken".into(),
+            Event::Shatter { prop } => format!("shattered the {}", name(prop)),
+            Event::DroneDestroyed { .. } => "drone disabled".into(),
+            Event::CarrierDestroyed { .. } => "carrier drone disabled!".into(),
+            Event::ShieldHit { remaining } => format!("shield hit ({remaining} left)"),
+            Event::PlayerStunned => "shield depleted: resetting wave".into(),
+            Event::MinigameStart { id } => format!("started {}", id.name()),
+            Event::MinigameWin { id, score } => format!("{} complete! score {score}", id.name()),
+            Event::Portal { target_station } => {
+                format!("entering {}", STATIONS[target_station].name)
             }
             _ => return None,
         })
@@ -576,6 +872,50 @@ mod tests {
         p.update(0.0, &b, &t, head);
         p.update(0.0, &b, &t, head);
         assert_eq!(p.station, STATIONS.len() - 1);
+    }
+
+    #[test]
+    fn x_while_holding_bow_in_left_does_not_step_station() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        let bow_station = vp_sim::area::BOW_STATION;
+        p.go_to(bow_station, head);
+
+        let bow = p
+            .sim
+            .props_of(bow_station)
+            .into_iter()
+            .find(|&i| p.sim.prop_kind(i) == PropKind::Model(Model::Bow))
+            .expect("Beacon Ridge bow");
+        let c = p.sim.prop_pose(bow).position;
+        let r = vp_sim::facing(0.0);
+        let over = |up: f32| {
+            let hp = Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
+            vp_sim::HandInput::from_hand(LEFT, hp, 0.0).pose.unwrap()
+        };
+        let mut touch_hover = Touch::default();
+        touch_hover.hands[LEFT].pose = Some(to_xr(p.rig.inverse().then(over(0.14))));
+        p.update(1.0 / 72.0, &Controls::default(), &touch_hover, head);
+        let mut touch_at = Touch::default();
+        touch_at.hands[LEFT].pose = Some(to_xr(p.rig.inverse().then(over(0.03))));
+        for _ in 0..8 {
+            p.update(1.0 / 72.0, &Controls::default(), &touch_at, head);
+        }
+        touch_at.hands[LEFT].squeeze = 1.0;
+        for _ in 0..4 {
+            p.update(1.0 / 72.0, &Controls::default(), &touch_at, head);
+        }
+        assert_eq!(p.sim.holding(LEFT), Some(bow), "left hand should hold bow");
+
+        let mut touch_x = touch_at;
+        touch_x.buttons = button::X;
+        let ctrl = controls(&touch_x, &touch_at);
+        assert!(ctrl.next_station, "X button press produced next_station");
+        p.update(1.0 / 72.0, &ctrl, &touch_x, head);
+        assert_eq!(
+            p.station, bow_station,
+            "pressing X while holding the bow in LEFT must draw rope arrows, not step stations"
+        );
     }
 }
 

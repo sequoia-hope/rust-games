@@ -1,14 +1,18 @@
 //! The scene on the GPU: every mesh uploaded once, and each frame's parts
 //! (`scene`) turned into the renderer's items.
 
+use crate::char_mesh;
 use crate::mesh;
 use crate::render::{Item, MeshId, Renderer};
 use crate::scene::{Part, Shape};
+use crate::text::{self, DEFAULT_CAP_HEIGHT, PanelSpec};
 
 pub struct Scene {
     ids: Vec<(Shape, MeshId)>,
     /// The ink revision on the GPU.
     ink_rev: Option<u64>,
+    /// Cached panel text keys so dynamic panels only re-upload on change.
+    panel_keys: [String; 5],
 }
 
 impl Scene {
@@ -16,6 +20,8 @@ impl Scene {
         let p = mesh::props();
         let all = [
             (Shape::Statics, mesh::statics()),
+            (Shape::BowStatics, mesh::bow_statics()),
+            (Shape::GunStatics, mesh::gun_statics()),
             (Shape::Ring, mesh::ring()),
             (Shape::Holes, mesh::holes()),
             (Shape::Lamp, mesh::lamp()),
@@ -39,6 +45,26 @@ impl Scene {
             ),
             (Shape::Segment, mesh::segment()),
             (Shape::Beam, mesh::beam()),
+            (Shape::MarenTorso, char_mesh::maren_torso()),
+            (Shape::MarenHead, char_mesh::maren_head()),
+            (Shape::MarenArm, char_mesh::maren_arm()),
+            (Shape::TinkerTorso, char_mesh::tinker_torso()),
+            (Shape::TinkerHead, char_mesh::tinker_head()),
+            (Shape::TinkerArm, char_mesh::tinker_arm()),
+            (Shape::Flame, char_mesh::flame_mesh()),
+            (Shape::Drone, char_mesh::drone_mesh()),
+            (Shape::Carrier, char_mesh::carrier_mesh()),
+            (Shape::WeakPoint, char_mesh::weak_point_mesh()),
+            (Shape::StunOrb, char_mesh::stun_orb_mesh()),
+            (Shape::WristShield, char_mesh::wrist_shield_mesh()),
+            (Shape::Glider, char_mesh::glider_mesh()),
+            (Shape::PortalArch, char_mesh::portal_arch_mesh()),
+            (Shape::Smoke, mesh::Mesh::default()),
+            (Shape::Panel(0), mesh::Mesh::default()),
+            (Shape::Panel(1), mesh::Mesh::default()),
+            (Shape::Panel(2), mesh::Mesh::default()),
+            (Shape::Panel(3), mesh::Mesh::default()),
+            (Shape::Panel(4), mesh::Mesh::default()),
         ];
         let models = vp_sim::model::MODELS.into_iter().flat_map(|m| {
             [true, false].map(|tinted| (Shape::Model(m, tinted), mesh::model(m, tinted)))
@@ -47,7 +73,124 @@ impl Scene {
         for (s, m) in all.into_iter().chain(models) {
             ids.push((s, r.upload(&m)?));
         }
-        Ok(Scene { ids, ink_rev: None })
+        Ok(Scene {
+            ids,
+            ink_rev: None,
+            panel_keys: Default::default(),
+        })
+    }
+
+    /// Rebuilds any 3D UI text panel whose content changed since last frame.
+    pub fn panels(&mut self, r: &mut Renderer, sim: &vp_sim::Sim) -> Result<(), String> {
+        use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
+
+        let chars = sim.character_views();
+        let bow = sim.minigame_view(MinigameId::Bow);
+        let gun = sim.minigame_view(MinigameId::Gun);
+
+        let format_objectives = |objs: &[vp_sim::minigame::Objective]| -> String {
+            objs.iter()
+                .map(|o| format!("[{}] {}", if o.done { "X" } else { " " }, o.label))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+
+        let maren_line = chars
+            .iter()
+            .find(|c| c.id == CharacterId::Maren)
+            .and_then(|c| c.line)
+            .unwrap_or("Press START to begin, or press A/X with an open hand to advance.");
+        let tinker_line = chars
+            .iter()
+            .find(|c| c.id == CharacterId::Tinker7)
+            .and_then(|c| c.line)
+            .unwrap_or("Press START to reboot the depot, or press A/X with an open hand.");
+
+        let bow_status = match bow.state {
+            MinigameState::Idle => "READY",
+            MinigameState::Intro => "BRIEFING",
+            MinigameState::Playing => "ACTIVE",
+            MinigameState::Won => "GLIDER CLEAR!",
+        };
+        let gun_status = if gun.stunned {
+            "SHIELD REBOOTING"
+        } else {
+            match gun.state {
+                MinigameState::Idle => "READY",
+                MinigameState::Intro => "BRIEFING",
+                MinigameState::Playing => "ACTIVE",
+                MinigameState::Won => "DEPOT CLEAR!",
+            }
+        };
+
+        let specs = [
+            (
+                "MAREN - RIDGE KEEPER",
+                maren_line.to_string(),
+                "A/X (open hand): next line".to_string(),
+                1.95f32,
+                0.92f32,
+                [245u8, 165, 62],
+            ),
+            (
+                "BEACON RIDGE - OBJECTIVES",
+                format_objectives(&bow.objectives),
+                format!(
+                    "{bow_status} | SCORE: {} | BEST: {}",
+                    bow.score, bow.best_score
+                ),
+                2.05,
+                1.25,
+                [245, 165, 62],
+            ),
+            (
+                "TINKER-7 - DEPOT BOT",
+                tinker_line.to_string(),
+                "A/X (open hand): next line".to_string(),
+                1.95,
+                0.92,
+                [72, 200, 235],
+            ),
+            (
+                "RELAY DEPOT - OBJECTIVES",
+                format_objectives(&gun.objectives),
+                format!(
+                    "{gun_status} | W{} | SH {}/{} | SC {} | HI {}",
+                    gun.wave, gun.shield, gun.max_shield, gun.score, gun.best_score
+                ),
+                2.25,
+                1.30,
+                [72, 200, 235],
+            ),
+            (
+                "MINIGAME PORTALS",
+                "LEFT: BEACON RIDGE (BOW & FIRE/ROPE)\nRIGHT: RELAY DEPOT (PISTOL & DRONES)"
+                    .to_string(),
+                "Press a pedestal button or step into a portal".to_string(),
+                2.40,
+                0.96,
+                [140, 205, 255],
+            ),
+        ];
+
+        for (idx, (title, body, footer, width, height, accent)) in specs.into_iter().enumerate() {
+            let key = format!("{title}\n{body}\n{footer}");
+            if self.panel_keys[idx] != key {
+                let mesh = text::build_panel_mesh(&PanelSpec {
+                    title,
+                    body: &body,
+                    footer: &footer,
+                    width,
+                    height,
+                    cap_height: DEFAULT_CAP_HEIGHT,
+                    accent,
+                    bg: [22, 26, 34],
+                });
+                r.replace(self.id(Shape::Panel(idx)), &mesh)?;
+                self.panel_keys[idx] = key;
+            }
+        }
+        Ok(())
     }
 
     /// Puts the whiteboard's ink on the GPU if it changed since the last
@@ -63,6 +206,24 @@ impl Scene {
             self.ink_rev = Some(rev);
         }
         Ok(())
+    }
+
+    /// Rebuilds the dynamic camera-facing beacon smoke billboard mesh when at
+    /// least one Beacon Ridge signal beacon is lit, returning a single batched
+    /// [`Part`] (`<= 1` draw call total, `None` when no beacon is lit).
+    pub fn smoke(
+        &mut self,
+        r: &mut Renderer,
+        sim: &vp_sim::Sim,
+        eye_pos: glam::Vec3,
+        time: f32,
+    ) -> Result<Option<Part>, String> {
+        let mesh = crate::env_mesh::beacon_smoke_mesh(&sim.flame_views(), eye_pos, time);
+        if mesh.indices.is_empty() {
+            return Ok(None);
+        }
+        r.replace(self.id(Shape::Smoke), &mesh)?;
+        Ok(Some(crate::scene::smoke_part()))
     }
 
     fn id(&self, s: Shape) -> MeshId {
@@ -83,6 +244,9 @@ impl Scene {
                     .tint(p.tint);
                 if p.keep {
                     it = it.kept();
+                }
+                if let Some(c) = p.cull_pos {
+                    it = it.cull_at(c);
                 }
                 it
             })

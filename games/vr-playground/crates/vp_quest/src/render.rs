@@ -51,6 +51,16 @@ impl Default for Light {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MeshId(usize);
 
+/// Draw-call and triangle counts recorded for one rendered frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RenderStats {
+    pub draw_calls: u32,
+    pub triangles: u32,
+}
+
+/// Distance beyond which inactive areas' meshes and props are culled (m).
+const CULL_DISTANCE: f32 = 85.0;
+
 /// One thing drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item {
@@ -63,6 +73,8 @@ pub struct Item {
     pub tint: Vec4,
     /// Stays when the room fades away (the orb, the hands).
     pub keep: bool,
+    /// Optional world-space culling anchor (used for batched world-origin meshes).
+    pub cull_pos: Option<Vec3>,
 }
 
 impl Item {
@@ -73,6 +85,7 @@ impl Item {
             color: Vec3::ONE,
             tint: Vec4::new(0.0, 0.0, 0.0, 1.0),
             keep: false,
+            cull_pos: None,
         }
     }
 
@@ -89,6 +102,11 @@ impl Item {
 
     pub fn kept(mut self) -> Self {
         self.keep = true;
+        self
+    }
+
+    pub fn cull_at(mut self, pos: Vec3) -> Self {
+        self.cull_pos = Some(pos);
         self
     }
 }
@@ -243,10 +261,19 @@ impl Renderer {
         }
     }
 
-    /// Draws the frame into the framebuffer bound, over its viewport.
-    pub fn draw(&mut self, f: &Frame) {
+    /// Draws the frame into the framebuffer bound, over its viewport, returning
+    /// the rendered draw-call and triangle totals.
+    pub fn draw(&mut self, f: &Frame) -> RenderStats {
         let gl = &self.gl;
         let data = frame_data(f);
+        let cam = f.eyes.first().map_or(Vec3::ZERO, |e| e.pose.position);
+        let visible = |it: &Item| {
+            let p = it
+                .cull_pos
+                .unwrap_or_else(|| it.model.transform_point3(Vec3::ZERO));
+            (p - cam).length() <= CULL_DISTANCE
+        };
+        let mut stats = RenderStats::default();
         // SAFETY: the context is current; every name is this renderer's.
         unsafe {
             gl.bind_buffer(glow::UNIFORM_BUFFER, Some(self.ubo));
@@ -269,6 +296,8 @@ impl Renderer {
                 gl.use_program(Some(self.sky));
                 gl.bind_vertex_array(Some(self.empty));
                 gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                stats.draw_calls += 1;
+                stats.triangles += 1;
             }
 
             gl.enable(glow::DEPTH_TEST);
@@ -280,35 +309,38 @@ impl Renderer {
             gl.use_program(Some(self.world));
             let gone = f.fade >= 1.0;
             for it in f.items.iter().filter(|i| i.tint.w >= 1.0) {
-                if gone && !it.keep {
+                if (gone && !it.keep) || !visible(it) {
                     continue;
                 }
-                self.item(it);
+                self.item(it, &mut stats);
             }
             // The see-through things over it, premultiplied.
             gl.enable(glow::BLEND);
             gl.blend_func(glow::ONE, glow::ONE_MINUS_SRC_ALPHA);
             gl.depth_mask(false);
             for it in f.items.iter().filter(|i| i.tint.w < 1.0) {
-                if gone && !it.keep {
+                if (gone && !it.keep) || !visible(it) {
                     continue;
                 }
-                self.item(it);
+                self.item(it, &mut stats);
             }
             gl.depth_mask(true);
             gl.disable(glow::BLEND);
             gl.bind_vertex_array(None);
         }
+        stats
     }
 
     /// # Safety
     /// Inside `draw`: the world program bound.
-    unsafe fn item(&self, it: &Item) {
+    unsafe fn item(&self, it: &Item, stats: &mut RenderStats) {
         let gl = &self.gl;
         let mesh = &self.meshes[it.mesh.0];
         if mesh.count == 0 {
             return;
         }
+        stats.draw_calls += 1;
+        stats.triangles += (mesh.count / 3) as u32;
         unsafe {
             gl.uniform_matrix_4_f32_slice(self.u.model.as_ref(), false, &it.model.to_cols_array());
             gl.uniform_3_f32(self.u.color.as_ref(), it.color.x, it.color.y, it.color.z);

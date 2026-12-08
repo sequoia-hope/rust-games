@@ -37,6 +37,8 @@ pub enum Surface {
     Board,
     /// A harpoon's anchor plate: a hook bites here and nowhere else.
     Anchor,
+    /// A wooden surface or anchor post where rope arrows stick and attach.
+    RopeHold,
 }
 
 impl Surface {
@@ -78,7 +80,7 @@ pub struct Station {
     pub yaw: f32,
 }
 
-pub const STATIONS: [Station; 11] = [
+pub const STATIONS: [Station; 14] = [
     Station {
         name: "hand bench",
         spot: Vec3::new(0.0, 0.0, -0.15),
@@ -133,6 +135,21 @@ pub const STATIONS: [Station; 11] = [
         name: "harpoon tower",
         spot: TOWER_SPOT,
         yaw: PI,
+    },
+    Station {
+        name: "minigame portals",
+        spot: crate::area::PORTAL_SPOT,
+        yaw: 0.0,
+    },
+    Station {
+        name: "beacon ridge",
+        spot: crate::area::BOW_START_SPOT,
+        yaw: 0.0,
+    },
+    Station {
+        name: "relay depot",
+        spot: crate::area::GUN_START_SPOT,
+        yaw: 0.0,
     },
 ];
 
@@ -674,6 +691,56 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Floor,
         [112, 150, 92],
     ));
+    // Hub portal alcove (Station 12): two portal arch frames aligned with
+    // `PortalArch` outer columns (`±0.98`, lintel `2.52`) so glow strips show cleanly.
+    for portal in crate::area::PORTALS {
+        let a = portal.arch;
+        for sx in [-0.98f32, 0.98] {
+            out.push(piece(
+                [a.x + sx, 1.15, a.z],
+                [0.14, 1.15, 0.16],
+                Surface::Wall,
+                [96, 104, 118],
+            ));
+        }
+        out.push(piece(
+            [a.x, 2.52, a.z],
+            [1.12, 0.14, 0.16],
+            Surface::Wall,
+            [96, 104, 118],
+        ));
+        let b = portal.button;
+        out.push(piece(
+            [b.x, 0.5 * b.y, b.z],
+            [0.18, 0.5 * b.y, 0.18],
+            Surface::Wood,
+            DARK_OAK,
+        ));
+    }
+    out
+}
+
+/// Fixed physics pieces in Beacon Ridge.
+pub fn bow_pieces() -> Vec<Piece> {
+    crate::bow_area::pieces()
+}
+
+/// Fixed physics pieces in Relay Depot.
+pub fn gun_pieces() -> Vec<Piece> {
+    crate::gun_area::pieces()
+}
+
+/// Props in Beacon Ridge and Relay Depot.
+pub fn minigame_props() -> Vec<PropSpawn> {
+    let mut out = crate::bow_area::props();
+    out.extend(crate::gun_area::props());
+    out
+}
+
+/// Buttons in Beacon Ridge and Relay Depot.
+pub fn minigame_buttons() -> Vec<ButtonSpawn> {
+    let mut out = crate::bow_area::buttons();
+    out.extend(crate::gun_area::buttons());
     out
 }
 
@@ -1202,8 +1269,14 @@ pub const BUTTON_BASE: Vec3 = Vec3::new(0.045, 0.012, 0.045);
 pub const BUTTON_CAP: Vec3 = Vec3::new(0.032, 0.012, 0.032);
 pub const BUTTON_TRAVEL: f32 = 0.014;
 
+pub const PORTAL_BUTTON_START: usize = 3;
+pub const BOW_BUTTON_START: usize = 5;
+pub const BOW_BUTTON_RESET: usize = 6;
+pub const GUN_BUTTON_START: usize = 7;
+pub const GUN_BUTTON_RESET: usize = 8;
+
 pub fn buttons() -> Vec<ButtonSpawn> {
-    [
+    let mut out: Vec<ButtonSpawn> = [
         (-0.25, [220, 60, 50]),
         (0.0, [240, 200, 40]),
         (0.25, [60, 190, 90]),
@@ -1214,7 +1287,19 @@ pub fn buttons() -> Vec<ButtonSpawn> {
         lamp: Vec3::new(x, 1.45, WALL_FACE + 0.02),
         color,
     })
-    .collect()
+    .collect();
+    for portal in crate::area::PORTALS {
+        out.push(ButtonSpawn {
+            at: Vec3::new(
+                portal.button.x,
+                portal.button.y + 2.0 * BUTTON_BASE.y,
+                portal.button.z,
+            ),
+            lamp: Vec3::new(portal.arch.x, 2.38, portal.arch.z + 0.28),
+            color: portal.color,
+        });
+    }
+    out
 }
 
 #[cfg(test)]

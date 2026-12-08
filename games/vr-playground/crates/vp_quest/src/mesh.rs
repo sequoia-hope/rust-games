@@ -27,7 +27,7 @@ impl Look {
     pub fn of(s: Surface) -> Self {
         match s {
             Surface::Floor => Look::Floor,
-            Surface::Wood => Look::Wood,
+            Surface::Wood | Surface::RopeHold => Look::Wood,
             Surface::Wall => Look::Wall,
             Surface::Metal => Look::Metal,
             Surface::Board | Surface::Anchor => Look::Plain,
@@ -263,17 +263,17 @@ impl Mesh {
     }
 }
 
-/// The room's fixed pieces and the buttons' bases, as one mesh.
-pub fn statics() -> Mesh {
+/// Fixed pieces and button bases merged into a single static mesh.
+pub fn pieces_mesh(pieces: &[room::Piece], buttons: &[room::ButtonSpawn]) -> Mesh {
     let mut m = Mesh::default();
-    for p in room::pieces() {
+    for p in pieces {
         m.append(
             &Mesh::cuboid(p.half)
                 .transformed(Mat4::from_rotation_translation(p.turn, p.center))
                 .painted(p.color, Look::of(p.surface)),
         );
     }
-    for b in room::buttons() {
+    for b in buttons {
         let h = room::BUTTON_BASE;
         m.append(
             &Mesh::cuboid(h)
@@ -281,6 +281,27 @@ pub fn statics() -> Mesh {
                 .painted([60, 62, 70], Look::Metal),
         );
     }
+    m
+}
+
+/// The room's fixed pieces and the buttons' bases, as one mesh.
+pub fn statics() -> Mesh {
+    pieces_mesh(&room::pieces(), &room::buttons())
+}
+
+/// Beacon Ridge's fixed pieces, button bases, and procedural alpine environment.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn bow_statics() -> Mesh {
+    let mut m = pieces_mesh(&room::bow_pieces(), &vp_sim::bow_area::buttons());
+    m.append(&crate::env_mesh::bow_env_mesh());
+    m
+}
+
+/// Relay Depot's fixed pieces, button bases, and procedural twilight environment.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn gun_statics() -> Mesh {
+    let mut m = pieces_mesh(&room::gun_pieces(), &vp_sim::gun_area::buttons());
+    m.append(&crate::env_mesh::gun_env_mesh());
     m
 }
 

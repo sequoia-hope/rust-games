@@ -13,9 +13,15 @@ crate-type = ["cdylib", "rlib"]
 name = "playground-quest-shot"
 path = "src/bin/playground_quest_shot.rs"
 
+[[bin]]
+name = "playground-quest-audio"
+path = "src/bin/playground_quest_audio.rs"
+
 [dependencies]
 vp_sim.workspace = true
+vp_audio.workspace = true
 pk_xr.workspace = true
+pk_math.workspace = true
 glam.workspace = true
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

@@ -7,12 +7,16 @@
 //! player between stations; `scene` says what a frame draws;
 //! `playground-quest-shot` draws the same frames on a Linux desktop.
 
+pub mod char_mesh;
 pub mod mesh;
 pub mod play;
 pub mod scene;
+pub mod text;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod draw;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod env_mesh;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod render;
 

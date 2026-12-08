@@ -201,3 +201,15 @@ Built 2026-12-06, station 6 in the game (after the two passthrough stations). Th
 - **Strokes:** the tip on the board lays down ink, sampled every physics step (120 a second) and smoothed between samples, so a fast stroke stays a clean line. While a marker is held, the ink follows the controller rather than the physical tip, which pivots and slides when pressed into the board.
 - **Stroke quality is logged:** each stroke's length, top speed and spacing between points, e.g. a 6 m/s stroke has points about 3 cm apart and still draws as one smooth line.
 - **Eraser:** rub it on the board, felt side or not, and it removes the ink it covers. **Y** at the station wipes the board and puts the markers back.
+
+### Story Minigames (Beacon Ridge & Relay Depot)
+
+Stations 12–14 add two self-contained story minigames situated ±120 m from the hub along `X`, reached via hub portals (pedestal buttons or walking through either portal arch) or normal X/B station stepping:
+
+- **Beacon Ridge (bow minigame, station 13):** An alpine dusk ridge with friendly keeper **Maren** (`CharacterId::Maren`, nonviolent, no colliders), a watchtower lever & drawer, braziers/torches, four signal beacons, flammable crates/kindling barriers (fire spreads within 1.0 m after 1.5 s and collapses burnt barriers), a rope-pulled gorge drawbridge, and a two-hand comfort zipline leading to the summit beacon and a circling supply glider on victory.
+- **Relay Depot (pistol minigame, station 14):** A twilight industrial yard with maintenance robot **Tinker-7** (`CharacterId::Tinker7`, nonviolent, no colliders), padlocked supply/breaker lockers, destructible crates/bottles/barricades routed into a 40-slot recycled debris pool (5 s TTL), 3 waves of unmanned patrol drones firing dodgeable/shootable 3.5 m/s stun orbs against a 3-pip wrist shield (0 shield triggers a 3 s dimmed stun and restarts the active wave—never death), and a 3-weak-point heavy Carrier drone finale.
+
+### Audio (`vp_audio`) & 3D Text Panels
+
+- **Audio (`vp_audio`):** 48 kHz stereo output (`cpal` AAudio on Android, graceful null-sink fallback on headless desktop, excluded on wasm32) with lock-free SPSC event transport (`RingProducer`/`RingConsumer`), zero-allocation sample mixer, exhaustive procedural SFX for every `vp_sim::Event` with stereo pan + distance attenuation + Doppler drone hum + distinct character voice babbles, and pre-generated `crates/music` loops for Beacon Ridge and Relay Depot (`intro`, `playing`, `won` moods, −9 dB speech ducking, silent hub).
+- **3D Text Panels:** Geometry-only quad-stroke ASCII text panels (`vp_quest::text`, `Look::Glow` unlit shader, ≥ 2.5 cm/m cap height) rendering character dialogue, live objective checklists, wave/shield status, scores, best scores, and hub portal instructions with no textures.

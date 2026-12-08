@@ -75,7 +75,8 @@ impl Sim {
             if let Some((c, hit)) = hit {
                 let at = p + d / len * hit.time_of_impact;
                 points.push(at);
-                let walkable = self.world.colliders[c].user_data == 1;
+                let walkable =
+                    self.world.colliders[c].user_data == 1 || self.is_drawbridge_walkable(c);
                 let landing = self.landing(at, gv(hit.normal), walkable);
                 return Arc {
                     points,
@@ -111,14 +112,11 @@ impl Sim {
         }
     }
 
-    /// The fixed pieces (with what they are), tried one by one: there are
-    /// few, and this needs nothing of the broad phase (fresh before the
-    /// first step).
+    /// Fixed pieces plus dynamic Drawbridges (walkable once lowered/latched).
     fn fixed(&self) -> impl Iterator<Item = (ColliderHandle, &Collider)> {
-        self.world
-            .colliders
-            .iter()
-            .filter(|(_, c)| c.parent().is_none_or(|b| self.world.bodies[b].is_fixed()))
+        self.world.colliders.iter().filter(|(h, c)| {
+            c.parent().is_none_or(|b| self.world.bodies[b].is_fixed()) || self.is_drawbridge(*h)
+        })
     }
 
     fn first_fixed_hit(&self, ray: &Ray, max: f32) -> Option<(ColliderHandle, RayIntersection)> {
@@ -132,14 +130,15 @@ impl Sim {
     }
 
     /// Whether a body standing at `at` fits: a capsule from the knee to
-    /// `HEADROOM`, clear of the fixed pieces.
+    /// `HEADROOM`, clear of the fixed pieces (excluding lowered drawbridges stood on).
     fn room_to_stand(&self, at: Vec3) -> bool {
         let r = BODY_RADIUS;
         let body = Capsule::new(rv(Vec3::Y * (KNEE + r)), rv(Vec3::Y * (HEADROOM - r)), r);
         let pose = rapier3d::prelude::Pose::from_translation(rv(at));
-        !self.fixed().any(|(_, c)| {
-            rapier3d::parry::query::intersection_test(&pose, &body, c.position(), c.shape())
-                .is_ok_and(|i| i.intersecting)
+        !self.fixed().any(|(h, c)| {
+            !self.is_drawbridge_walkable(h)
+                && rapier3d::parry::query::intersection_test(&pose, &body, c.position(), c.shape())
+                    .is_ok_and(|i| i.intersecting)
         })
     }
 }

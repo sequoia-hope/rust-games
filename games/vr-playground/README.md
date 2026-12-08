@@ -16,6 +16,9 @@ A room of stations for trying hand interactions in a standalone headset
 | 9 | Target lane | steel plates at 2.5, 4 and 5.5 m: a hit knocks one flat, and they come back up once all are down. Hits out of shots at each distance are logged; the other hand on the pistol steadies it |
 | 10 | Balloon archery | the bow from its rack in one hand (it stays there until you squeeze the grip again); close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop; pops by distance, and the draw, are logged |
 | 11 | Harpoon tower | the harpoon from its stand (kept in hand like the pistol); a line shows where the hook would go, green into an orange anchor plate. The trigger fires it, and a hook that holds pulls you up to that platform (3, 6 and 10 m); bare walls refuse it |
+| 12 | Minigame portals | two portal archways in the hub alcove (Beacon Ridge left, Relay Depot right): press a pedestal button or walk into a portal curtain to travel to either story minigame |
+| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), lower the drawbridge and cross the summit zipline with rope arrows while Maren guides you |
+| 14 | Relay Depot | original story pistol minigame (-120 m twilight relay yard): blast padlocks off supply/breaker lockers, shatter barricades, clear 3 waves of unmanned patrol drones, dodge or shoot their stun orbs with your 3-pip wrist shield, and disable the heavy Carrier drone's 3 weak points while Tinker-7 guides you |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
 the Quest 1 has it), only where the picture is clear and only while it is
@@ -25,10 +28,13 @@ wanted.
 
 Walk, or teleport: push **either stick forward** to aim an arc from that
 hand (blue lands, red doesn't; the stick's way turns where you'll face),
-let go to go. Or: **X** next station, **B** the one before, **right stick** a 30°
-turn, **its click** back to the station's spot, **Y** put the station's
-props back, **menu** log the gloves' catch rate. **Grip** grabs and locks
-the gloves; **trigger** curls the index finger.
+let go to go. Or: **X** next station (also advances dialogue when the left
+hand is open and holds no pistol, or draws a rope arrow when held while
+drawing from the quiver), **A** advances dialogue when the right hand is open
+(or holds the bow-hand button for a rope arrow), **B** previous station,
+**right stick** a 30° turn, **its click** back to the station's spot, **Y** put
+the station's props back, **menu** log the gloves' catch rate. **Grip** grabs
+and locks the gloves; **trigger** curls the index finger.
 
 ## Build and run
 
@@ -45,4 +51,11 @@ options for a run, one `key=value` a line: `station=3`, `stats=1`,
 Pictures without a headset:
 `cargo run --release -p vp_quest --bin playground-quest-shot -- shots/write.png scene=write`
 (scenes `hands`, `aim`, `pull`, `lens`, `write`, `teleport` with
-`aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`, `harpoon`; `station=1..11`).
+`aim=<yaw>,<pitch>` for its hand, `pistol`, `bow`, `harpoon`, `portals`,
+`ridge-overview`, `ridge-panel`, `ridge-fire`, `ridge-zipline`,
+`depot-overview`, `depot-panel`, `depot-drones`; `station=1..14`,
+`measure=1` for draw-call, triangle, and sim-step measurements).
+
+Offline mixed audio (SFX + music):
+`cargo run --release -p vp_quest --bin playground-quest-audio -- shots/bow.wav game=bow`
+(`game=bow|gun`).

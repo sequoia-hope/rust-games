@@ -124,3 +124,69 @@ hands alone would need: two Touch controllers bump at about 10 cm
 apart, and a reach over the shoulder ends beside the ear, not behind
 it. An empty hand ticks as it comes into the slide's or the backpack's
 reach.
+
+**P15. Lock-free procedural audio & pre-rendered music (2026-12-07).**
+`vp_audio` runs a 48 kHz stereo `cpal` stream (AAudio on Android, preferring
+48 kHz stereo F32 then I16 and matching the device's hardware sample rate on
+fallback; graceful null sink on headless desktop; excluded on `wasm32`) fed over
+a lock-free raw-pointer SPSC ring buffer (`RingProducer` / `RingConsumer`).
+The real-time mixer allocates zero heap memory and acquires zero locks per
+sample, mapping every `vp_sim::Event` exhaustively to synthesized SFX with
+stereo pan, distance attenuation, continuous loops (fire, drone hum with
+Doppler, wind), and distinct pitched babbles per character. All 6 minigame tracks
+(`acoustic`/`orchestral` for Beacon Ridge; `synthwave`/`outrun`/`uplifting` for
+Relay Depot, across `intro`, `playing`, `won` moods) are pre-rendered off-thread
+into seamless 12 s stereo `i16` PCM loops at startup so real-time music playback
+never calls into `crates/music`, crossfades clicklessly per slot, ducks −9 dB
+when dialogue is active, and keeps the hub silent.
+
+**P16. Geometry-only 3D text panels (2026-12-07).** Rather than adding a
+texture sampler and glyph atlas to the Quest 1 multiview shader, dialogue,
+objectives, wave/shield/score boards, and portal signs emit batched world-space
+quad-stroke geometry (`vp_quest::text`, `Look::Glow`, ASCII 32–126) with
+cap height ≥ 2.5 cm per metre of reading distance.
+
+**P17. Distant areas and distance culling for Quest 1 budget (2026-12-07).**
+Beacon Ridge (`BOW_ORIGIN = +120 m`) and Relay Depot (`GUN_ORIGIN = -120 m`)
+are offset ±120 m from the hub along X so each area can batch its static
+architecture and terrain into one mesh (`Shape::BowStatics`, `Shape::GunStatics`)
+and distance-cull parts outside 85 m, keeping rendered frames well under
+the Quest 1 budget (≤ 150 draw calls, ≤ 120k triangles, ≤ 2.5 ms desktop
+sim step). Players move between the hub and both areas via hub portals
+(pedestal button or stepping through the archway) or X/B station stepping.
+
+**P18. Strictly nonviolent story characters (2026-12-07).** Maren and
+Tinker-7 have purely visual transforms (`CharacterTracker`) and zero physics
+colliders, so bullet rays, arrow flights, fire ignition, and rope
+attachments never interact with them (`R1`). Targets are strictly physical
+mechanisms, breakable props, and unmanned drones (`R2`).
+
+**P19. Rope arrows via rack and bow-hand face button (2026-12-07).** Players
+can take physical rope arrows stocked on the watchtower bench rack or draw
+one directly from the shoulder quiver whenever the bow hand's lower face
+button (`X`/`A`) is held while pinching over the shoulder. Loosed rope
+arrows trail a rope and anchor into `Surface::RopeHold` woodwork to pull
+jointed mechanisms (drawbridge hand-over-hand) or span a two-anchor
+zipline.
+
+**P20. Ziplines reuse the eased comfort pull (2026-12-07).** Grabbing a
+rigged zipline launch zone near `start_post` with both hands keeps a held sticky
+bow and emits `Event::ZiplineStart`, reusing `Play`'s eased, level-horizon pull
+path with 30% view dimming (`PULL_DIM = 0.30`, P13/R4) and landing 1.0 m past the
+summit post onto the clear summit deck instead of adding raw physics locomotion
+or camera tilt.
+
+**P21. Padlocked fixtures and recycled 40-slot debris pool (2026-12-07).**
+Padlocks lock hinged doors closed until shot off with a bullet; shattering
+bottles, crates, glass panes, and barricades activates fragments from a
+pre-allocated 40-slot `DestructiblePool` with a 5 s lifetime instead of
+calling `self.props.remove`, keeping `PropId` indices stable across
+long sessions.
+
+**P22. Analytic unmanned drones and non-lethal shield reset (2026-12-07).**
+Patrol drones and the 3-weak-point heavy Carrier follow deterministic
+analytic hover/bobbing paths (`DroneTracker`), telegraph shots visually
+and audibly for 1.0 s, and fire visible 3.5 m/s shootable stun orbs against
+the player's 3-pip wrist shield. Depleting the shield dims the view for
+a 3 s recovery stun and restarts the current drone wave with full shield
+and supplies (`R2`/`R4`).

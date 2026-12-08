@@ -8274,6 +8274,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "vp_audio"
+version = "0.1.0"
+dependencies = [
+ "cpal",
+ "glam 0.32.1",
+ "music",
+ "vp_sim",
+]
+
+[[package]]
 name = "vp_quest"
 version = "0.1.0"
 dependencies = [
@@ -8281,7 +8291,9 @@ dependencies = [
  "glam 0.32.1",
  "glow",
  "jni 0.21.1",
+ "pk_math",
  "pk_xr",
+ "vp_audio",
  "vp_sim",
 ]
 
@@ -8290,6 +8302,7 @@ name = "vp_sim"
 version = "0.1.0"
 dependencies = [
  "glam 0.32.1",
+ "pk_math",
  "rapier3d",
 ]
 

@@ -39,8 +39,16 @@ use rapier3d::prelude::*;
 use crate::model::{self, Model, Motion, Prim};
 
 mod archery;
+mod destruct;
+mod drones;
+mod fire;
 mod harpoon;
+mod rope;
+pub use destruct::MAX_DEBRIS;
+pub use drones::{DroneView, StunOrbView};
+pub use fire::FlameView;
 pub use harpoon::{HOOK_LINE, HookAim, HookView};
+pub use rope::RopeView;
 mod armory;
 pub use archery::ArcheryStats;
 mod lane;
@@ -348,6 +356,114 @@ pub enum Event {
     },
     /// The hook is back in its tube.
     Reeled,
+    /// An arrow tip caught fire after holding in a fire source.
+    ArrowIgnite {
+        arrow: usize,
+    },
+    /// A burning arrow's flame went out.
+    ArrowExtinguish {
+        arrow: usize,
+    },
+    /// A flammable prop started burning.
+    Ignite {
+        prop: usize,
+    },
+    /// A burnt flammable prop collapsed/broke.
+    BurnCollapse {
+        prop: usize,
+    },
+    /// A signal beacon was lit.
+    BeaconLit {
+        beacon: usize,
+    },
+    /// A rope arrow attached to a surface or prop.
+    RopeAttach {
+        arrow: usize,
+        target: Option<usize>,
+    },
+    /// A rope was pulled hand-over-hand.
+    RopePull {
+        rope: usize,
+        length: f32,
+    },
+    /// A drawbridge swung down flat and latched.
+    DrawbridgeDown {
+        prop: usize,
+    },
+    /// Two ends of a zipline were rigged.
+    ZiplineRigged {
+        zipline: usize,
+    },
+    /// The player grabbed a zipline with both hands and started traversing.
+    ZiplineStart {
+        from: Vec3,
+        to: Vec3,
+    },
+    /// A padlock broke off a door/locker hasp.
+    PadlockBreak {
+        padlock: usize,
+        door: usize,
+    },
+    /// A breakable prop shattered into debris.
+    Shatter {
+        prop: usize,
+    },
+    /// A drone began its 1 s firing telegraph.
+    DroneTelegraph {
+        drone: usize,
+        at: Vec3,
+    },
+    /// A drone fired a stun orb.
+    DroneShot {
+        drone: usize,
+        at: Vec3,
+    },
+    /// A drone took a hit (remaining hp).
+    DroneHit {
+        drone: usize,
+        hp: u32,
+    },
+    /// A small drone broke into debris.
+    DroneDestroyed {
+        drone: usize,
+        at: Vec3,
+    },
+    /// A carrier drone weak point broke (remaining weak points).
+    CarrierWeakPoint {
+        remaining: u32,
+        at: Vec3,
+    },
+    /// The carrier drone was destroyed.
+    CarrierDestroyed {
+        at: Vec3,
+    },
+    /// A stun orb was shot down mid-air.
+    OrbShot {
+        at: Vec3,
+    },
+    /// Player wrist shield absorbed a stun orb hit.
+    ShieldHit {
+        remaining: u32,
+    },
+    /// Shield hit zero: short 3 s stun and wave restart.
+    PlayerStunned,
+    /// A minigame started or transitioned to playing.
+    MinigameStart {
+        id: crate::minigame::MinigameId,
+    },
+    /// A minigame was won.
+    MinigameWin {
+        id: crate::minigame::MinigameId,
+        score: u32,
+    },
+    /// Dialogue advanced to a line spoken by `speaker`.
+    DialogueNext {
+        speaker: crate::minigame::CharacterId,
+    },
+    /// A hub portal button was pressed.
+    Portal {
+        target_station: usize,
+    },
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -542,6 +658,12 @@ struct Prop {
     arrow: Option<archery::Arrow>,
     /// The step an arrow was last shot.
     shot_at: u64,
+    /// Locked by a padlock (fixture cannot open until unlocked).
+    locked: bool,
+    /// Last world position captured immediately before hiding (`hide()`), so
+    /// SFX for hidden props (`Pop`, `Shatter`, `BurnCollapse`) still spatialize
+    /// where the event happened.
+    last_world_pos: Option<Vec3>,
 }
 
 struct Button {
@@ -574,6 +696,14 @@ pub struct PropView {
     /// Rounds in it (a magazine; a pistol: in its magazine, plus one
     /// chambered).
     pub rounds: u32,
+    /// Locked by a padlock (cannot open yet).
+    pub padlocked: bool,
+    /// Currently burning (flame VFX / crackle).
+    pub burning: bool,
+    /// Charring / collapse progress in `0.0..=1.0`.
+    pub burn_progress: f32,
+    /// Ephemeral debris fragment.
+    pub is_debris: bool,
 }
 
 /// A hand as drawn.
@@ -634,6 +764,17 @@ pub struct Sim {
     /// Popped balloons, and when.
     popped: Vec<(usize, f32)>,
     hook: Option<harpoon::Hook>,
+    pub(crate) bow_game: crate::minigame::MinigameTracker,
+    pub(crate) gun_game: crate::minigame::MinigameTracker,
+    pub(crate) dialogue: crate::minigame::DialogueQueue,
+    pub(crate) characters: crate::minigame::CharacterTracker,
+    pub(crate) stun_timer: f32,
+    fire: fire::FireState,
+    rope: rope::RopeState,
+    destruct: destruct::DestructState,
+    drones: drones::DroneState,
+    pub(crate) bow_area_state: crate::bow_area::BowAreaState,
+    pub(crate) gun_area_state: crate::gun_area::GunAreaState,
 }
 
 impl Sim {
@@ -642,17 +783,28 @@ impl Sim {
         world.gravity = rv(GRAVITY);
         world.integration_parameters.dt = tuning.dt();
         let ground = world.insert_body(RigidBodyBuilder::fixed());
-        for p in room::pieces() {
+        for p in room::pieces()
+            .into_iter()
+            .chain(room::bow_pieces())
+            .chain(room::gun_pieces())
+        {
             // A whiteboard is slick: a marker glides on it.
             let friction = if p.surface == room::Surface::Board {
                 0.05
             } else {
                 0.8
             };
+            let tag: u128 = if p.surface.walkable() {
+                1
+            } else if p.surface == room::Surface::RopeHold {
+                2
+            } else {
+                0
+            };
             world.insert_collider(
                 ColliderBuilder::cuboid(p.half.x, p.half.y, p.half.z)
                     .position(RPose::from_parts(rv(p.center), rq(p.turn)))
-                    .user_data(p.surface.walkable() as u128)
+                    .user_data(tag)
                     .friction(friction)
                     .collision_groups(world_groups()),
                 Some(ground),
@@ -660,7 +812,7 @@ impl Sim {
         }
         let hands = [LEFT, RIGHT].map(|h| Self::make_hand(&mut world, h));
         let mut props = Vec::new();
-        for spawn in room::props() {
+        for spawn in room::props().into_iter().chain(room::minigame_props()) {
             let joint = spawn.kind.joint();
             // Fixtures are steered along their joints every step, weightless.
             let free = spawn.kind != PropKind::Orb && joint.is_none();
@@ -695,7 +847,7 @@ impl Sim {
                     axis: zero.rotation * j.axis,
                     zero,
                     x: j.start,
-                    latched: j.latch,
+                    latched: j.latch && j.start.abs() < 0.03,
                     settled: None,
                     tooth: 0,
                     grasp: None,
@@ -726,10 +878,12 @@ impl Sim {
                 gun: (spawn.kind == PropKind::Model(Model::Pistol)).then(armory::Gun::default),
                 arrow: None,
                 shot_at: 0,
+                locked: false,
+                last_world_pos: None,
             });
         }
         let mut buttons = Vec::new();
-        for spawn in room::buttons() {
+        for spawn in room::buttons().into_iter().chain(room::minigame_buttons()) {
             let b = room::BUTTON_BASE;
             world.insert_collider(
                 ColliderBuilder::cuboid(b.x, b.y, b.z)
@@ -788,6 +942,35 @@ impl Sim {
             archery: ArcheryStats::default(),
             popped: Vec::new(),
             hook: None,
+            bow_game: crate::minigame::MinigameTracker::new(
+                crate::minigame::MinigameId::Bow,
+                vec![
+                    crate::minigame::Objective::new("beacon1", "Light the Watchtower Beacon"),
+                    crate::minigame::Objective::new("drawbridge", "Lower the Valley Drawbridge"),
+                    crate::minigame::Objective::new("beacon2", "Light the Mid-Ridge Beacon"),
+                    crate::minigame::Objective::new("zipline", "Rig and Ride the Summit Zipline"),
+                    crate::minigame::Objective::new("beacon3", "Light the Summit Beacon"),
+                ],
+            ),
+            gun_game: crate::minigame::MinigameTracker::new(
+                crate::minigame::MinigameId::Gun,
+                vec![
+                    crate::minigame::Objective::new("lockers", "Open the Supply & Breaker Lockers"),
+                    crate::minigame::Objective::new("power", "Restore Depot Relay Power"),
+                    crate::minigame::Objective::new("waves", "Clear Rogue Drone Waves"),
+                    crate::minigame::Objective::new("carrier", "Disable the Heavy Carrier Drone"),
+                ],
+            )
+            .with_shield(3),
+            dialogue: crate::minigame::DialogueQueue::new(),
+            characters: crate::minigame::CharacterTracker::new(),
+            stun_timer: 0.0,
+            fire: fire::FireState::default(),
+            rope: rope::RopeState::default(),
+            destruct: destruct::DestructState::default(),
+            drones: drones::DroneState::default(),
+            bow_area_state: crate::bow_area::BowAreaState::default(),
+            gun_area_state: crate::gun_area::GunAreaState::default(),
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
@@ -795,6 +978,8 @@ impl Sim {
             }
         }
         sim.balloons_start();
+        sim.init_bow_area();
+        sim.init_gun_area();
         sim.prev = sim.poses();
         sim
     }
@@ -885,6 +1070,31 @@ impl Sim {
 
     pub fn prop_pose(&self, i: usize) -> Pose {
         to_g(self.world.bodies[self.props[i].body].position())
+    }
+
+    /// World position where a prop event occurred (`last_world_pos` if hidden,
+    /// otherwise current body pose).
+    pub fn event_prop_pos(&self, i: usize) -> Vec3 {
+        if self.props[i].stashed
+            && let Some(pos) = self.props[i].last_world_pos
+        {
+            return pos;
+        }
+        self.prop_pose(i).position
+    }
+
+    pub(crate) fn is_drawbridge(&self, c: ColliderHandle) -> bool {
+        self.props.iter().any(|p| {
+            p.collider == c && p.spawn.kind == PropKind::Model(crate::model::Model::Drawbridge)
+        })
+    }
+
+    pub(crate) fn is_drawbridge_walkable(&self, c: ColliderHandle) -> bool {
+        self.props.iter().any(|p| {
+            p.collider == c
+                && p.spawn.kind == PropKind::Model(crate::model::Model::Drawbridge)
+                && p.fixture.as_ref().is_some_and(|f| f.latched)
+        })
     }
 
     pub fn prop_velocity(&self, i: usize) -> Vec3 {
@@ -1050,6 +1260,7 @@ impl Sim {
             p.pocket = None;
             p.seated = None;
             p.stashed = false;
+            p.last_world_pos = None;
             p.rounds = match p.spawn.kind {
                 PropKind::Model(m) => m.rounds(),
                 _ => 0,
@@ -1061,7 +1272,7 @@ impl Sim {
             let mut pose = to_r(p.spawn.pose());
             if let Some(f) = &mut p.fixture {
                 f.x = f.joint.start;
-                f.latched = f.joint.latch;
+                f.latched = f.joint.latch && f.joint.start.abs() < 0.03;
                 f.settled = None;
                 f.tooth = 0;
                 f.grasp = None;
@@ -1075,7 +1286,7 @@ impl Sim {
             b.set_angvel(Vector::ZERO, true);
             self.world.colliders[collider].set_collision_groups(prop_groups(true));
         }
-        if s == room::ARMORY {
+        if s == room::ARMORY || s == crate::area::GUN_STATION {
             self.backpack = BACKPACK_START;
             for h in &mut self.hands {
                 h.rack = None;
@@ -1083,7 +1294,11 @@ impl Sim {
                 h.steady = None;
             }
         }
-        if s == room::ARMORY || s == room::ARCHERY {
+        if s == room::ARMORY
+            || s == room::ARCHERY
+            || s == crate::area::BOW_STATION
+            || s == crate::area::GUN_STATION
+        {
             for i in self.props_of(s) {
                 if self.props[i].spawn.stashed {
                     self.hide(i);
@@ -1095,6 +1310,16 @@ impl Sim {
         }
         if s == room::HARPOON {
             self.hook = None;
+        }
+        self.reset_fire(s);
+        self.reset_rope(s);
+        self.reset_destruct(s);
+        self.reset_drones(s);
+        if s == crate::area::BOW_STATION {
+            self.reset_bow_area();
+        }
+        if s == crate::area::GUN_STATION {
+            self.reset_gun_area();
         }
         self.prev = self.poses();
     }
@@ -1122,13 +1347,105 @@ impl Sim {
         self.plates(dt);
         self.archery(dt);
         self.harpoon(dt);
+        self.step_fire(dt);
+        self.step_rope(dt);
+        self.step_destruct(dt);
+        self.step_drones(dt);
         self.fixtures(dt);
         self.carry();
+        self.step_minigames(dt);
         self.world.step();
         self.steps += 1;
         self.catch();
         self.after_step();
+        self.step_bow_area(dt);
+        self.step_gun_area(dt);
         self.ink();
+    }
+
+    fn step_minigames(&mut self, dt: f32) {
+        self.bow_game.tick(dt);
+        self.gun_game.tick(dt);
+        if self.dialogue.step(dt)
+            && let Some(speaker) = self.dialogue.active_speaker()
+        {
+            self.events.push(Event::DialogueNext { speaker });
+        }
+        self.characters
+            .step(dt, self.head.position, self.dialogue.active_speaker());
+    }
+
+    /// Which world area the player's head is currently in.
+    pub fn area_of_head(&self) -> crate::area::AreaId {
+        crate::area::area_of(self.head.position)
+    }
+
+    /// Views of both friendly NPC guides (`Maren`, `Tinker-7`).
+    pub fn character_views(&self) -> [crate::minigame::CharacterView; 2] {
+        self.characters.views(self.dialogue.current())
+    }
+
+    /// Active dialogue line, if any.
+    pub fn dialogue_line(&self) -> Option<&crate::minigame::DialogueLine> {
+        self.dialogue.current()
+    }
+
+    /// Manually advances dialogue (triggered by A/X when hand is open).
+    pub fn advance_dialogue(&mut self) -> bool {
+        let advanced = self.dialogue.advance();
+        if advanced && let Some(speaker) = self.dialogue.active_speaker() {
+            self.events.push(Event::DialogueNext { speaker });
+        }
+        advanced
+    }
+
+    /// Read-only view of a minigame's state, score, and objectives.
+    pub fn minigame_view(&self, id: crate::minigame::MinigameId) -> crate::minigame::MinigameView {
+        match id {
+            crate::minigame::MinigameId::Bow => self.bow_game.view(),
+            crate::minigame::MinigameId::Gun => self.gun_game.view(),
+        }
+    }
+
+    /// Position along a fixture's joint (`None` if not a fixture).
+    pub(crate) fn fixture_x(&self, p: usize) -> Option<f32> {
+        self.props
+            .get(p)
+            .and_then(|prop| prop.fixture.as_ref().map(|f| f.x))
+    }
+
+    /// Whether a prop is hidden/stashed/collapsed.
+    pub(crate) fn is_prop_hidden(&self, p: usize) -> bool {
+        self.props.get(p).is_some_and(|prop| prop.stashed)
+    }
+
+    /// Sets a prop's padlock lock state.
+    pub(crate) fn set_prop_locked(&mut self, p: usize, locked: bool) {
+        if let Some(prop) = self.props.get_mut(p) {
+            prop.locked = locked;
+        }
+    }
+
+    /// Sets a fixture's joint position immediately (for scripted resets or triggers).
+    pub(crate) fn set_fixture_x(&mut self, p: usize, x: f32) {
+        if let Some(prop) = self.props.get_mut(p)
+            && let Some(f) = &mut prop.fixture
+        {
+            let x = x.clamp(f.joint.range.0, f.joint.range.1);
+            f.x = x;
+            f.latched = f.joint.latch && x.abs() < 0.03;
+            let pose = f.pose_at(x);
+            self.world.bodies[prop.body].set_position(to_r(pose), true);
+        }
+    }
+
+    /// Pins a prop as fixed/kinematic in place (e.g. mounted torch, padlock, rope post).
+    pub(crate) fn pin_prop(&mut self, p: usize, pose: Pose) {
+        if let Some(prop) = self.props.get_mut(p) {
+            let b = &mut self.world.bodies[prop.body];
+            b.set_body_type(RigidBodyType::KinematicPositionBased, true);
+            b.set_position(to_r(pose), true);
+        }
     }
 
     /// The whiteboard: markers ink where their tips touch it, the eraser
@@ -1360,9 +1677,15 @@ impl Sim {
         for (i, p) in self.props.iter().enumerate() {
             if p.held_by == Some(h)
                 || p.stashed
+                || p.locked
                 || p.seated.is_some()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
                 || matches!(p.arrow, Some(archery::Arrow::Nocked { .. }))
+                || (!self.world.bodies[p.body].is_dynamic()
+                    && p.fixture.is_none()
+                    && p.arrow.is_none()
+                    && p.pocket.is_none()
+                    && !p.worn)
             {
                 continue;
             }
@@ -1413,6 +1736,7 @@ impl Sim {
                 || p.seated.is_some()
                 || p.pocket.is_some()
                 || p.arrow.is_some()
+                || !self.world.bodies[p.body].is_dynamic()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
             {
                 continue;
@@ -1458,8 +1782,11 @@ impl Sim {
                 self.release(h, true);
             }
         }
-        // A sticky thing goes when the grip squeezes again.
-        if sticky && self.hands[h].pressed {
+        // A sticky thing goes when the grip squeezes again, except keeping
+        // the bow when closing both hands at a rigged zipline start post.
+        let keep_bow_for_zipline = self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
+            && self.hands_at_zipline_start();
+        if sticky && self.hands[h].pressed && !keep_bow_for_zipline {
             self.hands[h].pressed = false;
             self.release(h, true);
             return;
@@ -1770,6 +2097,9 @@ impl Sim {
         let Some(t) = self.hands[h].target else {
             return;
         };
+        if self.props[p].locked {
+            return;
+        }
         let body = to_g(self.world.bodies[self.props[p].body].position());
         let at = t.apply(GRAB_POINT);
         let prop = &mut self.props[p];
@@ -1820,6 +2150,7 @@ impl Sim {
                 Motion::Hinge => gv(b.angvel()).dot(f.axis),
                 Motion::Slide => gv(b.linvel()).dot(f.axis),
             };
+            let prop_locked = self.props[i].locked;
             let held = self.props[i].held_by;
             let controller = held
                 .and_then(|h| self.hands[h].target)
@@ -1842,7 +2173,7 @@ impl Sim {
                     Motion::Slide => 4.0,
                 };
                 v = (0.6 * (g.goal - x) / dt).clamp(-top, top);
-            } else if f.latched {
+            } else if f.latched || prop_locked {
                 v = 0.0;
             } else {
                 v *= (1.0 - j.friction * dt).max(0.0);
@@ -1886,7 +2217,7 @@ impl Sim {
                     }
                 }
             }
-            let latched = f.latched;
+            let latched = f.latched || prop_locked;
             let (axis, anchor, zero_pose) = (f.axis, f.anchor, f.pose_at(0.0));
             let shut = f.pose_at(x.clamp(lo, hi));
             let b = &mut self.world.bodies[body];
@@ -1958,6 +2289,13 @@ impl Sim {
                 let on = btn.on;
                 let at = btn.spawn.at;
                 self.events.push(Event::Button { button: b, on });
+                if b >= room::PORTAL_BUTTON_START
+                    && b < room::PORTAL_BUTTON_START + crate::area::PORTALS.len()
+                {
+                    let target_station =
+                        crate::area::PORTALS[b - room::PORTAL_BUTTON_START].target_station;
+                    self.events.push(Event::Portal { target_station });
+                }
                 // The hand that pressed it feels the click.
                 let near = (0..2).min_by(|&a, &c| {
                     let da = (self.palm(a) - at).length();
@@ -2046,31 +2384,38 @@ impl Sim {
         self.props
             .iter()
             .enumerate()
-            .map(|(i, p)| PropView {
-                kind: p.spawn.kind,
-                // A worn bucket goes with the head now, not a step behind.
-                pose: if p.worn {
-                    head
-                } else {
-                    self.carried_pose(&drawn, i)
-                        .or_else(|| self.nocked_pose(&drawn, i))
-                        .unwrap_or(drawn[i])
-                },
-                color: p.spawn.color,
-                crushed: p.crushed,
-                held: p.held_by,
-                worn: p.worn,
-                hover: self.hands.iter().any(|h| h.hover == Some(i)),
-                aimed: self.hands.iter().any(|h| h.aim == Some(i)),
-                locked: self.hands.iter().any(|h| h.lock == Some(i)),
-                flying: p.flight.is_some(),
-                x: p.fixture
-                    .as_ref()
-                    .map(|f| f.x)
-                    .or(p.gun.as_ref().map(|g| g.slide))
-                    .or(self.nocked_on(i).map(|(_, _, draw)| draw)),
-                hidden: p.stashed,
-                rounds: self.rounds_in(i),
+            .map(|(i, p)| {
+                let (burning, burn_progress) = self.prop_burning(i);
+                PropView {
+                    kind: p.spawn.kind,
+                    // A worn bucket goes with the head now, not a step behind.
+                    pose: if p.worn {
+                        head
+                    } else {
+                        self.carried_pose(&drawn, i)
+                            .or_else(|| self.nocked_pose(&drawn, i))
+                            .unwrap_or(drawn[i])
+                    },
+                    color: p.spawn.color,
+                    crushed: p.crushed,
+                    held: p.held_by,
+                    worn: p.worn,
+                    hover: self.hands.iter().any(|h| h.hover == Some(i)),
+                    aimed: self.hands.iter().any(|h| h.aim == Some(i)),
+                    locked: self.hands.iter().any(|h| h.lock == Some(i)),
+                    flying: p.flight.is_some(),
+                    x: p.fixture
+                        .as_ref()
+                        .map(|f| f.x)
+                        .or(p.gun.as_ref().map(|g| g.slide))
+                        .or(self.nocked_on(i).map(|(_, _, draw)| draw)),
+                    hidden: p.stashed,
+                    rounds: self.rounds_in(i),
+                    padlocked: p.locked,
+                    burning,
+                    burn_progress,
+                    is_debris: self.is_debris(i),
+                }
             })
             .collect()
     }

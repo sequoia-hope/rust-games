@@ -244,11 +244,16 @@ banned = "no_bevy"
 
 # The simulation: hands, props, the gloves, buttons. Rapier, no engine.
 [crates.vp_sim]
-allowed = []
+allowed = ["pk_math"]
 banned = "sim"
+
+# Audio mixer, procedural SFX bank, and music engine wrapper for vp_quest.
+[crates.vp_audio]
+allowed = ["vp_sim", "music"]
+banned = "no_bevy"
 
 # The headset client: its own GLES renderer on pk_xr, no Bevy (a Quest 1's
 # GPU budget, as Rover's R3).
 [crates.vp_quest]
-allowed = ["vp_sim", "pk_xr"]
+allowed = ["vp_sim", "vp_audio", "pk_xr", "pk_math"]
 banned = "no_bevy"
