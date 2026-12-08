@@ -7,12 +7,17 @@ use crate::render::{Item, MeshId, Renderer};
 use crate::scene::{Part, Shape};
 use crate::text::{self, DEFAULT_CAP_HEIGHT, PanelSpec};
 
+/// Cap height of the wrist guide's text, m: about 3 cm per metre at 0.4 m.
+pub const WRIST_CAP_HEIGHT: f32 = 0.012;
+/// The wrist guide's width and height, m.
+pub const WRIST_GUIDE_SIZE: (f32, f32) = (0.34, 0.20);
+
 pub struct Scene {
     ids: Vec<(Shape, MeshId)>,
     /// The ink revision on the GPU.
     ink_rev: Option<u64>,
     /// Cached panel text keys so dynamic panels only re-upload on change.
-    panel_keys: [String; 5],
+    panel_keys: [String; 8],
 }
 
 impl Scene {
@@ -65,6 +70,9 @@ impl Scene {
             (Shape::Panel(2), mesh::Mesh::default()),
             (Shape::Panel(3), mesh::Mesh::default()),
             (Shape::Panel(4), mesh::Mesh::default()),
+            (Shape::Panel(5), mesh::Mesh::default()),
+            (Shape::Panel(6), mesh::Mesh::default()),
+            (Shape::Panel(7), mesh::Mesh::default()),
         ];
         let models = vp_sim::model::MODELS.into_iter().flat_map(|m| {
             [true, false].map(|tinted| (Shape::Model(m, tinted), mesh::model(m, tinted)))
@@ -80,7 +88,8 @@ impl Scene {
         })
     }
 
-    /// Rebuilds any 3D UI text panel whose content changed since last frame.
+    /// Rebuilds any 3D UI text panel whose content changed since last frame
+    /// (panel 7, the wrist guide, is read from about 0.4 m: small text).
     pub fn panels(&mut self, r: &mut Renderer, sim: &vp_sim::Sim) -> Result<(), String> {
         use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
 
@@ -99,12 +108,12 @@ impl Scene {
             .iter()
             .find(|c| c.id == CharacterId::Maren)
             .and_then(|c| c.line)
-            .unwrap_or("Press START to begin, or press A/X with an open hand to advance.");
+            .unwrap_or(sim.guide(MinigameId::Bow).how);
         let tinker_line = chars
             .iter()
             .find(|c| c.id == CharacterId::Tinker7)
             .and_then(|c| c.line)
-            .unwrap_or("Press START to reboot the depot, or press A/X with an open hand.");
+            .unwrap_or(sim.guide(MinigameId::Gun).how);
 
         let bow_status = match bow.state {
             MinigameState::Idle => "READY",
@@ -127,7 +136,7 @@ impl Scene {
             (
                 "MAREN - RIDGE KEEPER",
                 maren_line.to_string(),
-                "A/X (open hand): next line".to_string(),
+                "Tap Maren to hear the next step again".to_string(),
                 1.95f32,
                 0.92f32,
                 [245u8, 165, 62],
@@ -146,7 +155,7 @@ impl Scene {
             (
                 "TINKER-7 - DEPOT BOT",
                 tinker_line.to_string(),
-                "A/X (open hand): next line".to_string(),
+                "Tap Tinker-7 to hear the next step again".to_string(),
                 1.95,
                 0.92,
                 [72, 200, 235],
@@ -173,7 +182,42 @@ impl Scene {
             ),
         ];
 
-        for (idx, (title, body, footer, width, height, accent)) in specs.into_iter().enumerate() {
+        let exit_sign = (
+            "BACK TO HUB",
+            "Walk through this door to leave the game.".to_string(),
+            String::new(),
+            1.30f32,
+            0.62f32,
+            [150u8, 235, 170],
+        );
+        let here = sim.minigame_here();
+        let guide = here.map(|id| (id, sim.guide(id)));
+        let wrist_title = guide.map_or(String::new(), |(_, g)| g.step.to_uppercase());
+        let wrist = (
+            wrist_title.as_str(),
+            guide.map_or(String::new(), |(_, g)| g.how.to_string()),
+            String::new(),
+            WRIST_GUIDE_SIZE.0,
+            WRIST_GUIDE_SIZE.1,
+            match here {
+                Some(MinigameId::Gun) => [72u8, 200, 235],
+                _ => [245, 165, 62],
+            },
+        );
+        let caps = [
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            DEFAULT_CAP_HEIGHT,
+            WRIST_CAP_HEIGHT,
+        ];
+        let specs = specs
+            .into_iter()
+            .chain([exit_sign.clone(), exit_sign, wrist]);
+        for (idx, (title, body, footer, width, height, accent)) in specs.enumerate() {
             let key = format!("{title}\n{body}\n{footer}");
             if self.panel_keys[idx] != key {
                 let mesh = text::build_panel_mesh(&PanelSpec {
@@ -182,7 +226,7 @@ impl Scene {
                     footer: &footer,
                     width,
                     height,
-                    cap_height: DEFAULT_CAP_HEIGHT,
+                    cap_height: caps[idx],
                     accent,
                     bg: [22, 26, 34],
                 });

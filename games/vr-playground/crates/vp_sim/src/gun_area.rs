@@ -641,6 +641,33 @@ impl Sim {
         self.gun_area_state = state;
     }
 
+    fn start_gun_run(&mut self) {
+        if self.gun_game.start().is_some() {
+            self.gun_area_state.suppress_intro = false;
+            self.clear_drones();
+            self.gun_game.wave = 1;
+            self.gun_area_state.active_wave = 1;
+            self.gun_area_state.carrier_reminded = false;
+            self.gun_area_state.was_stunned = false;
+            self.events.push(Event::MinigameStart {
+                id: MinigameId::Gun,
+            });
+            self.spawn_gun_wave(1);
+            self.say_tinker7([
+                DialogueLine::new(
+                    CharacterId::Tinker7,
+                    "Drones inbound! The pistol starts empty: reach over your shoulder for a magazine, push it up into the grip, then pull the slide back with your other hand.",
+                    6.5,
+                ),
+                DialogueLine::new(
+                    CharacterId::Tinker7,
+                    "Then shoot the padlocks off both cabinets. Look at your wrist for what's next, or tap me to hear it again.",
+                    5.0,
+                ),
+            ]);
+        }
+    }
+
     pub(crate) fn step_gun_area(&mut self, _dt: f32) {
         // 1. Check Reset button press first.
         if let Some(reset_btn) = self.gun_area_state.reset_button {
@@ -670,13 +697,18 @@ impl Sim {
                 ),
                 DialogueLine::new(
                     CharacterId::Tinker7,
-                    "Malfunctioning security drones locked down our gear. Press the green Start button when ready!",
+                    "Malfunctioning drones have locked down our gear. Pick up the pistol from the workbench to begin.",
                     5.0,
+                ),
+                DialogueLine::new(
+                    CharacterId::Tinker7,
+                    "To leave, walk through the glowing door behind you.",
+                    3.5,
                 ),
             ]);
         }
 
-        // 3. Check Start button press.
+        // 3. Start on the Start button's edge, or on picking up the pistol.
         if let Some(start_btn) = self.gun_area_state.start_button {
             let start_on = self.button_on(start_btn);
             if start_on != self.gun_area_state.last_start_on {
@@ -685,24 +717,18 @@ impl Sim {
                     self.reset_station(GUN_STATION);
                     self.gun_area_state.last_start_on = start_on;
                 }
-                if self.gun_game.start().is_some() {
-                    self.gun_area_state.suppress_intro = false;
-                    self.clear_drones();
-                    self.gun_game.wave = 1;
-                    self.gun_area_state.active_wave = 1;
-                    self.gun_area_state.carrier_reminded = false;
-                    self.gun_area_state.was_stunned = false;
-                    self.events.push(Event::MinigameStart {
-                        id: MinigameId::Gun,
-                    });
-                    self.spawn_gun_wave(1);
-                    self.say_tinker7([DialogueLine::new(
-                        CharacterId::Tinker7,
-                        "Wave one inbound! Load the workbench pistol, pop both cabinet padlocks, and restore relay power!",
-                        5.5,
-                    )]);
-                }
+                self.start_gun_run();
             }
+        }
+        if matches!(
+            self.gun_game.state,
+            MinigameState::Idle | MinigameState::Intro
+        ) && self.area_of_head() == AreaId::RelayDepot
+            && self.gun_area_state.pistol.is_some_and(|g| {
+                self.holding(crate::LEFT) == Some(g) || self.holding(crate::RIGHT) == Some(g)
+            })
+        {
+            self.start_gun_run();
         }
 
         if self.gun_game.state != MinigameState::Playing {
@@ -865,7 +891,7 @@ impl Sim {
                 ),
                 DialogueLine::new(
                     CharacterId::Tinker7,
-                    "Press Reset anytime for another run, or head back to the hub whenever you like.",
+                    "Press Start for another run, or walk through the glowing door to head back to the hub.",
                     4.5,
                 ),
             ]);

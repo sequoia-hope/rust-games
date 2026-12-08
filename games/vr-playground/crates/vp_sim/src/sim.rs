@@ -768,6 +768,8 @@ pub struct Sim {
     pub(crate) gun_game: crate::minigame::MinigameTracker,
     pub(crate) dialogue: crate::minigame::DialogueQueue,
     pub(crate) characters: crate::minigame::CharacterTracker,
+    /// Whether each hand was touching a guide character last step.
+    pub(crate) guide_touch: [bool; 2],
     pub(crate) stun_timer: f32,
     fire: fire::FireState,
     rope: rope::RopeState,
@@ -964,6 +966,7 @@ impl Sim {
             .with_shield(3),
             dialogue: crate::minigame::DialogueQueue::new(),
             characters: crate::minigame::CharacterTracker::new(),
+            guide_touch: [false; 2],
             stun_timer: 0.0,
             fire: fire::FireState::default(),
             rope: rope::RopeState::default(),
@@ -1110,6 +1113,11 @@ impl Sim {
         (0..self.props.len())
             .filter(|&i| self.props[i].spawn.station == s)
             .collect()
+    }
+
+    /// Where the head is in the world, as of the last step.
+    pub fn head(&self) -> Pose {
+        self.head
     }
 
     pub fn hand_pose(&self, h: usize) -> Pose {
@@ -1373,6 +1381,7 @@ impl Sim {
         }
         self.characters
             .step(dt, self.head.position, self.dialogue.active_speaker());
+        self.touch_guides();
     }
 
     /// Which world area the player's head is currently in.

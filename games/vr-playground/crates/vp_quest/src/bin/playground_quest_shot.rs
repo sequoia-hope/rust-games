@@ -1,7 +1,7 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
@@ -85,6 +85,7 @@ mod shot {
                 BOW_STATION + 1
             }
             "depot-overview" | "depot-panel" | "depot-drones" => GUN_STATION + 1,
+            "wrist" => BOW_STATION + 1,
             _ => 1,
         };
         let s = (num("station", default_station as f32) as usize).clamp(1, STATIONS.len()) - 1;
@@ -384,6 +385,33 @@ mod shot {
             (_, _, Some(sb)) => sb.len().min((secs / FRAME).round() as usize),
             _ => (secs / FRAME).round().max(1.0) as usize,
         };
+        let [yaw, pitch] = pair(
+            o.get("look"),
+            match scene_name {
+                "lens" => [0.0, 0.0],
+                "write" => [0.0, -10.0],
+                "portals" => [0.0, 4.0],
+                "ridge-overview" => [-4.0, -6.0],
+                "ridge-panel" => [-24.0, 4.0],
+                "ridge-fire" => [-14.0, -8.0],
+                "ridge-smoke" => [-32.0, 8.0],
+                "ridge-zipline" => [0.0, 2.0],
+                "depot-overview" => [4.0, -6.0],
+                "depot-panel" => [24.0, 4.0],
+                "depot-drones" => [0.0, -3.0],
+                "wrist" => [0.0, -40.0],
+                _ => [0.0, -20.0],
+            },
+        );
+        let look =
+            Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians());
+        // The wrist guide shows only where the head looks, so that scene's
+        // head looks where the camera does.
+        let sim_head = if scene_name == "wrist" {
+            Pose::new(head.position, head.rotation * look)
+        } else {
+            head
+        };
         for k in 0..frames {
             if scene_name == "ridge-zipline" && k == 92 {
                 play.stand(BOW_ORIGIN + Vec3::new(0.0, 0.0, -14.5), 0.0, head);
@@ -422,6 +450,19 @@ mod shot {
                     [Some((rest_l, 0.0)), writing.as_ref().map(|w| w[k])]
                 }
                 "teleport" => [None, Some((teleport_hand, 0.0))],
+                // The back of the left wrist turned up toward the eyes, as
+                // when looking at a watch (the head looks down, as `look=` says).
+                "wrist" => [
+                    Some((
+                        Pose::new(
+                            at(s, -0.05, 1.25, 0.32),
+                            vp_sim::facing(STATIONS[s].yaw)
+                                * Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+                        ),
+                        0.0,
+                    )),
+                    None,
+                ],
                 "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
                 "ridge-fire" | "ridge-smoke" => scripted_both
                     .as_ref()
@@ -457,29 +498,10 @@ mod shot {
             if scene_name == "teleport" {
                 c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
             }
-            play.update(FRAME, &c, &t, head);
+            play.update(FRAME, &c, &t, sim_head);
         }
         let _ = (LEFT, RIGHT);
 
-        let [yaw, pitch] = pair(
-            o.get("look"),
-            match scene_name {
-                "lens" => [0.0, 0.0],
-                "write" => [0.0, -10.0],
-                "portals" => [0.0, 4.0],
-                "ridge-overview" => [-4.0, -6.0],
-                "ridge-panel" => [-24.0, 4.0],
-                "ridge-fire" => [-14.0, -8.0],
-                "ridge-smoke" => [-32.0, 8.0],
-                "ridge-zipline" => [0.0, 2.0],
-                "depot-overview" => [4.0, -6.0],
-                "depot-panel" => [24.0, 4.0],
-                "depot-drones" => [0.0, -3.0],
-                _ => [0.0, -20.0],
-            },
-        );
-        let look =
-            Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians());
         let eye = Eye {
             pose: to_xr(play.rig).then(pk_xr::view::Pose::new(head.position, head.rotation * look)),
             fov: Fov::symmetric(num("fov", 90.0).to_radians(), w as f32 / h as f32),

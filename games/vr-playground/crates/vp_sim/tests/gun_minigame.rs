@@ -1104,7 +1104,11 @@ fn r1_tinker7_nonviolence() {
         0,
         "rope arrow through Tinker-7 must not attach to Tinker-7"
     );
+    // Tinker-7 talking (picking up the pistol starts the game) is not a hit.
     for e in &player.events {
+        if matches!(e, Event::DialogueNext { .. }) {
+            continue;
+        }
         assert!(
             !format!("{e:?}").contains("Tinker7"),
             "zero events may target or name Tinker-7 during projectile tests, got {e:?}"
