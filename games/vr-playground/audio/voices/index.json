@@ -1,0 +1,152 @@
+{
+ "clips": {
+  "sample-maren-proud-1": {
+   "mood": "proud",
+   "ref": "0e79545abb+b9318ae590",
+   "secs": 3.32,
+   "seed": 11,
+   "text": "The watchtower's burning. My father would have liked to see that.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-proud-2": {
+   "mood": "proud",
+   "ref": "0e79545abb+b9318ae590",
+   "secs": 4.53,
+   "seed": 11,
+   "text": "All three beacons. The glider's turning toward us. You brought it home.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-urgent-1": {
+   "mood": "urgent",
+   "ref": "f2dafbf5a7+b9318ae590",
+   "secs": 5.22,
+   "seed": 11,
+   "text": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-urgent-2": {
+   "mood": "urgent",
+   "ref": "f2dafbf5a7+b9318ae590",
+   "secs": 4.66,
+   "seed": 11,
+   "text": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-warm-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.84,
+   "seed": 11,
+   "text": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-warm-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.22,
+   "seed": 11,
+   "text": "Easy now. Breathe out as you let go. The arrow knows the way better than you think.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-wry-1": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 2.47,
+   "seed": 11,
+   "text": "That one's for the crows, I think. Try again.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-maren-wry-2": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 5.45,
+   "seed": 11,
+   "text": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "sample-tinker7-anxious-1": {
+   "mood": "anxious",
+   "ref": "f50a22c85a+f85b3f0fa4",
+   "secs": 4.99,
+   "seed": 11,
+   "text": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-anxious-2": {
+   "mood": "anxious",
+   "ref": "f50a22c85a+f85b3f0fa4",
+   "secs": 4.28,
+   "seed": 11,
+   "text": "The cabinets are still locked, and the breaker is humming in a way I do not like.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-apologetic-1": {
+   "mood": "apologetic",
+   "ref": "8227848771+f85b3f0fa4",
+   "secs": 3.62,
+   "seed": 11,
+   "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-apologetic-2": {
+   "mood": "apologetic",
+   "ref": "8227848771+f85b3f0fa4",
+   "secs": 5.4,
+   "seed": 11,
+   "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-chipper-1": {
+   "mood": "chipper",
+   "ref": "f85b3f0fa4+f85b3f0fa4",
+   "secs": 5.32,
+   "seed": 11,
+   "text": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-chipper-2": {
+   "mood": "chipper",
+   "ref": "f85b3f0fa4+f85b3f0fa4",
+   "secs": 4.45,
+   "seed": 11,
+   "text": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-proud-1": {
+   "mood": "proud",
+   "ref": "b79df52ec8+f85b3f0fa4",
+   "secs": 4.37,
+   "seed": 11,
+   "text": "Relay power restored! Every light in the depot is green. Look at them!",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  },
+  "sample-tinker7-proud-2": {
+   "mood": "proud",
+   "ref": "b79df52ec8+f85b3f0fa4",
+   "secs": 5.94,
+   "seed": 11,
+   "text": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list.",
+   "timbre": "anchor",
+   "voice": "tinker-bright"
+  }
+ },
+ "voices": {
+  "maren": "maren-cedar",
+  "tinker7": "tinker-bright"
+ }
+}

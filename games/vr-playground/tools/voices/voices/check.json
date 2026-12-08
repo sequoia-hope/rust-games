@@ -1,0 +1,101 @@
+{
+ "clips": {
+  "sample-maren-proud-1": {
+   "got": "The watchtower is burning. My father would have liked to see that.",
+   "ok": true,
+   "score": 0.909,
+   "want": "The watchtower's burning. My father would have liked to see that."
+  },
+  "sample-maren-proud-2": {
+   "got": "All three beacons. The glider's turning toward us. You brought it home.",
+   "ok": true,
+   "score": 1.0,
+   "want": "All three beacons. The glider's turning toward us. You brought it home."
+  },
+  "sample-maren-urgent-1": {
+   "got": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!"
+  },
+  "sample-maren-urgent-2": {
+   "got": "Don't stand on the bridge while it's falling. Pull it down toward you, hand over hand.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand."
+  },
+  "sample-maren-warm-1": {
+   "got": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it."
+  },
+  "sample-maren-warm-2": {
+   "got": "Easy now. Breathe out as you let go. The arrow knows the way better than you think.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Easy now. Breathe out as you let go. The arrow knows the way better than you think."
+  },
+  "sample-maren-wry-1": {
+   "got": "That one's for the crows, I think. Try again.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That one's for the crows, I think. Try again."
+  },
+  "sample-maren-wry-2": {
+   "got": "A lift line that goes uphill. Don't look at me. The winch was cheaper than a staircase.",
+   "ok": true,
+   "score": 1.0,
+   "want": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase."
+  },
+  "sample-tinker7-anxious-1": {
+   "got": "Drones inbound. Three of them, maybe four. I'm not counting. I'm worrying.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying."
+  },
+  "sample-tinker7-anxious-2": {
+   "got": "The cabinets are still locked, and the breaker is humming in a way I do not like.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The cabinets are still locked, and the breaker is humming in a way I do not like."
+  },
+  "sample-tinker7-apologetic-1": {
+   "got": "Sorry, I should have said the magazine goes in from the bottom of the grip.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Sorry! I should have said: the magazine goes in from the bottom of the grip."
+  },
+  "sample-tinker7-apologetic-2": {
+   "got": "That wasn't a drone. That was me. I'm fine, mostly. Please aim a little to the left.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left."
+  },
+  "sample-tinker7-chipper-1": {
+   "got": "Welcome to Relay Depot. I am Tinker Seven, and I have been waiting for someone with hands.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands."
+  },
+  "sample-tinker7-chipper-2": {
+   "got": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!"
+  },
+  "sample-tinker7-proud-1": {
+   "got": "Relay power restored. Every light in the depot is green. Look at them.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Relay power restored! Every light in the depot is green. Look at them!"
+  },
+  "sample-tinker7-proud-2": {
+   "got": "Carrier drone offline. I am adding you to my list of favorite people. It is a short list.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list."
+  }
+ },
+ "min": 0.8
+}

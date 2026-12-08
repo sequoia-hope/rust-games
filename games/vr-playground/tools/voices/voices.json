@@ -1,0 +1,93 @@
+{
+ "about": "Voices for the VR playground's characters. Each character has candidate voices; a candidate is a plain-English description (Qwen3-TTS VoiceDesign 'instruct'). Each character also has four moods, and design.py speaks every mood's ref_text in the candidate's voice with that mood's 'delivery' appended to the instruct, saving voices/<candidate>--<mood>.flac. render.py clones each line from the chosen candidate's reference for the line's mood (Base model, ICL), so a line's delivery follows its mood while the voice stays one person.\n\nFields. characters.<who>.chosen: the candidate render.py uses. characters.<who>.anchor: the mood designed first; with tries > 1, every other mood keeps whichever of its tries is most like the anchor (speaker embedding), so the moods stay one person. characters.<who>.moods.<mood>: ref_text and delivery. candidates.<cand>: instruct, seed, tries, max_pause_s, and optional moods.<mood> overrides of any of ref_text / delivery / seed / tries / max_pause_s. characters.<who>.timbre: 'anchor' (default 'mood') makes render.py clone each mood's delivery (its reference's codec tokens) with the anchor mood's speaker embedding, so the voice stays one person across moods. characters.<who>.robot: Tinker-7's timbre (common.robot), applied after cloning, to the game's clips and the previews only (references stay human so cloning works). clip_seeds.<id>: a line's own render seed (default render.py --seed).\n\nQwen3-TTS lessons carried over from games/snowboarding/tools/announcers (read its voices.json 'about'): (1) set the register in the instruct, not with '!' on every sentence: exclamation-heavy text pushes VoiceDesign up an octave; (2) the tail-energy rule: ICL cloning copies the energy and pace of the last 2-3 s of the reference, so each mood's ref_text ends on that mood's peak; (3) max_pause_s trims VoiceDesign's long pauses, which cloning would copy; (4) never clone a clone: every mood reference here is designed directly, not cloned from the anchor.\n\n2026-12-08 first pass (Claude): one candidate per character with all four moods, tries 3 against the anchor; tuning by listening is left to the next pass.\n\nFirst-pass measurements (compare.py, centred cosine; check.py, Qwen3-ASR-1.7B): designing each mood directly kept Maren's mood references only loosely one person (pairs -0.11..0.43; urgent and proud jumped to 227-236 Hz against warm's 176 Hz), even keeping the best of 3 takes by raw likeness to the anchor. Tinker-7's held together better (0.58..0.71). Cloning each mood with the anchor's speaker embedding (timbre 'anchor') pulled the recorded lines together: Maren's mood pairs 0.17..0.59 -> 0.43..0.77, pitch 166-245 -> 175-205 Hz; Tinker-7's 0.47..0.75 -> 0.70..0.81; ASR still 16/16 (mean 0.994). Whether the moods still sound distinct enough is for listening. Unlike other games: Maren's closest other voice is midnight-playground's dez-sharp at 0.41; Tinker-7's unprocessed references sit near midnight-playground's Kit (kit-rasp 0.74 for chipper) - the robot timbre separates them in the game's clips, but a lower or different Tinker-7 instruct is worth a try if they sound alike.",
+ "clip_seeds": {},
+ "characters": {
+  "maren": {
+   "chosen": "maren-cedar",
+   "anchor": "warm",
+   "moods": {
+    "warm": {
+     "delivery": "Right now she is warm and kind, talking to a welcome visitor by the fire, gently encouraging.",
+     "ref_text": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettle's on. You're doing just fine, you know."
+    },
+    "urgent": {
+     "delivery": "Right now she is urgent and focused, the storm is coming in fast; firm, clipped, a raised voice that carries across the ridge, but still steady, never panicked or shrill.",
+     "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit. Now, quickly, go!"
+    },
+    "proud": {
+     "delivery": "Right now she is moved and proud, her voice full and swelling with feeling, a little catch of emotion, smiling.",
+     "ref_text": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that!"
+    },
+    "wry": {
+     "delivery": "Right now she is dry and wry, amused, deadpan, teasing with affection, a slow knowing delivery with a smile you can hear.",
+     "ref_text": "Well. That arrow went somewhere. Not where you aimed it, mind, but somewhere. The mountain's been here a long time. It'll wait for you, love."
+    }
+   },
+   "candidates": {
+    "maren-cedar": {
+     "instruct": "A woman in her late fifties with a low, weathered, warm alto voice, a little gravelly from years of mountain wind and woodsmoke, with a faint Scottish lilt. A beacon keeper on a mountain ridge: grounded, unhurried, plain-spoken and natural, never theatrical or sing-song, speaking in her lower register.",
+     "seed": 7,
+     "tries": 3,
+     "max_pause_s": 0.3
+    },
+    "maren-plain": {
+     "instruct": "A woman in her late fifties from the American mountain west with a deep, husky, slightly rough alto voice. A mountain beacon keeper who has spent her life outdoors: calm, practical, dry-humoured, unhurried and natural, never theatrical.",
+     "seed": 7,
+     "tries": 3,
+     "max_pause_s": 0.3
+    }
+   },
+   "timbre": "anchor"
+  },
+  "tinker7": {
+   "chosen": "tinker-bright",
+   "anchor": "chipper",
+   "robot": {
+    "ring_hz": 45,
+    "ring_mix": 0.22,
+    "comb_ms": 4.0,
+    "comb_feedback": 0.35,
+    "comb_mix": 0.3,
+    "bits": 10,
+    "bit_mix": 0.25,
+    "band_hz": [
+     180,
+     6000
+    ]
+   },
+   "moods": {
+    "chipper": {
+     "delivery": "Right now it is bright and chipper, eager to help, quick and bouncy, smiling.",
+     "ref_text": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!"
+    },
+    "anxious": {
+     "delivery": "Right now it is anxious and flustered, talking fast, nervous and breathless, worried but trying to stay helpful, without becoming high-pitched or squeaky.",
+     "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. Please hurry. Please, please hurry!"
+    },
+    "proud": {
+     "delivery": "Right now it is proud and delighted, beaming, a little showy, celebrating a job well done.",
+     "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!"
+    },
+    "apologetic": {
+     "delivery": "Right now it is sheepish and apologetic, quieter and softer, a little embarrassed, sincere.",
+     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. Sorry, sorry!"
+    }
+   },
+   "candidates": {
+    "tinker-bright": {
+     "instruct": "A small, earnest young voice, light and clear, in a youthful tenor register, slightly androgynous, very precise crisp diction, eager and polite with a nervous energy, like a helpful little maintenance robot. Natural and expressive, not cartoonish, not squeaky.",
+     "seed": 7,
+     "tries": 3,
+     "max_pause_s": 0.18
+    },
+    "tinker-clipped": {
+     "instruct": "A light, bright, slightly nasal young voice with tidy British diction, quick and earnest, a fussy helpful little maintenance robot with nervous energy. Natural, not cartoonish or squeaky.",
+     "seed": 7,
+     "tries": 3,
+     "max_pause_s": 0.18
+    }
+   },
+   "timbre": "anchor"
+  }
+ }
+}

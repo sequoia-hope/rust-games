@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VR Playground voices</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg: #101214; --card: #191d22; --line: #2a3038; --fg: #e8eaed; --muted: #8e98a5; --maren: #ffb15e; --tinker7: #5ed0ff; --ok: #5be08a; --bad: #ff7a7a; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 ui-sans-serif, system-ui, sans-serif; padding: 16px; max-width: 1200px; }
+h1 { font-size: 1.3rem; margin: 0 0 4px; }
+h2 { font-size: 1.1rem; margin: 26px 0 6px; }
+h3 { font-size: .95rem; margin: 16px 0 4px; color: var(--muted); }
+p { color: var(--muted); margin: 0 0 10px; }
+button { background: #232a33; color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 11px; cursor: pointer; font: inherit; font-size: 14px; }
+button:hover { border-color: var(--fg); }
+button.playing { background: #3a4656; }
+.grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
+.maren { border-top: 3px solid var(--maren); }
+.tinker7 { border-top: 3px solid var(--tinker7); }
+.line { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
+.line:first-child { border-top: 0; }
+.text { flex: 1; }
+.meta { color: var(--muted); font-size: 12px; }
+.ok { color: var(--ok); } .bad { color: var(--bad); }
+.tag { display: inline-block; font-size: 12px; padding: 0 7px; border-radius: 10px; background: #2a3038; margin-right: 4px; }
+#status { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>VR Playground voices</h1>
+<p>Maren Ridgekeeper and Tinker-7, recorded with Qwen3-TTS by <code>tools/voices/</code>. Each character speaks in four moods; every line is cloned from its mood's reference clip. Tinker-7's clips have the robot timbre applied.</p>
+<p id="status">Loading…</p>
+<div id="app"></div>
+<script>
+const get = (u) => fetch(u, {cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
+let current = null;
+function play(src, btn) {
+  if (current) { current.a.pause(); current.b.classList.remove('playing'); }
+  if (current && current.src === src) { current = null; return; }
+  const a = new Audio(src);
+  a.play().catch(e => status(`can't play ${src}: ${e}`));
+  btn.classList.add('playing');
+  a.onended = () => { btn.classList.remove('playing'); current = null; };
+  current = {a, b: btn, src};
+}
+function status(s) { document.getElementById('status').textContent = s; }
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function button(label, src) { const b = el('button', null, label); b.onclick = () => play(src, b); return b; }
+
+(async () => {
+  const [cfg, lines, index, design, check, compare] = await Promise.all([
+    get('voices/voices.json'), get('voices/lines.json'), get('../audio/voices/index.json'),
+    get('voices/voices/design.json'), get('voices/voices/check.json'), get('voices/voices/compare.json')]);
+  if (!cfg || !lines) { status('voices.json or lines.json did not load: serve the game folder and open tools/voices.html'); return; }
+  const app = document.getElementById('app');
+  const recorded = index ? Object.keys(index.clips).length : 0;
+  status(`${lines.clips.length} lines, ${recorded} recorded.`);
+  for (const [who, ch] of Object.entries(cfg.characters)) {
+    app.append(el('h2', null, `${who === 'maren' ? 'Maren Ridgekeeper' : 'Tinker-7'} <span class="meta">chosen voice: ${esc(ch.chosen)}</span>`));
+    // The mood references, per candidate.
+    app.append(el('h3', null, 'Mood references (what each mood\'s lines are cloned from)'));
+    const refs = el('div', 'grid');
+    for (const [cand, c] of Object.entries(ch.candidates)) {
+      const card = el('div', `card ${who}`);
+      card.append(el('div', null, `<b>${esc(cand)}</b>${cand === ch.chosen ? ' <span class="tag">chosen</span>' : ''}`));
+      card.append(el('div', 'meta', esc(c.instruct)));
+      const cmp = compare && compare.candidates[cand];
+      for (const mood of Object.keys(ch.moods)) {
+        const d = design && design[`${cand}--${mood}`];
+        const row = el('div', 'line');
+        if (d) row.append(button(mood, `voices/preview/${cand}--${mood}.mp3`));
+        else row.append(el('span', 'meta', `${mood}: not designed`));
+        if (d) {
+          const like = cmp && cmp.like_anchor ? cmp.like_anchor[mood] : null;
+          row.append(el('div', 'meta', `seed ${d.seed}, ${d.secs} s, ${d.words_per_sec} w/s, ${d.median_f0_hz} Hz` +
+            (like != null ? `, like ${ch.anchor} ${like}` : '')));
+        }
+        card.append(row);
+      }
+      if (cmp && cmp.max_other_sim != null) card.append(el('div', 'meta', `closest voice from another game: ${cmp.max_other_sim}`));
+      refs.append(card);
+    }
+    app.append(refs);
+    // The lines, by mood.
+    app.append(el('h3', null, 'Lines'));
+    const grid = el('div', 'grid');
+    for (const mood of Object.keys(ch.moods)) {
+      const card = el('div', `card ${who}`);
+      card.append(el('div', null, `<b>${esc(mood)}</b> <span class="meta">${esc(ch.moods[mood].delivery)}</span>`));
+      for (const c of lines.clips.filter(c => c.who === who && c.mood === mood)) {
+        const row = el('div', 'line');
+        const rec = index && index.clips[c.id];
+        if (rec) row.append(button('▶', `voices/preview/${c.id}.mp3`)); else row.append(el('span', 'meta', '—'));
+        const k = check && check.clips[c.id];
+        row.append(el('div', 'text', `${esc(c.text)}<div class="meta">${esc(c.id)}${rec ? `, ${rec.secs} s, seed ${rec.seed}` : ', not recorded'}` +
+          (k ? `, ASR <span class="${k.ok ? 'ok' : 'bad'}">${k.score}</span>${k.ok ? '' : ': ' + esc(k.got)}` : '') + '</div>'));
+        card.append(row);
+      }
+      grid.append(card);
+    }
+    app.append(grid);
+  }
+})();
+</script>
+</body>
+</html>

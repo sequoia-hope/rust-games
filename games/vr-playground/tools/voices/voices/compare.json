@@ -1,0 +1,191 @@
+{
+ "candidates": {
+  "maren-cedar": {
+   "closest_others": {
+    "proud": [
+     {
+      "sim": 0.371,
+      "voice": "dj-voice/marisol-smoky"
+     },
+     {
+      "sim": 0.258,
+      "voice": "announcers/wren-light"
+     },
+     {
+      "sim": 0.217,
+      "voice": "dj-voice/tess-plain"
+     }
+    ],
+    "urgent": [
+     {
+      "sim": 0.406,
+      "voice": "dj-voice/dez-sharp"
+     },
+     {
+      "sim": 0.306,
+      "voice": "dj-voice/teo-warm"
+     },
+     {
+      "sim": 0.247,
+      "voice": "announcers/wren-crisp"
+     }
+    ],
+    "warm": [
+     {
+      "sim": 0.328,
+      "voice": "dj-voice/dez-bright"
+     },
+     {
+      "sim": 0.272,
+      "voice": "announcers/dani-jersey"
+     },
+     {
+      "sim": 0.267,
+      "voice": "dj-voice/tess-husky"
+     }
+    ],
+    "wry": [
+     {
+      "sim": 0.32,
+      "voice": "dj-voice/tess-husky"
+     },
+     {
+      "sim": 0.304,
+      "voice": "dj-voice/marisol-smoky"
+     },
+     {
+      "sim": 0.299,
+      "voice": "dj-voice/marisol-warm"
+     }
+    ]
+   },
+   "like_anchor": {
+    "proud": 0.095,
+    "urgent": 0.123,
+    "wry": 0.427
+   },
+   "max_other_sim": 0.406,
+   "min_mood_pair": -0.109,
+   "mood_pairs": {
+    "proud~urgent": 0.211,
+    "proud~warm": 0.095,
+    "proud~wry": 0.191,
+    "urgent~warm": 0.123,
+    "urgent~wry": -0.109,
+    "warm~wry": 0.427
+   },
+   "moods_f0_hz": {
+    "proud": 235.5,
+    "urgent": 226.8,
+    "warm": 176.4,
+    "wry": 165.5
+   },
+   "who": "maren"
+  },
+  "tinker-bright": {
+   "closest_others": {
+    "anxious": [
+     {
+      "sim": 0.669,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.644,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.379,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "apologetic": [
+     {
+      "sim": 0.683,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.557,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.364,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "chipper": [
+     {
+      "sim": 0.741,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.635,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.343,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "proud": [
+     {
+      "sim": 0.635,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.632,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.431,
+      "voice": "dj-voice/kit-punk"
+     }
+    ]
+   },
+   "like_anchor": {
+    "anxious": 0.713,
+    "apologetic": 0.701,
+    "proud": 0.668
+   },
+   "max_other_sim": 0.741,
+   "min_mood_pair": 0.583,
+   "mood_pairs": {
+    "anxious~apologetic": 0.663,
+    "anxious~chipper": 0.713,
+    "anxious~proud": 0.599,
+    "apologetic~chipper": 0.701,
+    "apologetic~proud": 0.583,
+    "chipper~proud": 0.668
+   },
+   "moods_f0_hz": {
+    "anxious": 370.5,
+    "apologetic": 422.0,
+    "chipper": 417.1,
+    "proud": 340.8
+   },
+   "who": "tinker7"
+  }
+ },
+ "others_f0_hz": {
+  "announcers/dani-booth": 283.3,
+  "announcers/dani-jersey": 227.4,
+  "announcers/dani-pipe": 248.0,
+  "announcers/wren-booth": 261.2,
+  "announcers/wren-crisp": 301.8,
+  "announcers/wren-light": 265.8,
+  "dj-voice/dez-bright": 166.5,
+  "dj-voice/dez-sharp": 177.4,
+  "dj-voice/dez-smooth": 149.2,
+  "dj-voice/kit-bright": 393.7,
+  "dj-voice/kit-punk": 317.9,
+  "dj-voice/kit-rasp": 429.3,
+  "dj-voice/marisol-clear": 230.7,
+  "dj-voice/marisol-smoky": 201.5,
+  "dj-voice/marisol-warm": 212.2,
+  "dj-voice/teo-bright": 312.5,
+  "dj-voice/teo-easy": 219.7,
+  "dj-voice/teo-warm": 265.8,
+  "dj-voice/tess-husky": 191.2,
+  "dj-voice/tess-plain": 183.7,
+  "dj-voice/tess-sunny": 280.0
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "maren": {
+  "median_f0_hz": {
+   "proud": 205.3,
+   "urgent": 195.7,
+   "warm": 174.7,
+   "wry": 177.4
+  },
+  "min_mood_pair": 0.43,
+  "mood_pairs": {
+   "proud~wry": 0.547,
+   "urgent~proud": 0.599,
+   "urgent~wry": 0.77,
+   "warm~proud": 0.43,
+   "warm~urgent": 0.696,
+   "warm~wry": 0.772
+  }
+ },
+ "tinker7": {
+  "median_f0_hz": {
+   "anxious": 372.9,
+   "apologetic": 394.9,
+   "chipper": 396.0,
+   "proud": 383.7
+  },
+  "min_mood_pair": 0.698,
+  "mood_pairs": {
+   "anxious~apologetic": 0.792,
+   "anxious~proud": 0.757,
+   "chipper~anxious": 0.768,
+   "chipper~apologetic": 0.815,
+   "chipper~proud": 0.698,
+   "proud~apologetic": 0.751
+  }
+ }
+}

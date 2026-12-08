@@ -1,0 +1,101 @@
+{
+ "about": "TEMPORARY sample lines for developing the voice tools; the script fork replaces this file with the game's real lines (generated from vp_sim).",
+ "clips": [
+  {
+   "id": "sample-maren-warm-1",
+   "who": "maren",
+   "mood": "warm",
+   "text": "There you are. Take the bow from the bench. It was my mother's, and it shoots true if you let it."
+  },
+  {
+   "id": "sample-maren-warm-2",
+   "who": "maren",
+   "mood": "warm",
+   "text": "Easy now. Breathe out as you let go. The arrow knows the way better than you think."
+  },
+  {
+   "id": "sample-maren-urgent-1",
+   "who": "maren",
+   "mood": "urgent",
+   "text": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!"
+  },
+  {
+   "id": "sample-maren-urgent-2",
+   "who": "maren",
+   "mood": "urgent",
+   "text": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand."
+  },
+  {
+   "id": "sample-maren-proud-1",
+   "who": "maren",
+   "mood": "proud",
+   "text": "The watchtower's burning. My father would have liked to see that."
+  },
+  {
+   "id": "sample-maren-proud-2",
+   "who": "maren",
+   "mood": "proud",
+   "text": "All three beacons. The glider's turning toward us. You brought it home."
+  },
+  {
+   "id": "sample-maren-wry-1",
+   "who": "maren",
+   "mood": "wry",
+   "text": "That one's for the crows, I think. Try again."
+  },
+  {
+   "id": "sample-maren-wry-2",
+   "who": "maren",
+   "mood": "wry",
+   "text": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase."
+  },
+  {
+   "id": "sample-tinker7-chipper-1",
+   "who": "tinker7",
+   "mood": "chipper",
+   "text": "Welcome to Relay Depot! I am Tinker-7, and I have been waiting for someone with hands."
+  },
+  {
+   "id": "sample-tinker7-chipper-2",
+   "who": "tinker7",
+   "mood": "chipper",
+   "text": "Magazine in, slide back, and you're ready. Easy as a bolt and a washer!"
+  },
+  {
+   "id": "sample-tinker7-anxious-1",
+   "who": "tinker7",
+   "mood": "anxious",
+   "text": "Drones inbound! Three of them. Maybe four. I'm not counting, I'm worrying."
+  },
+  {
+   "id": "sample-tinker7-anxious-2",
+   "who": "tinker7",
+   "mood": "anxious",
+   "text": "The cabinets are still locked, and the breaker is humming in a way I do not like."
+  },
+  {
+   "id": "sample-tinker7-proud-1",
+   "who": "tinker7",
+   "mood": "proud",
+   "text": "Relay power restored! Every light in the depot is green. Look at them!"
+  },
+  {
+   "id": "sample-tinker7-proud-2",
+   "who": "tinker7",
+   "mood": "proud",
+   "text": "Carrier drone offline. I am adding you to my list of favourite people. It is a short list."
+  },
+  {
+   "id": "sample-tinker7-apologetic-1",
+   "who": "tinker7",
+   "mood": "apologetic",
+   "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip."
+  },
+  {
+   "id": "sample-tinker7-apologetic-2",
+   "who": "tinker7",
+   "mood": "apologetic",
+   "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left."
+  }
+ ]
+}
