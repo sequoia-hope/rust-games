@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use glam::Vec3;
 
+use crate::clips::ClipBank;
 use crate::music_ctrl::{AreaMusic, MusicController, MusicMood, TrackBank};
 use crate::ring::{RingConsumer, RingProducer, ring_buffer};
 use crate::sfx::{
@@ -47,6 +48,59 @@ pub enum AudioCommand {
         voice: CharacterVoice,
         active: bool,
     },
+    /// Plays script line `line`'s recorded clip (`vp_sim::lines::ALL`'s
+    /// index) from `pos`, in place of any line playing. Nothing happens if
+    /// its clip is not loaded: the client babbles instead.
+    SayLine {
+        line: u16,
+        pos: Vec3,
+    },
+    /// Fades out the line playing.
+    StopLine,
+}
+
+/// A recorded line playing: which clip, where in it, from where.
+#[derive(Clone, Copy, Debug)]
+struct LineVoice {
+    active: bool,
+    line: usize,
+    /// Position in the clip, its samples.
+    cursor: f64,
+    pos: Vec3,
+    /// 0..1: fades in at the start and out on `StopLine`.
+    env: f32,
+    stopping: bool,
+}
+
+impl LineVoice {
+    const IDLE: Self = Self {
+        active: false,
+        line: 0,
+        cursor: 0.0,
+        pos: Vec3::ZERO,
+        env: 0.0,
+        stopping: false,
+    };
+}
+
+/// A spoken line's level, and how gently it falls off with distance: a
+/// speaker 5 m away is still clear, as their subtitle is close by.
+const LINE_GAIN: f32 = 1.1;
+const LINE_FALLOFF: f32 = 0.2;
+const LINE_FLOOR: f32 = 0.45;
+/// How fast a line fades in and out, per second (8 ms and 25 ms).
+const LINE_FADE_IN: f32 = 125.0;
+const LINE_FADE_OUT: f32 = 40.0;
+
+/// Left and right gains for a line from `pos`: panned as other sounds, but
+/// falling off more gently.
+fn line_gains(listener: vp_sim::Pose, pos: Vec3) -> (f32, f32) {
+    let (gl, gr) = spatial_gains(listener, Some(pos));
+    let d = (pos - listener.position).length();
+    let usual = 1.0 / (1.0 + d * 0.35);
+    let want = (1.0 / (1.0 + d * LINE_FALLOFF)).max(LINE_FLOOR);
+    let k = LINE_GAIN * want / usual;
+    (gl * k, gr * k)
 }
 
 /// C^1-smooth master soft-limiter guaranteeing `|out| <= 0.84 <= 0.85` (<= -1.4 dBFS).
@@ -74,6 +128,11 @@ pub struct Mixer {
     voices: [SfxVoice; MAX_SFX_VOICES],
     loops: [LoopSlot; MAX_LOOP_SLOTS],
     speech: VoiceSynth,
+    /// Whether the babble is on (`Speak`), and whether the music is ducked.
+    babbling: bool,
+    ducked: bool,
+    clips: Option<Arc<ClipBank>>,
+    line: LineVoice,
     music: MusicController,
     rng_counter: u32,
     scratch_l: [f32; BLOCK_FRAMES],
@@ -129,10 +188,34 @@ impl Mixer {
                 LoopSlot::new(0x8888_9991),
             ],
             speech: VoiceSynth::new(),
+            babbling: false,
+            ducked: false,
+            clips: None,
+            line: LineVoice::IDLE,
             music,
             rng_counter: 1,
             scratch_l: [0.0; BLOCK_FRAMES],
             scratch_r: [0.0; BLOCK_FRAMES],
+        }
+    }
+
+    /// The recorded lines this mixer plays (`AudioCommand::SayLine`). The
+    /// bank's clips are never freed here: it outlives the audio stream.
+    pub fn with_clips(mut self, clips: Arc<ClipBank>) -> Self {
+        self.clips = Some(clips);
+        self
+    }
+
+    /// Whether a recorded line is playing.
+    pub fn line_playing(&self) -> bool {
+        self.line.active
+    }
+
+    fn update_ducking(&mut self) {
+        let want = self.babbling || (self.line.active && !self.line.stopping);
+        if want != self.ducked {
+            self.ducked = want;
+            self.music.set_ducking(want);
         }
     }
 
@@ -174,7 +257,28 @@ impl Mixer {
             }
             AudioCommand::Speak { voice, active } => {
                 self.speech.set(voice, active, sr);
-                self.music.set_ducking(active);
+                self.babbling = active;
+                self.update_ducking();
+            }
+            AudioCommand::SayLine { line, pos } => {
+                let line = line as usize;
+                if self.clips.as_ref().is_some_and(|c| c.has(line)) {
+                    self.line = LineVoice {
+                        active: true,
+                        line,
+                        cursor: 0.0,
+                        pos,
+                        env: 0.0,
+                        stopping: false,
+                    };
+                }
+                self.update_ducking();
+            }
+            AudioCommand::StopLine => {
+                if self.line.active {
+                    self.line.stopping = true;
+                }
+                self.update_ducking();
             }
         }
     }
@@ -261,6 +365,11 @@ impl Mixer {
                 self.scratch_r[i] += v;
             }
 
+            // 4b. The recorded line, from where its speaker stands.
+            if self.line.active {
+                self.mix_line(frames, sr);
+            }
+
             // 5. Master soft-limiter -> interleaved stereo output.
             let base = frame_offset * 2;
             for i in 0..frames {
@@ -274,6 +383,45 @@ impl Mixer {
         // If an odd trailing sample was passed, zero it cleanly.
         if out_interleaved.len() % 2 == 1 {
             out_interleaved[out_interleaved.len() - 1] = 0.0;
+        }
+    }
+}
+
+impl Mixer {
+    /// Adds `frames` of the line playing to the scratch buffers, resampled
+    /// from the clip's rate (linear interpolation).
+    fn mix_line(&mut self, frames: usize, sr: f32) {
+        let Some(clip) = self.clips.as_deref().and_then(|c| c.get(self.line.line)) else {
+            self.line.active = false;
+            self.update_ducking();
+            return;
+        };
+        let (gl, gr) = line_gains(self.listener, self.line.pos);
+        let step = clip.rate as f64 / sr as f64;
+        let n = clip.samples.len();
+        let (fade_in, fade_out) = (LINE_FADE_IN / sr, LINE_FADE_OUT / sr);
+        let v = &mut self.line;
+        for i in 0..frames {
+            let k = v.cursor as usize;
+            if k + 1 >= n || (v.stopping && v.env <= 0.0) {
+                v.active = false;
+                break;
+            }
+            let t = (v.cursor - k as f64) as f32;
+            let a = clip.samples[k] as f32;
+            let b = clip.samples[k + 1] as f32;
+            let s = (a + (b - a) * t) * (1.0 / 32768.0);
+            v.env = if v.stopping {
+                (v.env - fade_out).max(0.0)
+            } else {
+                (v.env + fade_in).min(1.0)
+            };
+            self.scratch_l[i] += s * gl * v.env;
+            self.scratch_r[i] += s * gr * v.env;
+            v.cursor += step;
+        }
+        if !self.line.active {
+            self.update_ducking();
         }
     }
 }

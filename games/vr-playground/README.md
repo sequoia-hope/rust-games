@@ -49,6 +49,26 @@ a character too far away to read is **subtitled near you**, a button the
 step needs **glows on your thumb**, and **walking through the glowing door**
 behind the start leads back to the portals.
 
+## Voices
+
+Maren and Tinker-7 speak recorded lines. Every line either says is in one
+table, `vp_sim::lines` (id, speaker, mood, words): the same words show as
+subtitles and on the wrist. `cargo run -p vp_sim --example script >
+games/vr-playground/tools/voices/lines.json` exports it for the voice tools
+in `tools/voices/` (Qwen3-TTS, as Midnight Playground's DJs and
+Snowboarding's announcers), which record `audio/voices/<id>.wav` (IMA ADPCM,
+mono 24 kHz) and `audio/voices/index.json` (the words each clip was made
+from). `quest.sh` puts `audio/` in the APK; the headset decodes the clips on
+a low-priority thread at startup and plays each line from where its speaker
+stands. A line with no clip, or whose clip was made from other words than the
+table now has, babbles briefly as before. Edit a line's words and record it
+again; keep ids stable.
+
+The characters also answer what you do, from alternates never picked twice
+running: Maren on an arrow at the beacon (unlit, close, or far off), Tinker-7
+on each drone switched off, and either one, after 25 s without progress, with
+a memory and then the next step.
+
 ## Build and run
 
 ```sh

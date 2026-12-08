@@ -8,6 +8,7 @@
 
 use std::sync::Arc;
 
+use crate::clips::ClipBank;
 use crate::mixer::AudioCommand;
 use crate::music_ctrl::TrackBank;
 use crate::ring::{RingProducer, ring_buffer};
@@ -35,6 +36,7 @@ pub struct AudioEngine {
     _worker: Option<std::thread::JoinHandle<()>>,
     producer: RingProducer<AudioCommand, 256>,
     bank: Arc<TrackBank>,
+    clips: Arc<ClipBank>,
 }
 
 impl Default for AudioEngine {
@@ -46,6 +48,7 @@ impl Default for AudioEngine {
 impl Drop for AudioEngine {
     fn drop(&mut self) {
         self.bank.request_stop();
+        self.clips.request_stop();
         #[cfg(not(target_arch = "wasm32"))]
         {
             // 1. Stop and drop the cpal stream FIRST while `self.bank` and
@@ -71,15 +74,17 @@ impl AudioEngine {
     pub fn new() -> Self {
         let (producer, consumer) = ring_buffer::<AudioCommand, 256>();
         let bank = Arc::new(TrackBank::new());
+        let clips = Arc::new(ClipBank::new(vp_sim::lines::ALL.len()));
 
         #[cfg(not(target_arch = "wasm32"))]
-        let (_stream, _worker) = match start_cpal_stream(consumer, Arc::clone(&bank)) {
-            Some((stream, sample_rate)) => {
-                let worker = spawn_render_worker(Arc::clone(&bank), sample_rate).ok();
-                (Some(stream), worker)
-            }
-            None => (None, None),
-        };
+        let (_stream, _worker) =
+            match start_cpal_stream(consumer, Arc::clone(&bank), Arc::clone(&clips)) {
+                Some((stream, sample_rate)) => {
+                    let worker = spawn_render_worker(Arc::clone(&bank), sample_rate).ok();
+                    (Some(stream), worker)
+                }
+                None => (None, None),
+            };
         #[cfg(target_arch = "wasm32")]
         let _ = consumer;
 
@@ -90,7 +95,15 @@ impl AudioEngine {
             _worker,
             producer,
             bank,
+            clips,
         }
+    }
+
+    /// The recorded lines' bank: hand it to
+    /// [`crate::clips::spawn_clip_loader`] to fill, and to the client to
+    /// know which lines have a clip.
+    pub fn clip_bank(&self) -> &Arc<ClipBank> {
+        &self.clips
     }
 
     /// Sends a command to the audio thread without blocking or allocating.
@@ -157,7 +170,7 @@ pub fn spawn_render_worker(
 }
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn lower_thread_priority() {
+pub(crate) fn lower_thread_priority() {
     unsafe extern "C" {
         fn nice(inc: core::ffi::c_int) -> core::ffi::c_int;
     }
@@ -172,12 +185,13 @@ fn lower_thread_priority() {
     not(target_arch = "wasm32"),
     not(any(target_os = "linux", target_os = "android"))
 ))]
-fn lower_thread_priority() {}
+pub(crate) fn lower_thread_priority() {}
 
 #[cfg(not(target_arch = "wasm32"))]
 fn start_cpal_stream(
     consumer: RingConsumer<AudioCommand, 256>,
     bank: Arc<TrackBank>,
+    clips: Arc<ClipBank>,
 ) -> Option<(cpal::Stream, u32)> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{BufferSize, SampleFormat, StreamConfig};
@@ -234,7 +248,7 @@ fn start_cpal_stream(
 
     // Build the mixer immediately with the shared `TrackBank` so SFX work right
     // away while music tracks render asynchronously on the background thread.
-    let mixer = Mixer::with_track_bank(sample_rate, bank);
+    let mixer = Mixer::with_track_bank(sample_rate, bank).with_clips(clips);
 
     let stream = match sample_format {
         SampleFormat::F32 => build_typed_stream::<f32>(&device, config, channels, mixer, consumer),

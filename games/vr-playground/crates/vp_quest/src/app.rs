@@ -135,6 +135,19 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     let mut scene = Scene::new(&mut r)?;
     let mut audio = vp_audio::AudioEngine::new();
     let mut play = Play::new(tuning);
+    // The characters' recorded lines, from the APK's assets (`audio/`),
+    // decoded on a low-priority thread; lines babble until theirs arrive.
+    play.set_clips(std::sync::Arc::clone(audio.clip_bank()));
+    let assets = app.asset_manager();
+    let read = move |rel: &str| -> Option<Vec<u8>> {
+        let name = std::ffi::CString::new(rel).ok()?;
+        let mut asset = assets.open(&name)?;
+        asset.buffer().ok().map(<[u8]>::to_vec)
+    };
+    match vp_audio::clips::spawn_clip_loader(std::sync::Arc::clone(audio.clip_bank()), read) {
+        Ok(_) => {}
+        Err(e) => log(&format!("voice clips: no loader thread: {e}")),
+    }
     let first = dev.num("station", 1usize).saturating_sub(1);
     hs.clocks(true);
 

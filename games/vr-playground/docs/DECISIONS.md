@@ -284,3 +284,32 @@ no ammo count, Tinker-7 babbled the whole level, and shooting most things
   fires every weapon at one of every kind of thing and fails on a silent
   pair;
 - the supply glider flies nose first (`scene::glider_pose`).
+
+**P27. The characters' lines are one script, recorded (2026-12-08).** The
+owner wanted real voiced lines, made as Midnight Playground's radio and
+Snowboarding's announcers are, and more depth in each character. So every
+spoken line is a row of `vp_sim::lines` (a macro makes each a `const` and
+lists them all, so nothing can be said that the table does not hold); a
+`DialogueLine` is only made from one (`DialogueLine::of`) and carries its
+id, which names its clip. The guide's steps are script lines too, so what
+the wrist shows is what the character says. Moods (Maren: warm, urgent,
+proud, wry; Tinker-7: chipper, anxious, proud, apologetic) pick which
+reference clip of the same voice a line is cloned from, so delivery varies
+without the voice drifting. The lines were rewritten around a story: Maren
+has kept the beacons thirty years, her knee has gone tonight, and a glider
+carrying medicine for the village circles in a closing storm; Tinker-7's
+drones are its coworkers, switched off and never harmed. Lines for beats
+Beacon Ridge's rework will add (the storm's three warnings, the glider
+turning back, the landing field's beacons) are recorded already
+(`lines::NOT_YET_SPOKEN`).
+
+Clips are IMA ADPCM WAV (a quarter of 16-bit PCM, about 12 kB/s, decoded by
+a few lines of our own, bit-exact with ffmpeg) held as 16-bit samples once
+loaded. They are decoded at startup on a low-priority thread into a
+write-once `ClipBank` (one slot per line), which the mixer reads lock-free
+and never frees: the bank outlives the stream, like the music's
+`TrackBank`. `index.json` records the words each clip was made from; a clip
+made from older words is not loaded, so an edited line babbles until it is
+recorded again rather than saying the wrong thing. A line plays from its
+speaker's position, panned like other sounds but falling off more gently (a
+floor of 0.45), and ducks the music while it plays.

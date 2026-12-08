@@ -166,6 +166,11 @@ pub struct Play {
     /// The line being voiced (its text's address) and when it began: the
     /// babble plays once at its start, then the subtitle carries it.
     voiced: Option<(usize, f32)>,
+    /// The characters' recorded lines, once the audio engine has them
+    /// (`set_clips`); a line with no clip babbles instead.
+    clips: Option<std::sync::Arc<vp_audio::ClipBank>>,
+    /// Whether the line being voiced is playing from its recording.
+    recorded: bool,
 }
 
 impl Play {
@@ -187,6 +192,8 @@ impl Play {
             subtitle: Subtitle::default(),
             wrist: WristDwell::default(),
             voiced: None,
+            clips: None,
+            recorded: false,
         }
     }
 
@@ -528,26 +535,62 @@ impl Play {
             .iter()
             .any(|e| matches!(e, Event::DialogueNext { .. }));
         let key = line.map(|l| l.text.as_ptr() as usize);
-        match (key, self.voiced) {
-            (Some(k), Some((v, _))) if k == v && !again => {}
-            (Some(k), _) => self.voiced = Some((k, self.time)),
-            (None, _) => self.voiced = None,
-        }
-        let voicing = match (line, self.voiced) {
-            (Some(l), Some((_, start))) => self.time - start < babble_secs(l.text).min(l.duration),
-            _ => false,
-        };
-        let speaker = line.filter(|_| voicing).and_then(|l| {
-            let in_area = matches!(
+        let in_area = |l: &vp_sim::minigame::DialogueLine| {
+            matches!(
                 (area, l.speaker),
                 (AreaId::BeaconRidge, CharacterId::Maren)
                     | (AreaId::RelayDepot, CharacterId::Tinker7)
-            );
-            in_area.then_some(match l.speaker {
+            )
+        };
+        let began = match (key, self.voiced) {
+            (Some(k), Some((v, _))) if k == v && !again => false,
+            (Some(k), _) => {
+                self.voiced = Some((k, self.time));
+                true
+            }
+            (None, _) => {
+                self.voiced = None;
+                false
+            }
+        };
+        // A line just begun plays from its recording if it has one, from
+        // where its speaker stands; otherwise it babbles, as before.
+        let was_recorded = self.recorded;
+        if began && let Some(l) = line {
+            let slot = vp_sim::lines::index_of(l.id)
+                .filter(|&k| in_area(&l) && self.clips.as_ref().is_some_and(|c| c.has(k)));
+            self.recorded = slot.is_some();
+            if let Some(k) = slot {
+                let who = match l.speaker {
+                    CharacterId::Maren => 0,
+                    CharacterId::Tinker7 => 1,
+                };
+                let at = self.sim.character_views()[who].pose.position + Vec3::Y * 1.55;
+                cmds.push(AudioCommand::SayLine {
+                    line: k as u16,
+                    pos: at,
+                });
+            }
+        }
+        let gone = line.is_none_or(|l| !in_area(&l));
+        if gone {
+            self.recorded = false;
+        }
+        if was_recorded && (gone || (began && !self.recorded)) {
+            cmds.push(AudioCommand::StopLine);
+        }
+        let voicing = match (line, self.voiced) {
+            (Some(l), Some((_, start))) => {
+                !self.recorded && self.time - start < babble_secs(l.text).min(l.duration)
+            }
+            _ => false,
+        };
+        let speaker = line
+            .filter(|l| voicing && in_area(l))
+            .map(|l| match l.speaker {
                 CharacterId::Maren => CharacterVoice::Maren,
                 CharacterId::Tinker7 => CharacterVoice::Tinker7,
-            })
-        });
+            });
         if speaker != self.last_speaking {
             if let Some(prev) = self.last_speaking {
                 cmds.push(AudioCommand::Speak {
@@ -694,6 +737,12 @@ impl Play {
 
     /// Pushes this frame's audio commands onto the live [`vp_audio::AudioEngine`].
     #[cfg(not(target_arch = "wasm32"))]
+    /// Plays the characters' recorded lines from `clips` where they have
+    /// one.
+    pub fn set_clips(&mut self, clips: std::sync::Arc<vp_audio::ClipBank>) {
+        self.clips = Some(clips);
+    }
+
     pub fn pump_audio(&mut self, audio: &mut vp_audio::AudioEngine) {
         for cmd in self.collect_audio_commands() {
             let _ = audio.push(cmd);
@@ -1082,15 +1131,66 @@ mod tests {
     }
 
     #[test]
+    fn a_line_with_a_recording_plays_it_instead_of_babbling() {
+        use vp_sim::area::GUN_STATION;
+        use vp_sim::lines;
+        let clips = std::sync::Arc::new(vp_audio::ClipBank::new(lines::ALL.len()));
+        // Only the first of Tinker-7's welcome lines is recorded.
+        let first = lines::TINKER_INTRO_1.index();
+        assert!(clips.publish(
+            first,
+            Box::new(vp_audio::Clip {
+                rate: 24_000,
+                samples: vec![0; 24_000].into_boxed_slice(),
+            })
+        ));
+        let mut p = Play::new(Tuning::default());
+        p.set_clips(clips);
+        let t = Touch::default();
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(GUN_STATION, head);
+        let (mut said, mut babbled, mut stopped) = (Vec::new(), 0, 0);
+        for _ in 0..(12 * 72) {
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+            for c in p.collect_audio_commands() {
+                match c {
+                    AudioCommand::SayLine { line, pos } => {
+                        let tinker = p.sim.character_views()[1].pose.position;
+                        assert!((pos - tinker).length() < 2.0, "from Tinker-7");
+                        said.push(line as usize);
+                    }
+                    AudioCommand::Speak { active: true, .. } => {
+                        // Babble only once the recorded line is over.
+                        assert!(
+                            p.sim
+                                .dialogue_line()
+                                .is_some_and(|l| l.id != lines::TINKER_INTRO_1.id)
+                        );
+                        babbled += 1;
+                    }
+                    AudioCommand::StopLine => stopped += 1,
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(said, [first], "the recorded line plays once");
+        assert!(babbled >= 1, "unrecorded lines still babble");
+        assert!(
+            stopped >= 1,
+            "the recording stops when the next line begins"
+        );
+    }
+
+    #[test]
     fn tinker7_babbles_once_per_line_then_goes_quiet() {
         use vp_sim::area::GUN_STATION;
         let mut p = Play::new(Tuning::default());
         let t = Touch::default();
         let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
         p.go_to(GUN_STATION, head);
-        // 15 s of Tinker-7's welcome: three lines, 12.5 s of subtitles.
+        // Tinker-7's welcome: four lines, under 30 s of subtitles.
         let (mut on, mut speaking, mut starts) = (false, 0.0, 0);
-        for _ in 0..(15 * 72) {
+        for _ in 0..(32 * 72) {
             p.update(1.0 / 72.0, &Controls::default(), &t, head);
             for c in p.collect_audio_commands() {
                 if let AudioCommand::Speak { active, .. } = c {

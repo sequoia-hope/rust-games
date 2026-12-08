@@ -291,20 +291,25 @@ impl CharacterId {
     }
 }
 
-/// One queued subtitle/dialogue beat spoken by a character.
+/// One queued subtitle/dialogue beat spoken by a character: a line of the
+/// script ([`crate::lines`]), on screen for `duration` seconds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DialogueLine {
     pub speaker: CharacterId,
+    /// The script line's id, which names its voice clip.
+    pub id: &'static str,
     pub text: &'static str,
     pub duration: f32,
 }
 
 impl DialogueLine {
-    pub const fn new(speaker: CharacterId, text: &'static str, duration: f32) -> Self {
+    /// Line `l` of the script, up for as long as it takes to say.
+    pub fn of(l: &'static crate::lines::Line) -> Self {
         Self {
-            speaker,
-            text,
-            duration,
+            speaker: l.who,
+            id: l.id,
+            text: l.text,
+            duration: l.secs(),
         }
     }
 }
@@ -681,22 +686,14 @@ mod tests {
         assert_eq!(queue.current(), None);
         assert!(!queue.advance());
 
+        let timed = |l: &'static crate::lines::Line, secs: f32| DialogueLine {
+            duration: secs,
+            ..DialogueLine::of(l)
+        };
         queue.push_lines([
-            DialogueLine::new(
-                CharacterId::Maren,
-                "Welcome to Beacon Ridge! Grab the bow and light the watchtower brazier.",
-                3.0,
-            ),
-            DialogueLine::new(
-                CharacterId::Maren,
-                "A flaming arrow will clear the dry brush across the creek.",
-                2.5,
-            ),
-            DialogueLine::new(
-                CharacterId::Tinker7,
-                "Relay Depot online! Help me reset the rogue security drones.",
-                4.0,
-            ),
+            timed(&crate::lines::MAREN_INTRO_1, 3.0),
+            timed(&crate::lines::MAREN_STEP_BEACON1, 2.5),
+            timed(&crate::lines::TINKER_INTRO_1, 4.0),
         ]);
         assert_eq!(queue.len(), 3);
         assert_eq!(queue.active_speaker(), Some(CharacterId::Maren));
@@ -714,7 +711,7 @@ mod tests {
                 .current()
                 .expect("second line active")
                 .text
-                .contains("flaming arrow")
+                .contains("brazier")
         );
 
         // Manual advance (e.g. A/X button) skips immediately to line 3
@@ -735,11 +732,7 @@ mod tests {
         let player_head = initial_maren.base_pos + Vec3::new(3.0, 1.6, 0.0);
         let expected_yaw = yaw_toward(initial_maren.base_pos, player_head);
 
-        let speaking_line = DialogueLine::new(
-            CharacterId::Maren,
-            "Signal beacon looks bright from up here!",
-            3.0,
-        );
+        let speaking_line = DialogueLine::of(&crate::lines::MAREN_DONE_BEACON1);
         for _ in 0..60 {
             chars.step(1.0 / 60.0, player_head, Some(CharacterId::Maren));
         }
@@ -782,19 +775,16 @@ mod tests {
     #[test]
     fn f2_dialogue_replace_lines_resets_queue() {
         let mut queue = DialogueQueue::new();
-        queue.push_lines([DialogueLine::new(
-            CharacterId::Maren,
-            "First greeting.",
-            5.0,
-        )]);
+        let mut first = DialogueLine::of(&crate::lines::MAREN_INTRO_1);
+        first.duration = 5.0;
+        queue.push_lines([first]);
         queue.step(2.0);
         assert!((queue.current_time - 2.0).abs() < 1e-5);
 
-        queue.replace_lines([DialogueLine::new(
-            CharacterId::Tinker7,
-            "All clear! Relay array restored.",
-            3.0,
-        )]);
+        queue.replace_lines([DialogueLine {
+            duration: 3.0,
+            ..DialogueLine::of(&crate::lines::TINKER_WIN_1)
+        }]);
         assert_eq!(queue.len(), 1);
         assert_eq!(queue.current_time, 0.0);
         assert_eq!(queue.active_speaker(), Some(CharacterId::Tinker7));

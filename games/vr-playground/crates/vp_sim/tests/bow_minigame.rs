@@ -620,8 +620,11 @@ fn m1_beacon_ridge_full_playthrough() {
         "Maren waits on the summit: {:?}",
         maren.pose.position
     );
-    let next = s.dialogue_line().expect("Maren's next step").text;
-    assert!(next.contains("summit fire pit"), "{next}");
+    // She says she's arrived, then the next step.
+    let next = s.dialogue_line().expect("Maren's arrival");
+    assert_eq!(next.id, vp_sim::lines::MAREN_ARRIVE_FIELD.id);
+    let step = s.guide(vp_sim::minigame::MinigameId::Bow).how;
+    assert!(step.contains("fire pit"), "{step}");
 
     // 9. Light an arrow in the summit fire pit and light Beacon 2 -> Won!
     let arrow3 = rig.draw_from_quiver(&mut s, false);

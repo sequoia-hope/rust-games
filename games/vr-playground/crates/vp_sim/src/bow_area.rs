@@ -9,6 +9,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use glam::{Quat, Vec3};
 
 use crate::area::{AreaId, BOW_ORIGIN, BOW_STATION, MID_RIDGE_LOCAL};
+use crate::lines::{self, Line};
 use crate::minigame::{CharacterId, DialogueLine, MinigameEvent, MinigameId, MinigameState};
 use crate::model::{self, Model};
 use crate::room::{
@@ -571,10 +572,8 @@ pub fn buttons() -> Vec<ButtonSpawn> {
 }
 
 impl Sim {
-    fn queue_maren(&mut self, lines: &[(&'static str, f32)], replace: bool) {
-        let items = lines
-            .iter()
-            .map(|&(text, duration)| DialogueLine::new(CharacterId::Maren, text, duration));
+    fn queue_maren(&mut self, lines: &[&'static Line], replace: bool) {
+        let items = lines.iter().map(|&l| DialogueLine::of(l));
         let was_empty = self.dialogue.is_empty();
         if replace {
             self.dialogue.replace_lines(items);
@@ -628,8 +627,13 @@ impl Sim {
         self.characters
             .set_position(CharacterId::Maren, MAREN_PERCHES[part]);
         if self.bow_game.state == MinigameState::Playing {
-            let how = self.guide(MinigameId::Bow).how;
-            self.queue_maren(&[(how, 6.0)], true);
+            let arrive = [
+                &lines::MAREN_ARRIVE_WATCHTOWER,
+                &lines::MAREN_ARRIVE_MID,
+                &lines::MAREN_ARRIVE_FIELD,
+            ][part];
+            let step = self.guide(MinigameId::Bow).line;
+            self.queue_maren(&[arrive, step], true);
         }
     }
 
@@ -784,14 +788,9 @@ impl Sim {
             });
             self.queue_maren(
                 &[
-                    (
-                        "Light the watchtower beacon first: reach over your shoulder for an arrow, hold its tip in the brazier until it catches, then shoot the beacon.",
-                        5.5,
-                    ),
-                    (
-                        "Your wrist shows what's next whenever you look at it, and you can tap me to hear it again.",
-                        4.5,
-                    ),
+                    &lines::MAREN_START_1,
+                    &lines::MAREN_STEP_BEACON1,
+                    &lines::MAREN_START_2,
                 ],
                 true,
             );
@@ -835,18 +834,10 @@ impl Sim {
         {
             self.queue_maren(
                 &[
-                    (
-                        "Welcome to Beacon Ridge! A mountain storm is rolling across the pass.",
-                        3.8,
-                    ),
-                    (
-                        "Help me light all three signal beacons so the supply glider can land. Pick up the bow from the bench to begin.",
-                        4.6,
-                    ),
-                    (
-                        "If you need to leave, the glowing door behind you goes back to the hub.",
-                        3.8,
-                    ),
+                    &lines::MAREN_INTRO_1,
+                    &lines::MAREN_INTRO_2,
+                    &lines::MAREN_INTRO_3,
+                    &lines::MAREN_INTRO_4,
                 ],
                 true,
             );
@@ -892,21 +883,29 @@ impl Sim {
 
         // 5. Track objectives and bonus milestones while Playing.
         let beacon_ids = ["beacon1", "beacon2", "beacon3"];
-        let beacon_lines = [
-            "Watchtower beacon is burning bright! Now the drawbridge: shoot a rope arrow into the top of the raised bridge, then pull it down toward you.",
-            "Mid-ridge beacon lit! Shoot a rope arrow into the summit post, then grab the lift line with both hands.",
-            "Summit beacon is blazing across the ridge!",
-        ];
-        for idx in 0..3 {
+        for (idx, id) in beacon_ids.into_iter().enumerate() {
             if !self.bow_area_state.beacon_scored[idx]
                 && self.bow_area_state.beacons[idx].is_some_and(|p| self.is_prop_burning(p))
             {
                 self.bow_area_state.beacon_scored[idx] = true;
-                self.bow_game.complete_objective(beacon_ids[idx]);
+                self.bow_game.complete_objective(id);
                 self.bow_game.add_score(SCORE_BEACON);
                 // Keep beacon 3's victory dialogue cleanly separated below.
-                if idx < 2 {
-                    self.queue_maren(&[(beacon_lines[idx], 5.0)], true);
+                if idx == 0 {
+                    self.queue_maren(
+                        &[&lines::MAREN_DONE_BEACON1, &lines::MAREN_STEP_DRAWBRIDGE],
+                        true,
+                    );
+                } else if idx == 1 {
+                    let praise = self.pick_line(lines::MAREN_PRAISE);
+                    self.queue_maren(
+                        &[
+                            praise,
+                            &lines::MAREN_DONE_BEACON2,
+                            &lines::MAREN_STEP_ZIPLINE,
+                        ],
+                        true,
+                    );
                 }
             }
         }
@@ -923,10 +922,7 @@ impl Sim {
             self.bow_game.complete_objective("drawbridge");
             self.bow_game.add_score(SCORE_DRAWBRIDGE);
             self.queue_maren(
-                &[(
-                    "Drawbridge latched! Cross over to the mid-ridge clearing and light the second beacon.",
-                    4.0,
-                )],
+                &[&lines::MAREN_DONE_DRAWBRIDGE, &lines::MAREN_STEP_BEACON2],
                 true,
             );
         }
@@ -939,13 +935,7 @@ impl Sim {
                 .is_some_and(|z| self.is_zipline_rigged(z))
         {
             self.bow_area_state.zipline_rigged_announced = true;
-            self.queue_maren(
-                &[(
-                    "Lift line anchored! Grab it by this post with both hands and the winch hauls you up. Your bow goes on your back for the ride.",
-                    5.0,
-                )],
-                true,
-            );
+            self.queue_maren(&[&lines::MAREN_RIGGED], true);
         }
 
         // Lift line ridden (`Event::ZiplineStart`).
@@ -958,7 +948,7 @@ impl Sim {
             self.bow_area_state.zipline_ridden = true;
             self.bow_game.complete_objective("zipline");
             self.bow_game.add_score(SCORE_ZIPLINE);
-            self.queue_maren(&[("Up you go! I'll meet you at the summit.", 3.0)], true);
+            self.queue_maren(&[&lines::MAREN_RIDE], true);
         }
 
         // Bonus: watchtower damper lever thrown ON.
@@ -971,13 +961,7 @@ impl Sim {
         {
             self.bow_area_state.lever_bonus = true;
             self.bow_game.add_score(SCORE_BONUS);
-            self.queue_maren(
-                &[(
-                    "Draft damper open! That keeps the watchtower brazier roaring against the wind.",
-                    3.2,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_DAMPER], false);
         }
 
         // Flavor: watchtower drawer pulled open.
@@ -989,13 +973,7 @@ impl Sim {
                 .is_some_and(|x| x >= 0.15)
         {
             self.bow_area_state.drawer_opened = true;
-            self.queue_maren(
-                &[(
-                    "You found my supply drawer - grab anything useful for the crossing.",
-                    3.0,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_DRAWER], false);
         }
 
         // Bonus: gravity-glove catch of the distant supply shelf torch (or any bow-area prop).
@@ -1010,13 +988,7 @@ impl Sim {
             if caught_bow_prop {
                 self.bow_area_state.glove_bonus = true;
                 self.bow_game.add_score(SCORE_BONUS);
-                self.queue_maren(
-                    &[(
-                        "Great catch with the gravity gloves! That supply torch was way out on the crag.",
-                        3.2,
-                    )],
-                    false,
-                );
+                self.queue_maren(&[&lines::MAREN_GLOVES], false);
             }
         }
 
@@ -1028,13 +1000,7 @@ impl Sim {
                 .is_some_and(|p| self.is_prop_hidden(p))
         {
             self.bow_area_state.barricade_cleared = true;
-            self.queue_maren(
-                &[(
-                    "The dry brush barricade burned right away - trail's wide open.",
-                    3.0,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_BARRICADE], false);
         }
 
         // 6. Victory when all 3 beacons are lit (or every objective is done).
@@ -1050,14 +1016,9 @@ impl Sim {
             });
             self.queue_maren(
                 &[
-                    (
-                        "All three beacons are glowing through the snow! The supply glider sees our signal and is gliding in for a safe landing.",
-                        4.8,
-                    ),
-                    (
-                        "Thank you for saving the ridge! Press Start for another run, or walk through the glowing door to leave.",
-                        3.8,
-                    ),
+                    &lines::MAREN_WIN_1,
+                    &lines::MAREN_WIN_2,
+                    &lines::MAREN_STEP_WON,
                 ],
                 true,
             );

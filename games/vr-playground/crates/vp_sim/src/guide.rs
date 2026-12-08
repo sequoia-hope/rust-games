@@ -8,6 +8,7 @@
 use glam::Vec3;
 
 use crate::area::AreaId;
+use crate::lines::{self, Line};
 use crate::minigame::{CharacterId, DialogueLine, MinigameId, MinigameState};
 use crate::{Event, Sim};
 
@@ -30,11 +31,21 @@ pub struct ButtonHint {
 /// arrow).
 const ROPE_STEPS: [&str; 2] = ["drawbridge", "zipline"];
 
-/// The next step of minigame `id`: a short heading and how to do it.
+/// The next step of minigame `id`: a short heading, and the script line
+/// that says how to do it (`how` is its text).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Guide {
     pub step: &'static str,
     pub how: &'static str,
+    pub line: &'static Line,
+}
+
+const fn guide(step: &'static str, line: &'static Line) -> Guide {
+    Guide {
+        step,
+        how: line.text,
+        line,
+    }
 }
 
 impl MinigameId {
@@ -47,54 +58,25 @@ impl MinigameId {
     }
 }
 
-const WON: Guide = Guide {
-    step: "You won!",
-    how: "Press the green Start button to play again, or walk through the glowing door to go back to the hub.",
-};
+const BOW_WON: Guide = guide("You won!", &lines::MAREN_STEP_WON);
+const GUN_WON: Guide = guide("You won!", &lines::TINKER_STEP_WON);
 
 fn bow_hint(objective: &str) -> Guide {
     match objective {
-        "beacon1" => Guide {
-            step: "Light the watchtower beacon",
-            how: "Reach over your shoulder for an arrow. Hold its tip in the brazier until it burns, then shoot the beacon.",
-        },
-        "drawbridge" => Guide {
-            step: "Lower the drawbridge",
-            how: "Hold the glowing button under your bow-hand thumb while you take an arrow: that's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand.",
-        },
-        "beacon2" => Guide {
-            step: "Light the mid-ridge beacon",
-            how: "Cross the drawbridge. Light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar.",
-        },
-        "zipline" => Guide {
-            step: "Ride the lift line up",
-            how: "Shoot a rope arrow (hold the glowing button under your bow-hand thumb) at the summit post, then grab the line by its low post with both hands.",
-        },
-        _ => Guide {
-            step: "Light the summit beacon",
-            how: "Light an arrow in the summit fire pit and shoot the summit beacon.",
-        },
+        "beacon1" => guide("Light the watchtower beacon", &lines::MAREN_STEP_BEACON1),
+        "drawbridge" => guide("Lower the drawbridge", &lines::MAREN_STEP_DRAWBRIDGE),
+        "beacon2" => guide("Light the mid-ridge beacon", &lines::MAREN_STEP_BEACON2),
+        "zipline" => guide("Ride the line down", &lines::MAREN_STEP_ZIPLINE),
+        _ => guide("Light the landing beacons", &lines::MAREN_STEP_LANDING),
     }
 }
 
 fn gun_hint(objective: &str) -> Guide {
     match objective {
-        "lockers" => Guide {
-            step: "Shoot the cabinet padlocks",
-            how: "Load the pistol: magazine from over your shoulder, push it into the grip, pull the slide back. Shoot both padlocks off the cabinets.",
-        },
-        "power" => Guide {
-            step: "Restore relay power",
-            how: "Flip the Breaker lever up and turn the Coolant valve open.",
-        },
-        "waves" => Guide {
-            step: "Clear the drone waves",
-            how: "Shoot the drones. When one glows it fires a slow orb: step aside or shoot it.",
-        },
-        _ => Guide {
-            step: "Disable the carrier drone",
-            how: "Shoot the carrier drone's three glowing weak points.",
-        },
+        "lockers" => guide("Shoot the cabinet padlocks", &lines::TINKER_STEP_LOCKERS),
+        "power" => guide("Restore relay power", &lines::TINKER_STEP_POWER),
+        "waves" => guide("Clear the drone waves", &lines::TINKER_STEP_WAVES),
+        _ => guide("Disable the carrier drone", &lines::TINKER_STEP_CARRIER),
     }
 }
 
@@ -104,16 +86,13 @@ impl Sim {
         let view = self.minigame_view(id);
         match view.state {
             MinigameState::Idle | MinigameState::Intro => match id {
-                MinigameId::Bow => Guide {
-                    step: "Pick up the bow",
-                    how: "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start.",
-                },
-                MinigameId::Gun => Guide {
-                    step: "Pick up the pistol",
-                    how: "Take the pistol from the workbench to begin. To leave, walk through the glowing door behind the start.",
-                },
+                MinigameId::Bow => guide("Pick up the bow", &lines::MAREN_STEP_BOW),
+                MinigameId::Gun => guide("Pick up the pistol", &lines::TINKER_STEP_PISTOL),
             },
-            MinigameState::Won => WON,
+            MinigameState::Won => match id {
+                MinigameId::Bow => BOW_WON,
+                MinigameId::Gun => GUN_WON,
+            },
             MinigameState::Playing => {
                 let next = view
                     .objectives
@@ -175,8 +154,7 @@ impl Sim {
     pub fn repeat_guide(&mut self, id: MinigameId) {
         let g = self.guide(id);
         let speaker = id.guide_character();
-        self.dialogue
-            .replace_lines([DialogueLine::new(speaker, g.how, 6.0)]);
+        self.dialogue.replace_lines([DialogueLine::of(g.line)]);
         self.events.push(Event::DialogueNext { speaker });
     }
 
@@ -219,7 +197,8 @@ pub fn all_guides(sim: &Sim) -> Vec<Guide> {
     for o in ["lockers", "power", "waves", "carrier"] {
         out.push(gun_hint(o));
     }
-    out.push(WON);
+    out.push(BOW_WON);
+    out.push(GUN_WON);
     out
 }
 
@@ -238,10 +217,10 @@ mod tests {
         for o in ["drawbridge", "beacon2", "zipline"] {
             s.bow_game.complete_objective(o);
         }
-        assert_eq!(s.guide(MinigameId::Bow).step, "Light the summit beacon");
+        assert_eq!(s.guide(MinigameId::Bow).step, "Light the landing beacons");
         s.bow_game.complete_objective("beacon3");
         s.bow_game.win();
-        assert_eq!(s.guide(MinigameId::Bow), WON);
+        assert_eq!(s.guide(MinigameId::Bow), BOW_WON);
 
         s.gun_game.start();
         s.gun_game.complete_objective("lockers");
