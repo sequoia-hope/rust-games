@@ -1,16 +1,16 @@
 {
  "clips": {
   "maren-cedar--proud": {
-   "got": "Look at that! Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that.",
+   "got": "Well, look at that! Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did well, real well.",
    "ok": true,
    "score": 1.0,
-   "want": "Look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did that. You really did that."
+   "want": "Well, look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did well. Real well."
   },
   "maren-cedar--urgent": {
-   "got": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit now, quickly. Go.",
+   "got": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit right now.",
    "ok": true,
    "score": 1.0,
-   "want": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit now, quickly, go."
+   "want": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit, right now."
   },
   "maren-cedar--warm": {
    "got": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettles on. You're doing just fine, you know.",

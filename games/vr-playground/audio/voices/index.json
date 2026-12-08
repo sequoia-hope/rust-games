@@ -2,8 +2,8 @@
  "clips": {
   "sample-maren-proud-1": {
    "mood": "proud",
-   "ref": "41fd701d3c+b9318ae590",
-   "secs": 3.68,
+   "ref": "a384234122+b9318ae590",
+   "secs": 3.01,
    "seed": 11,
    "text": "The watchtower's burning. My father would have liked to see that.",
    "timbre": "anchor",
@@ -11,8 +11,8 @@
   },
   "sample-maren-proud-2": {
    "mood": "proud",
-   "ref": "41fd701d3c+b9318ae590",
-   "secs": 4.45,
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.21,
    "seed": 11,
    "text": "All three beacons. The glider's turning toward us. You brought it home.",
    "timbre": "anchor",
@@ -20,8 +20,8 @@
   },
   "sample-maren-urgent-1": {
    "mood": "urgent",
-   "ref": "305819f0b7+b9318ae590",
-   "secs": 5.61,
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 5.41,
    "seed": 11,
    "text": "The wind's turning. Get an arrow in that brazier and light the watchtower beacon before the cloud comes down!",
    "timbre": "anchor",
@@ -29,8 +29,8 @@
   },
   "sample-maren-urgent-2": {
    "mood": "urgent",
-   "ref": "305819f0b7+b9318ae590",
-   "secs": 4.47,
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 4.06,
    "seed": 11,
    "text": "Don't stand on the bridge while it's falling! Pull it down toward you, hand over hand.",
    "timbre": "anchor",
@@ -57,8 +57,8 @@
   "sample-maren-wry-1": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 2.47,
-   "seed": 11,
+   "secs": 2.91,
+   "seed": 21,
    "text": "That one's for the crows, I think. Try again.",
    "timbre": "anchor",
    "voice": "maren-cedar"
@@ -66,8 +66,8 @@
   "sample-maren-wry-2": {
    "mood": "wry",
    "ref": "fc9789a58d+b9318ae590",
-   "secs": 5.45,
-   "seed": 11,
+   "secs": 5.02,
+   "seed": 21,
    "text": "A lift line that goes uphill. Don't look at me, the winch was cheaper than a staircase.",
    "timbre": "anchor",
    "voice": "maren-cedar"
