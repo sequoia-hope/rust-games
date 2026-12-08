@@ -1348,18 +1348,38 @@ pub fn snow_mesh(flakes: usize, seed: u32) -> Mesh {
 pub fn storm_wall_mesh() -> Mesh {
     let mut rng = Mulberry32::new(0x5703_3A11);
     let mut m = Mesh::default();
-    let cols = 24;
+    let cols = 72;
     let half_w = 90.0;
+    // Rounded billows along the top (each a half-ellipse of random width and
+    // height), so the front reads as cloud, not another mountain range.
+    let mut billows = Vec::new();
+    let mut at = -half_w - 10.0;
+    while at < half_w + 10.0 {
+        let w = rand_range(&mut rng, 8.0, 20.0);
+        billows.push((at + w * 0.5, w * 0.5, rand_range(&mut rng, 4.0, 14.0)));
+        at += w * rand_range(&mut rng, 0.55, 0.8);
+    }
     let base = m.vertices.len() as u32;
     for k in 0..=cols {
         let x = -half_w + 2.0 * half_w * k as f32 / cols as f32;
-        let top = 45.0 + rand_range(&mut rng, -8.0, 12.0);
-        let lean = rand_range(&mut rng, -3.0, 3.0);
+        let bulge = billows
+            .iter()
+            .map(|&(c, r, h)| {
+                let u = (x - c) / r;
+                if u.abs() < 1.0 {
+                    h * (1.0 - u * u).sqrt()
+                } else {
+                    0.0
+                }
+            })
+            .fold(0.0f32, f32::max);
+        let top = 36.0 + bulge;
+        let lean = -0.3 * bulge;
         for (y, z) in [(-30.0f32, 0.0f32), (top, lean)] {
             m.vertices.push(Vertex {
                 pos: [x, y, z],
                 normal: [0.0, 0.0, 1.0],
-                color: [255, 255, 255, Look::Plain as u8],
+                color: [255, 255, 255, Look::Cloud as u8],
             });
         }
     }

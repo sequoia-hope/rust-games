@@ -482,7 +482,7 @@ pub fn ridge_story_parts(sim: &vp_sim::Sim, time: f32, out: &mut Vec<Part>) {
         Mat4::from_translation(Vec3::new(BOW_ORIGIN.x, 0.0, front_z)),
         [30, 34, 44],
     );
-    wall.tint = Vec4::new(0.0, 0.0, 0.0, 0.6 + 0.35 * storm);
+    wall.tint = Vec4::new(0.0, 0.0, 0.0, 0.85 + 0.15 * storm);
     let wall = wall.cull_at(BOW_ORIGIN);
     out.push(wall);
     // The landing strip's lamps: dim, then lit with the landing beacons.

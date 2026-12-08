@@ -984,10 +984,7 @@ impl Sim {
                     crate::minigame::Objective::new("beacon1", "Light the Watchtower Beacon"),
                     crate::minigame::Objective::new("drawbridge", "Lower the Valley Drawbridge"),
                     crate::minigame::Objective::new("beacon2", "Light the Mid-Ridge Beacon"),
-                    crate::minigame::Objective::new(
-                        "zipline",
-                        "Ride the Line Down to the Landing Field",
-                    ),
+                    crate::minigame::Objective::new("zipline", "Ride the Line to the Field"),
                     crate::minigame::Objective::new("beacon3", "Light the Landing Beacons"),
                 ],
             ),
