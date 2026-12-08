@@ -7,10 +7,10 @@
    "want": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!"
   },
   "tinker-servo--apologetic": {
-   "got": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note, a very big note. I'm really, truly sorry.",
+   "got": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note—a very big note. I am really, truly sorry.",
    "ok": true,
    "score": 1.0,
-   "want": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I'm really, truly sorry."
+   "want": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry."
   },
   "tinker-servo--chipper": {
    "got": "Hello, hello! Tinker Seven, depot maintenance at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!",

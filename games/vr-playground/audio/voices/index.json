@@ -84,16 +84,16 @@
   "sample-tinker7-anxious-2": {
    "mood": "anxious",
    "ref": "5983c7c055+c9d182f51d",
-   "secs": 4.16,
-   "seed": 11,
+   "secs": 4.28,
+   "seed": 25,
    "text": "The cabinets are still locked, and the breaker is humming in a way I do not like.",
    "timbre": "anchor",
    "voice": "tinker-servo"
   },
   "sample-tinker7-apologetic-1": {
    "mood": "apologetic",
-   "ref": "6da4905312+c9d182f51d",
-   "secs": 4.34,
+   "ref": "da7cc0e94e+c9d182f51d",
+   "secs": 3.63,
    "seed": 23,
    "text": "Sorry! I should have said: the magazine goes in from the bottom of the grip.",
    "timbre": "anchor",
@@ -101,8 +101,8 @@
   },
   "sample-tinker7-apologetic-2": {
    "mood": "apologetic",
-   "ref": "6da4905312+c9d182f51d",
-   "secs": 5.87,
+   "ref": "da7cc0e94e+c9d182f51d",
+   "secs": 5.66,
    "seed": 11,
    "text": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left.",
    "timbre": "anchor",

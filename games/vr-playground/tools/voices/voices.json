@@ -3,6 +3,7 @@
  "clip_seeds": {
   "sample-maren-wry-1": 21,
   "sample-maren-wry-2": 21,
+  "sample-tinker7-anxious-2": 25,
   "sample-tinker7-proud-2": 19
  },
  "characters": {
@@ -85,8 +86,8 @@
      "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!"
     },
     "apologetic": {
-     "delivery": "Right now he is sheepish, quiet, and deeply apologetic; speaking noticeably slowly, softly, and hesitantly with gentle pauses and subdued, embarrassed energy all the way through.",
-     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I'm really, truly sorry."
+     "delivery": "Right now he speaks in his same light, bright, youthful high-tenor register—never deep or baritone—but sheepish, quieter, softer, and noticeably slower, hesitant and embarrassed.",
+     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry."
     }
    },
    "candidates": {
@@ -119,9 +120,9 @@
        "max_pause_s": 0.16
       },
       "apologetic": {
-       "seed": 12,
+       "seed": 20,
        "tries": 6,
-       "max_pause_s": 0.35
+       "max_pause_s": 0.4
       }
      }
     }

@@ -19,7 +19,7 @@
    "want": "Sorry! I should have said: the magazine goes in from the bottom of the grip."
   },
   "sample-tinker7-apologetic-2": {
-   "got": "That wasn't a drone. That was me. I'm fine. Mostly, please aim a little to the left.",
+   "got": "That wasn't a drone. That was me. I'm fine, mostly. Please aim a little to the left.",
    "ok": true,
    "score": 1.0,
    "want": "That wasn't a drone, that was me. I'm fine. Mostly. Please aim a little to the left."

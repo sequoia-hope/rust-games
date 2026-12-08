@@ -152,22 +152,22 @@
  },
  "tinker-servo--apologetic": {
   "candidate": "tinker-servo",
-  "like_anchor": 0.9753,
-  "median_f0_hz": 215.9,
+  "like_anchor": 0.9872,
+  "median_f0_hz": 264.3,
   "mood": "apologetic",
-  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I'm really, truly sorry.",
-  "secs": 10.56,
-  "seed": 17,
+  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I am really, truly sorry.",
+  "secs": 11.81,
+  "seed": 24,
   "tried": [
-   12,
-   13,
-   14,
-   15,
-   16,
-   17
+   20,
+   21,
+   22,
+   23,
+   24,
+   25
   ],
   "who": "tinker7",
-  "words_per_sec": 3.03
+  "words_per_sec": 2.79
  },
  "tinker-servo--chipper": {
   "candidate": "tinker-servo",
