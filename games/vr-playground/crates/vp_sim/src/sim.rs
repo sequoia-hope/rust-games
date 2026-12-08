@@ -43,6 +43,8 @@ mod destruct;
 mod drones;
 mod fire;
 mod harpoon;
+mod impact;
+pub use impact::{HitKind, ImpactView, MAX_IMPACTS};
 mod rope;
 pub use destruct::MAX_DEBRIS;
 pub use drones::{DroneView, StunOrbView};
@@ -470,6 +472,14 @@ pub enum Event {
     Portal {
         target_station: usize,
     },
+    /// A shot struck something (`hit`: a prop, or the room) at `at`: every
+    /// weapon's every hit, with how hard it knocked, N·s.
+    Impact {
+        at: Vec3,
+        kind: HitKind,
+        hit: Option<usize>,
+        force: f32,
+    },
 }
 
 /// A line of ink on the whiteboard: its points in the board's plane
@@ -788,6 +798,7 @@ pub struct Sim {
     pub(crate) guide_touch: [bool; 2],
     pub(crate) stun_timer: f32,
     fire: fire::FireState,
+    impacts: impact::Impacts,
     rope: rope::RopeState,
     destruct: destruct::DestructState,
     drones: drones::DroneState,
@@ -986,6 +997,7 @@ impl Sim {
             guide_touch: [false; 2],
             stun_timer: 0.0,
             fire: fire::FireState::default(),
+            impacts: impact::Impacts::default(),
             rope: rope::RopeState::default(),
             destruct: destruct::DestructState::default(),
             drones: drones::DroneState::default(),
@@ -1376,6 +1388,7 @@ impl Sim {
         self.archery(dt);
         self.harpoon(dt);
         self.step_fire(dt);
+        self.age_impacts(dt);
         self.step_rope(dt);
         self.step_destruct(dt);
         self.step_drones(dt);

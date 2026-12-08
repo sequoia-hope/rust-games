@@ -574,31 +574,7 @@ impl Sim {
         let pose = self.prop_pose(gun);
         let from = pose.apply(model::MUZZLE);
         let dir = pose.rotation * Vec3::NEG_Z;
-        let filter = QueryFilter::new()
-            .groups(groups(Group::ALL, Group::ALL ^ G_HAND))
-            .exclude_collider(self.props[gun].collider);
-        let hit = self
-            .world
-            .cast_ray(&Ray::new(rv(from), rv(dir)), 80.0, true, filter);
-        let mut struck = None;
-        let mut distance = 80.0;
-        let mut hit_at = from + dir * distance;
-        if let Some((c, toi)) = hit {
-            distance = toi;
-            hit_at = from + dir * toi;
-            struck = self.props.iter().position(|p| p.collider == c);
-        }
-        let drone_t = self.on_shot_drones(from, dir, distance);
-        if let Some(dt) = drone_t {
-            distance = dt;
-            struck = None;
-        } else if let Some(i) = struck {
-            let b = &mut self.world.bodies[self.props[i].body];
-            if b.is_dynamic() {
-                b.apply_impulse_at_point(rv(dir * 1.5), rv(hit_at), true);
-            }
-            self.on_shot_destruct(from, dir, Some(i), hit_at);
-        }
+        let (struck, distance) = self.bullet(from, dir, Some(self.props[gun].collider));
         g.chambered = false;
         g.slide = model::SLIDE_TRAVEL;
         let empty = match g.mag {
@@ -612,7 +588,6 @@ impl Sim {
         g.locked_back = empty;
         self.props[gun].gun = Some(g);
         self.hands[h].buzz = 1.0;
-        self.on_shot(from, dir, struck);
         self.events.push(Event::Shot {
             hand: h,
             gun,
@@ -622,6 +597,48 @@ impl Sim {
         if empty {
             self.events.push(Event::Empty { gun });
         }
+    }
+
+    /// A bullet from `from` along `dir` (missing `exclude`, the pistol
+    /// itself): what it struck and how far it went. Drones, then props and
+    /// the room; every hit an [`Sim::impact`].
+    pub(super) fn bullet(
+        &mut self,
+        from: Vec3,
+        dir: Vec3,
+        exclude: Option<ColliderHandle>,
+    ) -> (Option<usize>, f32) {
+        let mut filter = QueryFilter::new().groups(groups(Group::ALL, Group::ALL ^ G_HAND));
+        if let Some(c) = exclude {
+            filter = filter.exclude_collider(c);
+        }
+        let hit = self
+            .world
+            .cast_ray(&Ray::new(rv(from), rv(dir)), 80.0, true, filter);
+        let mut struck = None;
+        let mut distance = 80.0;
+        if let Some((c, toi)) = hit {
+            distance = toi;
+            struck = self.props.iter().position(|p| p.collider == c);
+        }
+        let drone_t = self.on_shot_drones(from, dir, distance);
+        if let Some(dt) = drone_t {
+            distance = dt;
+            struck = None;
+        } else if let Some(i) = struck {
+            self.on_shot_destruct(from, dir, Some(i), from + dir * distance);
+        }
+        if hit.is_some() || drone_t.is_some() {
+            self.impact(
+                HitKind::Bullet,
+                from + dir * distance,
+                dir,
+                impact::BULLET_KNOCK,
+                struck,
+            );
+        }
+        self.on_shot(from, dir, struck);
+        (struck, distance)
     }
 
     /// Drops the magazine out of the pistol.

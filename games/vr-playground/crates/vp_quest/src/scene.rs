@@ -365,6 +365,46 @@ pub(crate) fn ammo_parts(pose: vp_sim::Pose, rounds: u32) -> Vec<Part> {
     out
 }
 
+/// Sparks where a shot struck: a few short glowing streaks flying out of
+/// the surface and fading (a bullet's bright, an arrow's a dusty puff, a
+/// burning one's embers). Three or four parts a hit, a third of a second.
+pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
+    use vp_sim::HitKind;
+    let mut out = Vec::with_capacity(views.len() * 4);
+    for v in views {
+        let (color, n, reach) = match v.kind {
+            HitKind::Bullet => ([255, 226, 150], 4, 0.16),
+            HitKind::FireArrow => ([255, 140, 40], 4, 0.12),
+            HitKind::Arrow | HitKind::RopeArrow => ([196, 170, 130], 3, 0.07),
+        };
+        let normal = v.normal.normalize_or(Vec3::Y);
+        let (t1, t2) = normal.any_orthonormal_pair();
+        let fade = 1.0 - v.age;
+        for k in 0..n {
+            let h = v
+                .seed
+                .wrapping_add(k * 0x9E37_79B9)
+                .wrapping_mul(0x85EB_CA6B);
+            let a = (h & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU;
+            let spread = 0.5 + 0.5 * ((h >> 16) & 0xFF) as f32 / 255.0;
+            let dir = (normal + spread * (t1 * a.cos() + t2 * a.sin())).normalize();
+            let at = v.at + dir * (0.01 + reach * v.age.sqrt());
+            let len = 0.012 + 0.035 * fade;
+            let w = 0.004 + 0.003 * fade;
+            let mut part = Part::new(
+                Shape::Beam,
+                Mat4::from_rotation_translation(Quat::from_rotation_arc(Vec3::NEG_Z, dir), at)
+                    * Mat4::from_scale(Vec3::new(w, w, len)),
+                color,
+            );
+            part.tint = Vec4::new(0.0, 0.0, 0.0, fade);
+            part.keep = true;
+            out.push(part);
+        }
+    }
+    out
+}
+
 const ARC_OK: [u8; 3] = [90, 180, 255];
 const ARC_BAD: [u8; 3] = [255, 80, 70];
 
@@ -868,6 +908,8 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         out.push(Part::new(Shape::Panel(WRIST_GUIDE_PANEL), m, [255; 3]));
     }
 
+    // 10. Sparks where shots struck.
+    out.extend(impact_parts(&sim.impact_views()));
     out
 }
 

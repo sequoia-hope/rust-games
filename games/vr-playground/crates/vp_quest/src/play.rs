@@ -609,6 +609,11 @@ impl Play {
 
         // One-shot SFX for every Event emitted this frame.
         for e in &self.sim.events {
+            // An arrow's hit has its own thwack (`ArrowHit`); the tick is
+            // the bullet's.
+            if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
+                continue;
+            }
             let pos = self.event_pos(*e);
             cmds.push(AudioCommand::TriggerSfx {
                 id: event_to_sound(e),
@@ -660,7 +665,8 @@ impl Play {
             | Event::DroneDestroyed { at, .. }
             | Event::CarrierWeakPoint { at, .. }
             | Event::CarrierDestroyed { at }
-            | Event::OrbShot { at } => Some(at),
+            | Event::OrbShot { at }
+            | Event::Impact { at, .. } => Some(at),
             Event::Bump { hand, .. } | Event::HookOut { hand } => Some(self.sim.palm(hand)),
             Event::Button { button, .. } => {
                 self.sim.button_views().get(button).map(|b| b.cap.position)
