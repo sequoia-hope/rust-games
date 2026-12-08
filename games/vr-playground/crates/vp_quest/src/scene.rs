@@ -329,34 +329,58 @@ pub fn parts(
     (out, blobs)
 }
 
-/// The rounds counter on both sides of a held pistol's frame: a lit bar,
-/// as long as the rounds left (in the magazine and the chamber) of a full
-/// load, over a dark one; empty, a red mark at its rear.
+/// The rounds counter on a held pistol: a lit bar as long as the rounds
+/// left (in the magazine and the chamber) of a full load, over a dark one,
+/// across the back of the slide (where the eyes are when aiming) and along
+/// both sides of the frame; empty, a short red mark.
 pub(crate) fn ammo_parts(pose: vp_sim::Pose, rounds: u32) -> Vec<Part> {
-    const LEN: f32 = 0.1;
-    const REAR_Z: f32 = 0.004;
     let full = (vp_sim::model::MAGAZINE_ROUNDS + 1) as f32;
     let frac = (rounds as f32 / full).clamp(0.0, 1.0);
     let gun = pose.to_mat4();
-    let mut out = Vec::with_capacity(4);
-    for side in [-1.0f32, 1.0] {
-        let x = side * 0.0185;
-        let back = Part::new(
+    let color = if rounds == 0 {
+        [255, 60, 50]
+    } else {
+        [255, 196, 70]
+    };
+    let mut out = Vec::with_capacity(6);
+    // (centre of the dark bar, its half size, the axis it fills along,
+    // the way out of the surface)
+    const SIDE: f32 = 0.0185;
+    let bars = [
+        (
+            Vec3::new(0.0, 0.079, 0.0405),
+            Vec3::new(0.013, 0.004, 0.0008),
+            Vec3::X,
+            Vec3::Z,
+        ),
+        (
+            Vec3::new(-SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::NEG_X,
+        ),
+        (
+            Vec3::new(SIDE, 0.054, -0.046),
+            Vec3::new(0.0008, 0.0055, 0.05),
+            Vec3::NEG_Z,
+            Vec3::X,
+        ),
+    ];
+    for (c, half, along, out_of) in bars {
+        out.push(Part::new(
             Shape::Cube,
-            gun * Mat4::from_translation(Vec3::new(x, 0.054, REAR_Z - 0.5 * LEN))
-                * Mat4::from_scale(Vec3::new(0.0012, 0.0045, 0.5 * LEN)),
-            [24, 26, 30],
-        );
-        out.push(back);
-        let (len, color) = if rounds == 0 {
-            (0.012, [255, 60, 50])
-        } else {
-            (LEN * frac, [255, 196, 70])
-        };
+            gun * Mat4::from_translation(c) * Mat4::from_scale(half),
+            [20, 22, 26],
+        ));
+        let span = half.dot(along.abs());
+        let fill = if rounds == 0 { 0.15 } else { frac };
+        let across = half - along.abs() * span;
+        let lit_half = across * 0.75 + along.abs() * span * fill;
+        let start = c - along * span;
+        let centre = start + along * span * fill + out_of * 0.0009;
         let mut lit = Part::new(
             Shape::Gauge,
-            gun * Mat4::from_translation(Vec3::new(x + side * 0.0008, 0.054, REAR_Z - 0.5 * len))
-                * Mat4::from_scale(Vec3::new(0.0008, 0.003, 0.5 * len)),
+            gun * Mat4::from_translation(centre) * Mat4::from_scale(lit_half),
             color,
         );
         lit.keep = true;

@@ -1,7 +1,7 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist]
+//! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist|depot-gun|…]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [h=960] [fov=90]`
@@ -84,7 +84,7 @@ mod shot {
             "ridge-overview" | "ridge-panel" | "ridge-fire" | "ridge-smoke" | "ridge-zipline" => {
                 BOW_STATION + 1
             }
-            "depot-overview" | "depot-panel" | "depot-drones" => GUN_STATION + 1,
+            "depot-overview" | "depot-panel" | "depot-drones" | "depot-gun" => GUN_STATION + 1,
             "wrist" => BOW_STATION + 1,
             _ => 1,
         };
@@ -136,6 +136,7 @@ mod shot {
                 "ridge-zipline" => 3.6,
                 "depot-overview" | "depot-panel" => 0.5,
                 "depot-drones" => 3.5,
+                "depot-gun" => 3.62,
                 _ => 0.5,
             },
         );
@@ -377,6 +378,80 @@ mod shot {
                         .collect(),
                 )
             }
+            // The pistol taken, a magazine from over the shoulder pushed up
+            // into its grip, the slide racked, held up to the eyes turned to
+            // show its rounds bar, and one shot fired at the depot.
+            "depot-gun" => {
+                use vp_sim::script::{hand as h_pose, keyframes};
+                let g_prop = play
+                    .sim
+                    .props_of(GUN_STATION)
+                    .into_iter()
+                    .find(|&i| play.sim.prop_kind(i) == PropKind::Model(Model::Pistol))
+                    .expect("depot pistol");
+                let c = play.sim.prop_pose(g_prop).position;
+                let r = h_pose(GUN_STATION, Vec3::ZERO, 0.0, 0.0).rotation;
+                let over = |up: f32| Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
+                let world_head = play.rig.then(head);
+                let gun = Pose::new(
+                    world_head.apply(Vec3::new(0.06, -0.16, -0.36)),
+                    facing(0.35) * Quat::from_rotation_z(-0.5),
+                );
+                let right_at = gun.then(Model::Pistol.grip(RIGHT).unwrap().inverse());
+                let mag_grip = Model::Magazine.grip(LEFT).unwrap().inverse();
+                let (_, way) = model::magazine_well();
+                let seat = gun.then(model::magazine_seat());
+                let below = |d: f32| {
+                    Pose::new(seat.position - gun.rotation * way * d, seat.rotation).then(mag_grip)
+                };
+                let shoulder = Pose::new(
+                    world_head.apply(Vec3::new(-0.15, -0.1, 0.15)) - r * vp_sim::GRAB_POINT,
+                    r,
+                );
+                let rack = |back: f32| {
+                    Pose::new(
+                        gun.apply(model::SLIDE_REAR + Vec3::new(0.0, 0.05, 0.0))
+                            + gun.rotation * Vec3::Z * back
+                            - r * vp_sim::GRAB_POINT,
+                        r,
+                    )
+                };
+                let left_kf = keyframes(
+                    (rest_l, 0.0),
+                    &[
+                        (rest_l, 0.0, 60),
+                        (shoulder, 0.0, 30),
+                        (shoulder, 1.0, 10),
+                        (below(0.14), 1.0, 30),
+                        (below(0.02), 1.0, 20),
+                        (below(0.02), 0.0, 10),
+                        (rack(0.0), 0.0, 25),
+                        (rack(0.0), 1.0, 8),
+                        (rack(0.035), 1.0, 12),
+                        (rack(0.035), 0.0, 6),
+                        (rest_l, 0.0, 25),
+                        (rest_l, 0.0, 60),
+                    ],
+                );
+                let right_kf = keyframes(
+                    (rest_r, 0.0),
+                    &[
+                        (over(0.14), 0.0, 25),
+                        (over(0.03), 0.0, 15),
+                        (over(0.03), 1.0, 10),
+                        (over(0.25), 1.0, 20),
+                        (right_at, 1.0, 25),
+                        (right_at, 1.0, 201),
+                    ],
+                );
+                Some(
+                    left_kf
+                        .into_iter()
+                        .zip(right_kf)
+                        .map(|(l, r)| [l, r])
+                        .collect(),
+                )
+            }
             _ => None,
         };
         let frames = match (&writing, &archery, &scripted_both) {
@@ -399,6 +474,7 @@ mod shot {
                 "depot-overview" => [4.0, -6.0],
                 "depot-panel" => [24.0, 4.0],
                 "depot-drones" => [0.0, -3.0],
+                "depot-gun" => [6.0, -14.0],
                 "wrist" => [0.0, -40.0],
                 _ => [0.0, -20.0],
             },
@@ -473,6 +549,12 @@ mod shot {
                         .as_ref()
                         .map_or([None, None], |sb| sb[k].map(Some))
                 }
+                "depot-gun" => {
+                    trig[RIGHT] = if (245..250).contains(&k) { 1.0 } else { 0.0 };
+                    scripted_both
+                        .as_ref()
+                        .map_or([None, None], |sb| sb[k].map(Some))
+                }
                 "depot-drones" => {
                     if k > 130 {
                         trig[RIGHT] = if k % 30 < 10 { 1.0 } else { 0.0 };
@@ -499,6 +581,11 @@ mod shot {
                 c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
             }
             play.update(FRAME, &c, &t, sim_head);
+            if std::env::var_os("SHOT_LOG").is_some() {
+                for n in play.notices.drain(..) {
+                    eprintln!("{k}: {n}");
+                }
+            }
         }
         let _ = (LEFT, RIGHT);
 
