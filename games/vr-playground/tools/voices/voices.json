@@ -3,7 +3,7 @@
  "clip_seeds": {
   "sample-maren-wry-1": 21,
   "sample-maren-wry-2": 21,
-  "sample-tinker7-apologetic-1": 23
+  "sample-tinker7-proud-2": 19
  },
  "characters": {
   "maren": {
@@ -77,16 +77,16 @@
      "ref_text": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!"
     },
     "anxious": {
-     "delivery": "Right now he speaks in his lighter, brighter, youthful high-tenor register—worried, flustered, and talking fast with quick nervous stammering energy, tense and earnest without shouting or dropping into a deep voice.",
-     "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. Please hurry. Please, please hurry."
+     "delivery": "Right now he speaks in his lighter, brighter, youthful high-tenor register—worried, flustered, and talking very fast all the way to the end with nervous stammering energy, tense and hurried without shouting or dropping deep.",
+     "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!"
     },
     "proud": {
      "delivery": "Right now he speaks in his lighter, brighter, youthful high-tenor register—beaming with pride, delighted, and a little overexcited, bright and glowing with buoyant emphasis, never deep, calm, or announcer-like, never shrill.",
      "ref_text": "Relay power is steady at one hundred percent. I logged it twice to be sure. This is the best day the depot has had in years. We did it, we really did it!"
     },
     "apologetic": {
-     "delivery": "Right now he is sheepish, crestfallen, and sincerely apologetic; speaking noticeably slower, softer, and lower in energy, hesitant and embarrassed, trailing off gently.",
-     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I really am terribly sorry."
+     "delivery": "Right now he is sheepish, quiet, and deeply apologetic; speaking noticeably slowly, softly, and hesitantly with gentle pauses and subdued, embarrassed energy all the way through.",
+     "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I'm really, truly sorry."
     }
    },
    "candidates": {
@@ -119,7 +119,9 @@
        "max_pause_s": 0.16
       },
       "apologetic": {
-       "max_pause_s": 0.3
+       "seed": 12,
+       "tries": 6,
+       "max_pause_s": 0.35
       }
      }
     }

@@ -133,12 +133,12 @@
  },
  "tinker-servo--anxious": {
   "candidate": "tinker-servo",
-  "like_anchor": 0.9865,
-  "median_f0_hz": 268.9,
+  "like_anchor": 0.9885,
+  "median_f0_hz": 289.9,
   "mood": "anxious",
-  "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. Please hurry. Please, please hurry.",
-  "secs": 7.93,
-  "seed": 15,
+  "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!",
+  "secs": 9.18,
+  "seed": 19,
   "tried": [
    14,
    15,
@@ -148,25 +148,26 @@
    19
   ],
   "who": "tinker7",
-  "words_per_sec": 3.53
+  "words_per_sec": 3.16
  },
  "tinker-servo--apologetic": {
   "candidate": "tinker-servo",
-  "like_anchor": 0.9844,
-  "median_f0_hz": 222.2,
+  "like_anchor": 0.9753,
+  "median_f0_hz": 215.9,
   "mood": "apologetic",
-  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I really am terribly sorry.",
-  "secs": 9.47,
-  "seed": 10,
+  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note... I'm really, truly sorry.",
+  "secs": 10.56,
+  "seed": 17,
   "tried": [
-   7,
-   8,
-   9,
-   10,
-   11
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
   ],
   "who": "tinker7",
-  "words_per_sec": 3.49
+  "words_per_sec": 3.03
  },
  "tinker-servo--chipper": {
   "candidate": "tinker-servo",
