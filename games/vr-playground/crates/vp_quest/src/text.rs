@@ -1026,7 +1026,7 @@ mod tests {
                 "objective",
                 PanelSpec {
                     title: "OBJECTIVES",
-                    body: "[x] Light campfire arrow\n[ ] Lower drawbridge\n[ ] Light summit beacon",
+                    body: "[x] Light campfire arrow\n[ ] Lower drawbridge\n[ ] Light landing beacons",
                     footer: "Progress: 1/3 (33%)",
                     width: 1.25,
                     height: 0.68,

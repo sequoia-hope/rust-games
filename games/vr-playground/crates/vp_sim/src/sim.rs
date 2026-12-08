@@ -46,6 +46,7 @@ mod harpoon;
 mod impact;
 pub use impact::{HitKind, ImpactView, MAX_IMPACTS};
 mod rope;
+mod talk;
 pub use destruct::MAX_DEBRIS;
 pub use drones::{DroneView, StunOrbView};
 pub use fire::FlameView;
@@ -464,6 +465,10 @@ pub enum Event {
         id: crate::minigame::MinigameId,
         score: u32,
     },
+    /// A minigame was lost (Beacon Ridge's storm closed the pass).
+    MinigameLost {
+        id: crate::minigame::MinigameId,
+    },
     /// Dialogue advanced to a line spoken by `speaker`.
     DialogueNext {
         speaker: crate::minigame::CharacterId,
@@ -799,6 +804,7 @@ pub struct Sim {
     pub(crate) stun_timer: f32,
     fire: fire::FireState,
     impacts: impact::Impacts,
+    talk: talk::Talk,
     rope: rope::RopeState,
     destruct: destruct::DestructState,
     drones: drones::DroneState,
@@ -978,8 +984,8 @@ impl Sim {
                     crate::minigame::Objective::new("beacon1", "Light the Watchtower Beacon"),
                     crate::minigame::Objective::new("drawbridge", "Lower the Valley Drawbridge"),
                     crate::minigame::Objective::new("beacon2", "Light the Mid-Ridge Beacon"),
-                    crate::minigame::Objective::new("zipline", "Ride the Lift Line to the Summit"),
-                    crate::minigame::Objective::new("beacon3", "Light the Summit Beacon"),
+                    crate::minigame::Objective::new("zipline", "Ride the Line to the Field"),
+                    crate::minigame::Objective::new("beacon3", "Light the Landing Beacons"),
                 ],
             ),
             gun_game: crate::minigame::MinigameTracker::new(
@@ -998,6 +1004,7 @@ impl Sim {
             stun_timer: 0.0,
             fire: fire::FireState::default(),
             impacts: impact::Impacts::default(),
+            talk: talk::Talk::default(),
             rope: rope::RopeState::default(),
             destruct: destruct::DestructState::default(),
             drones: drones::DroneState::default(),
@@ -1273,6 +1280,7 @@ impl Sim {
 
     /// Puts station `s`'s props back where they started.
     pub fn reset_station(&mut self, s: usize) {
+        self.reset_talk();
         if s == room::WHITEBOARD && !self.strokes.is_empty() {
             self.strokes.clear();
             self.ink_rev += 1;
@@ -1417,6 +1425,7 @@ impl Sim {
         self.characters
             .step(dt, self.head.position, self.dialogue.active_speaker());
         self.touch_guides();
+        self.step_talk(dt);
     }
 
     /// Which world area the player's head is currently in.

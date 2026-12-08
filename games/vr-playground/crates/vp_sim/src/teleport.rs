@@ -35,6 +35,10 @@ pub enum Refusal {
     NotFloor,
     TooSteep,
     NoHeadroom,
+    /// Across a gap in Beacon Ridge that its tool has not crossed yet: the
+    /// chasm before the drawbridge is down, the gorge before the line is
+    /// ridden.
+    NotYet,
 }
 
 /// Where an arc came down.
@@ -85,7 +89,9 @@ impl Sim {
             }
             points.push(next);
             p = next;
-            if p.y < -2.0 {
+            // Far below anything to stand on (Beacon Ridge's landing field
+            // is the lowest floor, 7 m down).
+            if p.y < from.y.min(0.0) - 14.0 {
                 break;
             }
         }
@@ -102,6 +108,8 @@ impl Sim {
             Some(Refusal::TooSteep)
         } else if !self.room_to_stand(at) {
             Some(Refusal::NoHeadroom)
+        } else if self.ridge_crossing_closed(at) {
+            Some(Refusal::NotYet)
         } else {
             None
         };

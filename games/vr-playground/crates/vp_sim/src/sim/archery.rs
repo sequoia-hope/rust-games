@@ -322,7 +322,9 @@ impl Sim {
             );
             self.world.bodies[self.props[a].body].set_next_kinematic_position(to_r(to));
             self.props[a].arrow = Some(Arrow::Flying { v: v2, from, bow });
-            if (to.position - from).length() > ARROW_FAR || to.position.y < -5.0 {
+            // Gone: too far, or well below where it was loosed (and below every
+            // floor: Beacon Ridge's landing field is 7 m down).
+            if (to.position - from).length() > ARROW_FAR || to.position.y < from.y.min(0.0) - 15.0 {
                 self.hide(a);
                 self.props[a].arrow = None;
             }

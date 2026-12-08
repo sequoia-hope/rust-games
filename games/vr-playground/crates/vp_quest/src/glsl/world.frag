@@ -19,6 +19,7 @@ out vec4 o_color;
 #define GLOW 5
 #define HOLE 6
 #define GHOST 7
+#define CLOUD 8
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -102,6 +103,14 @@ void main() {
         float sun = max(dot(n, u_sun.xyz), 0.0);
         c = albedo * (0.35 + 0.35 * sun) + albedo * 1.4 * rim * rim;
         a *= 0.45 + 0.55 * rim;
+    } else if (v_look == CLOUD) {
+        // Billows: two octaves of noise drifting sideways, darker low down
+        // where the rain hangs, a cold sky-lit rim on the top edge.
+        vec2 q = v_world.xy * vec2(0.06, 0.09) + vec2(u_params.z * 0.03, 0.0);
+        float b = 0.65 * noise(q) + 0.35 * noise(q * 2.7 + 5.1);
+        float low = clamp((v_world.y + 10.0) / 50.0, 0.0, 1.0);
+        vec3 sky = mix(u_ground.rgb, u_zenith.rgb, 0.4 + 0.6 * low);
+        c = albedo * (0.35 + 0.9 * b) * (0.5 + 0.5 * low) + sky * 0.25 * b;
     } else if (v_look == GLOW) {
         // Bright at the rim where it is seen edge-on, breathing slowly.
         float rim = 1.0 - abs(dot(n, normalize(-v_rel)));
@@ -119,6 +128,9 @@ void main() {
     }
     c += u_tint.rgb;
     float f = 1.0 - exp(-u_horizon.w * length(v_rel));
+    if (v_look == CLOUD) {
+        f *= 0.25;
+    }
     c = mix(c, u_horizon.rgb, f);
     o_color = vec4(tonemap(c) * a * (1.0 - u_params.w), a);
 }

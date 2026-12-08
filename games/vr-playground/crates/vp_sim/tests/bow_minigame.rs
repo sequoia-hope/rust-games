@@ -5,11 +5,14 @@
 mod common;
 
 use common::armed;
-use vp_sim::area::{AreaId, BOW_ORIGIN, BOW_START_SPOT, BOW_STATION, MAREN_POS, MID_RIDGE_LOCAL};
+use vp_sim::area::{
+    AreaId, BOW_ORIGIN, BOW_START_SPOT, BOW_STATION, FIELD_EXIT, FIELD_LOCAL, FIELD_Y, MAREN_POS,
+    MID_RIDGE_LOCAL,
+};
 use vp_sim::bow_area::{
-    BEACON_POSITIONS, BRAZIER_FIRE_POS, LEDGE_SHELF_POS, LEDGE_TORCH_POS, RESET_BUTTON_AT,
-    START_BUTTON_AT, SUMMIT_FIRE_POS, SUMMIT_ROPE_POST_POS, SUMMIT_Y, WATCHTOWER_DRAWER_AT,
-    WATCHTOWER_LEVER_AT, ZIPLINE_END_POST, ZIPLINE_START_POST,
+    BEACON_POSITIONS, BRAZIER_FIRE_POS, FIELD_FIRE_POS, FIELD_ROPE_POST_POS, LEDGE_SHELF_POS,
+    LEDGE_TORCH_POS, RESET_BUTTON_AT, START_BUTTON_AT, WATCHTOWER_DRAWER_AT, WATCHTOWER_LEVER_AT,
+    ZIPLINE_END_POST, ZIPLINE_START_POST,
 };
 use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
 use vp_sim::model::{self, Model};
@@ -267,6 +270,12 @@ impl Rig {
     }
 }
 
+fn drop_on_from(s: &Sim, x: f32, y: f32, z: f32) -> vp_sim::teleport::Landing {
+    s.teleport_arc(Vec3::new(x, y + 1.0, z), Vec3::NEG_Y)
+        .landing
+        .expect("arc should hit surface")
+}
+
 fn find_bow_prop(s: &Sim, kind: PropKind, near: Option<Vec3>) -> usize {
     let candidates: Vec<usize> = s
         .props_of(BOW_STATION)
@@ -410,6 +419,18 @@ fn m1_beacon_ridge_full_playthrough() {
             .any(|e| matches!(*e, Event::BeaconLit { beacon: 0 }))
     );
 
+    // Before the bridge is down, the mid-ridge can't be teleported to.
+    let mid_spot = Vec3::new(
+        BOW_ORIGIN.x + MID_RIDGE_LOCAL.x,
+        0.0,
+        BOW_ORIGIN.z + MID_RIDGE_LOCAL.y,
+    );
+    let shut = s
+        .teleport_arc(mid_spot + Vec3::Y * 1.0, Vec3::NEG_Y)
+        .landing
+        .expect("mid-ridge floor");
+    assert_eq!(shut.refusal, Some(Refusal::NotYet), "{shut:?}");
+
     // 5. Draw RopeArrow (bow-hand face button), shoot raised Drawbridge, pull hand-over-hand.
     let drawbridge = find_bow_prop(&s, PropKind::Model(Model::Drawbridge), None);
     assert!(
@@ -466,11 +487,6 @@ fn m1_beacon_ridge_full_playthrough() {
     let arrow2 = rig.draw_from_quiver(&mut s, false);
     rig.ignite_held_arrow(&mut s, arrow2, BRAZIER_FIRE_POS);
 
-    let mid_spot = Vec3::new(
-        BOW_ORIGIN.x + MID_RIDGE_LOCAL.x,
-        0.0,
-        BOW_ORIGIN.z + MID_RIDGE_LOCAL.y,
-    );
     let mid_landing = s
         .teleport_arc(mid_spot + Vec3::Y * 1.0, Vec3::NEG_Y)
         .landing
@@ -550,16 +566,36 @@ fn m1_beacon_ridge_full_playthrough() {
     rig.grip[RIGHT] = 0.0;
     rig.run(&mut s, 0.15);
 
-    // 8. Rig summit zipline with RopeArrow from mid-ridge clearing, then step up and grab with both hands -> ZiplineStart!
+    // 8. From the cliff, shoot a rope arrow down at the post on the landing
+    // field below; then grab the line with both hands and ride it down.
+    let field_spot = Vec3::new(
+        BOW_ORIGIN.x + FIELD_LOCAL.x,
+        FIELD_Y,
+        BOW_ORIGIN.z + FIELD_LOCAL.y,
+    );
+    let gorge = s
+        .teleport_arc(field_spot + Vec3::Y * 1.0, Vec3::NEG_Y)
+        .landing
+        .expect("field floor");
+    assert_eq!(
+        gorge.refusal,
+        Some(Refusal::NotYet),
+        "the field is not a teleport away before the ride: {gorge:?}"
+    );
+    // At the cliff's edge, beside the line's post (not shooting through it).
+    rig.teleport(
+        &mut s,
+        Vec3::new(BOW_ORIGIN.x + 1.0, 0.0, BOW_ORIGIN.z - 19.6),
+    );
     let rope2 = rig.draw_from_quiver(&mut s, true);
     rig.nock_draw_and_loose(
         &mut s,
         bow,
         rope2,
-        SUMMIT_ROPE_POST_POS + Vec3::Y * 0.35,
-        0.48,
+        FIELD_ROPE_POST_POS + Vec3::Y * 0.35,
+        0.5,
     );
-    rig.run(&mut s, 0.45);
+    rig.run(&mut s, 0.8);
     assert!(
         rig.events
             .iter()
@@ -568,18 +604,31 @@ fn m1_beacon_ridge_full_playthrough() {
         rig.events
     );
 
-    rig.teleport(&mut s, Vec3::new(BOW_ORIGIN.x, 0.0, BOW_ORIGIN.z - 19.7));
+    rig.teleport(&mut s, Vec3::new(BOW_ORIGIN.x, 0.0, BOW_ORIGIN.z - 19.5));
     // Grab the line with both hands, the bow hand first, still holding the
     // bow: the bow goes on the back instead of falling.
     let r = rig.hand_rot();
     let grab_l = ZIPLINE_START_POST.lerp(ZIPLINE_END_POST, 0.02) + Vec3::new(-0.08, 0.0, 0.0);
     let grab_r = ZIPLINE_START_POST.lerp(ZIPLINE_END_POST, 0.02) + Vec3::new(0.08, 0.0, 0.0);
     rig.grip[LEFT] = 0.0; // the bow stays (sticky)
+    // Round the post (the bow would knock on it), then onto the line.
+    rig.glide(
+        &mut s,
+        LEFT,
+        palm_pose(Vec3::new(grab_l.x - 0.5, grab_l.y + 0.25, grab_l.z), r),
+        0.35,
+    );
     rig.glide(&mut s, LEFT, palm_pose(grab_l, r), 0.25);
     rig.grip[LEFT] = 1.0;
     rig.run(&mut s, 0.1);
     assert_eq!(s.slung_bow(), Some(bow), "the bow goes on the back");
     assert!(s.holding(LEFT).is_none());
+    rig.glide(
+        &mut s,
+        RIGHT,
+        palm_pose(Vec3::new(grab_r.x + 0.5, grab_r.y + 0.25, grab_r.z), r),
+        0.35,
+    );
     rig.glide(&mut s, RIGHT, palm_pose(grab_r, r), 0.25);
     rig.grip[RIGHT] = 1.0;
     rig.run(&mut s, 0.25);
@@ -587,15 +636,27 @@ fn m1_beacon_ridge_full_playthrough() {
         rig.events
             .iter()
             .any(|e| matches!(*e, Event::ZiplineStart { from, to } if from == ZIPLINE_START_POST && to == ZIPLINE_END_POST)),
-        "expected Event::ZiplineStart"
+        "expected Event::ZiplineStart down the line"
     );
-    let ride_line = s.dialogue_line().expect("Maren's ride line").text;
-    assert!(!ride_line.to_lowercase().contains("zip"), "{ride_line}");
+    let (from, to) = rig
+        .events
+        .iter()
+        .find_map(|e| match *e {
+            Event::ZiplineStart { from, to } => Some((from, to)),
+            _ => None,
+        })
+        .expect("a ride");
+    assert!(to.y < from.y - 5.0, "the line runs down: {from} -> {to}");
+    assert_eq!(
+        s.dialogue_line().expect("Maren's ride line").id,
+        vp_sim::lines::MAREN_RIDE.id
+    );
 
-    // The ride (the client moves the rig): arriving on the summit, the bow
+    // The ride (the client moves the rig): arriving on the field, the bow
     // comes back to the hand it was in, and Maren is there with the next step.
-    let summit_spot = Vec3::new(BOW_ORIGIN.x, SUMMIT_Y, BOW_ORIGIN.z - 27.4);
-    rig.teleport(&mut s, summit_spot);
+    let landed = Vec3::new(BOW_ORIGIN.x, FIELD_Y, BOW_ORIGIN.z - 35.4);
+    assert!(landed.y < ZIPLINE_START_POST.y - 5.0, "the ride went down");
+    rig.teleport(&mut s, landed);
     rig.run(&mut s, 0.6);
     assert_eq!(
         s.holding(LEFT),
@@ -603,52 +664,94 @@ fn m1_beacon_ridge_full_playthrough() {
         "the bow comes back after the ride"
     );
     assert_eq!(s.slung_bow(), None);
-    // Still holding the line on arrival does not ride it back down.
+    // The line rides one way: a grip at the bottom does not ride it back up.
+    rig.grip[LEFT] = 0.0;
+    rig.grip[RIGHT] = 0.0;
+    rig.run(&mut s, 0.2);
+    let low = ZIPLINE_END_POST.lerp(ZIPLINE_START_POST, 0.05);
+    for (h, side) in [(LEFT, -0.08f32), (RIGHT, 0.08)] {
+        rig.glide(
+            &mut s,
+            h,
+            palm_pose(low + Vec3::new(side, 0.0, 0.0), r),
+            0.3,
+        );
+    }
+    rig.grip[LEFT] = 1.0;
+    rig.grip[RIGHT] = 1.0;
+    rig.run(&mut s, 0.3);
     assert!(
         !rig.events
             .iter()
             .any(|e| matches!(*e, Event::ZiplineStart { to, .. } if to == ZIPLINE_START_POST)),
-        "arriving with closed hands must not ride back"
+        "the line does not ride back up"
     );
     rig.grip[LEFT] = 0.0;
     rig.grip[RIGHT] = 0.0;
     rig.run(&mut s, 0.1);
+    if s.holding(LEFT) != Some(bow) {
+        let b = s.prop_pose(bow).position;
+        panic!("the bow should still be in hand: at {b:?}");
+    }
     let maren = s.character_views()[0];
     assert!(
-        maren.pose.position.y > SUMMIT_Y - 0.1
-            && (maren.pose.position - summit_spot).length() < 4.0,
-        "Maren waits on the summit: {:?}",
+        (maren.pose.position.y - FIELD_Y).abs() < 0.2
+            && (maren.pose.position - landed).length() < 6.0,
+        "Maren waits on the field: {:?}",
         maren.pose.position
     );
-    let next = s.dialogue_line().expect("Maren's next step").text;
-    assert!(next.contains("summit fire pit"), "{next}");
+    // After the ride's line, she says she's arrived, then the next step.
+    let mut heard = false;
+    for _ in 0..100 {
+        if s.dialogue_line().map(|l| l.id) == Some(vp_sim::lines::MAREN_ARRIVE_FIELD.id) {
+            heard = true;
+            break;
+        }
+        rig.run(&mut s, 0.1);
+    }
+    assert!(heard, "Maren says she has come down to the field");
+    let step = s.guide(vp_sim::minigame::MinigameId::Bow).how;
+    assert!(step.contains("landing beacons"), "{step}");
+    // Now the field takes a teleport (the line has been ridden).
+    let open = s
+        .teleport_arc(field_spot + Vec3::Y * 1.0, Vec3::NEG_Y)
+        .landing
+        .expect("field floor");
+    assert!(open.ok(), "{open:?}");
 
-    // 9. Light an arrow in the summit fire pit and light Beacon 2 -> Won!
-    let arrow3 = rig.draw_from_quiver(&mut s, false);
-    rig.ignite_held_arrow(&mut s, arrow3, SUMMIT_FIRE_POS);
-
+    // 9. Light an arrow in the field's fire pit and light both landing
+    // beacons -> the glider comes in: Won!
+    let score_before_landing = s.minigame_view(MinigameId::Bow).score;
+    for (k, beacon_at) in [BEACON_POSITIONS[2], BEACON_POSITIONS[3]]
+        .into_iter()
+        .enumerate()
+    {
+        let arrow = rig.draw_from_quiver(&mut s, false);
+        rig.ignite_held_arrow(&mut s, arrow, FIELD_FIRE_POS);
+        let beacon = find_bow_prop(&s, PropKind::Model(Model::Beacon), Some(beacon_at));
+        rig.nock_draw_and_loose(&mut s, bow, arrow, beacon_at + Vec3::Y * 0.35, 0.4);
+        rig.run(&mut s, 0.4);
+        assert!(
+            s.is_prop_burning(beacon),
+            "landing beacon {k} should be lit; events={:?}",
+            rig.events
+        );
+        if k == 0 {
+            assert_eq!(
+                s.minigame_view(MinigameId::Bow).state,
+                MinigameState::Playing,
+                "one landing beacon is not enough"
+            );
+            assert_eq!(
+                s.dialogue_line().map(|l| l.id),
+                Some(vp_sim::lines::MAREN_LANDING_ONE.id)
+            );
+        }
+    }
     let beacon2 = find_bow_prop(
         &s,
         PropKind::Model(Model::Beacon),
         Some(BEACON_POSITIONS[2]),
-    );
-    rig.nock_draw_and_loose(
-        &mut s,
-        bow,
-        arrow3,
-        BEACON_POSITIONS[2] + Vec3::Y * 0.35,
-        0.4,
-    );
-    rig.run(&mut s, 0.4);
-    assert!(
-        s.is_prop_burning(beacon2),
-        "Summit Beacon 2 should be lit; events={:?}",
-        rig.events
-    );
-    assert!(
-        rig.events
-            .iter()
-            .any(|e| matches!(*e, Event::BeaconLit { beacon: 2 }))
     );
 
     let won_view = s.minigame_view(MinigameId::Bow);
@@ -658,72 +761,60 @@ fn m1_beacon_ridge_full_playthrough() {
         "all 5 objectives should be complete: {:?}",
         won_view.objectives
     );
-    // 3 * 200 (beacons) + 150 (drawbridge) + 150 (zipline) + 100 (lever) + 100 (glove catch) = 1100
-    assert_eq!(won_view.score, 1100);
-    assert_eq!(won_view.best_score, 1100);
+    // 4 * 200 (beacons) + 150 (drawbridge) + 150 (line) + 100 (lever) + 100
+    // (glove catch) = 1300, and a point for each second of storm left.
+    assert!(score_before_landing < 1300);
+    assert!(
+        won_view.score > 1300 && won_view.score <= 1300 + 360,
+        "score {}",
+        won_view.score
+    );
+    let won_score = won_view.score;
+    assert_eq!(won_view.best_score, won_score);
     assert!(
         rig.events.iter().any(|e| matches!(
             *e,
             Event::MinigameWin {
                 id: MinigameId::Bow,
-                score: 1100
-            }
+                score
+            } if score == won_score
         )),
-        "expected Event::MinigameWin with score 1100"
+        "expected Event::MinigameWin"
     );
     let win_line = s.dialogue_line().expect("Maren victory dialogue");
-    assert_eq!(win_line.speaker, CharacterId::Maren);
-    assert!(
-        win_line.text.to_lowercase().contains("glider"),
-        "expected victory line about the supply glider, got: {}",
-        win_line.text
-    );
+    assert_eq!(win_line.id, vp_sim::lines::MAREN_WIN_1.id);
 
-    // 9b. From the summit, turning back to the line, a fresh two-hand grip on
-    // its top rides it back down (the bow on the back again, back in hand
-    // below).
-    rig.yaw = std::f32::consts::PI;
-    rig.teleport(
-        &mut s,
-        Vec3::new(BOW_ORIGIN.x, SUMMIT_Y, BOW_ORIGIN.z - 26.8),
-    );
-    let r = rig.hand_rot();
-    // Clear of the post's cap, which would knock the bow out of the hand.
-    let top = ZIPLINE_END_POST.lerp(ZIPLINE_START_POST, 0.15);
-    // Round the post, not through it.
-    for (h, side) in [(LEFT, 0.08f32), (RIGHT, -0.08)] {
-        let z0 = rig.pose[h].position.z;
-        let wide = BOW_ORIGIN.x + 0.7 * side.signum();
-        rig.glide(&mut s, h, palm_pose(Vec3::new(wide, 3.0, z0), r), 0.4);
-        rig.glide(&mut s, h, palm_pose(Vec3::new(wide, 2.9, top.z), r), 0.5);
-        rig.glide(
-            &mut s,
-            h,
-            palm_pose(top + Vec3::new(side, 0.0, 0.0), r),
-            0.4,
-        );
-    }
-    assert_eq!(s.holding(LEFT), Some(bow));
-    rig.grip[LEFT] = 1.0;
-    rig.grip[RIGHT] = 1.0;
-    rig.run(&mut s, 0.25);
+    // The glider comes down onto the strip, and then the village lights up.
+    let high = s.glider_pose().expect("glider").position;
+    assert!(high.y > FIELD_Y + 10.0, "it starts high: {high:?}");
+    rig.run(&mut s, 14.0);
+    let down = s.glider_pose().expect("glider").position;
     assert!(
-        rig.events.iter().any(|e| matches!(
-            *e,
-            Event::ZiplineStart { from, to } if from == ZIPLINE_END_POST && to == ZIPLINE_START_POST
-        )),
-        "a fresh grip at the top rides the line back down"
+        (down.y - FIELD_Y).abs() < 1.0 && (down.x - BOW_ORIGIN.x).abs() < 0.5,
+        "the glider is down on the strip: {down:?}"
     );
-    assert_eq!(s.slung_bow(), Some(bow));
-    rig.teleport(&mut s, Vec3::new(BOW_ORIGIN.x, 0.0, BOW_ORIGIN.z - 19.4));
-    rig.run(&mut s, 0.6);
+    assert!(s.village_lights() > 0.99);
+    assert!(
+        rig.events
+            .iter()
+            .any(|e| matches!(*e, Event::DialogueNext { .. })),
+        "Maren speaks"
+    );
+    let mut said_landed = false;
+    for _ in 0..200 {
+        if s.dialogue_line().map(|l| l.id) == Some(vp_sim::lines::MAREN_WIN_2.id) {
+            said_landed = true;
+            break;
+        }
+        rig.run(&mut s, 0.1);
+    }
+    assert!(said_landed, "Maren says the glider is down safe");
+
+    // 9b. The field has its own door back to the hub.
     assert_eq!(
-        s.holding(LEFT),
-        Some(bow),
-        "the bow is back after riding down"
+        vp_sim::area::portal_at(FIELD_EXIT.arch + Vec3::Y * 1.6).map(|p| p.target_station),
+        Some(vp_sim::area::PORTAL_STATION)
     );
-    rig.grip[LEFT] = 0.0;
-    rig.grip[RIGHT] = 0.0;
     rig.run(&mut s, 0.1);
 
     // 10. Verify BOW_BUTTON_RESET clears run progress while preserving best_score.
@@ -742,7 +833,7 @@ fn m1_beacon_ridge_full_playthrough() {
     assert_eq!(reset_view.state, MinigameState::Idle);
     assert_eq!(reset_view.score, 0, "score must reset to 0");
     assert_eq!(
-        reset_view.best_score, 1100,
+        reset_view.best_score, won_score,
         "best_score must be preserved across reset"
     );
     assert!(
@@ -752,6 +843,7 @@ fn m1_beacon_ridge_full_playthrough() {
     assert!(!s.is_prop_burning(beacon0));
     assert!(!s.is_prop_burning(beacon1));
     assert!(!s.is_prop_burning(beacon2));
+    assert_eq!(s.storm_left(), None);
     assert!(
         s.prop_views()[drawbridge].x.expect("drawbridge x") > 1.2,
         "drawbridge should be raised again after reset"
@@ -889,7 +981,11 @@ fn f3_beacon_ridge_floors_and_distance() {
     );
     assert_eq!(vp_sim::area::area_of(BOW_ORIGIN), AreaId::BeaconRidge);
 
-    let s = Sim::new(Tuning::default());
+    let mut s = Sim::new(Tuning::default());
+    // Standing at the watchtower (the ridge's crossings are judged from
+    // where the player is).
+    Rig::at(BOW_START_SPOT, 0.0).run(&mut s, 0.1);
+    let s = s;
 
     let drop_on = |x: f32, y: f32, z: f32| {
         s.teleport_arc(Vec3::new(x, y + 1.0, z), Vec3::NEG_Y)
@@ -902,11 +998,13 @@ fn f3_beacon_ridge_floors_and_distance() {
     assert!(wt.ok(), "watchtower start floor should be walkable: {wt:?}");
     assert!(wt.at.y.abs() < 1e-3);
 
-    // Mid-ridge floor (y = 0.0), both direct drop and angled arc across the chasm.
+    // Mid-ridge floor (y = 0.0), both direct drop and angled arc across the
+    // chasm: a floor, but not to be teleported onto from the watchtower
+    // before the drawbridge is down (the bridge is the way across).
     let mid_x = BOW_ORIGIN.x + MID_RIDGE_LOCAL.x;
     let mid_z = BOW_ORIGIN.z + MID_RIDGE_LOCAL.y;
-    let mid = drop_on(mid_x, 0.0, mid_z);
-    assert!(mid.ok(), "mid-ridge floor should be walkable: {mid:?}");
+    let mid = drop_on_from(&s, mid_x, 0.0, mid_z);
+    assert_eq!(mid.refusal, Some(Refusal::NotYet), "{mid:?}");
     assert!(mid.at.y.abs() < 1e-3);
 
     let cross_arc = s.teleport_arc(
@@ -915,19 +1013,126 @@ fn f3_beacon_ridge_floors_and_distance() {
     );
     let cross_landing = cross_arc.landing.expect("angled arc across chasm lands");
     assert!(
-        cross_landing.ok() && cross_landing.at.z <= BOW_ORIGIN.z - 8.8,
-        "angled teleport arc should land validly on mid-ridge: {cross_landing:?}"
+        !cross_landing.ok(),
+        "an arc across the chasm is refused before the bridge is down: {cross_landing:?}"
     );
 
-    // Summit floor (y = 2.0).
-    let summit = drop_on(BOW_ORIGIN.x, SUMMIT_Y, BOW_ORIGIN.z - 28.5);
-    assert!(summit.ok(), "summit floor should be walkable: {summit:?}");
-    assert!((summit.at.y - SUMMIT_Y).abs() < 1e-3);
+    // The landing field (y = FIELD_Y): a floor, far below the cliff.
+    let field = drop_on_from(&s, BOW_ORIGIN.x, FIELD_Y, BOW_ORIGIN.z + FIELD_LOCAL.y);
+    assert_eq!(field.refusal, Some(Refusal::NotYet), "{field:?}");
+    assert!((field.at.y - FIELD_Y).abs() < 0.02, "{field:?}");
 
-    // Chasm floor and distant supply shelf must NOT be walkable.
+    // From the cliff's edge, no arc reaches the field across the gorge.
+    for pitch in [-0.6f32, -0.3, 0.0, 0.3, 0.6, 0.9] {
+        let arc = s.teleport_arc(
+            Vec3::new(BOW_ORIGIN.x, 1.2, BOW_ORIGIN.z - 20.5),
+            Vec3::new(0.0, pitch, -1.0).normalize(),
+        );
+        if let Some(l) = arc.landing {
+            assert!(
+                l.at.y > FIELD_Y + 1.0 || !l.ok(),
+                "pitch {pitch}: an arc from the cliff lands on the field: {l:?}"
+            );
+            assert!(
+                l.at.z > BOW_ORIGIN.z + FIELD_LOCAL.y + 7.0 || l.at.y > FIELD_Y + 1.0,
+                "pitch {pitch}: the gorge is wider than any arc: {l:?}"
+            );
+        }
+    }
+
+    // Gorge floor, chasm floor and distant supply shelf must NOT be walkable.
+    let gorge = drop_on(BOW_ORIGIN.x, FIELD_Y - 4.0, BOW_ORIGIN.z - 27.0);
+    assert_eq!(gorge.refusal, Some(Refusal::NotFloor));
     let chasm = drop_on(BOW_ORIGIN.x, -2.0, BOW_ORIGIN.z - 7.15);
     assert_eq!(chasm.refusal, Some(Refusal::NotFloor));
 
     let shelf = drop_on(LEDGE_SHELF_POS.x, LEDGE_SHELF_POS.y, LEDGE_SHELF_POS.z);
     assert_eq!(shelf.refusal, Some(Refusal::NotFloor));
+}
+
+/// Runs `rig` for `secs`, collecting the id of every line Maren is saying.
+fn heard(rig: &mut Rig, s: &mut Sim, secs: f32, ids: &mut Vec<&'static str>) {
+    let frames = (secs / FRAME).round() as usize;
+    for _ in 0..frames {
+        rig.run(s, FRAME);
+        if let Some(l) = s.dialogue_line()
+            && ids.last() != Some(&l.id)
+        {
+            ids.push(l.id);
+        }
+    }
+}
+
+#[test]
+fn the_storm_closes_the_pass_if_the_beacons_are_late() {
+    use vp_sim::lines;
+    let mut s = Sim::new(Tuning {
+        storm_secs: 80.0,
+        ..Tuning::default()
+    });
+    let mut rig = Rig::at(BOW_START_SPOT, 0.0);
+    rig.run(&mut s, 0.1);
+    assert_eq!(s.storm_left(), None, "no clock before the run starts");
+    let calm = s.storm();
+    rig.push_button(&mut s, RIGHT, START_BUTTON_AT);
+    assert_eq!(
+        s.minigame_view(MinigameId::Bow).state,
+        MinigameState::Playing
+    );
+    let left = s.storm_left().expect("the storm's clock runs");
+    assert!(left > 79.0 && left <= 80.0, "{left}");
+
+    // The storm comes on: Maren hears the glider, then warns three times.
+    let mut ids = Vec::new();
+    heard(&mut rig, &mut s, 60.0, &mut ids);
+    assert!(s.storm() > calm + 0.5, "the storm thickens: {}", s.storm());
+    for want in [
+        lines::MAREN_GLIDER_HEARD.id,
+        lines::MAREN_STORM_1.id,
+        lines::MAREN_STORM_2.id,
+    ] {
+        assert!(ids.contains(&want), "{want} in {ids:?}");
+    }
+    assert!(s.glider_pose().is_some(), "the glider circles");
+
+    // Out of time: the glider turns back and the run is lost.
+    heard(&mut rig, &mut s, 32.0, &mut ids);
+    for want in [
+        lines::MAREN_STORM_3.id,
+        lines::MAREN_TURNED_BACK_1.id,
+        lines::MAREN_TURNED_BACK_2.id,
+    ] {
+        assert!(ids.contains(&want), "{want} in {ids:?}");
+    }
+    let lost = s.minigame_view(MinigameId::Bow);
+    assert_eq!(lost.state, MinigameState::Lost);
+    assert!(
+        rig.events.iter().any(|e| matches!(
+            *e,
+            Event::MinigameLost {
+                id: MinigameId::Bow
+            }
+        )),
+        "expected MinigameLost"
+    );
+    assert!(
+        !rig.events
+            .iter()
+            .any(|e| matches!(*e, Event::MinigameWin { .. }))
+    );
+    assert_eq!(s.storm_left(), None);
+    assert!((s.storm() - 1.0).abs() < 1e-3);
+    assert!(!s.strip_lit());
+    assert_eq!(
+        s.guide(MinigameId::Bow).how,
+        lines::MAREN_TURNED_BACK_2.text
+    );
+
+    // The menu's Restart puts the ridge back as it was.
+    s.reset_station(BOW_STATION);
+    rig.run(&mut s, 0.1);
+    let fresh = s.minigame_view(MinigameId::Bow);
+    assert_eq!(fresh.state, MinigameState::Idle);
+    assert!(fresh.objectives.iter().all(|o| !o.done));
+    assert!(s.storm() < 0.2);
 }

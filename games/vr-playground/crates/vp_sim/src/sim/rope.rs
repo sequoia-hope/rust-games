@@ -89,6 +89,8 @@ struct Zipline {
     /// Since the last ride, the hands have not let go: a new ride needs a
     /// new grip (else arriving, hands still closed, would ride back).
     regrip: bool,
+    /// Rides only from `start_post` to `end_post` (downhill), never back.
+    one_way: bool,
 }
 
 /// A bow put on the back while its hand holds a line.
@@ -134,6 +136,16 @@ impl Sim {
     /// Registers a zipline span between `start_post` and `end_post`, returning
     /// its zipline index.
     pub fn register_zipline_posts(&mut self, start_post: Vec3, end_post: Vec3) -> usize {
+        self.add_zipline(start_post, end_post, false)
+    }
+
+    /// Registers a zipline that rides only from `start_post` down to
+    /// `end_post`, returning its zipline index.
+    pub fn register_one_way_zipline(&mut self, start_post: Vec3, end_post: Vec3) -> usize {
+        self.add_zipline(start_post, end_post, true)
+    }
+
+    fn add_zipline(&mut self, start_post: Vec3, end_post: Vec3, one_way: bool) -> usize {
         let idx = self.rope.ziplines.len();
         self.rope.ziplines.push(Zipline {
             start_post,
@@ -141,6 +153,7 @@ impl Sim {
             rigged: false,
             cooldown: 0.0,
             regrip: false,
+            one_way,
         });
         idx
     }
@@ -309,7 +322,7 @@ impl Sim {
         self.rope.ziplines.iter().any(|z| {
             z.rigged
                 && ((head - z.start_post).length() <= ZIPLINE_HEAD_REACH
-                    || (head - z.end_post).length() <= ZIPLINE_HEAD_REACH)
+                    || (!z.one_way && (head - z.end_post).length() <= ZIPLINE_HEAD_REACH))
                 && point_segment_dist(palm, z.start_post, z.end_post) <= ZIPLINE_GRAB_RADIUS
         })
     }
@@ -730,8 +743,10 @@ impl Sim {
             if !z.rigged || z.cooldown > 0.0 || z.regrip || !both_closed {
                 continue;
             }
-            // Up from the low post (the lift), or back down from the top.
-            for (from, to) in [(z.start_post, z.end_post), (z.end_post, z.start_post)] {
+            // From the start post, or back from the end of a two-way line.
+            let ends = [(z.start_post, z.end_post), (z.end_post, z.start_post)];
+            let ways = if z.one_way { &ends[..1] } else { &ends[..] };
+            for &(from, to) in ways {
                 if (head_pos - from).length() <= ZIPLINE_HEAD_REACH
                     && Self::palm_on_line_end(palm_l, from, to)
                     && Self::palm_on_line_end(palm_r, from, to)

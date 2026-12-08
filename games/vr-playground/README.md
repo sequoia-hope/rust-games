@@ -17,7 +17,7 @@ A room of stations for trying hand interactions in a standalone headset
 | 10 | Balloon archery | the bow from its rack in one hand (it stays there until you squeeze the grip again and hold it); close the other over your shoulder for an arrow, put its nock on the string, draw back and open the hand. Balloons drift 6 to 31 m out and pop (to a bullet too); pops by distance, and the draw, are logged |
 | 11 | Harpoon tower | the harpoon from its stand (kept in hand like the pistol); a line shows where the hook would go, green into an orange anchor plate. The trigger fires it, and a hook that holds pulls you up to that platform (3, 6 and 10 m); bare walls refuse it |
 | 12 | Minigame portals | two portal archways in the hub alcove (Beacon Ridge left, Relay Depot right): press a pedestal button or walk into a portal curtain to travel to either story minigame |
-| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), pull the drawbridge down toward you and ride the lift line up to the summit with rope arrows (the bow rides on your back meanwhile), Maren going ahead to each part of the ridge and a beam of light over each next target |
+| 13 | Beacon Ridge | original story bow minigame (+120 m alpine dusk valley): a storm is closing the pass and a supply glider carrying the valley's medicine circles blind; light the way before the storm's clock runs out. Light beacons with flaming arrows (ignited in braziers/torches, fire spreads and collapses barriers), pull the drawbridge down toward you, shoot a rope arrow down from the cliff to the landing field and ride the line down (the bow rides on your back meanwhile), then light both landing beacons and watch the glider land and the village light up. Maren goes ahead to each part of the ridge with a beam of light over each next target; out of time, the glider turns back |
 | 14 | Relay Depot | original story pistol minigame (-120 m twilight relay yard): blast padlocks off supply/breaker lockers, shatter barricades, clear 3 waves of unmanned patrol drones, dodge or shoot their stun orbs with your 3-pip wrist shield, and disable the heavy Carrier drone's 3 weak points while Tinker-7 guides you |
 
 The real room shows through the headset's cameras (`XR_FB_passthrough`;
@@ -49,6 +49,26 @@ a character too far away to read is **subtitled near you**, a button the
 step needs **glows on your thumb**, and **walking through the glowing door**
 behind the start leads back to the portals.
 
+## Voices
+
+Maren and Tinker-7 speak recorded lines. Every line either says is in one
+table, `vp_sim::lines` (id, speaker, mood, words): the same words show as
+subtitles and on the wrist. `cargo run -p vp_sim --example script >
+games/vr-playground/tools/voices/lines.json` exports it for the voice tools
+in `tools/voices/` (Qwen3-TTS, as Midnight Playground's DJs and
+Snowboarding's announcers), which record `audio/voices/<id>.wav` (IMA ADPCM,
+mono 24 kHz) and `audio/voices/index.json` (the words each clip was made
+from). `quest.sh` puts `audio/` in the APK; the headset decodes the clips on
+a low-priority thread at startup and plays each line from where its speaker
+stands. A line with no clip, or whose clip was made from other words than the
+table now has, babbles briefly as before. Edit a line's words and record it
+again; keep ids stable.
+
+The characters also answer what you do, from alternates never picked twice
+running: Maren on an arrow at the beacon (unlit, close, or far off), Tinker-7
+on each drone switched off, and either one, after 25 s without progress, with
+a memory and then the next step.
+
 ## Build and run
 
 ```sh
@@ -68,7 +88,8 @@ Pictures without a headset:
 `ridge-overview`, `ridge-panel`, `ridge-fire`, `ridge-zipline`,
 `depot-overview`, `depot-panel`, `depot-drones`; `station=1..14`,
 `stand=<x>,<z> face=<deg>` to stand anywhere, `bowstep=<n>` to start
-Beacon Ridge with n objectives done,
+Beacon Ridge with n objectives done, `storm=0..1` to bring its storm that
+far in, `lit=<n>` to light its first n beacons,
 `measure=1` for draw-call, triangle, and sim-step measurements).
 
 Offline mixed audio (SFX + music):

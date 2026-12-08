@@ -4,7 +4,7 @@
 //! `playground-quest-shot <out.png> [station=1..6] [scene=hands|aim|pull|lens|write|teleport|pistol|wrist|menu|subtitle|depot-gun]
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
-//! [stand=<x>,<z> face=<deg>] [bowstep=<objectives done>]
+//! [stand=<x>,<z> face=<deg>] [bowstep=<objectives done>] [storm=0..1] [lit=<beacons>]
 //! [h=960] [fov=90]`
 //!
 //! The head stands 1.6 m up at the station's spot, looking `look=` degrees
@@ -39,6 +39,10 @@ mod shot {
     use vp_sim::room::{PropKind, STATIONS};
     use vp_sim::script::{FRAME, at, hand};
     use vp_sim::{HandInput, LEFT, Pose, Tuning, facing};
+
+    /// Where `scene=ridge-zipline` shoots the line from: the cliff's edge,
+    /// beside the line's post (from the watchtower's spot).
+    const RIDGE_ZIP_STAND: Vec3 = Vec3::new(1.0, 0.0, -19.6);
 
     fn pair(s: Option<&String>, d: [f32; 2]) -> [f32; 2] {
         s.and_then(|s| {
@@ -173,6 +177,14 @@ mod shot {
         if let Some(n) = o.get("bowstep") {
             play.sim.stage_bow_run(n.parse().unwrap_or(0));
         }
+        // `storm=0..1` stages Beacon Ridge's storm that far in; `lit=N`
+        // sets its first N beacons alight.
+        if let Some(f) = o.get("storm") {
+            play.sim.stage_bow_storm(f.parse().unwrap_or(0.0));
+        }
+        if let Some(n) = o.get("lit") {
+            play.sim.stage_bow_lit(n.parse().unwrap_or(0));
+        }
         let [aim_yaw, aim_pitch] = pair(o.get("aim"), [0.0, 15.0]);
         let teleport_hand = play.rig.then(Pose::new(
             Vec3::new(0.2, 1.2, -0.3),
@@ -200,7 +212,7 @@ mod shot {
                 let r = h_pose(BOW_STATION, Vec3::ZERO, 0.0, 0.0).rotation;
                 let over = |up: f32| Pose::new(c + Vec3::Y * up - r * vp_sim::GRAB_POINT, r);
                 let world_head = if scene_name == "ridge-zipline" {
-                    Pose::new(BOW_ORIGIN + Vec3::new(0.0, 1.6, -14.5), facing(0.0))
+                    Pose::new(BOW_ORIGIN + RIDGE_ZIP_STAND + Vec3::Y * 1.6, facing(0.0))
                 } else {
                     play.rig.then(head)
                 };
@@ -260,7 +272,7 @@ mod shot {
                 };
                 let bow_hand = held.then(Model::Bow.grip(LEFT).unwrap().inverse());
                 if scene_name == "ridge-zipline" {
-                    let delta = Vec3::new(0.0, 0.0, -14.5);
+                    let delta = RIDGE_ZIP_STAND;
                     let mut left_kf = keyframes(
                         (rest_l, 0.0),
                         &[
@@ -516,7 +528,7 @@ mod shot {
         };
         for k in 0..frames {
             if scene_name == "ridge-zipline" && k == 92 {
-                play.stand(BOW_ORIGIN + Vec3::new(0.0, 0.0, -14.5), 0.0, head);
+                play.stand(BOW_ORIGIN + RIDGE_ZIP_STAND, 0.0, head);
             }
             let mut trig = [0.0f32; 2];
             let mut btn_face = [false; 2];
@@ -666,7 +678,7 @@ mod shot {
             parts.push(smoke);
         }
         let items = sc.items(&parts);
-        let light = env_mesh::light_for_area(play.sim.area_of_head());
+        let light = env_mesh::light_for_sim(&play.sim);
         // SAFETY: plain GL on the current context.
         let (render_stats, mut px) = unsafe {
             let pic = Picture::new(&r.gl, w, h)?;

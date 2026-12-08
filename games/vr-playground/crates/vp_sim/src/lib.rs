@@ -14,6 +14,7 @@ pub mod area;
 pub mod bow_area;
 pub mod guide;
 pub mod gun_area;
+pub mod lines;
 pub mod minigame;
 pub mod model;
 pub mod room;

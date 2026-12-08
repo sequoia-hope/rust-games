@@ -13,6 +13,7 @@ use std::f32::consts::FRAC_PI_2;
 use glam::{Quat, Vec3};
 
 use crate::area::{AreaId, GUN_ORIGIN, GUN_STATION};
+use crate::lines::{self, Line};
 use crate::minigame::{CharacterId, DialogueLine, MinigameId, MinigameState};
 use crate::model::{self, Model};
 use crate::room::{BENCH_TOP, BUTTON_BASE, ButtonSpawn, Piece, PropKind, PropSpawn, Surface};
@@ -653,17 +654,10 @@ impl Sim {
                 id: MinigameId::Gun,
             });
             self.spawn_gun_wave(1);
-            self.say_tinker7([
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "Drones inbound! The pistol starts empty: reach over your shoulder for a magazine, push it up into the grip, then pull the slide back with your other hand.",
-                    6.5,
-                ),
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "Then shoot the padlocks off both cabinets. Look at your wrist for what's next, or tap me to hear it again.",
-                    5.0,
-                ),
+            self.say_tinker7(&[
+                &lines::TINKER_START_1,
+                &lines::TINKER_STEP_LOCKERS,
+                &lines::TINKER_START_2,
             ]);
         }
     }
@@ -689,22 +683,11 @@ impl Sim {
             && self.gun_game.state == MinigameState::Idle
             && self.gun_game.begin_intro().is_some()
         {
-            self.say_tinker7([
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "Welcome to Relay Depot! I am Tinker-7, depot maintenance unit.",
-                    4.0,
-                ),
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "Malfunctioning drones have locked down our gear. Pick up the pistol from the workbench to begin.",
-                    5.0,
-                ),
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "To leave, walk through the glowing door behind you.",
-                    3.5,
-                ),
+            self.say_tinker7(&[
+                &lines::TINKER_INTRO_1,
+                &lines::TINKER_INTRO_2,
+                &lines::TINKER_INTRO_3,
+                &lines::TINKER_INTRO_4,
             ]);
         }
 
@@ -739,11 +722,7 @@ impl Sim {
         let stunned = self.is_player_stunned();
         if stunned && !self.gun_area_state.was_stunned {
             self.gun_area_state.was_stunned = true;
-            self.say_tinker7([DialogueLine::new(
-                CharacterId::Tinker7,
-                "Shield overloaded - rebooting wave!",
-                3.5,
-            )]);
+            self.say_tinker7(&[&lines::TINKER_STUNNED]);
         } else if !stunned {
             self.gun_area_state.was_stunned = false;
         }
@@ -805,11 +784,7 @@ impl Sim {
             && self.gun_game.complete_objective("lockers").is_some()
         {
             self.gun_game.add_score(150);
-            self.say_tinker7([DialogueLine::new(
-                CharacterId::Tinker7,
-                "Both cabinets unlocked! Grab the spare magazines, flip the Breaker lever up, and spin the Coolant valve!",
-                5.0,
-            )]);
+            self.say_tinker7(&[&lines::TINKER_LOCKERS]);
         }
 
         // 6. Track Breaker Lever (x > 0.2) + Coolant Valve (x > 1.5) -> "power" objective.
@@ -825,11 +800,7 @@ impl Sim {
             .is_some_and(|x| x > VALVE_OPEN_THRESHOLD);
         if lever_on && valve_open && self.gun_game.complete_objective("power").is_some() {
             self.gun_game.add_score(200);
-            self.say_tinker7([DialogueLine::new(
-                CharacterId::Tinker7,
-                "Depot relay power restored! Keep disabling those malfunctioning drones!",
-                4.5,
-            )]);
+            self.say_tinker7(&[&lines::TINKER_POWER]);
         }
 
         // 7. Wave progression: Wave 1 -> Wave 2 -> Wave 3 (Carrier + escorts) -> Win.
@@ -840,11 +811,7 @@ impl Sim {
                     self.gun_area_state.active_wave = 2;
                     self.gun_game.wave = 2;
                     self.spawn_gun_wave(2);
-                    self.say_tinker7([DialogueLine::new(
-                        CharacterId::Tinker7,
-                        "Wave one cleared! Three faster patrol drones entering the courtyard - watch their charge glow!",
-                        4.5,
-                    )]);
+                    self.say_tinker7(&[&lines::TINKER_WAVE1]);
                 }
                 2 => {
                     self.gun_game.add_score(300);
@@ -852,11 +819,7 @@ impl Sim {
                     self.gun_area_state.active_wave = 3;
                     self.gun_game.wave = 3;
                     self.spawn_gun_wave(3);
-                    self.say_tinker7([DialogueLine::new(
-                        CharacterId::Tinker7,
-                        "Patrol waves cleared! The Heavy Carrier Drone is moving in - shoot all three glowing weak points!",
-                        5.5,
-                    )]);
+                    self.say_tinker7(&[&lines::TINKER_WAVE2]);
                 }
                 3 => {
                     if self.gun_game.complete_objective("carrier").is_some() {
@@ -865,11 +828,7 @@ impl Sim {
                     if !self.gun_game.all_objectives_done() && !self.gun_area_state.carrier_reminded
                     {
                         self.gun_area_state.carrier_reminded = true;
-                        self.say_tinker7([DialogueLine::new(
-                            CharacterId::Tinker7,
-                            "Carrier Drone disabled! Finish unlocking the cabinets and restoring depot power to complete repairs!",
-                            5.0,
-                        )]);
+                        self.say_tinker7(&[&lines::TINKER_CARRIER_DOWN]);
                     }
                 }
                 _ => {}
@@ -883,17 +842,10 @@ impl Sim {
                 id: MinigameId::Gun,
                 score,
             });
-            self.say_tinker7([
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "All drones offline and relay power is steady! You saved the whole depot!",
-                    4.5,
-                ),
-                DialogueLine::new(
-                    CharacterId::Tinker7,
-                    "Press Start for another run, or walk through the glowing door to head back to the hub.",
-                    4.5,
-                ),
+            self.say_tinker7(&[
+                &lines::TINKER_WIN_1,
+                &lines::TINKER_WIN_2,
+                &lines::TINKER_STEP_WON,
             ]);
         }
     }
@@ -998,8 +950,9 @@ impl Sim {
         }
     }
 
-    fn say_tinker7(&mut self, lines: impl IntoIterator<Item = DialogueLine>) {
-        self.dialogue.replace_lines(lines);
+    fn say_tinker7(&mut self, lines: &[&'static Line]) {
+        self.dialogue
+            .replace_lines(lines.iter().map(|&l| DialogueLine::of(l)));
         if self.dialogue.active_speaker() == Some(CharacterId::Tinker7) {
             self.events.push(Event::DialogueNext {
                 speaker: CharacterId::Tinker7,

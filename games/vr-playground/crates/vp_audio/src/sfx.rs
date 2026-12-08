@@ -205,6 +205,7 @@ pub fn event_to_sound(e: &vp_sim::Event) -> SoundId {
         vp_sim::Event::PlayerStunned => SoundId::PlayerStunned,
         vp_sim::Event::MinigameStart { .. } => SoundId::MinigameStart,
         vp_sim::Event::MinigameWin { .. } => SoundId::MinigameWin,
+        vp_sim::Event::MinigameLost { .. } => SoundId::BurnCollapse,
         vp_sim::Event::DialogueNext { .. } => SoundId::DialogueNext,
         vp_sim::Event::Portal { .. } => SoundId::ButtonOn,
         vp_sim::Event::Impact { .. } => SoundId::Impact,
@@ -218,6 +219,9 @@ pub enum LoopKind {
     DroneHum,
     MountainWind,
     DepotHum,
+    /// A light propeller aircraft's drone, high and far (Beacon Ridge's
+    /// supply glider's motor), Doppler-shifted.
+    GliderDrone,
 }
 
 /// Character voice profiles for dialogue babble synthesis.
@@ -858,19 +862,16 @@ impl SfxVoice {
             // over its teeth on a low geared hum (not a rising whistle: the
             // line hauls you up, it is no slide).
             SoundId::ZiplineStart => {
-                let env = (1.0 - (-t * 40.0).exp()) * (1.0 - u).powf(0.7);
-                // Clicks speeding up as the drum takes the strain.
-                let tooth = (t * (9.0 + 7.0 * u)).fract();
-                let click = if tooth < 0.06 {
-                    1.0 - tooth / 0.06
-                } else {
-                    0.0
-                };
-                let (_, bp, _) = svf_step(n * click, 2600.0, 3.0, sr, &mut self.lp, &mut self.bp);
-                self.phase1 = wrap_phase(self.phase1 + 68.0 * inv_sr);
-                self.phase2 = wrap_phase(self.phase2 + 136.5 * inv_sr);
-                let hum = 0.35 * (self.phase1 * TAU).sin() + 0.18 * (self.phase2 * TAU).sin();
-                env * (0.9 * bp + hum)
+                // A pulley running away down the line: a whine rising as it
+                // gathers speed over a rush of air.
+                let env = (1.0 - (-t * 18.0).exp()) * (1.0 - u).powf(0.8);
+                let whine_hz = 620.0 + 780.0 * u.sqrt() + 14.0 * (t * 38.0).sin();
+                self.phase1 = wrap_phase(self.phase1 + whine_hz * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 2.01 * whine_hz * inv_sr);
+                let whine = 0.30 * (self.phase1 * TAU).sin() + 0.10 * (self.phase2 * TAU).sin();
+                let (_, rush, _) =
+                    svf_step(n, 900.0 + 1400.0 * u, 1.6, sr, &mut self.lp, &mut self.bp);
+                env * (whine + 0.7 * rush)
             }
             // Sharp metallic padlock shackle snap
             SoundId::PadlockBreak => {
@@ -1244,6 +1245,29 @@ impl LoopSlot {
                 let (_, breeze, _) = svf_step(n, cutoff, 2.2, sr, &mut self.lp1, &mut self.bp1);
                 let (_, airy, _) = svf_step(n, 1150.0, 1.4, sr, &mut self.lp2, &mut self.bp2);
                 (0.35 + 0.45 * gust) * (0.75 * breeze + 0.2 * airy)
+            }
+            LoopKind::GliderDrone => {
+                // A small propeller engine far overhead: a buzzing fundamental
+                // with the blades' chop, softened by distance.
+                let doppler = doppler_factor(listener, self.pos, self.vel);
+                let base_hz = 84.0 * doppler;
+                self.phase1 = wrap_phase(self.phase1 + base_hz * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 2.0 * base_hz * inv_sr);
+                self.phase3 = wrap_phase(self.phase3 + 3.02 * base_hz * inv_sr);
+                self.lfo_phase = wrap_phase(self.lfo_phase + 23.0 * doppler * inv_sr);
+                let chop = 0.7 + 0.3 * (self.lfo_phase * TAU).sin();
+                let buzz = 0.5 * (self.phase1 * TAU).sin()
+                    + 0.3 * (self.phase2 * TAU).sin()
+                    + 0.2 * (self.phase3 * TAU).sin();
+                let (soft, _, _) = svf_step(
+                    buzz + 0.25 * n,
+                    420.0,
+                    0.9,
+                    sr,
+                    &mut self.lp1,
+                    &mut self.bp1,
+                );
+                chop * soft
             }
             LoopKind::DepotHum => {
                 // Twilight industrial substation resonance

@@ -1,0 +1,683 @@
+{
+ "clips": {
+  "maren-arrive-field": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 4.63,
+   "seed": 11,
+   "text": "I came down the goat path, mostly sitting. Right. The landing field.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-arrive-mid": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 5.21,
+   "seed": 21,
+   "text": "There. I took the long way round, knee and all. Don't tell anyone.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-arrive-watchtower": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 3.42,
+   "seed": 11,
+   "text": "Back at the watchtower. Thirty years, and it still feels like home.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-barricade": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 3.85,
+   "seed": 21,
+   "text": "The brush barricade's gone up. Trail's clear, and it smells like autumn.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-close-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 2.02,
+   "seed": 11,
+   "text": "Close. Breathe out, then let it go.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-close-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 2.39,
+   "seed": 21,
+   "text": "Nearly. Same again, a hair to the side.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-close-3": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 1.82,
+   "seed": 31,
+   "text": "Oh, that kissed it. Again.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-damper": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.71,
+   "seed": 11,
+   "text": "Draft damper's open. That keeps the brazier roaring, wind or no wind.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-done-beacon1": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.15,
+   "seed": 11,
+   "text": "Look at her burn. First time in thirty years I didn't light that one myself.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-done-beacon2": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.42,
+   "seed": 11,
+   "text": "Two lit! They'll see that one from the village. They'll know we're working.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-done-drawbridge": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.49,
+   "seed": 11,
+   "text": "Latched. My father built that bridge, and it still comes down sweet as anything.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-drawer": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 3.9,
+   "seed": 11,
+   "text": "My supply drawer. Take whatever helps. Leave the biscuits.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-glider-heard": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 5.08,
+   "seed": 11,
+   "text": "Hear that drone up in the cloud? That's the glider. Poor pilot can't see her own hands.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-gloves": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 5.05,
+   "seed": 11,
+   "text": "You pulled that torch clean off the crag. Thirty years, and I've never seen that.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-idle-1": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 3.81,
+   "seed": 11,
+   "text": "My mother lit these with a flint and a bad temper. I kept the temper.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-idle-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.39,
+   "seed": 21,
+   "text": "Thirty winters up here. You learn the wind's moods, like an old friend's.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-idle-3": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.28,
+   "seed": 21,
+   "text": "The pilot's called Ines. She's landed on that field in worse weather. Not much worse.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-idle-4": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 2.16,
+   "seed": 11,
+   "text": "No hurry. Well. Some hurry.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-intro-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.24,
+   "seed": 11,
+   "text": "There you are. Thirty years I've kept these beacons, and tonight of all nights, my knee gives out.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-intro-2": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 7.19,
+   "seed": 11,
+   "text": "There's a supply glider up in that storm, carrying medicine for the village. It can't find the landing field without the beacons.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-intro-3": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 3.91,
+   "seed": 11,
+   "text": "So you'll climb, and I'll talk. Take the bow from the bench when you're ready.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-intro-4": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 5.93,
+   "seed": 11,
+   "text": "And if it's all too much, the glowing door behind you goes back to the hub. No shame in it. Much.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-landing-one": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 3.15,
+   "seed": 11,
+   "text": "One side of the strip is burning. Now the other, quick.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-miss-1": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 1.85,
+   "seed": 21,
+   "text": "Well. The mountain had that coming.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-miss-2": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 1.43,
+   "seed": 21,
+   "text": "That one's for the crows.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-miss-3": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 3.68,
+   "seed": 11,
+   "text": "Don't fret. My first season, I shot my own hat.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-praise-1": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 1.91,
+   "seed": 11,
+   "text": "Ha! Right in the coals.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-praise-2": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 2.2,
+   "seed": 11,
+   "text": "Beautiful. My old teacher would have wept.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-praise-3": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 0.89,
+   "seed": 11,
+   "text": "Now that's a shot.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-ride": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 4.97,
+   "seed": 11,
+   "text": "Down you go! Hold on, and don't look at the gorge. Or do. It's lovely.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-rigged": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 4.38,
+   "seed": 11,
+   "text": "Line's anchored. Grab it with both hands and go. Your bow rides on your back.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-start-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 2.29,
+   "seed": 11,
+   "text": "That's it. She's an old bow, but she's honest.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-start-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.82,
+   "seed": 42,
+   "text": "Lose track, and you can look at the back of your wrist, or tap me on the shoulder. I'll say it again.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-beacon1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 6.43,
+   "seed": 11,
+   "text": "Reach over your shoulder for an arrow. Hold its tip in the brazier until it burns, then shoot the watchtower beacon.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-beacon2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.58,
+   "seed": 11,
+   "text": "Cross the drawbridge. Light an arrow in the fire pit there, then shoot the beacon on top of the rock pillar.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-bow": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.49,
+   "seed": 31,
+   "text": "Take the bow from the bench to begin. To leave, walk through the glowing door behind the start.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-drawbridge": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 9.85,
+   "seed": 11,
+   "text": "Hold the glowing button under your bow-hand thumb as you take an arrow. That's a rope arrow. Shoot the top of the raised bridge, then pull the rope toward you, hand over hand.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-landing": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 5.46,
+   "seed": 11,
+   "text": "Light an arrow in the fire pit on the landing field, then shoot both landing beacons beside the strip.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-won": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.39,
+   "seed": 11,
+   "text": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-step-zipline": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 9.87,
+   "seed": 11,
+   "text": "From the cliff edge, shoot a rope arrow down at the post on the landing field. The glowing button under your bow-hand thumb. Then grab the line with both hands, and ride it down.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-storm-1": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 4.43,
+   "seed": 11,
+   "text": "Feel the wind turn? The storm's coming down the pass. We've time, but not a lot.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-storm-2": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 4.08,
+   "seed": 11,
+   "text": "Snow's thickening, and the glider's still circling. Keep going.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-storm-3": {
+   "mood": "urgent",
+   "ref": "3fa542469a+b9318ae590",
+   "secs": 3.22,
+   "seed": 11,
+   "text": "It's nearly on us. Whatever's left, light it now!",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-turned-back-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 3.59,
+   "seed": 11,
+   "text": "That's it. The storm's closed the pass, and the glider's had to turn back.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-turned-back-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.69,
+   "seed": 11,
+   "text": "Don't hang your head. They'll try again, and so will we. Open the menu and choose Restart when you're ready.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-unlit-1": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 4.06,
+   "seed": 11,
+   "text": "Dead on! Shame it wasn't burning. Light the tip in the fire first.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-unlit-2": {
+   "mood": "wry",
+   "ref": "fc9789a58d+b9318ae590",
+   "secs": 3.43,
+   "seed": 11,
+   "text": "Lovely shot. Now try it with fire on the end.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-win-1": {
+   "mood": "proud",
+   "ref": "a384234122+b9318ae590",
+   "secs": 4.43,
+   "seed": 11,
+   "text": "Both landing beacons, burning bright. Hear that? The glider's coming in.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "maren-win-2": {
+   "mood": "warm",
+   "ref": "b9318ae590+b9318ae590",
+   "secs": 5.49,
+   "seed": 11,
+   "text": "She's down, safe. Look at the valley, all those lanterns. That's the village, saying thank you.",
+   "timbre": "anchor",
+   "voice": "maren-cedar"
+  },
+  "tinker-carrier-down": {
+   "mood": "proud",
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 5.29,
+   "seed": 11,
+   "text": "The carrier is offline! Now the cabinets and the power, and the depot is ours again.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-down-1": {
+   "mood": "apologetic",
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 2.85,
+   "seed": 11,
+   "text": "Sorry, Unit Twelve. Just a little nap.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-down-2": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 2.11,
+   "seed": 11,
+   "text": "Gently does it. Good shot.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-down-3": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 3.02,
+   "seed": 11,
+   "text": "One more resting. Thank you for being careful with them.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-idle-1": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.21,
+   "seed": 11,
+   "text": "Fun fact. I have swept this courtyard forty thousand times. It is still dusty.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-idle-2": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 3.69,
+   "seed": 11,
+   "text": "No pressure! Except the drones. And the relay. Some pressure.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-idle-3": {
+   "mood": "apologetic",
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 3.17,
+   "seed": 11,
+   "text": "I would help, but my arms are only rated for brooms.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-intro-1": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.13,
+   "seed": 11,
+   "text": "Oh! A visitor. Hello. I am Tinker-7, maintenance unit for Relay Depot.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-intro-2": {
+   "mood": "apologetic",
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 5.69,
+   "seed": 11,
+   "text": "Please excuse the mess. The security drones caught a bad update, and they've locked up all our gear.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-intro-3": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 4.95,
+   "seed": 11,
+   "text": "They're my coworkers, you understand. We only switch them off, gently. Nobody gets hurt.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-intro-4": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.09,
+   "seed": 11,
+   "text": "The pistol is on the workbench, whenever you're ready. The glowing door behind you goes back to the hub.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-lockers": {
+   "mood": "proud",
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 5.87,
+   "seed": 11,
+   "text": "Both cabinets open! Spare magazines inside. Next, the breaker lever, and the coolant valve.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-power": {
+   "mood": "proud",
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 4.33,
+   "seed": 11,
+   "text": "Relay power restored! Hear that hum? That's the valley's radio coming back on.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-start-1": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 3.67,
+   "seed": 11,
+   "text": "Here they come! And the pistol starts empty. I'm so sorry.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-start-2": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.76,
+   "seed": 11,
+   "text": "If you forget a step, look at the back of your wrist, or tap my chassis. I love repeating myself.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-carrier": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 2.99,
+   "seed": 11,
+   "text": "Shoot the carrier drone's three glowing weak points.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-lockers": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 6.75,
+   "seed": 11,
+   "text": "Reach over your shoulder for a magazine, push it up into the grip, and pull the slide back. Then shoot the padlocks off both cabinets.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-pistol": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.17,
+   "seed": 11,
+   "text": "Take the pistol from the workbench to begin. To leave, walk through the glowing door behind the start.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-power": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 3.95,
+   "seed": 11,
+   "text": "Flip the breaker lever up, then turn the coolant valve until it's open.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-waves": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 5.95,
+   "seed": 11,
+   "text": "Switch the drones off. When one glows, it's about to fire a slow orb. Step aside, or shoot the orb down.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-step-won": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 5.35,
+   "seed": 11,
+   "text": "To go again, open the menu and choose Restart. Or walk through the glowing door to go back to the hub.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-stunned": {
+   "mood": "apologetic",
+   "ref": "3971140de8+c9d182f51d",
+   "secs": 4.63,
+   "seed": 11,
+   "text": "Shield overloaded! Rebooting the wave. That one's on me, I should have warned you.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-wave1": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 5.01,
+   "seed": 11,
+   "text": "Wave one is resting. Oh no, three patrol units, coming in fast. Watch for their charge glow!",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-wave2": {
+   "mood": "anxious",
+   "ref": "5983c7c055+c9d182f51d",
+   "secs": 5.54,
+   "seed": 11,
+   "text": "Patrols are resting. And that rumble is the heavy carrier. Aim for its three glowing weak points.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-win-1": {
+   "mood": "proud",
+   "ref": "e50d2943cc+c9d182f51d",
+   "secs": 5.0,
+   "seed": 11,
+   "text": "All drones offline, and relay power is steady. You saved the whole depot!",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  },
+  "tinker-win-2": {
+   "mood": "chipper",
+   "ref": "c9d182f51d+c9d182f51d",
+   "secs": 4.11,
+   "seed": 11,
+   "text": "When they reboot, they'll be themselves again. I'll tell them you were very gentle.",
+   "timbre": "anchor",
+   "voice": "tinker-servo"
+  }
+ },
+ "voices": {
+  "maren": "maren-cedar",
+  "tinker7": "tinker-servo"
+ }
+}

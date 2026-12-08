@@ -2,6 +2,7 @@
 //! procedural SFX / ambient loops / character voices, procedural music wrapper
 //! over `crates/music`, offline WAV renderer, and `cpal` output stream.
 
+pub mod clips;
 pub mod mixer;
 pub mod music_ctrl;
 pub mod output;
@@ -12,6 +13,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
+pub use clips::{Clip, ClipBank, decode_ima_wav};
 pub use mixer::{
     AudioCommand, BLOCK_FRAMES, MAX_LOOP_SLOTS, MAX_SFX_VOICES, Mixer, OfflineMixer, SAMPLE_RATE,
 };
@@ -965,5 +967,139 @@ mod tests {
             last_energy > 1e-6,
             "expected non-silent music output after tracks arrived"
         );
+    }
+
+    fn tone_clip(secs: f32) -> Box<Clip> {
+        let n = (24_000.0 * secs) as usize;
+        Box::new(Clip {
+            rate: 24_000,
+            samples: (0..n)
+                .map(|k| ((k as f32 * 0.115).sin() * 12_000.0) as i16)
+                .collect(),
+        })
+    }
+
+    fn rms(x: impl Iterator<Item = f32>) -> f32 {
+        let (mut sum, mut n) = (0.0f32, 0usize);
+        for v in x {
+            sum += v * v;
+            n += 1;
+        }
+        (sum / n.max(1) as f32).sqrt()
+    }
+
+    #[test]
+    fn a_recorded_line_plays_from_its_speaker_then_ends() {
+        let clips = Arc::new(ClipBank::new(4));
+        assert!(clips.publish(2, tone_clip(0.5)));
+        let mut mixer = Mixer::with_track_bank(SAMPLE_RATE, Arc::new(TrackBank::new()))
+            .with_clips(Arc::clone(&clips));
+        mixer.apply_command(AudioCommand::SetListener(vp_sim::Pose::IDENTITY));
+        // Off to the right, 3 m.
+        mixer.apply_command(AudioCommand::SayLine {
+            line: 2,
+            pos: Vec3::new(3.0, 0.0, 0.0),
+        });
+        assert!(mixer.line_playing());
+        assert!(mixer.music().is_ducking(), "music ducks under the line");
+        let mut out = vec![0.0f32; 4800 * 2];
+        mixer.mix_block(&mut out);
+        let l = rms(out.iter().step_by(2).copied());
+        let r = rms(out.iter().skip(1).step_by(2).copied());
+        assert!(r > 0.05, "audible: {r}");
+        assert!(r > 2.0 * l, "from the right: L {l} R {r}");
+        // 0.5 s in all: over after another 0.5 s.
+        let mut rest = vec![0.0f32; 24_000 * 2];
+        mixer.mix_block(&mut rest);
+        assert!(!mixer.line_playing());
+        assert!(!mixer.music().is_ducking(), "music comes back");
+        let tail = rms(rest[rest.len() - 2000..].iter().copied());
+        assert!(tail < 1e-4, "silent after: {tail}");
+    }
+
+    #[test]
+    fn a_line_without_a_clip_plays_nothing() {
+        let clips = Arc::new(ClipBank::new(4));
+        let mut mixer =
+            Mixer::with_track_bank(SAMPLE_RATE, Arc::new(TrackBank::new())).with_clips(clips);
+        mixer.apply_command(AudioCommand::SayLine {
+            line: 1,
+            pos: Vec3::ZERO,
+        });
+        assert!(!mixer.line_playing());
+        let mut out = vec![0.0f32; 2400 * 2];
+        mixer.mix_block(&mut out);
+        assert!(rms(out.iter().copied()) < 1e-6);
+        // Out of range too.
+        mixer.apply_command(AudioCommand::SayLine {
+            line: 999,
+            pos: Vec3::ZERO,
+        });
+        assert!(!mixer.line_playing());
+    }
+
+    #[test]
+    fn stopping_a_line_fades_it_out() {
+        let clips = Arc::new(ClipBank::new(1));
+        assert!(clips.publish(0, tone_clip(2.0)));
+        let mut mixer =
+            Mixer::with_track_bank(SAMPLE_RATE, Arc::new(TrackBank::new())).with_clips(clips);
+        mixer.apply_command(AudioCommand::SayLine {
+            line: 0,
+            pos: Vec3::new(0.0, 0.0, -1.0),
+        });
+        let mut out = vec![0.0f32; 960 * 2];
+        mixer.mix_block(&mut out);
+        mixer.apply_command(AudioCommand::StopLine);
+        assert!(!mixer.music().is_ducking());
+        let mut fade = vec![0.0f32; 1440 * 2];
+        mixer.mix_block(&mut fade);
+        assert!(!mixer.line_playing(), "gone within 30 ms");
+    }
+
+    #[test]
+    fn recorded_lines_never_allocate_or_free_on_the_audio_thread() {
+        let clips = Arc::new(ClipBank::new(3));
+        let mut pending = [
+            Some(tone_clip(0.3)),
+            Some(tone_clip(0.2)),
+            Some(tone_clip(0.4)),
+        ];
+        let mut mixer = Mixer::with_track_bank(SAMPLE_RATE, Arc::new(TrackBank::new()))
+            .with_clips(Arc::clone(&clips));
+        let mut block = [0.0f32; BLOCK_FRAMES * 2];
+        let mut energy = 0.0f32;
+        let (allocs, deallocs) = count_allocs_and_deallocs(|| {
+            // Asked before its clip arrives: nothing (the client babbles).
+            mixer.apply_command(AudioCommand::SayLine {
+                line: 0,
+                pos: Vec3::new(1.0, 1.6, -2.0),
+            });
+            for _ in 0..20 {
+                mixer.mix_block(&mut block);
+            }
+            for (k, clip) in pending.iter_mut().enumerate() {
+                // Each clip arrives mid-run, then plays, and one is cut off.
+                assert!(clips.publish(k, clip.take().unwrap()));
+                mixer.apply_command(AudioCommand::SayLine {
+                    line: k as u16,
+                    pos: Vec3::new(-2.0, 1.6, -1.0),
+                });
+                for _ in 0..60 {
+                    mixer.mix_block(&mut block);
+                    energy += block.iter().map(|s| s * s).sum::<f32>();
+                }
+                if k == 2 {
+                    mixer.apply_command(AudioCommand::StopLine);
+                }
+                for _ in 0..80 {
+                    mixer.mix_block(&mut block);
+                }
+            }
+        });
+        assert_eq!(allocs, 0, "no allocation playing recorded lines");
+        assert_eq!(deallocs, 0, "no clip freed on the audio thread");
+        assert!(energy > 1e-3);
+        assert_eq!(clips.ready(), 3);
     }
 }

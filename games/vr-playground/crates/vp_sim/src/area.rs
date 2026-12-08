@@ -81,6 +81,16 @@ pub const TINKER7_POS: Vec3 = Vec3::new(GUN_ORIGIN.x + 1.8, 0.0, GUN_ORIGIN.z - 
 /// Center of the flat mid-ridge clearing in Beacon Ridge (local to [`BOW_ORIGIN`]).
 pub const MID_RIDGE_LOCAL: Vec2 = Vec2::new(0.0, -18.0);
 
+/// Beacon Ridge's landing field: its floor, far below the mid-ridge cliff
+/// across the gorge, m.
+pub const FIELD_Y: f32 = -7.0;
+/// Center of the landing field (local to [`BOW_ORIGIN`]), and its half
+/// extents across (x) and along (z).
+pub const FIELD_LOCAL: Vec2 = Vec2::new(0.0, -41.0);
+pub const FIELD_HALF: Vec2 = Vec2::new(7.0, 7.0);
+/// Where the mid-ridge's deck ends at the cliff edge over the gorge (local z).
+pub const CLIFF_EDGE_LOCAL_Z: f32 = -20.8;
+
 /// A portal archway and its activation button in the hub alcove.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Portal {
@@ -137,13 +147,27 @@ pub const EXIT_PORTALS: [Portal; 2] = [
     },
 ];
 
+/// A second way out of Beacon Ridge, on the landing field: the line down
+/// does not ride back up. It faces into the field, like the start's door
+/// faces the start.
+pub const FIELD_EXIT: Portal = Portal {
+    name: "Back to the hub",
+    arch: Vec3::new(BOW_ORIGIN.x + 4.6, FIELD_Y, BOW_ORIGIN.z - 34.6),
+    button: Vec3::new(BOW_ORIGIN.x + 4.6, FIELD_Y, BOW_ORIGIN.z - 34.6),
+    target_station: PORTAL_STATION,
+    color: [150, 235, 170],
+};
+
 /// The portal whose arch the head at `head` is walking through, if any:
-/// the hub's two in the hub, the exit door in a minigame area.
+/// the hub's two in the hub, the exit doors in a minigame area.
 pub fn portal_at(head: Vec3) -> Option<Portal> {
-    let near = |p: &Portal| Vec2::new(head.x - p.arch.x, head.z - p.arch.z).length() < PORTAL_REACH;
+    let near = |p: &Portal| {
+        Vec2::new(head.x - p.arch.x, head.z - p.arch.z).length() < PORTAL_REACH
+            && (head.y - p.arch.y).abs() < 3.0
+    };
     match area_of(head) {
         AreaId::Hub => PORTALS.into_iter().find(near),
-        _ => EXIT_PORTALS.into_iter().find(near),
+        _ => EXIT_PORTALS.into_iter().chain([FIELD_EXIT]).find(near),
     }
 }
 
@@ -183,14 +207,23 @@ fn terrain_noise() -> &'static TerrainNoise {
 
 /// Deterministic height sampler for the Beacon Ridge alpine valley.
 ///
-/// Takes world `(x, z)`, converts into coordinates local to [`BOW_ORIGIN`],
-/// holds a flat `y = 0.0` floor across both the watchtower start deck and the
-/// mid-ridge clearing, carves a shallow valley creek between them, and sculpts
-/// rising alpine mountain walls and ridges around the perimeter.
+/// Takes world `(x, z)`, converts into coordinates local to [`BOW_ORIGIN`].
+/// The upper level holds a flat `y = 0.0` floor across the watchtower start
+/// deck and the mid-ridge clearing, with a shallow creek carved between
+/// them. Past the mid-ridge's cliff edge the land drops into a deep gorge,
+/// rises to the flat landing field at [`FIELD_Y`], and beyond it falls away
+/// to the valley where the village lies, all framed by alpine walls.
 pub fn ridge_terrain_y(x: f32, z: f32) -> f32 {
     let lx = (x - BOW_ORIGIN.x) as f64;
     let lz = (z - BOW_ORIGIN.z) as f64;
     let n = terrain_noise();
+
+    let crags = ridged(&n.ridge_macro, lx * 0.032, lz * 0.032, 4);
+    let undulation = fbm(&n.ridge_detail, lx * 0.055, lz * 0.055, 3);
+
+    if lz < CLIFF_EDGE_LOCAL_Z as f64 - 0.1 {
+        return lower_ridge_y(lx, lz, crags, undulation) as f32;
+    }
 
     // Flat pad 1: watchtower start floor around local (0, 0).
     let d_start = (lx * lx + lz * lz).sqrt();
@@ -213,14 +246,10 @@ pub fn ridge_terrain_y(x: f32, z: f32) -> f32 {
     let creek_x_fade = 1.0 - smoothstep(10.0, 22.0, lx.abs());
     let creek_cut = -1.8 * (1.0 - smoothstep(0.6, 3.2, creek_dist)) * creek_x_fade;
 
-    // Rising alpine mountain walls/ridges framing the sides, back, and far summit.
+    // Rising alpine walls framing the sides and back.
     let side_wall = smoothstep(9.0, 34.0, lx.abs());
     let back_wall = smoothstep(6.5, 28.0, lz);
-    let far_wall = smoothstep(24.0, 50.0, -lz);
-    let bowl = (side_wall + back_wall + far_wall).min(1.35);
-
-    let crags = ridged(&n.ridge_macro, lx * 0.032, lz * 0.032, 4);
-    let undulation = fbm(&n.ridge_detail, lx * 0.055, lz * 0.055, 3);
+    let bowl = (side_wall + back_wall).min(1.35);
     let mountain_h = bowl * (4.0 + 18.0 * crags + 3.0 * undulation);
 
     // Subtle meadow rolling outside the flat pads and creek.
@@ -228,6 +257,36 @@ pub fn ridge_terrain_y(x: f32, z: f32) -> f32 {
 
     let height = (mountain_h + gentle_roll + creek_cut) * flat_mask;
     height as f32
+}
+
+/// Beacon Ridge past the cliff edge: the gorge, the landing field and the
+/// valley beyond, between the mountain flanks.
+fn lower_ridge_y(lx: f64, lz: f64, crags: f64, undulation: f64) -> f64 {
+    let field_y = FIELD_Y as f64;
+    let (fz0, fz1) = (
+        (FIELD_LOCAL.y + FIELD_HALF.y) as f64,
+        (FIELD_LOCAL.y - FIELD_HALF.y) as f64,
+    );
+    // Along the pass: the gorge floor, up to the field, down to the valley.
+    let gorge = field_y - 4.0 + 0.8 * undulation;
+    let valley = -19.0 + 1.2 * undulation;
+    let rise = smoothstep(fz0 + 3.0, fz0 + 0.5, lz);
+    let fall = smoothstep(fz1 - 0.5, fz1 - 7.0, lz);
+    let along = gorge + (field_y - gorge) * rise + (valley - field_y) * fall;
+
+    // The field itself is flat.
+    let fx = (lx - FIELD_LOCAL.x as f64).abs() - FIELD_HALF.x as f64;
+    let fz = (lz - FIELD_LOCAL.y as f64).abs() - FIELD_HALF.y as f64;
+    let off_field = smoothstep(0.3, 3.0, fx.max(fz));
+
+    // Mountain flanks either side, and far peaks past the valley.
+    let side_wall = smoothstep(9.0, 30.0, lx.abs());
+    let far_wall = smoothstep(80.0, 105.0, -lz);
+    let bowl = (side_wall + far_wall).min(1.35);
+    let mountain_h = bowl * (6.0 + 18.0 * crags + 3.0 * undulation);
+
+    let floor = field_y + (along - field_y) * off_field;
+    floor + mountain_h * off_field.max(smoothstep(7.0, 9.0, lx.abs()))
 }
 
 /// Deterministic height sampler for the Relay Depot twilight valley.
@@ -338,15 +397,21 @@ mod tests {
 
         // Surrounding alpine walls rise well above 0.0.
         let east_wall = ridge_terrain_y(BOW_ORIGIN.x + 32.0, BOW_ORIGIN.z - 12.0);
-        let far_ridge = ridge_terrain_y(BOW_ORIGIN.x, BOW_ORIGIN.z - 45.0);
         assert!(
             east_wall > 3.0,
             "expected rising alpine wall to the east, got {east_wall}"
         );
+
+        // Past the cliff: a deep gorge, the flat landing field, the valley.
+        let gorge = ridge_terrain_y(BOW_ORIGIN.x, BOW_ORIGIN.z - 27.0);
         assert!(
-            far_ridge > 3.0,
-            "expected rising alpine ridge ahead, got {far_ridge}"
+            gorge < FIELD_Y - 2.0,
+            "the gorge is below the field: {gorge}"
         );
+        let field = ridge_terrain_y(BOW_ORIGIN.x + FIELD_LOCAL.x, BOW_ORIGIN.z + FIELD_LOCAL.y);
+        assert_eq!(field, FIELD_Y);
+        let valley = ridge_terrain_y(BOW_ORIGIN.x, BOW_ORIGIN.z - 62.0);
+        assert!(valley < FIELD_Y - 8.0, "the valley is far below: {valley}");
 
         // Depot courtyard is flat 0.0; surrounding twilight hills rise outside it.
         assert_eq!(depot_terrain_y(GUN_START_SPOT.x, GUN_START_SPOT.z), 0.0);

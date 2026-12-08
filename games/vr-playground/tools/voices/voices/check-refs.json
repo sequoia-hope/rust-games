@@ -1,0 +1,53 @@
+{
+ "clips": {
+  "maren-cedar--proud": {
+   "got": "Well, look at that! Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did well, real well.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Well, look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did well. Real well."
+  },
+  "maren-cedar--urgent": {
+   "got": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit right now.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit, right now."
+  },
+  "maren-cedar--warm": {
+   "got": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettles on. You're doing just fine, you know.",
+   "ok": true,
+   "score": 0.968,
+   "want": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettle's on. You're doing just fine, you know."
+  },
+  "maren-cedar--wry": {
+   "got": "Well, that arrow went somewhere—not where you aimed it, mind, but somewhere. The mountain's been here a long time. It'll wait for you, love.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Well. That arrow went somewhere. Not where you aimed it, mind, but somewhere. The mountain's been here a long time. It'll wait for you, love."
+  },
+  "tinker-servo--anxious": {
+   "got": "Oh no! Oh no! No! No! The drones are locking the cabinets again, and my sensors are reading um a lot of them. They're everywhere. Please, um, please hurry.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!"
+  },
+  "tinker-servo--apologetic": {
+   "got": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm. I'm really sorry.",
+   "ok": true,
+   "score": 1.0,
+   "want": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm... I'm really sorry."
+  },
+  "tinker-servo--chipper": {
+   "got": "Hello, hello! Tinker Seven, depot maintenance at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!"
+  },
+  "tinker-servo--proud": {
+   "got": "Relay power is steady at one hundred percent, and I logged it twice just to be sure. What a wonderful day for the depot! We did it. We really did it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Relay power is steady at one hundred percent, and I logged it twice just to be sure! What a wonderful day for the depot! We did it, we really did it!"
+  }
+ },
+ "min": 0.8
+}

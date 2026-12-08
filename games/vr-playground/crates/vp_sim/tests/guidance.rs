@@ -65,7 +65,12 @@ fn touching_maren_repeats_the_next_step() {
     let bow = find_at(&s, BOW_STATION, Model::Bow);
     hands.take(&mut s, LEFT, bow);
     // Let her finish talking.
-    hands.run(&mut s, 15.0);
+    for _ in 0..80 {
+        if s.dialogue_line().is_none() {
+            break;
+        }
+        hands.run(&mut s, 0.5);
+    }
     assert!(s.dialogue_line().is_none(), "Maren is quiet");
 
     // The empty hand onto her shoulder.

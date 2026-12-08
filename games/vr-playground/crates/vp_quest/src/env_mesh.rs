@@ -11,7 +11,8 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use pk_math::{Mulberry32, Noise2D, fbm, smoothstep};
 use vp_sim::area::{
-    AreaId, BOW_ORIGIN, GUN_ORIGIN, MID_RIDGE_LOCAL, depot_terrain_y, ridge_terrain_y,
+    AreaId, BOW_ORIGIN, FIELD_HALF, FIELD_LOCAL, FIELD_Y, GUN_ORIGIN, MID_RIDGE_LOCAL,
+    depot_terrain_y, ridge_terrain_y,
 };
 
 use crate::mesh::{Look, Mesh, Vertex};
@@ -77,6 +78,15 @@ pub fn bow_env_mesh() -> Mesh {
 
     // 7. Split-rail timber fences framing the mid-ridge flanks and gorge edges.
     m.append(&bow_split_rail_fences());
+
+    // 8. The landing field's windsock mast, tall enough to be seen over
+    // the cliff's edge from the watchtower (its lamp is in
+    // [`strip_lights_mesh`]).
+    m.append(&windsock_mast());
+
+    // 9. The village down in the valley past the landing field: dark
+    // houses (their lit windows are [`lantern_mesh`], drawn apart).
+    m.append(&village_houses());
 
     m
 }
@@ -394,7 +404,7 @@ fn build_heightfield(
 // ---------------------------------------------------------------------------
 
 /// Adjusted terrain height for rendering Beacon Ridge without z-fighting
-/// against walkable `Surface::Floor` decks (watchtower, mid-ridge, summit).
+/// against walkable `Surface::Floor` decks (watchtower, mid-ridge, landing field).
 fn bow_render_terrain_y(wx: f32, wz: f32) -> f32 {
     let lx = wx - BOW_ORIGIN.x;
     let lz = wz - BOW_ORIGIN.z;
@@ -407,15 +417,11 @@ fn bow_render_terrain_y(wx: f32, wz: f32) -> f32 {
         y -= 0.025;
     }
 
-    // Keep terrain cleanly below the summit deck (top y = 2.0, bottom y = 1.90)
-    // across its footprint with a gentle blend outward.
-    let sx = ((lx.abs() - 5.2) / 3.0).clamp(0.0, 1.0);
-    let sz = (((lz + 30.0).abs() - 4.7) / 3.0).clamp(0.0, 1.0);
-    let summit_out = sx.max(sz);
-    if summit_out < 1.0 {
-        let blend = smoothstep(0.0, 1.0, summit_out as f64) as f32;
-        let deck_under = 1.86;
-        y = y.min(deck_under * (1.0 - blend) + y * blend);
+    // Sink the landing field's flat pad under its Floor deck likewise.
+    let on_field = (lx - FIELD_LOCAL.x).abs() <= FIELD_HALF.x + 0.6
+        && (lz - FIELD_LOCAL.y).abs() <= FIELD_HALF.y + 0.6;
+    if on_field && (y - FIELD_Y).abs() < 0.05 {
+        y = FIELD_Y - 0.025;
     }
 
     y
@@ -445,20 +451,20 @@ fn bow_terrain_mesh() -> Mesh {
             0.65,
         ),
         (
-            BOW_ORIGIN + Vec3::new(0.0, 2.55, -31.5),
+            BOW_ORIGIN + Vec3::new(0.0, FIELD_Y + 0.55, -39.5),
             8.0,
             [255.0, 146.0, 58.0],
-            0.68,
+            0.55,
         ),
     ];
 
     build_heightfield(
         HeightfieldGrid {
             nx: 40,
-            nz: 36,
+            nz: 61,
             x_min: BOW_ORIGIN.x - 44.0,
             x_max: BOW_ORIGIN.x + 44.0,
-            z_min: BOW_ORIGIN.z - 50.0,
+            z_min: BOW_ORIGIN.z - 100.0,
             z_max: BOW_ORIGIN.z + 22.0,
         },
         bow_render_terrain_y,
@@ -475,8 +481,9 @@ fn bow_terrain_mesh() -> Mesh {
 
             let mut col = meadow;
 
-            // Creek bed transition below y = -0.15.
-            if y < -0.10 {
+            // Creek bed transition below y = -0.15 (the upper level only:
+            // the gorge, field and valley below are rock and meadow).
+            if y < -0.10 && y > -3.0 {
                 let t = smoothstep(-0.10, -0.75, y as f64) as f32;
                 col = lerp_rgb(col, creek_bed, t);
             }
@@ -673,12 +680,12 @@ fn bow_watchtower_framing() -> Mesh {
 
 fn bow_pad_clearance(lx: f32, lz: f32) -> bool {
     // Keep clear of watchtower deck, drawbridge/creek crossing lane, mid-ridge
-    // clearing, zipline flight corridor, and summit deck.
+    // clearing, zipline flight corridor, and the landing field.
     let near_watchtower = lx.abs() < 6.8 && (-6.6..=6.0).contains(&lz);
     let near_mid_ridge = (lx - MID_RIDGE_LOCAL.x).abs() < 8.0 && (-22.5..=-7.5).contains(&lz);
-    let near_summit = lx.abs() < 7.2 && (-36.5..=-23.5).contains(&lz);
-    let central_sightline = lx.abs() < 4.5 && (-35.0..=2.0).contains(&lz);
-    near_watchtower || near_mid_ridge || near_summit || central_sightline
+    let near_field = lx.abs() < 9.0 && (-50.0..=-20.0).contains(&lz);
+    let central_sightline = lx.abs() < 4.5 && (-50.0..=2.0).contains(&lz);
+    near_watchtower || near_mid_ridge || near_field || central_sightline
 }
 
 /// Places ~28 deterministic low-poly pine trees and ~22 angular alpine boulders
@@ -688,12 +695,12 @@ fn bow_foliage_and_boulders() -> Mesh {
     let mut rng = Mulberry32::new(0xB3AC_2026);
 
     // 28 low-poly alpine pine trees distributed around the valley flanks & ridges.
-    let mut placed_trees = Vec::with_capacity(28);
+    let mut placed_trees = Vec::with_capacity(40);
     let mut attempts = 0;
-    while placed_trees.len() < 28 && attempts < 800 {
+    while placed_trees.len() < 40 && attempts < 800 {
         attempts += 1;
         let lx = rand_range(&mut rng, -36.0, 36.0);
-        let lz = rand_range(&mut rng, -42.0, 16.0);
+        let lz = rand_range(&mut rng, -85.0, 16.0);
         if bow_pad_clearance(lx, lz) {
             continue;
         }
@@ -726,7 +733,7 @@ fn bow_foliage_and_boulders() -> Mesh {
     while placed_rocks.len() < 22 && attempts < 800 {
         attempts += 1;
         let lx = rand_range(&mut rng, -34.0, 34.0);
-        let lz = rand_range(&mut rng, -40.0, 14.0);
+        let lz = rand_range(&mut rng, -85.0, 14.0);
         if bow_pad_clearance(lx, lz) {
             continue;
         }
@@ -888,10 +895,11 @@ fn bow_stream_cobbles() -> Mesh {
 fn bow_walkable_pad_overlap(lx: f32, lz: f32) -> bool {
     let on_watchtower = lx.abs() < 5.35 && (-5.85..=4.85).contains(&lz);
     let on_mid_ridge = lx.abs() < 6.35 && (-21.15..=-8.45).contains(&lz);
-    let on_summit = lx.abs() < 5.35 && (-34.85..=-25.15).contains(&lz);
+    let on_field = (lx - FIELD_LOCAL.x).abs() < FIELD_HALF.x + 0.4
+        && (lz - FIELD_LOCAL.y).abs() < FIELD_HALF.y + 0.4;
     let on_drawbridge = lx.abs() < 2.35 && (-9.2..=-5.2).contains(&lz);
     let on_ledge = (lx - 5.0).abs() < 0.85 && (lz + 18.0).abs() < 0.95;
-    on_watchtower || on_mid_ridge || on_summit || on_drawbridge || on_ledge
+    on_watchtower || on_mid_ridge || on_field || on_drawbridge || on_ledge
 }
 
 /// Appends one deterministic 3-blade crossed grass/sedge tuft grounded at `base`,
@@ -964,14 +972,14 @@ fn append_grass_tuft(m: &mut Mesh, base: Vec3, height: f32, radius: f32, yaw: f3
 }
 
 /// 160 deterministic low-poly crossed-blade grass tufts & meadow sedge clustered
-/// along creek banks, watchtower flanks, mid-ridge meadow edges, and summit ledges.
+/// along creek banks, watchtower flanks, mid-ridge meadow edges, and the landing field's edges.
 fn bow_grass_tufts() -> Mesh {
     let mut m = Mesh::default();
     let mut rng = Mulberry32::new(0x6BA5_5EED);
     let creek_noise = Noise2D::new(0xA1B2_C3D4);
 
     let mut placed: Vec<Vec2> = Vec::with_capacity(160);
-    // 4 themed ecological bands: creek banks, watchtower flanks, mid-ridge edges, summit ledges.
+    // 4 themed ecological bands: creek banks, watchtower flanks, mid-ridge edges, field edges.
     let target_total = 160usize;
     let mut attempts = 0;
     while placed.len() < target_total && attempts < 4000 {
@@ -1003,12 +1011,12 @@ fn bow_grass_tufts() -> Mesh {
                     rand_range(&mut rng, -22.5, -8.5),
                 )
             }
-            // Summit ledges & upper valley saddle.
+            // The landing field's edges.
             _ => {
                 let side = if rng.next_f64() < 0.5 { -1.0f32 } else { 1.0 };
                 (
-                    side * rand_range(&mut rng, 5.5, 15.0),
-                    rand_range(&mut rng, -35.5, -22.5),
+                    side * rand_range(&mut rng, 7.5, 10.0),
+                    rand_range(&mut rng, -48.0, -34.0),
                 )
             }
         };
@@ -1019,8 +1027,14 @@ fn bow_grass_tufts() -> Mesh {
         let wx = BOW_ORIGIN.x + lx;
         let wz = BOW_ORIGIN.z + lz;
         let y = bow_render_terrain_y(wx, wz);
-        // Keep grass above stream water and below high barren rock/snow peaks.
-        if !(-0.42..=4.8).contains(&y) {
+        // Keep grass above stream water and below high barren rock/snow
+        // peaks; on the field's edges, near the field.
+        let band = if lz < -30.0 {
+            FIELD_Y - 0.3..=FIELD_Y + 2.5
+        } else {
+            -0.42..=4.8
+        };
+        if !band.contains(&y) {
             continue;
         }
         let pos2 = Vec2::new(lx, lz);
@@ -1130,6 +1144,281 @@ fn bow_split_rail_fences() -> Mesh {
     add_fence_run(Vec3::new(2.35, 0.0, -5.35), Vec3::new(4.55, 0.0, -5.35), 1);
 
     m
+}
+
+/// Where the village's houses stand, down in the valley past the landing
+/// field (world positions of their floors), and which way each faces.
+fn village_spots() -> Vec<(Vec3, f32)> {
+    let mut rng = Mulberry32::new(0x7111_A9E5);
+    let mut out: Vec<(Vec3, f32)> = Vec::with_capacity(14);
+    let mut attempts = 0;
+    while out.len() < 14 && attempts < 400 {
+        attempts += 1;
+        let lx = rand_range(&mut rng, -22.0, 22.0);
+        let lz = rand_range(&mut rng, -84.0, -60.0);
+        let at = Vec3::new(BOW_ORIGIN.x + lx, 0.0, BOW_ORIGIN.z + lz);
+        if out
+            .iter()
+            .any(|(p, _)| Vec2::new(p.x - at.x, p.z - at.z).length() < 5.0)
+        {
+            continue;
+        }
+        let y = bow_render_terrain_y(at.x, at.z);
+        if y > -10.0 {
+            continue;
+        }
+        // Facing up the valley, toward the field, give or take.
+        let yaw = PI + rand_range(&mut rng, -0.5, 0.5);
+        out.push((Vec3::new(at.x, y, at.z), yaw));
+    }
+    out
+}
+
+/// Where the landing field's windsock mast stands (its foot).
+pub const MAST_AT: Vec3 = Vec3::new(BOW_ORIGIN.x + 3.0, FIELD_Y, BOW_ORIGIN.z - 47.0);
+/// How tall the mast is.
+pub const MAST_HEIGHT: f32 = 10.0;
+
+/// The landing field's mast: a tall pole with a striped windsock streaming
+/// from its top.
+fn windsock_mast() -> Mesh {
+    let mut m = Mesh::default();
+    m.append(
+        &Mesh::cuboid(Vec3::new(0.08, 0.5 * MAST_HEIGHT, 0.08))
+            .transformed(Mat4::from_translation(
+                MAST_AT + Vec3::Y * 0.5 * MAST_HEIGHT,
+            ))
+            .painted([196, 198, 202], Look::Metal),
+    );
+    m.append(
+        &Mesh::cuboid(Vec3::new(0.4, 0.1, 0.4))
+            .transformed(Mat4::from_translation(MAST_AT + Vec3::Y * 0.1))
+            .painted([120, 116, 110], Look::Plain),
+    );
+    // The sock: four bands, narrowing, alternately orange and white,
+    // streaming off with the wind (toward +X).
+    for k in 0..4 {
+        let half = 0.32 - 0.05 * k as f32;
+        let col = if k % 2 == 0 {
+            [236, 108, 42]
+        } else {
+            [240, 240, 236]
+        };
+        m.append(
+            &Mesh::cuboid(Vec3::new(0.3, half, half))
+                .transformed(Mat4::from_translation(
+                    MAST_AT
+                        + Vec3::new(
+                            0.35 + 0.6 * k as f32,
+                            MAST_HEIGHT - 0.45 - 0.08 * k as f32,
+                            0.0,
+                        ),
+                ))
+                .painted(col, Look::Plain),
+        );
+    }
+    m
+}
+
+/// The village's houses: dark timber walls under steep roofs.
+fn village_houses() -> Mesh {
+    let mut m = Mesh::default();
+    for (k, (at, yaw)) in village_spots().into_iter().enumerate() {
+        let w = 1.6 + 0.3 * (k % 3) as f32;
+        let turn = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), at);
+        m.append(
+            &Mesh::cuboid(Vec3::new(w, 1.3, 1.5))
+                .transformed(turn * Mat4::from_translation(Vec3::Y * 1.1))
+                .painted([86, 64, 48], Look::Wood),
+        );
+        // The roof: a long box turned on its edge, half sunk in the walls.
+        m.append(
+            &Mesh::cuboid(Vec3::new(w + 0.25, 1.15, 1.15))
+                .transformed(
+                    turn * Mat4::from_translation(Vec3::Y * 2.4)
+                        * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_4),
+                )
+                .painted([58, 46, 44], Look::Plain),
+        );
+    }
+    m
+}
+
+/// The village's lit windows and street lanterns, as one glowing mesh:
+/// drawn dark until the glider is down, then warm (`Sim::village_lights`).
+pub fn lantern_mesh() -> Mesh {
+    let mut m = Mesh::default();
+    for (at, yaw) in village_spots() {
+        let turn = Mat4::from_rotation_translation(Quat::from_rotation_y(yaw), at);
+        for x in [-0.7f32, 0.7] {
+            m.append(
+                &Mesh::cuboid(Vec3::new(0.28, 0.32, 0.05))
+                    .transformed(turn * Mat4::from_translation(Vec3::new(x, 1.2, -1.52)))
+                    .painted([255, 255, 255], Look::Glow),
+            );
+        }
+        // A lantern on a post by the door.
+        m.append(
+            &Mesh::cuboid(Vec3::new(0.22, 0.22, 0.22))
+                .transformed(turn * Mat4::from_translation(Vec3::new(1.9, 1.8, -2.0)))
+                .painted([255, 255, 255], Look::Glow),
+        );
+    }
+    m
+}
+
+/// The landing strip's lamps along both edges of the strip, as one glowing
+/// mesh: drawn dim until both landing beacons burn.
+pub fn strip_lights_mesh() -> Mesh {
+    use vp_sim::bow_area::{STRIP_END_Z, STRIP_HALF_WIDTH, STRIP_START_Z};
+    let mut m = Mesh::default();
+    let n = 7;
+    for k in 0..n {
+        let z = STRIP_START_Z + (STRIP_END_Z - STRIP_START_Z) * k as f32 / (n - 1) as f32;
+        for side in [-1.0f32, 1.0] {
+            let at = Vec3::new(
+                BOW_ORIGIN.x + side * (STRIP_HALF_WIDTH + 0.25),
+                FIELD_Y + 0.1,
+                z,
+            );
+            m.append(
+                &Mesh::cuboid(Vec3::new(0.08, 0.08, 0.08))
+                    .transformed(Mat4::from_translation(at))
+                    .painted([255, 255, 255], Look::Glow),
+            );
+        }
+    }
+    // The lamp on top of the windsock mast.
+    m.append(
+        &Mesh::cuboid(Vec3::new(0.16, 0.16, 0.16))
+            .transformed(Mat4::from_translation(
+                MAST_AT + Vec3::Y * (MAST_HEIGHT + 0.16),
+            ))
+            .painted([255, 255, 255], Look::Glow),
+    );
+    m
+}
+
+/// How far the snow reaches round the head (half its width), and its
+/// repeat height: the mesh holds two copies stacked, so moved down by its
+/// fall modulo [`SNOW_REPEAT`] it always fills the view.
+pub const SNOW_HALF: f32 = 9.0;
+pub const SNOW_REPEAT: f32 = 12.0;
+
+/// Falling snow round the head: `flakes` small crossed flakes in a box
+/// [`SNOW_HALF`] wide either side, repeated twice up (`seed` picks them).
+pub fn snow_mesh(flakes: usize, seed: u32) -> Mesh {
+    let mut rng = Mulberry32::new(seed);
+    let mut m = Mesh::default();
+    for _ in 0..flakes {
+        let p = Vec3::new(
+            rand_range(&mut rng, -SNOW_HALF, SNOW_HALF),
+            rand_range(&mut rng, 0.0, SNOW_REPEAT),
+            rand_range(&mut rng, -SNOW_HALF, SNOW_HALF),
+        );
+        let r = rand_range(&mut rng, 0.007, 0.014);
+        let yaw = rand_range(&mut rng, 0.0, TAU);
+        for copy in [0.0, -SNOW_REPEAT] {
+            let at = p + Vec3::Y * copy;
+            // Two crossed quads, slanted by the wind.
+            for turn in [yaw, yaw + FRAC_PI_2] {
+                let q = Quat::from_rotation_y(turn) * Quat::from_rotation_z(0.35);
+                let base = m.vertices.len() as u32;
+                for (u, v) in [(-1.0f32, -1.6f32), (1.0, -1.6), (1.0, 1.6), (-1.0, 1.6)] {
+                    m.vertices.push(Vertex {
+                        pos: (at + q * Vec3::new(u * r, v * r, 0.0)).to_array(),
+                        normal: (q * Vec3::Z).to_array(),
+                        color: [255, 255, 255, Look::Glow as u8],
+                    });
+                }
+                // Both sides.
+                m.indices
+                    .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+                m.indices
+                    .extend([base, base + 2, base + 1, base, base + 3, base + 2]);
+            }
+        }
+    }
+    m
+}
+
+/// The storm's front: a tall dark curtain across the pass with a ragged
+/// top, centred on x = 0, at z = 0, facing +Z; drawn far down the pass and
+/// moved toward the ridge as the storm comes (`Sim::storm`).
+pub fn storm_wall_mesh() -> Mesh {
+    let mut rng = Mulberry32::new(0x5703_3A11);
+    let mut m = Mesh::default();
+    let cols = 72;
+    let half_w = 90.0;
+    // Rounded billows along the top (each a half-ellipse of random width and
+    // height), so the front reads as cloud, not another mountain range.
+    let mut billows = Vec::new();
+    let mut at = -half_w - 10.0;
+    while at < half_w + 10.0 {
+        let w = rand_range(&mut rng, 8.0, 20.0);
+        billows.push((at + w * 0.5, w * 0.5, rand_range(&mut rng, 4.0, 14.0)));
+        at += w * rand_range(&mut rng, 0.55, 0.8);
+    }
+    let base = m.vertices.len() as u32;
+    for k in 0..=cols {
+        let x = -half_w + 2.0 * half_w * k as f32 / cols as f32;
+        let bulge = billows
+            .iter()
+            .map(|&(c, r, h)| {
+                let u = (x - c) / r;
+                if u.abs() < 1.0 {
+                    h * (1.0 - u * u).sqrt()
+                } else {
+                    0.0
+                }
+            })
+            .fold(0.0f32, f32::max);
+        let top = 36.0 + bulge;
+        let lean = -0.3 * bulge;
+        for (y, z) in [(-30.0f32, 0.0f32), (top, lean)] {
+            m.vertices.push(Vertex {
+                pos: [x, y, z],
+                normal: [0.0, 0.0, 1.0],
+                color: [255, 255, 255, Look::Cloud as u8],
+            });
+        }
+    }
+    for k in 0..cols as u32 {
+        let a = base + 2 * k;
+        m.indices.extend([a, a + 2, a + 3, a, a + 3, a + 1]);
+        m.indices.extend([a, a + 3, a + 2, a, a + 1, a + 3]);
+    }
+    m
+}
+
+/// Beacon Ridge's light as the storm comes on (`storm` 0..1): the sky
+/// darkens to slate, the sun dims and the fog closes in.
+pub fn storm_light(base: Light, storm: f32) -> Light {
+    let t = storm.clamp(0.0, 1.0);
+    // The sky goes over early (the storm's front shuts out the sunset);
+    // the fog closes in late.
+    let sky = smoothstep(0.05, 0.75, t as f64) as f32;
+    let grey = Vec3::new(0.13, 0.14, 0.17);
+    Light {
+        sun: base.sun,
+        sun_color: base.sun_color * (1.0 - 0.6 * sky),
+        exposure: base.exposure,
+        zenith: base.zenith.lerp(Vec3::new(0.07, 0.08, 0.10), sky),
+        horizon: base.horizon.lerp(grey, sky),
+        fog: base.fog + 0.012 * t * t,
+        ground: base.ground.lerp(Vec3::new(0.07, 0.08, 0.09), sky),
+    }
+}
+
+/// The light a frame of `sim` is drawn in: its area's, darkened by Beacon
+/// Ridge's storm there.
+pub fn light_for_sim(sim: &vp_sim::Sim) -> Light {
+    let area = sim.area_of_head();
+    let base = light_for_area(area);
+    match area {
+        AreaId::BeaconRidge => storm_light(base, sim.storm()),
+        _ => base,
+    }
 }
 
 /// Builds a single dynamic camera-facing billboard mesh for soft rising smoke
@@ -2773,7 +3062,8 @@ mod tests {
             "smoke puffs must rise above the beacon"
         );
 
-        // All 3 beacons lit batch into ONE mesh (15 puffs = 180 triangles -> 1 draw call).
+        // All beacons lit batch into ONE mesh (5 puffs each, 12 triangles a
+        // puff -> 1 draw call).
         let all_lit: Vec<FlameView> = BEACON_POSITIONS
             .iter()
             .map(|&p| FlameView {
@@ -2784,6 +3074,6 @@ mod tests {
             .collect();
         let smoke3 = beacon_smoke_mesh(&all_lit, eye, 2.75);
         assert_mesh_geometry("beacon_smoke_3", &smoke3, true);
-        assert_eq!(smoke3.indices.len() / 3, 15 * 12);
+        assert_eq!(smoke3.indices.len() / 3, BEACON_POSITIONS.len() * 5 * 12);
     }
 }

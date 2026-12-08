@@ -23,6 +23,9 @@ pub enum Look {
     Hole = 6,
     /// A hand: pale, see-through in the middle, bright at the rim.
     Ghost = 7,
+    /// Storm cloud: dark, billowing, lit by the sky, barely fogged, so it
+    /// reads as weather even far down a hazy pass.
+    Cloud = 8,
 }
 
 impl Look {

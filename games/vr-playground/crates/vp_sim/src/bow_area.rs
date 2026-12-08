@@ -1,14 +1,22 @@
 //! Beacon Ridge bow story minigame (Task M1).
 //!
-//! Storm clouds are gathering over the alpine pass. Maren the ridge keeper
-//! needs three signal beacons lit across the watchtower, mid-ridge clearing,
-//! and summit so an incoming supply glider can land safely.
+//! A storm is closing over the pass. A supply glider carrying medicine for
+//! the valley village circles blind in the cloud: it can only land on the
+//! landing field, far below the mid-ridge cliff, if the beacons are lit
+//! before the storm closes. Maren has kept them for thirty years; tonight
+//! her knee won't climb, so the player lights them: the watchtower beacon,
+//! the drawbridge, the beacon on the mid-ridge's rock pillar, a rope line
+//! down across the gorge, and the two landing beacons beside the strip.
 
 use std::f32::consts::{FRAC_PI_2, PI};
 
 use glam::{Quat, Vec3};
 
-use crate::area::{AreaId, BOW_ORIGIN, BOW_STATION, MID_RIDGE_LOCAL};
+use crate::area::{
+    AreaId, BOW_ORIGIN, BOW_STATION, CLIFF_EDGE_LOCAL_Z, FIELD_HALF, FIELD_LOCAL, FIELD_Y,
+    MID_RIDGE_LOCAL,
+};
+use crate::lines::{self, Line};
 use crate::minigame::{CharacterId, DialogueLine, MinigameEvent, MinigameId, MinigameState};
 use crate::model::{self, Model};
 use crate::room::{
@@ -30,8 +38,6 @@ pub const BUTTON_RAIL_TOP: f32 = 0.90;
 pub const BRAZIER_PEDESTAL_TOP: f32 = 0.84;
 /// Top surface of the mid-ridge unreachable supply shelf, m.
 pub const LEDGE_SHELF_TOP: f32 = 1.40;
-/// Top surface of the summit deck, m.
-pub const SUMMIT_Y: f32 = 2.0;
 
 /// World position of the Start button base top.
 pub const START_BUTTON_AT: Vec3 =
@@ -73,37 +79,50 @@ pub const DRAWBRIDGE_ZERO_AT: Vec3 = Vec3::new(OX, 0.0, OZ - 5.5 - model::DRAWBR
 /// so it has to be shot.
 pub const BEACON_PILLAR_TOP: f32 = 3.0;
 
-/// Positions of the three signal beacons: watchtower spur, mid-ridge (up on
-/// its rock pillar), summit.
-pub const BEACON_POSITIONS: [Vec3; 3] = [
+/// Where the landing strip starts and ends on the field (local z), and its
+/// half width: the glider touches down at its start and rolls along it.
+pub const STRIP_START_Z: f32 = OZ - 37.5;
+pub const STRIP_END_Z: f32 = OZ - 47.0;
+pub const STRIP_HALF_WIDTH: f32 = 1.4;
+
+/// Positions of the four signal beacons: watchtower spur, mid-ridge (up on
+/// its rock pillar), and the two landing beacons flanking the head of the
+/// strip on the field.
+pub const BEACON_POSITIONS: [Vec3; 4] = [
     Vec3::new(OX - 3.2, 0.55, OZ - 4.4),
     Vec3::new(OX - 3.6, BEACON_PILLAR_TOP + 0.55, OZ - 15.5),
-    Vec3::new(OX, SUMMIT_Y + 0.55, OZ - 31.5),
+    Vec3::new(OX - 3.8, FIELD_Y + 0.55, OZ - 39.5),
+    Vec3::new(OX + 3.8, FIELD_Y + 0.55, OZ - 39.5),
 ];
+/// Which of [`BEACON_POSITIONS`] are the landing beacons.
+pub const LANDING_BEACONS: [usize; 2] = [2, 3];
 
 /// Always-lit fire pits to light arrows at: one where the drawbridge lands on
-/// the mid-ridge, one where the lift line lands on the summit.
+/// the mid-ridge, one by where the line lands on the field.
 pub const MID_FIRE_POS: Vec3 = Vec3::new(OX + 1.5, FIRE_PIT_TOP + 0.22, OZ - 11.2);
-pub const SUMMIT_FIRE_POS: Vec3 = Vec3::new(OX - 1.4, SUMMIT_Y + FIRE_PIT_TOP + 0.22, OZ - 27.6);
+pub const FIELD_FIRE_POS: Vec3 = Vec3::new(OX - 1.6, FIELD_Y + FIRE_PIT_TOP + 0.22, OZ - 35.6);
 /// Top of the fire pits' stone pedestals above their floor, m.
 const FIRE_PIT_TOP: f32 = 0.84;
 
-/// Where Maren waits on each part of the ridge: off to the right of the way
+/// Where Maren waits on each part of the ridge: off to the side of the way
 /// on, so no target sits behind her.
 pub const MAREN_PERCHES: [Vec3; 3] = [
     crate::area::MAREN_POS,
     Vec3::new(OX + 3.2, 0.0, OZ - 13.5),
-    Vec3::new(OX + 2.2, SUMMIT_Y, OZ - 28.6),
+    Vec3::new(OX - 4.6, FIELD_Y, OZ - 35.4),
 ];
 
-/// Dry kindling bundles placed within fire-spread radius (< 1.0 m) of each beacon.
+/// Dry kindling bundles placed within fire-spread radius (< 1.0 m) of a
+/// beacon: the watchtower's, the barricade's on the mid-ridge, and the left
+/// landing beacon's (well away from the right one, so one burning never
+/// lights the other).
 pub const KINDLING_POSITIONS: [Vec3; 3] = [
     Vec3::new(OX - 2.45, model::KINDLING_HALF.y + 0.002, OZ - 4.2),
     Vec3::new(OX - 0.65, model::KINDLING_HALF.y + 0.002, OZ - 18.85),
     Vec3::new(
-        OX + 0.70,
-        SUMMIT_Y + model::KINDLING_HALF.y + 0.002,
-        OZ - 31.2,
+        OX - 4.6,
+        FIELD_Y + model::KINDLING_HALF.y + 0.002,
+        OZ - 39.9,
     ),
 ];
 
@@ -118,16 +137,32 @@ pub const LEDGE_TORCH_POS: Vec3 = Vec3::new(
     LEDGE_SHELF_POS.z,
 );
 
-/// Mid-ridge and summit rope posts and zipline endpoints.
-pub const MID_ROPE_POST_POS: Vec3 = Vec3::new(OX, model::ROPE_POST_HALF.y, OZ - 20.4);
-pub const SUMMIT_ROPE_POST_POS: Vec3 = Vec3::new(OX, SUMMIT_Y + model::ROPE_POST_HALF.y, OZ - 26.0);
-pub const ZIPLINE_START_POST: Vec3 = Vec3::new(OX, 1.15, OZ - 20.4);
-pub const ZIPLINE_END_POST: Vec3 = Vec3::new(OX, SUMMIT_Y + 1.15, OZ - 26.0);
+/// The rope posts at the mid-ridge's cliff edge and on the landing field
+/// below, and the line's ends: it runs down, from the cliff to the field.
+pub const MID_ROPE_POST_POS: Vec3 = Vec3::new(OX, model::ROPE_POST_HALF.y, OZ - 20.2);
+pub const FIELD_ROPE_POST_POS: Vec3 = Vec3::new(OX, FIELD_Y + model::ROPE_POST_HALF.y, OZ - 34.4);
+pub const ZIPLINE_START_POST: Vec3 = Vec3::new(OX, 1.15, OZ - 20.2);
+pub const ZIPLINE_END_POST: Vec3 = Vec3::new(OX, FIELD_Y + 1.15, OZ - 34.4);
+
+/// Where the supply glider circles while it waits, and how high and wide.
+pub const GLIDER_CIRCLE: Vec3 = Vec3::new(OX, FIELD_Y + 26.0, OZ - 38.0);
+const GLIDER_RADIUS: f32 = 16.0;
+const GLIDER_RATE: f32 = 0.18;
+/// How long the glider takes to come down onto the strip, and to roll to a
+/// stop along it, s.
+const GLIDER_APPROACH: f32 = 9.0;
+const GLIDER_ROLL: f32 = 4.0;
+/// How far into the storm Maren warns about it (fractions of the storm),
+/// and when she points out the glider's drone, s into the run.
+const STORM_WARNINGS: [f32; 3] = [0.4, 0.7, 0.9];
+const GLIDER_HEARD_AT: f32 = 20.0;
 
 /// Palette matching alpine timber, mountain slate, and ironwork.
 const DECK_WOOD: [u8; 3] = [132, 102, 74];
 const MID_GROUND: [u8; 3] = [118, 128, 102];
-const SUMMIT_STONE: [u8; 3] = [136, 140, 148];
+const PILLAR_STONE: [u8; 3] = [136, 140, 148];
+const FIELD_GRASS: [u8; 3] = [96, 112, 84];
+const STRIP_STONE: [u8; 3] = [150, 146, 136];
 const CHASM_ROCK: [u8; 3] = [74, 80, 90];
 const OAK: [u8; 3] = [168, 122, 78];
 const DARK_OAK: [u8; 3] = [108, 78, 52];
@@ -138,6 +173,8 @@ const SCORE_BEACON: u32 = 200;
 const SCORE_DRAWBRIDGE: u32 = 150;
 const SCORE_ZIPLINE: u32 = 150;
 const SCORE_BONUS: u32 = 100;
+/// Seconds of storm left at the win, a point each.
+const SCORE_PER_STORM_SEC: f32 = 1.0;
 
 const fn box_piece(center: [f32; 3], half: [f32; 3], surface: Surface, color: [u8; 3]) -> Piece {
     Piece {
@@ -171,15 +208,15 @@ pub(crate) struct BowAreaState {
     pub(crate) lever_prop: Option<usize>,
     pub(crate) drawer_prop: Option<usize>,
     pub(crate) drawbridge_prop: Option<usize>,
-    pub(crate) beacons: [Option<usize>; 3],
+    pub(crate) beacons: [Option<usize>; 4],
     pub(crate) kindling: Vec<usize>,
     pub(crate) barricade_prop: Option<usize>,
     pub(crate) brazier_torch_prop: Option<usize>,
     pub(crate) ledge_torch_prop: Option<usize>,
     pub(crate) mid_post_prop: Option<usize>,
-    pub(crate) summit_post_prop: Option<usize>,
+    pub(crate) field_post_prop: Option<usize>,
     pub(crate) brazier_fire_idx: Option<usize>,
-    /// The mid-ridge and summit fire pits.
+    /// The mid-ridge and landing-field fire pits.
     pit_fire_idx: [Option<usize>; 2],
     /// Which of [`MAREN_PERCHES`] Maren is at.
     perch: usize,
@@ -192,7 +229,7 @@ pub(crate) struct BowAreaState {
     /// Suppresses immediate re-intro after an in-area Reset until the player leaves.
     suppress_intro: bool,
     /// Per-run milestone guards.
-    beacon_scored: [bool; 3],
+    beacon_scored: [bool; 4],
     drawbridge_scored: bool,
     zipline_rigged_announced: bool,
     zipline_ridden: bool,
@@ -203,6 +240,19 @@ pub(crate) struct BowAreaState {
     /// Supply glider landing animation progress (`0.0..=1.0`) once won.
     pub(crate) glider_t: f32,
     pub(crate) won: bool,
+    /// Seconds into the storm (counts while a run is played).
+    storm_t: f32,
+    /// How clear the sky is after a win, 0..1 (the storm lifts a little).
+    clearing: f32,
+    /// The ridge's clock, s: the glider circles by it.
+    clock: f32,
+    /// Where the glider was when the run was won: its landing starts there.
+    glider_from: Option<(Vec3, Vec3)>,
+    /// The story's beats said this run.
+    storm_said: [bool; 3],
+    glider_heard: bool,
+    landing_one_said: bool,
+    landed_said: bool,
 }
 
 /// Fixed physics pieces in Beacon Ridge.
@@ -229,18 +279,45 @@ pub fn pieces() -> Vec<Piece> {
             Surface::Floor,
             MID_GROUND,
         ),
-        // Summit deck (`y = 2.0`, `z` from `-25.5` to `-34.5`) and rock cliff base.
+        // The mid-ridge's cliff face, dropping from its deck's far edge into
+        // the gorge (non-walkable).
         box_piece(
-            [OX, SUMMIT_Y - 0.05, OZ - 30.0],
-            [5.0, 0.05, 4.5],
-            Surface::Floor,
-            SUMMIT_STONE,
-        ),
-        box_piece(
-            [OX, 0.5 * (SUMMIT_Y - 0.10), OZ - 30.0],
-            [4.9, 0.5 * (SUMMIT_Y - 0.10), 4.4],
+            [
+                OX,
+                0.5 * (FIELD_Y - 4.0) - 0.05,
+                OZ + CLIFF_EDGE_LOCAL_Z - 0.3,
+            ],
+            [6.0, 0.5 * (4.0 - FIELD_Y), 0.3],
             Surface::Wall,
             CHASM_ROCK,
+        ),
+        // The gorge floor between the cliff and the field (non-walkable).
+        box_piece(
+            [
+                OX,
+                FIELD_Y - 4.05,
+                OZ + 0.5 * (CLIFF_EDGE_LOCAL_Z + FIELD_LOCAL.y + FIELD_HALF.y) - 0.3,
+            ],
+            [
+                12.0,
+                0.05,
+                0.5 * (CLIFF_EDGE_LOCAL_Z - FIELD_LOCAL.y - FIELD_HALF.y) - 0.3,
+            ],
+            Surface::Wall,
+            CHASM_ROCK,
+        ),
+        // The landing field (`y = FIELD_Y`), and its strip of flat stones.
+        box_piece(
+            [OX + FIELD_LOCAL.x, FIELD_Y - 0.05, OZ + FIELD_LOCAL.y],
+            [FIELD_HALF.x, 0.05, FIELD_HALF.y],
+            Surface::Floor,
+            FIELD_GRASS,
+        ),
+        box_piece(
+            [OX, FIELD_Y + 0.005, 0.5 * (STRIP_START_Z + STRIP_END_Z)],
+            [STRIP_HALF_WIDTH, 0.01, 0.5 * (STRIP_START_Z - STRIP_END_Z)],
+            Surface::Floor,
+            STRIP_STONE,
         ),
         // Button rail pedestal supporting Start (`119.4`) and Reset (`120.0`).
         box_piece(
@@ -254,7 +331,7 @@ pub fn pieces() -> Vec<Piece> {
             [OX - 0.9, 0.5 * BRAZIER_PEDESTAL_TOP, OZ - 0.55],
             [0.22, 0.5 * BRAZIER_PEDESTAL_TOP, 0.22],
             Surface::Wall,
-            SUMMIT_STONE,
+            PILLAR_STONE,
         ),
         // Timber post and metal mounting plate for the watchtower damper lever.
         box_piece(
@@ -290,16 +367,16 @@ pub fn pieces() -> Vec<Piece> {
             Surface::Wall,
             CHASM_ROCK,
         ),
-        // Zipline launch `Surface::RopeHold` anchor cap on mid-ridge (`y = 1.12..1.32`).
+        // The line's `Surface::RopeHold` anchor caps: at the cliff edge
+        // (`y = 1.12..1.32`), and on the field below, where it lands.
         box_piece(
-            [OX, 1.22, OZ - 20.4],
+            [ZIPLINE_START_POST.x, 1.22, ZIPLINE_START_POST.z],
             [0.14, 0.10, 0.14],
             Surface::RopeHold,
             ROPE_HOLD_COLOR,
         ),
-        // Zipline arrival `Surface::RopeHold` anchor cap on summit (`y = 3.12..3.32`).
         box_piece(
-            [OX, SUMMIT_Y + 1.22, OZ - 26.0],
+            [ZIPLINE_END_POST.x, FIELD_Y + 1.22, ZIPLINE_END_POST.z],
             [0.18, 0.12, 0.18],
             Surface::RopeHold,
             ROPE_HOLD_COLOR,
@@ -317,14 +394,14 @@ pub fn pieces() -> Vec<Piece> {
         Surface::Wall,
         CHASM_ROCK,
     ));
-    // Stone pedestals of the mid-ridge and summit fire pits.
-    for fire in [MID_FIRE_POS, SUMMIT_FIRE_POS] {
+    // Stone pedestals of the mid-ridge and landing-field fire pits.
+    for fire in [MID_FIRE_POS, FIELD_FIRE_POS] {
         let floor = fire.y - FIRE_PIT_TOP - 0.22;
         out.push(box_piece(
             [fire.x, floor + 0.5 * FIRE_PIT_TOP, fire.z],
             [0.24, 0.5 * FIRE_PIT_TOP, 0.24],
             Surface::Wall,
-            SUMMIT_STONE,
+            PILLAR_STONE,
         ));
     }
 
@@ -488,7 +565,8 @@ pub fn props() -> Vec<PropSpawn> {
         [142, 98, 60],
     );
 
-    // 7. Three signal beacons (watchtower spur, mid-ridge, summit).
+    // 7. Four signal beacons (watchtower spur, mid-ridge pillar, and the two
+    // landing beacons on the field).
     for pos in BEACON_POSITIONS {
         push(
             PropKind::Model(Model::Beacon),
@@ -535,7 +613,7 @@ pub fn props() -> Vec<PropSpawn> {
         [242, 168, 62],
     );
 
-    // 11. Zipline launch and arrival rope posts.
+    // 11. The line's rope posts: at the cliff edge, and on the field below.
     push(
         PropKind::Model(Model::RopePost),
         MID_ROPE_POST_POS,
@@ -545,7 +623,7 @@ pub fn props() -> Vec<PropSpawn> {
     );
     push(
         PropKind::Model(Model::RopePost),
-        SUMMIT_ROPE_POST_POS,
+        FIELD_ROPE_POST_POS,
         Quat::IDENTITY,
         false,
         [124, 88, 56],
@@ -571,10 +649,8 @@ pub fn buttons() -> Vec<ButtonSpawn> {
 }
 
 impl Sim {
-    fn queue_maren(&mut self, lines: &[(&'static str, f32)], replace: bool) {
-        let items = lines
-            .iter()
-            .map(|&(text, duration)| DialogueLine::new(CharacterId::Maren, text, duration));
+    fn queue_maren(&mut self, lines: &[&'static Line], replace: bool) {
+        let items = lines.iter().map(|&l| DialogueLine::of(l));
         let was_empty = self.dialogue.is_empty();
         if replace {
             self.dialogue.replace_lines(items);
@@ -605,15 +681,109 @@ impl Sim {
     }
 
     /// The part of the ridge the head is on: 0 watchtower, 1 mid-ridge,
-    /// 2 summit.
+    /// 2 the landing field.
     fn ridge_part(&self) -> usize {
-        let h = self.head().position;
-        if h.z < OZ - 24.0 && h.y > SUMMIT_Y + 0.8 {
-            2
-        } else if h.z < OZ - 7.5 {
-            1
+        ridge_part_of(self.head().position)
+    }
+
+    /// Whether a teleport landing at `at` would skip a crossing Beacon
+    /// Ridge's tools are for: onto the mid-ridge before the drawbridge is
+    /// down, onto the field before the line is ridden.
+    pub(crate) fn ridge_crossing_closed(&self, at: Vec3) -> bool {
+        if crate::area::area_of(at) != AreaId::BeaconRidge || !self.bow_area_state.initialized {
+            return false;
+        }
+        let to = ridge_part_of(at);
+        if to <= self.ridge_part() {
+            return false;
+        }
+        let st = &self.bow_area_state;
+        let bridge_down = st.drawbridge_scored
+            || st
+                .drawbridge_prop
+                .and_then(|p| self.fixture_x(p))
+                .is_some_and(|x| x <= 0.06);
+        match to {
+            1 => !bridge_down,
+            _ => !st.zipline_ridden,
+        }
+    }
+
+    /// How far the storm has come, 0 (clear) to 1 (it has closed the pass),
+    /// for the sky, the snow and the wind. It lifts a little after a win.
+    pub fn storm(&self) -> f32 {
+        let st = &self.bow_area_state;
+        let secs = self.tuning.storm_secs.max(1.0);
+        let base = match self.bow_game.state {
+            MinigameState::Idle | MinigameState::Intro => 0.12,
+            MinigameState::Playing => 0.12 + 0.88 * (st.storm_t / secs).min(1.0),
+            MinigameState::Lost => 1.0,
+            MinigameState::Won => 0.12 + 0.88 * (st.storm_t / secs).min(1.0),
+        };
+        base * (1.0 - 0.7 * st.clearing)
+    }
+
+    /// Seconds left before the storm closes the pass, while a run is played.
+    pub fn storm_left(&self) -> Option<f32> {
+        (self.bow_game.state == MinigameState::Playing)
+            .then(|| (self.tuning.storm_secs - self.bow_area_state.storm_t).max(0.0))
+    }
+
+    /// How lit the village's lanterns down in the valley are, 0..1: they
+    /// come on once the glider is down.
+    pub fn village_lights(&self) -> f32 {
+        let st = &self.bow_area_state;
+        if self.bow_game.state != MinigameState::Won {
+            return 0.0;
+        }
+        ((st.glider_t * (GLIDER_APPROACH + GLIDER_ROLL) - GLIDER_APPROACH) / GLIDER_ROLL)
+            .clamp(0.0, 1.0)
+    }
+
+    /// Whether the landing strip's lamps are lit: once both landing beacons
+    /// burn.
+    pub fn strip_lit(&self) -> bool {
+        LANDING_BEACONS
+            .iter()
+            .all(|&k| self.bow_area_state.beacon_scored[k])
+    }
+
+    /// The supply glider over Beacon Ridge: circling high over the field in
+    /// the cloud, then, once the landing beacons burn, coming down onto the
+    /// strip and rolling to a stop. Its nose (the mesh's -Z) points along
+    /// its path.
+    pub fn glider_pose(&self) -> Option<Pose> {
+        let st = &self.bow_area_state;
+        if !st.initialized {
+            return None;
+        }
+        if self.bow_game.state != MinigameState::Won {
+            return Some(circling_glider(st.clock));
+        }
+        let (from, dir) = st.glider_from.unwrap_or_else(|| {
+            let p = circling_glider(st.clock);
+            (p.position, p.rotation * Vec3::NEG_Z)
+        });
+        let total = GLIDER_APPROACH + GLIDER_ROLL;
+        let t = st.glider_t * total;
+        let touch = Vec3::new(OX, FIELD_Y + 0.55, STRIP_START_Z);
+        let stop = Vec3::new(OX, FIELD_Y + 0.55, STRIP_END_Z + 1.0);
+        if t < GLIDER_APPROACH {
+            // A curve from where it was, round behind the strip and down
+            // onto its head, lined up along it (-Z).
+            let u = t / GLIDER_APPROACH;
+            let c1 = from + dir * 18.0;
+            let c2 = touch + Vec3::new(0.0, 7.0, 26.0);
+            let at = |u: f32| bezier(from, c1, c2, touch, u);
+            let pos = at(u);
+            let ahead =
+                (at((u + 0.01).min(1.0)) - at((u - 0.01).max(0.0))).normalize_or(Vec3::NEG_Z);
+            Some(Pose::new(pos, look_along(ahead)))
         } else {
-            0
+            let u = ((t - GLIDER_APPROACH) / GLIDER_ROLL).min(1.0);
+            // Slowing to a stop: eased.
+            let e = 1.0 - (1.0 - u) * (1.0 - u);
+            Some(Pose::new(touch.lerp(stop, e), look_along(Vec3::NEG_Z)))
         }
     }
 
@@ -628,8 +798,14 @@ impl Sim {
         self.characters
             .set_position(CharacterId::Maren, MAREN_PERCHES[part]);
         if self.bow_game.state == MinigameState::Playing {
-            let how = self.guide(MinigameId::Bow).how;
-            self.queue_maren(&[(how, 6.0)], true);
+            let arrive = [
+                &lines::MAREN_ARRIVE_WATCHTOWER,
+                &lines::MAREN_ARRIVE_MID,
+                &lines::MAREN_ARRIVE_FIELD,
+            ][part];
+            let step = self.guide(MinigameId::Bow).line;
+            // Riding down, she says her piece (the ride's line) first.
+            self.queue_maren(&[arrive, step], part != 2);
         }
     }
 
@@ -641,6 +817,7 @@ impl Sim {
             return None;
         }
         let beacon = |k: usize| st.beacons[k].map(|p| self.prop_pose(p).position + Vec3::Y * 0.6);
+        let head = self.head().position;
         match self.bow_game.state {
             MinigameState::Idle | MinigameState::Intro => st
                 .bow_prop
@@ -648,7 +825,7 @@ impl Sim {
                     self.holding(crate::LEFT) != Some(b) && self.holding(crate::RIGHT) != Some(b)
                 })
                 .map(|b| self.prop_pose(b).position + Vec3::Y * 0.1),
-            MinigameState::Won => None,
+            MinigameState::Won | MinigameState::Lost => None,
             MinigameState::Playing => {
                 let view = self.bow_game.view();
                 match view.objectives.iter().find(|o| !o.done)?.id {
@@ -666,7 +843,15 @@ impl Sim {
                             ZIPLINE_END_POST + Vec3::Y * 0.2
                         },
                     ),
-                    _ => beacon(2),
+                    // The nearer landing beacon still dark.
+                    _ => LANDING_BEACONS
+                        .into_iter()
+                        .filter(|&k| !st.beacon_scored[k])
+                        .filter_map(beacon)
+                        .min_by(|a, b| {
+                            a.distance_squared(head)
+                                .total_cmp(&b.distance_squared(head))
+                        }),
                 }
             }
         }
@@ -731,14 +916,13 @@ impl Sim {
                 }
                 PropKind::Model(Model::RopePost) => {
                     if at.distance_squared(MID_ROPE_POST_POS)
-                        <= at.distance_squared(SUMMIT_ROPE_POST_POS)
+                        <= at.distance_squared(FIELD_ROPE_POST_POS)
                     {
                         state.mid_post_prop = Some(i);
-                        state.pinned.push((i, pose));
                     } else {
-                        state.summit_post_prop = Some(i);
-                        state.pinned.push((i, pose));
+                        state.field_post_prop = Some(i);
                     }
+                    state.pinned.push((i, pose));
                 }
                 _ => {}
             }
@@ -747,11 +931,11 @@ impl Sim {
         // Register watchtower brazier fire source (active from start).
         let fire_idx = self.add_fire_source(BRAZIER_FIRE_POS, BRAZIER_FIRE_RADIUS, true);
         state.brazier_fire_idx = Some(fire_idx);
-        for (k, pos) in [MID_FIRE_POS, SUMMIT_FIRE_POS].into_iter().enumerate() {
+        for (k, pos) in [MID_FIRE_POS, FIELD_FIRE_POS].into_iter().enumerate() {
             state.pit_fire_idx[k] = Some(self.add_fire_source(pos, 0.3, true));
         }
 
-        // Register the 3 signal beacons.
+        // Register the 4 signal beacons.
         for (idx, beacon_opt) in state.beacons.into_iter().enumerate() {
             if let Some(prop) = beacon_opt {
                 self.register_flammable(prop, 1.0, Some(idx));
@@ -766,8 +950,8 @@ impl Sim {
             self.register_flammable(barricade, 1.5, None);
         }
 
-        // Register mid-ridge to summit zipline span.
-        let zip_idx = self.register_zipline_posts(ZIPLINE_START_POST, ZIPLINE_END_POST);
+        // The line from the cliff edge down to the field: it rides one way.
+        let zip_idx = self.register_one_way_zipline(ZIPLINE_START_POST, ZIPLINE_END_POST);
         state.zipline_idx = Some(zip_idx);
 
         self.bow_area_state = state;
@@ -776,22 +960,16 @@ impl Sim {
 
     fn start_bow_run(&mut self) {
         if self.bow_game.start().is_some() {
+            self.clear_bow_run();
             self.bow_area_state.suppress_intro = false;
-            self.bow_area_state.won = false;
-            self.bow_area_state.glider_t = 0.0;
             self.events.push(Event::MinigameStart {
                 id: MinigameId::Bow,
             });
             self.queue_maren(
                 &[
-                    (
-                        "Light the watchtower beacon first: reach over your shoulder for an arrow, hold its tip in the brazier until it catches, then shoot the beacon.",
-                        5.5,
-                    ),
-                    (
-                        "Your wrist shows what's next whenever you look at it, and you can tap me to hear it again.",
-                        4.5,
-                    ),
+                    &lines::MAREN_START_1,
+                    &lines::MAREN_STEP_BEACON1,
+                    &lines::MAREN_START_2,
                 ],
                 true,
             );
@@ -811,6 +989,25 @@ impl Sim {
             .collect();
         for id in ids.into_iter().take(done) {
             self.bow_game.complete_objective(id);
+        }
+    }
+
+    /// Stages the storm `fraction` (0..1) of the way in, for pictures.
+    pub fn stage_bow_storm(&mut self, fraction: f32) {
+        self.bow_area_state.storm_t = fraction.clamp(0.0, 1.0) * self.tuning.storm_secs;
+        // Its warnings so far count as said.
+        for (k, &at) in STORM_WARNINGS.iter().enumerate() {
+            self.bow_area_state.storm_said[k] = fraction >= at;
+        }
+        self.bow_area_state.glider_heard = true;
+    }
+
+    /// Stages Beacon Ridge's first `n` beacons alight, for pictures.
+    pub fn stage_bow_lit(&mut self, n: usize) {
+        for k in 0..n.min(BEACON_POSITIONS.len()) {
+            if let Some(p) = self.bow_area_state.beacons[k] {
+                self.stage_ignite(p);
+            }
         }
     }
 
@@ -835,18 +1032,10 @@ impl Sim {
         {
             self.queue_maren(
                 &[
-                    (
-                        "Welcome to Beacon Ridge! A mountain storm is rolling across the pass.",
-                        3.8,
-                    ),
-                    (
-                        "Help me light all three signal beacons so the supply glider can land. Pick up the bow from the bench to begin.",
-                        4.6,
-                    ),
-                    (
-                        "If you need to leave, the glowing door behind you goes back to the hub.",
-                        3.8,
-                    ),
+                    &lines::MAREN_INTRO_1,
+                    &lines::MAREN_INTRO_2,
+                    &lines::MAREN_INTRO_3,
+                    &lines::MAREN_INTRO_4,
                 ],
                 true,
             );
@@ -879,10 +1068,18 @@ impl Sim {
             return;
         }
 
-        // 4. Advance supply glider landing progress once won.
+        self.bow_area_state.clock += dt;
+
+        // 4. Once won, the glider comes down and the storm lifts a little.
         if self.bow_game.state == MinigameState::Won {
-            self.bow_area_state.won = true;
-            self.bow_area_state.glider_t = (self.bow_area_state.glider_t + dt * 0.15).min(1.0);
+            let st = &mut self.bow_area_state;
+            st.won = true;
+            st.glider_t = (st.glider_t + dt / (GLIDER_APPROACH + GLIDER_ROLL)).min(1.0);
+            st.clearing = (st.clearing + dt / 20.0).min(1.0);
+            if st.glider_t >= 1.0 && !st.landed_said {
+                st.landed_said = true;
+                self.queue_maren(&[&lines::MAREN_WIN_2, &lines::MAREN_STEP_WON], false);
+            }
             return;
         }
 
@@ -890,25 +1087,83 @@ impl Sim {
             return;
         }
 
-        // 5. Track objectives and bonus milestones while Playing.
-        let beacon_ids = ["beacon1", "beacon2", "beacon3"];
-        let beacon_lines = [
-            "Watchtower beacon is burning bright! Now the drawbridge: shoot a rope arrow into the top of the raised bridge, then pull it down toward you.",
-            "Mid-ridge beacon lit! Shoot a rope arrow into the summit post, then grab the lift line with both hands.",
-            "Summit beacon is blazing across the ridge!",
-        ];
-        for idx in 0..3 {
+        // 5. The storm comes down the pass: Maren hears the glider early, then
+        // warns as it thickens; when it closes, the glider turns back.
+        self.bow_area_state.storm_t += dt;
+        let frac = self.bow_area_state.storm_t / self.tuning.storm_secs.max(1.0);
+        if !self.bow_area_state.glider_heard
+            && self.bow_area_state.storm_t >= GLIDER_HEARD_AT.min(0.3 * self.tuning.storm_secs)
+        {
+            self.bow_area_state.glider_heard = true;
+            self.queue_maren(&[&lines::MAREN_GLIDER_HEARD], false);
+        }
+        for k in 0..STORM_WARNINGS.len() {
+            if !self.bow_area_state.storm_said[k] && frac >= STORM_WARNINGS[k] {
+                self.bow_area_state.storm_said[k] = true;
+                let warning = [
+                    &lines::MAREN_STORM_1,
+                    &lines::MAREN_STORM_2,
+                    &lines::MAREN_STORM_3,
+                ][k];
+                let step = self.guide(MinigameId::Bow).line;
+                self.queue_maren(&[warning, step], true);
+            }
+        }
+        if frac >= 1.0 {
+            if self.bow_game.lose().is_some() {
+                self.events.push(Event::MinigameLost {
+                    id: MinigameId::Bow,
+                });
+                self.queue_maren(
+                    &[&lines::MAREN_TURNED_BACK_1, &lines::MAREN_TURNED_BACK_2],
+                    true,
+                );
+            }
+            return;
+        }
+
+        // 6. Track objectives and bonus milestones while Playing.
+        for idx in 0..2 {
+            let id = ["beacon1", "beacon2"][idx];
             if !self.bow_area_state.beacon_scored[idx]
                 && self.bow_area_state.beacons[idx].is_some_and(|p| self.is_prop_burning(p))
             {
                 self.bow_area_state.beacon_scored[idx] = true;
-                self.bow_game.complete_objective(beacon_ids[idx]);
+                self.bow_game.complete_objective(id);
                 self.bow_game.add_score(SCORE_BEACON);
-                // Keep beacon 3's victory dialogue cleanly separated below.
-                if idx < 2 {
-                    self.queue_maren(&[(beacon_lines[idx], 5.0)], true);
+                if idx == 0 {
+                    self.queue_maren(
+                        &[&lines::MAREN_DONE_BEACON1, &lines::MAREN_STEP_DRAWBRIDGE],
+                        true,
+                    );
+                } else {
+                    let praise = self.pick_line(lines::MAREN_PRAISE);
+                    self.queue_maren(
+                        &[
+                            praise,
+                            &lines::MAREN_DONE_BEACON2,
+                            &lines::MAREN_STEP_ZIPLINE,
+                        ],
+                        true,
+                    );
                 }
             }
+        }
+        // The landing beacons: one, then the other.
+        for idx in LANDING_BEACONS {
+            if !self.bow_area_state.beacon_scored[idx]
+                && self.bow_area_state.beacons[idx].is_some_and(|p| self.is_prop_burning(p))
+            {
+                self.bow_area_state.beacon_scored[idx] = true;
+                self.bow_game.add_score(SCORE_BEACON);
+                if !self.strip_lit() && !self.bow_area_state.landing_one_said {
+                    self.bow_area_state.landing_one_said = true;
+                    self.queue_maren(&[&lines::MAREN_LANDING_ONE], true);
+                }
+            }
+        }
+        if self.strip_lit() {
+            self.bow_game.complete_objective("beacon3");
         }
 
         // Drawbridge lowered and latched flat (`x <= 0.06`).
@@ -923,10 +1178,7 @@ impl Sim {
             self.bow_game.complete_objective("drawbridge");
             self.bow_game.add_score(SCORE_DRAWBRIDGE);
             self.queue_maren(
-                &[(
-                    "Drawbridge latched! Cross over to the mid-ridge clearing and light the second beacon.",
-                    4.0,
-                )],
+                &[&lines::MAREN_DONE_DRAWBRIDGE, &lines::MAREN_STEP_BEACON2],
                 true,
             );
         }
@@ -939,13 +1191,7 @@ impl Sim {
                 .is_some_and(|z| self.is_zipline_rigged(z))
         {
             self.bow_area_state.zipline_rigged_announced = true;
-            self.queue_maren(
-                &[(
-                    "Lift line anchored! Grab it by this post with both hands and the winch hauls you up. Your bow goes on your back for the ride.",
-                    5.0,
-                )],
-                true,
-            );
+            self.queue_maren(&[&lines::MAREN_RIGGED], true);
         }
 
         // Lift line ridden (`Event::ZiplineStart`).
@@ -958,7 +1204,7 @@ impl Sim {
             self.bow_area_state.zipline_ridden = true;
             self.bow_game.complete_objective("zipline");
             self.bow_game.add_score(SCORE_ZIPLINE);
-            self.queue_maren(&[("Up you go! I'll meet you at the summit.", 3.0)], true);
+            self.queue_maren(&[&lines::MAREN_RIDE], true);
         }
 
         // Bonus: watchtower damper lever thrown ON.
@@ -971,13 +1217,7 @@ impl Sim {
         {
             self.bow_area_state.lever_bonus = true;
             self.bow_game.add_score(SCORE_BONUS);
-            self.queue_maren(
-                &[(
-                    "Draft damper open! That keeps the watchtower brazier roaring against the wind.",
-                    3.2,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_DAMPER], false);
         }
 
         // Flavor: watchtower drawer pulled open.
@@ -989,13 +1229,7 @@ impl Sim {
                 .is_some_and(|x| x >= 0.15)
         {
             self.bow_area_state.drawer_opened = true;
-            self.queue_maren(
-                &[(
-                    "You found my supply drawer - grab anything useful for the crossing.",
-                    3.0,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_DRAWER], false);
         }
 
         // Bonus: gravity-glove catch of the distant supply shelf torch (or any bow-area prop).
@@ -1010,13 +1244,7 @@ impl Sim {
             if caught_bow_prop {
                 self.bow_area_state.glove_bonus = true;
                 self.bow_game.add_score(SCORE_BONUS);
-                self.queue_maren(
-                    &[(
-                        "Great catch with the gravity gloves! That supply torch was way out on the crag.",
-                        3.2,
-                    )],
-                    false,
-                );
+                self.queue_maren(&[&lines::MAREN_GLOVES], false);
             }
         }
 
@@ -1028,54 +1256,55 @@ impl Sim {
                 .is_some_and(|p| self.is_prop_hidden(p))
         {
             self.bow_area_state.barricade_cleared = true;
-            self.queue_maren(
-                &[(
-                    "The dry brush barricade burned right away - trail's wide open.",
-                    3.0,
-                )],
-                false,
-            );
+            self.queue_maren(&[&lines::MAREN_BARRICADE], false);
         }
 
-        // 6. Victory when all 3 beacons are lit (or every objective is done).
-        let all_beacons_lit = self.bow_area_state.beacon_scored.iter().all(|&b| b);
-        if (all_beacons_lit || self.bow_game.all_objectives_done())
-            && let Some(MinigameEvent::Won { score, .. }) = self.bow_game.win()
-        {
-            self.bow_area_state.won = true;
-            self.bow_area_state.glider_t = 0.0;
-            self.events.push(Event::MinigameWin {
-                id: MinigameId::Bow,
-                score,
-            });
-            self.queue_maren(
-                &[
-                    (
-                        "All three beacons are glowing through the snow! The supply glider sees our signal and is gliding in for a safe landing.",
-                        4.8,
-                    ),
-                    (
-                        "Thank you for saving the ridge! Press Start for another run, or walk through the glowing door to leave.",
-                        3.8,
-                    ),
-                ],
-                true,
-            );
+        // 7. Victory when both landing beacons burn (and every objective is
+        // done): the glider comes in.
+        if self.bow_game.all_objectives_done() {
+            let left = self.storm_left().unwrap_or(0.0);
+            self.bow_game
+                .add_score((left * SCORE_PER_STORM_SEC).round() as u32);
+            if let Some(MinigameEvent::Won { score, .. }) = self.bow_game.win() {
+                let p = circling_glider(self.bow_area_state.clock);
+                let st = &mut self.bow_area_state;
+                st.won = true;
+                st.glider_t = 0.0;
+                st.glider_from = Some((p.position, p.rotation * Vec3::NEG_Z));
+                self.events.push(Event::MinigameWin {
+                    id: MinigameId::Bow,
+                    score,
+                });
+                self.queue_maren(&[&lines::MAREN_WIN_1], true);
+            }
         }
+    }
+
+    /// Clears a run's progress: the storm, the glider, the story's beats.
+    fn clear_bow_run(&mut self) {
+        let st = &mut self.bow_area_state;
+        st.beacon_scored = [false; 4];
+        st.drawbridge_scored = false;
+        st.zipline_rigged_announced = false;
+        st.zipline_ridden = false;
+        st.lever_bonus = false;
+        st.drawer_opened = false;
+        st.glove_bonus = false;
+        st.barricade_cleared = false;
+        st.glider_t = 0.0;
+        st.won = false;
+        st.storm_t = 0.0;
+        st.clearing = 0.0;
+        st.glider_from = None;
+        st.storm_said = [false; 3];
+        st.glider_heard = false;
+        st.landing_one_said = false;
+        st.landed_said = false;
     }
 
     pub(crate) fn reset_bow_area(&mut self) {
         self.bow_game.reset();
-        self.bow_area_state.beacon_scored = [false; 3];
-        self.bow_area_state.drawbridge_scored = false;
-        self.bow_area_state.zipline_rigged_announced = false;
-        self.bow_area_state.zipline_ridden = false;
-        self.bow_area_state.lever_bonus = false;
-        self.bow_area_state.drawer_opened = false;
-        self.bow_area_state.glove_bonus = false;
-        self.bow_area_state.barricade_cleared = false;
-        self.bow_area_state.glider_t = 0.0;
-        self.bow_area_state.won = false;
+        self.clear_bow_run();
         self.bow_area_state.suppress_intro = self.area_of_head() == AreaId::BeaconRidge;
 
         self.light_bow_fires();
@@ -1093,4 +1322,46 @@ impl Sim {
             self.dialogue.clear();
         }
     }
+}
+
+/// The part of Beacon Ridge `at` is on: 0 the watchtower side of the chasm,
+/// 1 the mid-ridge, 2 the landing field below the cliff.
+fn ridge_part_of(at: Vec3) -> usize {
+    if at.z < OZ + CLIFF_EDGE_LOCAL_Z && at.y < FIELD_Y + 3.5 {
+        2
+    } else if at.z < OZ - 7.5 {
+        1
+    } else {
+        0
+    }
+}
+
+/// The glider circling high over the field at ridge time `t`, nose along
+/// its path, banked into the turn.
+fn circling_glider(t: f32) -> Pose {
+    let ang = t * GLIDER_RATE;
+    let pos = GLIDER_CIRCLE
+        + Vec3::new(
+            GLIDER_RADIUS * ang.cos(),
+            0.8 * (t * 0.4).sin(),
+            GLIDER_RADIUS * ang.sin(),
+        );
+    // d/dt of the circle: (-sin, cos) in x, z. `facing(yaw)` points -Z at
+    // (sin yaw, -cos yaw), so yaw = ang + PI.
+    let yaw = ang + PI;
+    // The circle's centre is on its right: roll the right wing down.
+    Pose::new(pos, crate::facing(yaw) * Quat::from_rotation_z(-0.22))
+}
+
+/// The turn that points -Z along `dir`, level (no roll).
+fn look_along(dir: Vec3) -> Quat {
+    let flat = Vec3::new(dir.x, 0.0, dir.z);
+    let yaw = flat.x.atan2(-flat.z);
+    let pitch = dir.y.atan2(flat.length().max(1e-4));
+    crate::facing(yaw) * Quat::from_rotation_x(pitch)
+}
+
+fn bezier(a: Vec3, b: Vec3, c: Vec3, d: Vec3, t: f32) -> Vec3 {
+    let u = 1.0 - t;
+    a * (u * u * u) + b * (3.0 * u * u * t) + c * (3.0 * u * t * t) + d * (t * t * t)
 }
