@@ -1,0 +1,143 @@
+{
+ "maren-cedar--proud": {
+  "candidate": "maren-cedar",
+  "like_anchor": 0.9803,
+  "median_f0_hz": 193.5,
+  "mood": "proud",
+  "ref_text": "Well, look at that. Three fires burning on the ridge, just like when I was a girl. They'll see them in the valley for miles. You did well. Real well.",
+  "secs": 8.6,
+  "seed": 15,
+  "tried": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "who": "maren",
+  "words_per_sec": 3.49
+ },
+ "maren-cedar--urgent": {
+  "candidate": "maren-cedar",
+  "like_anchor": 0.9825,
+  "median_f0_hz": 190.1,
+  "mood": "urgent",
+  "ref_text": "Listen to me. That storm is coming over the pass faster than I'd like, and the glider can't find us in the dark. Get that fire lit, right now.",
+  "secs": 7.74,
+  "seed": 18,
+  "tried": [
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "who": "maren",
+  "words_per_sec": 3.75
+ },
+ "maren-cedar--warm": {
+  "candidate": "maren-cedar",
+  "like_anchor": 1.0,
+  "median_f0_hz": 176.4,
+  "mood": "warm",
+  "ref_text": "Come in out of the wind. I've kept these beacons thirty-one winters, and I still like a bit of company up here. Kettle's on. You're doing just fine, you know.",
+  "secs": 8.72,
+  "seed": 7,
+  "tried": [
+   7
+  ],
+  "who": "maren",
+  "words_per_sec": 3.44
+ },
+ "maren-cedar--wry": {
+  "candidate": "maren-cedar",
+  "like_anchor": 0.9806,
+  "median_f0_hz": 164.6,
+  "mood": "wry",
+  "ref_text": "Well. That arrow went somewhere. Not where you aimed it, mind, but somewhere. The mountain's been here a long time. It'll wait for you, love.",
+  "secs": 9.18,
+  "seed": 8,
+  "tried": [
+   7,
+   8,
+   9
+  ],
+  "who": "maren",
+  "words_per_sec": 2.72
+ },
+ "tinker-servo--anxious": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.9885,
+  "median_f0_hz": 289.9,
+  "mood": "anxious",
+  "ref_text": "Oh no. Oh no, no, no. The drones are locking the cabinets again, and my sensors are reading, um, a lot of them. They're everywhere, please, um, please hurry!",
+  "secs": 9.18,
+  "seed": 19,
+  "tried": [
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "who": "tinker7",
+  "words_per_sec": 3.16
+ },
+ "tinker-servo--apologetic": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.9812,
+  "median_f0_hz": 249.5,
+  "mood": "apologetic",
+  "ref_text": "I am so sorry. That was my fault. I should have told you the slide needs a firm pull. I have made a note. A very big note. I'm... I'm really sorry.",
+  "secs": 11.07,
+  "seed": 21,
+  "tried": [
+   20,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "who": "tinker7",
+  "words_per_sec": 2.89
+ },
+ "tinker-servo--chipper": {
+  "candidate": "tinker-servo",
+  "like_anchor": 1.0,
+  "median_f0_hz": 280.0,
+  "mood": "chipper",
+  "ref_text": "Hello, hello! Tinker-7, depot maintenance, at your service. All my lights are green, my wheels are oiled, and I am so glad you're here. Let's fix everything!",
+  "secs": 9.9,
+  "seed": 7,
+  "tried": [
+   7
+  ],
+  "who": "tinker7",
+  "words_per_sec": 2.73
+ },
+ "tinker-servo--proud": {
+  "candidate": "tinker-servo",
+  "like_anchor": 0.992,
+  "median_f0_hz": 318.9,
+  "mood": "proud",
+  "ref_text": "Relay power is steady at one hundred percent, and I logged it twice just to be sure! What a wonderful day for the depot! We did it, we really did it!",
+  "secs": 9.61,
+  "seed": 22,
+  "tried": [
+   20,
+   21,
+   22,
+   23,
+   24,
+   25
+  ],
+  "who": "tinker7",
+  "words_per_sec": 3.23
+ }
+}

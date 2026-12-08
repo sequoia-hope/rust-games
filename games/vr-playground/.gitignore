@@ -2,3 +2,5 @@
 /dist/
 # Pictures from playground-quest-shot.
 /shots/
+# Listening copies of the voice clips (tools/voices/render.py).
+/tools/voices/preview/
