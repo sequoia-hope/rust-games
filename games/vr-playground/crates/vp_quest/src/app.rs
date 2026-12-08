@@ -232,6 +232,9 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         }
         parts.extend(scene::harpoon_parts(&play.sim));
         parts.extend(scene::minigame_parts(&play.sim, play.time));
+        if let Some(smoke) = scene.smoke(&mut r, &play.sim, play.head.position, play.time)? {
+            parts.push(smoke);
+        }
         let items = scene.items(&parts);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.

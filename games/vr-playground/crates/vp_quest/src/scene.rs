@@ -105,6 +105,7 @@ pub enum Shape {
     WristShield,
     Glider,
     PortalArch,
+    Smoke,
     Panel(usize),
 }
 
@@ -120,7 +121,7 @@ pub struct Part {
 }
 
 impl Part {
-    fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
+    pub(crate) fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
         Self {
             shape,
             model,
@@ -131,10 +132,19 @@ impl Part {
         }
     }
 
-    fn cull_at(mut self, pos: Vec3) -> Self {
+    pub(crate) fn cull_at(mut self, pos: Vec3) -> Self {
         self.cull_pos = Some(pos);
         self
     }
+}
+
+/// Returns the single batched translucent smoke part for lit Beacon Ridge beacons.
+pub(crate) fn smoke_part() -> Part {
+    let mut part =
+        Part::new(Shape::Smoke, Mat4::IDENTITY, [255; 3]).cull_at(vp_sim::area::BOW_ORIGIN);
+    part.tint = Vec4::new(0.05, 0.05, 0.06, 0.36);
+    part.keep = true;
+    part
 }
 
 /// The glove colour, and the ghost's.
@@ -456,7 +466,7 @@ fn fixture_parts(m: vp_sim::model::Model, pose: vp_sim::Pose, x: Option<f32>) ->
             let at = if in_hub {
                 room::LEVER_LAMP
             } else {
-                pose.position + Vec3::Y * 0.45
+                pose.position + Vec3::new(0.0, 0.17, -0.04)
             };
             vec![Part::new(Shape::Lamp, Mat4::from_translation(at), lamp)]
         }
@@ -690,12 +700,12 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         ),
         [255; 3],
     ));
-    // Panel 1: Beacon Ridge objectives & score panel.
+    // Panel 1: Beacon Ridge objectives & score panel (lifted cleanly above lever post & lamp).
     out.push(Part::new(
         Shape::Panel(1),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(-0.55),
-            BOW_START_SPOT + Vec3::new(1.48, 1.55, -2.25),
+            Quat::from_rotation_y(-0.52),
+            BOW_START_SPOT + Vec3::new(1.55, 2.03, -2.20),
         ),
         [255; 3],
     ));
@@ -708,12 +718,12 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         ),
         [255; 3],
     ));
-    // Panel 3: Relay Depot objectives, wave & score panel (clear of Breaker Cabinet).
+    // Panel 3: Relay Depot objectives, wave & score panel (lifted above cabinet & wrist shield).
     out.push(Part::new(
         Shape::Panel(3),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(0.55),
-            GUN_START_SPOT + Vec3::new(-1.48, 1.55, -2.25),
+            Quat::from_rotation_y(0.52),
+            GUN_START_SPOT + Vec3::new(-1.55, 1.84, -2.20),
         ),
         [255; 3],
     ));
@@ -804,5 +814,126 @@ mod tests {
             parts.iter().any(|p| p.shape == Shape::Orb && p.keep),
             "the orb stays"
         );
+    }
+
+    #[test]
+    fn s3_panels_unoccluded_from_start_poses() {
+        use crate::text::{DEFAULT_CAP_HEIGHT, cap_height_per_meter};
+        use vp_sim::area::{BOW_START_SPOT, GUN_START_SPOT};
+
+        let sim = Sim::new(Tuning::default());
+        let panel_dims: [(usize, f32, f32); 4] = [
+            (0, 1.95, 0.92),
+            (1, 2.05, 1.25),
+            (2, 1.95, 0.92),
+            (3, 2.25, 1.30),
+        ];
+
+        // Shortest distance from `pt` to the sightline frustum from `eye` to the
+        // front-face rectangle centered at `panel_model` with extents `(w, h)`.
+        // Returns `None` if `pt` is behind the eye or behind the panel plane.
+        let frustum_clearance =
+            |eye: Vec3, panel_model: Mat4, w: f32, h: f32, pt: Vec3| -> Option<f32> {
+                let center = panel_model.transform_point3(Vec3::ZERO);
+                let right = panel_model.transform_vector3(Vec3::X).normalize();
+                let up = panel_model.transform_vector3(Vec3::Y).normalize();
+                let normal = panel_model.transform_vector3(Vec3::Z).normalize();
+
+                let eye_to_plane = (center - eye).dot(normal);
+                // Eye must be on the front (+Z) side of the panel.
+                assert!(eye_to_plane < 0.0, "eye not in front of panel");
+
+                let v = pt - eye;
+                let denom = v.dot(normal);
+                if denom >= -1e-4 {
+                    // Point is behind the eye relative to the panel plane.
+                    return None;
+                }
+                let t_plane = eye_to_plane / denom;
+                if t_plane <= 1.0 {
+                    // Point lies on or behind the panel plane; cannot occlude front face.
+                    return None;
+                }
+
+                let hit = eye + v * t_plane;
+                let rel = hit - center;
+                let lx = rel.dot(right);
+                let ly = rel.dot(up);
+                let hw = 0.5 * w;
+                let hh = 0.5 * h;
+                if lx.abs() <= hw && ly.abs() <= hh {
+                    return Some(0.0);
+                }
+                let clamped = center + right * lx.clamp(-hw, hw) + up * ly.clamp(-hh, hh);
+                let seg = clamped - eye;
+                let seg_len = seg.length();
+                let dir = seg / seg_len;
+                let proj = v.dot(dir).clamp(0.0, seg_len);
+                Some((pt - (eye + dir * proj)).length())
+            };
+
+        let stations = [
+            ("BeaconRidge", BOW_START_SPOT + Vec3::Y * 1.6, [0usize, 1]),
+            ("RelayDepot", GUN_START_SPOT + Vec3::Y * 1.6, [2usize, 3]),
+        ];
+
+        for (area_name, head, panel_ids) in stations {
+            let (mut all_parts, _) = parts(
+                &sim.prop_views(),
+                &sim.hand_views(),
+                &sim.button_views(),
+                head,
+                0.0,
+            );
+            all_parts.extend(minigame_parts(&sim, 0.0));
+
+            let lamps: Vec<Vec3> = all_parts
+                .iter()
+                .filter(|p| p.shape == Shape::Lamp)
+                .map(|p| origin(p.model))
+                .filter(|&pos| (pos - head).length() < 20.0)
+                .collect();
+
+            let stationary_props: Vec<(String, Vec3)> = sim
+                .prop_views()
+                .into_iter()
+                .filter(|p| !p.hidden && (p.pose.position - head).length() < 20.0)
+                .map(|p| (format!("{:?}", p.kind), p.pose.position))
+                .collect();
+
+            for pid in panel_ids {
+                let &(_, w, h) = panel_dims.iter().find(|&&(id, _, _)| id == pid).unwrap();
+                let panel = all_parts
+                    .iter()
+                    .find(|p| p.shape == Shape::Panel(pid))
+                    .expect("panel present");
+                let center = origin(panel.model);
+                let dist = (center - head).length();
+                if matches!(pid, 1 | 3) {
+                    let ch_per_m = cap_height_per_meter(DEFAULT_CAP_HEIGHT, dist);
+                    assert!(
+                        ch_per_m >= 0.025,
+                        "{area_name} Panel({pid}) cap height/m {ch_per_m:.4} < 0.025 (dist {dist:.2} m)"
+                    );
+                }
+
+                for &lamp_pos in &lamps {
+                    if let Some(clear) = frustum_clearance(head, panel.model, w, h, lamp_pos) {
+                        assert!(
+                            clear >= 0.20,
+                            "{area_name} Panel({pid}) occluded by Shape::Lamp at {lamp_pos:?} (clearance {clear:.3} m < 0.20 m)"
+                        );
+                    }
+                }
+                for (label, prop_pos) in &stationary_props {
+                    if let Some(clear) = frustum_clearance(head, panel.model, w, h, *prop_pos) {
+                        assert!(
+                            clear >= 0.20,
+                            "{area_name} Panel({pid}) occluded by prop {label} at {prop_pos:?} (clearance {clear:.3} m < 0.20 m)"
+                        );
+                    }
+                }
+            }
+        }
     }
 }

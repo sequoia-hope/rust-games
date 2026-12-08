@@ -59,6 +59,7 @@ impl Scene {
             (Shape::WristShield, char_mesh::wrist_shield_mesh()),
             (Shape::Glider, char_mesh::glider_mesh()),
             (Shape::PortalArch, char_mesh::portal_arch_mesh()),
+            (Shape::Smoke, mesh::Mesh::default()),
             (Shape::Panel(0), mesh::Mesh::default()),
             (Shape::Panel(1), mesh::Mesh::default()),
             (Shape::Panel(2), mesh::Mesh::default()),
@@ -205,6 +206,24 @@ impl Scene {
             self.ink_rev = Some(rev);
         }
         Ok(())
+    }
+
+    /// Rebuilds the dynamic camera-facing beacon smoke billboard mesh when at
+    /// least one Beacon Ridge signal beacon is lit, returning a single batched
+    /// [`Part`] (`<= 1` draw call total, `None` when no beacon is lit).
+    pub fn smoke(
+        &mut self,
+        r: &mut Renderer,
+        sim: &vp_sim::Sim,
+        eye_pos: glam::Vec3,
+        time: f32,
+    ) -> Result<Option<Part>, String> {
+        let mesh = crate::env_mesh::beacon_smoke_mesh(&sim.flame_views(), eye_pos, time);
+        if mesh.indices.is_empty() {
+            return Ok(None);
+        }
+        r.replace(self.id(Shape::Smoke), &mesh)?;
+        Ok(Some(crate::scene::smoke_part()))
     }
 
     fn id(&self, s: Shape) -> MeshId {

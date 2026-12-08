@@ -1,7 +1,15 @@
 //! Live audio output engine backed by `cpal` on native/Android targets, with
 //! graceful null-sink fallback on headless machines and a zero-dep stub on wasm32.
+//!
+//! Startup is non-blocking: `AudioEngine::new()` opens the hardware stream
+//! immediately with an empty [`TrackBank`] so SFX, loops, and speech work right
+//! away, and spawns a single low-priority background thread that renders the
+//! 6 music tracks in priority order (checking cancellation every 128 frames).
+
+use std::sync::Arc;
 
 use crate::mixer::AudioCommand;
+use crate::music_ctrl::TrackBank;
 use crate::ring::{RingProducer, ring_buffer};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -15,10 +23,18 @@ use crate::ring::RingConsumer;
 /// real-time audio callback. If no audio output device is available (for example
 /// on headless CI Linux), `AudioEngine::new()` gracefully falls back to a silent
 /// null sink without error or panic.
+///
+/// Field drop order is strictly `_stream` -> `_worker` -> `producer` -> `bank`
+/// (and reinforced in `Drop`), guaranteeing that the audio callback stops before
+/// the worker joins and that the final `Arc<TrackBank>` and `Arc<RingInner>`
+/// drops always run on the main thread (never on the audio callback thread).
 pub struct AudioEngine {
-    producer: RingProducer<AudioCommand, 256>,
     #[cfg(not(target_arch = "wasm32"))]
     _stream: Option<cpal::Stream>,
+    #[cfg(not(target_arch = "wasm32"))]
+    _worker: Option<std::thread::JoinHandle<()>>,
+    producer: RingProducer<AudioCommand, 256>,
+    bank: Arc<TrackBank>,
 }
 
 impl Default for AudioEngine {
@@ -27,28 +43,64 @@ impl Default for AudioEngine {
     }
 }
 
+impl Drop for AudioEngine {
+    fn drop(&mut self) {
+        self.bank.request_stop();
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            // 1. Stop and drop the cpal stream FIRST while `self.bank` and
+            //    `self.producer` are still held on the main thread so the audio
+            //    callback never runs a final `Arc` drop / deallocation.
+            drop(self._stream.take());
+            // 2. Join the background music render worker SECOND; `bank.stop`
+            //    aborts any in-progress track within one 128-frame block.
+            if let Some(worker) = self._worker.take() {
+                let _ = worker.join();
+            }
+        }
+        // 3. `self.producer` and `self.bank` drop after this method returns on
+        //    the main thread, freeing all `TrackBuf` allocations safely.
+    }
+}
+
 impl AudioEngine {
-    /// Creates the audio engine, pre-generating music off the audio thread and
+    /// Creates the audio engine immediately without blocking on music rendering,
     /// opening a 48 kHz stereo output stream (AAudio on Android, default host on
-    /// desktop). Falls back to a null sink if no output device is available.
+    /// desktop) and spawning a single low-priority background music render thread.
+    /// Falls back to a null sink if no output device is available.
     pub fn new() -> Self {
         let (producer, consumer) = ring_buffer::<AudioCommand, 256>();
+        let bank = Arc::new(TrackBank::new());
+
         #[cfg(not(target_arch = "wasm32"))]
-        let stream = start_cpal_stream(consumer);
+        let (_stream, _worker) = match start_cpal_stream(consumer, Arc::clone(&bank)) {
+            Some((stream, sample_rate)) => {
+                let worker = spawn_render_worker(Arc::clone(&bank), sample_rate).ok();
+                (Some(stream), worker)
+            }
+            None => (None, None),
+        };
         #[cfg(target_arch = "wasm32")]
         let _ = consumer;
 
         Self {
-            producer,
             #[cfg(not(target_arch = "wasm32"))]
-            _stream: stream,
+            _stream,
+            #[cfg(not(target_arch = "wasm32"))]
+            _worker,
+            producer,
+            bank,
         }
     }
 
     /// Sends a command to the audio thread without blocking or allocating.
+    /// Updates the background music render priority lock-free on `SetMusic`.
     /// Returns `true` if queued, or `false` if the ring buffer is full.
     #[inline]
     pub fn push(&mut self, cmd: AudioCommand) -> bool {
+        if let AudioCommand::SetMusic { area, mood } = cmd {
+            self.bank.set_priority(area, mood);
+        }
         self.producer.push(cmd).is_ok()
     }
 
@@ -56,6 +108,11 @@ impl AudioEngine {
     #[inline]
     pub fn send(&mut self, cmd: AudioCommand) -> bool {
         self.push(cmd)
+    }
+
+    /// Returns a reference to the shared asynchronous music [`TrackBank`].
+    pub fn track_bank(&self) -> &Arc<TrackBank> {
+        &self.bank
     }
 
     /// Returns `true` if a live hardware output stream is active, or `false` if
@@ -72,8 +129,56 @@ impl AudioEngine {
     }
 }
 
+/// Spawns the low-priority background worker thread that populates `bank` at
+/// `sample_rate`, prioritizing `bank.priority_slot()` and aborting promptly
+/// whenever `bank.request_stop()` is called.
 #[cfg(not(target_arch = "wasm32"))]
-fn start_cpal_stream(consumer: RingConsumer<AudioCommand, 256>) -> Option<cpal::Stream> {
+pub fn spawn_render_worker(
+    bank: Arc<TrackBank>,
+    sample_rate: u32,
+) -> std::io::Result<std::thread::JoinHandle<()>> {
+    std::thread::Builder::new()
+        .name("vp-music-render".to_owned())
+        .spawn(move || {
+            lower_thread_priority();
+            while !bank.is_stopped() {
+                let Some(slot) = bank.next_unrendered_slot() else {
+                    break;
+                };
+                let Some(buf) =
+                    crate::music_ctrl::render_slot(slot, sample_rate, Some(bank.stop_flag()))
+                else {
+                    // Cancelled mid-render via `bank.stop`.
+                    break;
+                };
+                bank.publish(slot, buf);
+            }
+        })
+}
+
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn lower_thread_priority() {
+    unsafe extern "C" {
+        fn nice(inc: core::ffi::c_int) -> core::ffi::c_int;
+    }
+    // SAFETY: `nice(10)` only adjusts POSIX scheduling niceness for the calling
+    // thread/process and has no memory-safety preconditions; errors are ignored.
+    unsafe {
+        let _ = nice(10);
+    }
+}
+
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    not(any(target_os = "linux", target_os = "android"))
+))]
+fn lower_thread_priority() {}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn start_cpal_stream(
+    consumer: RingConsumer<AudioCommand, 256>,
+    bank: Arc<TrackBank>,
+) -> Option<(cpal::Stream, u32)> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     use cpal::{BufferSize, SampleFormat, StreamConfig};
 
@@ -119,16 +224,17 @@ fn start_cpal_stream(consumer: RingConsumer<AudioCommand, 256>) -> Option<cpal::
             }
         };
 
+    let sample_rate = config.sample_rate;
     let config = StreamConfig {
         channels: config.channels,
-        sample_rate: config.sample_rate,
+        sample_rate,
         buffer_size: BufferSize::Default,
     };
     let channels = config.channels.max(1) as usize;
 
-    // Pre-generate music and build the mixer OFF the audio thread before moving
-    // ownership into the callback closure.
-    let mixer = Mixer::with_sample_rate(config.sample_rate);
+    // Build the mixer immediately with the shared `TrackBank` so SFX work right
+    // away while music tracks render asynchronously on the background thread.
+    let mixer = Mixer::with_track_bank(sample_rate, bank);
 
     let stream = match sample_format {
         SampleFormat::F32 => build_typed_stream::<f32>(&device, config, channels, mixer, consumer),
@@ -140,7 +246,7 @@ fn start_cpal_stream(consumer: RingConsumer<AudioCommand, 256>) -> Option<cpal::
     if stream.play().is_err() {
         return None;
     }
-    Some(stream)
+    Some((stream, sample_rate))
 }
 
 #[cfg(not(target_arch = "wasm32"))]

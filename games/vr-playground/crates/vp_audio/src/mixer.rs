@@ -1,8 +1,10 @@
 //! Lock-free, zero-allocation stereo audio mixer and offline rendering wrapper.
 
+use std::sync::Arc;
+
 use glam::Vec3;
 
-use crate::music_ctrl::{AreaMusic, MusicController, MusicMood};
+use crate::music_ctrl::{AreaMusic, MusicController, MusicMood, TrackBank};
 use crate::ring::{RingConsumer, RingProducer, ring_buffer};
 use crate::sfx::{
     CharacterVoice, LoopKind, LoopSlot, SfxVoice, SoundId, VoiceSynth, spatial_gains,
@@ -92,9 +94,26 @@ impl Mixer {
     }
 
     /// Constructs a new mixer at an arbitrary hardware `sample_rate` and
-    /// pre-renders all 6 music tracks off-thread at that rate.
+    /// pre-renders all 6 music tracks synchronously at that rate.
     pub fn with_sample_rate(sample_rate: u32) -> Self {
         let sample_rate = sample_rate.max(8_000);
+        Self::from_music(sample_rate, MusicController::new(sample_rate))
+    }
+
+    /// Constructs a new mixer immediately using a shared [`TrackBank`] that
+    /// is populated asynchronously off the audio thread.
+    ///
+    /// SFX, loops, and character speech work immediately; pending music tracks
+    /// output silence and fade in smoothly over 1.0 s once published.
+    pub fn with_track_bank(sample_rate: u32, bank: Arc<TrackBank>) -> Self {
+        let sample_rate = sample_rate.max(8_000);
+        Self::from_music(
+            sample_rate,
+            MusicController::with_track_bank(sample_rate, bank),
+        )
+    }
+
+    fn from_music(sample_rate: u32, music: MusicController) -> Self {
         Self {
             sample_rate,
             listener: vp_sim::Pose::IDENTITY,
@@ -110,7 +129,7 @@ impl Mixer {
                 LoopSlot::new(0x8888_9991),
             ],
             speech: VoiceSynth::new(),
-            music: MusicController::new(sample_rate),
+            music,
             rng_counter: 1,
             scratch_l: [0.0; BLOCK_FRAMES],
             scratch_r: [0.0; BLOCK_FRAMES],

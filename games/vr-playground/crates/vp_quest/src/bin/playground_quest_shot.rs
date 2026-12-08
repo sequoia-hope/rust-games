@@ -81,7 +81,9 @@ mod shot {
             "bow" => 10,
             "harpoon" => 11,
             "portals" => PORTAL_STATION + 1,
-            "ridge-overview" | "ridge-panel" | "ridge-fire" | "ridge-zipline" => BOW_STATION + 1,
+            "ridge-overview" | "ridge-panel" | "ridge-fire" | "ridge-smoke" | "ridge-zipline" => {
+                BOW_STATION + 1
+            }
             "depot-overview" | "depot-panel" | "depot-drones" => GUN_STATION + 1,
             _ => 1,
         };
@@ -129,6 +131,7 @@ mod shot {
                 "portals" => 0.4,
                 "ridge-overview" | "ridge-panel" => 0.5,
                 "ridge-fire" => 3.2,
+                "ridge-smoke" => 4.4,
                 "ridge-zipline" => 3.6,
                 "depot-overview" | "depot-panel" => 0.5,
                 "depot-drones" => 3.5,
@@ -159,7 +162,7 @@ mod shot {
         let archery =
             (scene_name == "bow").then(|| vp_sim::script::bow(&play.sim, [rest_l, rest_r]));
         let scripted_both: Option<Vec<[(Pose, f32); 2]>> = match scene_name {
-            "ridge-fire" | "ridge-zipline" => {
+            "ridge-fire" | "ridge-smoke" | "ridge-zipline" => {
                 use vp_sim::script::{hand as h_pose, keyframes};
                 let b = play
                     .sim
@@ -180,7 +183,7 @@ mod shot {
                     world_head.apply(Vec3::new(0.15, -0.1, 0.15)) - r * vp_sim::GRAB_POINT,
                     r,
                 );
-                let (held, right_post) = if scene_name == "ridge-fire" {
+                let (held, right_post) = if matches!(scene_name, "ridge-fire" | "ridge-smoke") {
                     let aim_from = world_head.apply(Vec3::new(0.14, -0.18, -0.58));
                     let aim_dir = (BEACON_POSITIONS[0] - aim_from).normalize();
                     let held = Pose::new(
@@ -195,7 +198,7 @@ mod shot {
                     )
                     .then(arrow_grip);
                     let nock = |d: f32| held.then(model::nocked(d)).then(arrow_grip);
-                    let rp = vec![
+                    let mut rp = vec![
                         (shoulder, 0.0, 20),
                         (shoulder, 1.0, 10),
                         (brazier_hold, 1.0, 18),
@@ -203,6 +206,11 @@ mod shot {
                         (nock(0.10), 1.0, 16),
                         (nock(0.32), 1.0, 28),
                     ];
+                    if scene_name == "ridge-smoke" {
+                        rp.push((nock(0.42), 1.0, 12));
+                        rp.push((nock(0.42), 0.0, 4));
+                        rp.push((nock(0.42), 0.0, 84));
+                    }
                     (held, rp)
                 } else {
                     let target = ZIPLINE_END_POST + Vec3::Y * 0.15;
@@ -271,6 +279,11 @@ mod shot {
                             .collect(),
                     )
                 } else {
+                    let hold_tail = if scene_name == "ridge-smoke" {
+                        220
+                    } else {
+                        115
+                    };
                     let left_kf = keyframes(
                         (rest_l, 0.0),
                         &[
@@ -280,7 +293,7 @@ mod shot {
                             (over(0.03), 1.0, 10),
                             (over(0.25), 1.0, 15),
                             (bow_hand, 1.0, 25),
-                            (bow_hand, 1.0, 115),
+                            (bow_hand, 1.0, hold_tail),
                         ],
                     );
                     let mut r_keys = vec![
@@ -410,7 +423,7 @@ mod shot {
                 }
                 "teleport" => [None, Some((teleport_hand, 0.0))],
                 "bow" => archery.as_ref().map_or([None, None], |b| b[k].map(Some)),
-                "ridge-fire" => scripted_both
+                "ridge-fire" | "ridge-smoke" => scripted_both
                     .as_ref()
                     .map_or([None, None], |sb| sb[k].map(Some)),
                 "ridge-zipline" => {
@@ -457,6 +470,7 @@ mod shot {
                 "ridge-overview" => [-4.0, -6.0],
                 "ridge-panel" => [-24.0, 4.0],
                 "ridge-fire" => [-14.0, -8.0],
+                "ridge-smoke" => [-32.0, 8.0],
                 "ridge-zipline" => [0.0, 2.0],
                 "depot-overview" => [4.0, -6.0],
                 "depot-panel" => [24.0, 4.0],
@@ -495,6 +509,9 @@ mod shot {
         }
         parts.extend(scene::harpoon_parts(&play.sim));
         parts.extend(scene::minigame_parts(&play.sim, play.time));
+        if let Some(smoke) = sc.smoke(&mut r, &play.sim, eye.pose.position, play.time)? {
+            parts.push(smoke);
+        }
         let items = sc.items(&parts);
         let light = env_mesh::light_for_area(play.sim.area_of_head());
         // SAFETY: plain GL on the current context.

@@ -15,7 +15,7 @@ use std::path::Path;
 pub use mixer::{
     AudioCommand, BLOCK_FRAMES, MAX_LOOP_SLOTS, MAX_SFX_VOICES, Mixer, OfflineMixer, SAMPLE_RATE,
 };
-pub use music_ctrl::{AreaMusic, MusicController, MusicMood};
+pub use music_ctrl::{AreaMusic, MusicController, MusicMood, TrackBank, TrackBuf};
 pub use output::AudioEngine;
 pub use ring::{RingConsumer, RingProducer, ring_buffer};
 pub use sfx::{ALL_SOUNDS, CharacterVoice, LoopKind, SoundId, event_to_sound};
@@ -114,9 +114,11 @@ mod tests {
 
     static TRACK_ALLOCS: AtomicBool = AtomicBool::new(false);
     static ALLOC_COUNT: AtomicUsize = AtomicUsize::new(0);
+    static DEALLOC_COUNT: AtomicUsize = AtomicUsize::new(0);
+    static ALLOC_TEST_GUARD: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-    // SAFETY: Delegates directly to the system allocator and increments a
-    // lock-free atomic counter only when tracking is enabled (never calls TLS
+    // SAFETY: Delegates directly to the system allocator and increments
+    // lock-free atomic counters only when tracking is enabled (never calls TLS
     // or re-enters the allocator).
     unsafe impl GlobalAlloc for CountingAlloc {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
@@ -127,6 +129,9 @@ mod tests {
         }
 
         unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            if TRACK_ALLOCS.load(Ordering::Relaxed) {
+                DEALLOC_COUNT.fetch_add(1, Ordering::Relaxed);
+            }
             unsafe { System.dealloc(ptr, layout) }
         }
 
@@ -141,19 +146,26 @@ mod tests {
     #[global_allocator]
     static GLOBAL_ALLOC: CountingAlloc = CountingAlloc;
 
-    fn count_allocs<F: FnOnce()>(f: F) -> usize {
+    fn count_allocs_and_deallocs<F: FnOnce()>(f: F) -> (usize, usize) {
+        let _guard = ALLOC_TEST_GUARD
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         ALLOC_COUNT.store(0, Ordering::SeqCst);
+        DEALLOC_COUNT.store(0, Ordering::SeqCst);
         TRACK_ALLOCS.store(true, Ordering::SeqCst);
         f();
         TRACK_ALLOCS.store(false, Ordering::SeqCst);
-        ALLOC_COUNT.load(Ordering::SeqCst)
+        (
+            ALLOC_COUNT.load(Ordering::SeqCst),
+            DEALLOC_COUNT.load(Ordering::SeqCst),
+        )
     }
 
     #[test]
     fn audio_ring_lock_free_and_zero_alloc() {
-        // 1. Exact capacity, FIFO ordering, wraparound, and zero heap allocations on push/pop.
+        // 1. Exact capacity, FIFO ordering, wraparound, and zero heap allocations/deallocations on push/pop.
         let (mut prod, mut cons) = ring_buffer::<u32, 16>();
-        let allocs = count_allocs(|| {
+        let (allocs, deallocs) = count_allocs_and_deallocs(|| {
             for round in 0..200u32 {
                 for i in 0..16u32 {
                     assert!(prod.push(round * 100 + i).is_ok());
@@ -168,6 +180,10 @@ mod tests {
         assert_eq!(
             allocs, 0,
             "ring push/pop must perform zero heap allocations"
+        );
+        assert_eq!(
+            deallocs, 0,
+            "ring push/pop must perform zero heap deallocations"
         );
 
         // 2. Clean Drop of unpopped items when both halves drop.
@@ -235,7 +251,7 @@ mod tests {
             active: true,
         });
         let mut block = [0.0f32; BLOCK_FRAMES * 2];
-        let mix_allocs = count_allocs(|| {
+        let (mix_allocs, mix_deallocs) = count_allocs_and_deallocs(|| {
             for (area, mood) in [
                 (AreaMusic::Hub, MusicMood::Intro),
                 (AreaMusic::Bow, MusicMood::Intro),
@@ -255,6 +271,10 @@ mod tests {
         assert_eq!(
             mix_allocs, 0,
             "Mixer::mix_block must perform zero heap allocations across all music moods"
+        );
+        assert_eq!(
+            mix_deallocs, 0,
+            "Mixer::mix_block must perform zero heap deallocations across all music moods"
         );
     }
 
@@ -694,5 +714,256 @@ mod tests {
             area: AreaMusic::Hub,
             mood: MusicMood::Intro,
         });
+    }
+
+    #[test]
+    fn s1_audio_engine_new_fast_and_sfx_while_pending() {
+        use std::time::{Duration, Instant};
+
+        // 1. AudioEngine::new() must return in <= 50 ms without blocking on music render.
+        let t0 = Instant::now();
+        let mut engine = AudioEngine::new();
+        let startup_elapsed = t0.elapsed();
+        assert!(
+            startup_elapsed.as_millis() <= 50,
+            "AudioEngine::new() took {:?} (> 50 ms budget; is_live={})",
+            startup_elapsed,
+            engine.is_live()
+        );
+
+        // Lock-free priority update via push/send.
+        let _ = engine.push(AudioCommand::SetMusic {
+            area: AreaMusic::Gun,
+            mood: MusicMood::Gameplay,
+        });
+        assert_eq!(
+            engine.track_bank().priority_slot(),
+            music_ctrl::slot_index(AreaMusic::Gun, MusicMood::Gameplay)
+        );
+        let _ = engine.send(AudioCommand::TriggerSfx {
+            id: SoundId::Shot,
+            pos: None,
+            gain: 1.0,
+        });
+
+        // Drop must cancel any background render promptly (never waiting 16 s).
+        let t_drop = Instant::now();
+        drop(engine);
+        let drop_elapsed = t_drop.elapsed();
+        assert!(
+            drop_elapsed < Duration::from_millis(500),
+            "AudioEngine::drop() took {:?} (expected prompt cancellation < 500 ms)",
+            drop_elapsed
+        );
+
+        // 2. Mixer::with_track_bank plays SFX immediately while music slots are pending (null),
+        //    and smoothly fades in music over 1.0 s once a slot is published.
+        let bank = Arc::new(TrackBank::new());
+        let mut mixer = Mixer::with_track_bank(SAMPLE_RATE, Arc::clone(&bank));
+        mixer.apply_command(AudioCommand::SetMusic {
+            area: AreaMusic::Bow,
+            mood: MusicMood::Intro,
+        });
+
+        // While slot 0 is null, music outputs silence.
+        let mut pending_buf = vec![0.0f32; (SAMPLE_RATE as usize / 5) * 2];
+        mixer.mix_block(&mut pending_buf);
+        let (pending_rms, _) = measure_dbfs(&pending_buf);
+        assert!(
+            pending_rms < -90.0,
+            "pending music slot must output silence (< -90 dBFS), got {pending_rms:.2} dBFS"
+        );
+
+        // SFX still works immediately while music slots are pending.
+        mixer.apply_command(AudioCommand::TriggerSfx {
+            id: SoundId::Shot,
+            pos: None,
+            gain: 1.0,
+        });
+        let mut sfx_buf = vec![0.0f32; (SAMPLE_RATE as usize / 4) * 2];
+        mixer.mix_block(&mut sfx_buf);
+        let (sfx_rms, sfx_peak) = measure_dbfs(&sfx_buf);
+        assert!(
+            sfx_rms > -50.0,
+            "SFX must play audibly while music is pending: rms={sfx_rms:.2} dBFS"
+        );
+        assert!(
+            sfx_peak <= -1.0,
+            "SFX peak must stay <= -1.0 dBFS, got {sfx_peak:.2} dBFS"
+        );
+
+        // Let the one-shot SFX finish completely so only arriving music is measured next.
+        let mut decay_buf = vec![0.0f32; SAMPLE_RATE as usize * 2];
+        mixer.mix_block(&mut decay_buf);
+
+        // Publish slot 0 into the TrackBank and verify smooth 1.0 s arrival fade-in.
+        let track0 = music_ctrl::render_slot(0, SAMPLE_RATE, None)
+            .expect("unstopped render_slot(0) must succeed");
+        assert!(bank.publish(0, track0));
+
+        // Capture 1.5 s across arrival: [0.0..0.2 s] (early fade-in) vs [1.0..1.5 s] (steady state).
+        let mut arrival_buf = vec![0.0f32; (SAMPLE_RATE as usize * 3 / 2) * 2];
+        mixer.mix_block(&mut arrival_buf);
+        let first_sample_abs = arrival_buf[0].abs().max(arrival_buf[1].abs());
+        assert!(
+            first_sample_abs < 0.01,
+            "arrival fade-in must start click-free near zero, first sample abs={first_sample_abs:.5}"
+        );
+        let early_end = (SAMPLE_RATE as usize / 5) * 2;
+        let steady_start = SAMPLE_RATE as usize * 2;
+        let (early_rms, _) = measure_dbfs(&arrival_buf[..early_end]);
+        let (steady_rms, steady_peak) = measure_dbfs(&arrival_buf[steady_start..]);
+        assert!(
+            steady_rms >= -30.0,
+            "arrived music steady-state must be >= -30 dBFS, got {steady_rms:.2} dBFS"
+        );
+        assert!(
+            steady_peak <= -1.0,
+            "arrived music peak must stay <= -1.0 dBFS, got {steady_peak:.2} dBFS"
+        );
+        assert!(
+            steady_rms > early_rms + 6.0,
+            "1.0 s arrival fade-in expected steady RMS > early RMS + 6 dB, got early={early_rms:.2}, steady={steady_rms:.2}"
+        );
+
+        // 3. Background worker prioritizes `bank.priority` first and cancels promptly on stop.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            let worker_bank = Arc::new(TrackBank::new());
+            worker_bank.set_priority(AreaMusic::Gun, MusicMood::Gameplay);
+            let prio_idx = music_ctrl::slot_index(AreaMusic::Gun, MusicMood::Gameplay)
+                .expect("Gun/Gameplay has a slot");
+            let worker = output::spawn_render_worker(Arc::clone(&worker_bank), SAMPLE_RATE)
+                .expect("render worker thread should spawn");
+
+            let deadline = Instant::now() + Duration::from_secs(10);
+            while worker_bank.ready_count() == 0 && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            assert!(
+                worker_bank.is_slot_ready(prio_idx),
+                "prioritized slot {prio_idx} (Gun/Gameplay) must render first (ready_count={})",
+                worker_bank.ready_count()
+            );
+
+            // Request stop immediately so the remaining 5 tracks cancel promptly.
+            let t_cancel = Instant::now();
+            worker_bank.request_stop();
+            worker.join().expect("render worker must not panic");
+            let cancel_elapsed = t_cancel.elapsed();
+            assert!(
+                cancel_elapsed < Duration::from_millis(500),
+                "background render worker cancellation took {:?} (expected < 500 ms)",
+                cancel_elapsed
+            );
+        }
+    }
+
+    #[test]
+    fn s2_audio_callback_zero_alloc_and_zero_dealloc_across_track_arrival() {
+        // Pre-render and box all 6 tracks BEFORE enabling allocation/deallocation tracking
+        // so publishing them mid-loop exercises the real `null -> populated` transition
+        // without allocating inside the measured closure.
+        let mut boxed_tracks: [Option<Box<TrackBuf>>; 6] = std::array::from_fn(|slot| {
+            let buf = music_ctrl::render_slot(slot, SAMPLE_RATE, None)
+                .expect("unstopped render_slot must succeed");
+            Some(Box::new(buf))
+        });
+
+        let bank = Arc::new(TrackBank::new());
+        let mut mixer = Mixer::with_track_bank(SAMPLE_RATE, Arc::clone(&bank));
+        let mut block = [0.0f32; BLOCK_FRAMES * 2];
+        let mut last_energy = 0.0f32;
+
+        let (allocs, deallocs) = count_allocs_and_deallocs(|| {
+            // Start in Bow/Intro while all slots are still null + active SFX, loop, and speech.
+            mixer.apply_command(AudioCommand::SetMusic {
+                area: AreaMusic::Bow,
+                mood: MusicMood::Intro,
+            });
+            mixer.apply_command(AudioCommand::TriggerSfx {
+                id: SoundId::Loose,
+                pos: Some(Vec3::new(-1.5, 0.0, -2.0)),
+                gain: 0.9,
+            });
+            mixer.apply_command(AudioCommand::SetLoop {
+                slot: 0,
+                kind: LoopKind::DroneHum,
+                pos: Vec3::new(0.0, 1.0, -4.0),
+                vel: Vec3::new(0.0, 0.0, 8.0),
+                gain: 0.7,
+            });
+            mixer.apply_command(AudioCommand::Speak {
+                voice: CharacterVoice::Maren,
+                active: true,
+            });
+            for _ in 0..50 {
+                mixer.mix_block(&mut block);
+            }
+
+            // Slot 0 arrives mid-loop (null -> populated) while Bow/Intro is active.
+            if let Some(b0) = boxed_tracks[0].take() {
+                assert!(bank.publish_boxed(0, b0));
+            }
+            for _ in 0..200 {
+                mixer.mix_block(&mut block);
+            }
+
+            // Switch to Gun/Gameplay while slot 4 is still null, then publish slot 4 mid-loop.
+            mixer.apply_command(AudioCommand::Speak {
+                voice: CharacterVoice::Maren,
+                active: false,
+            });
+            mixer.apply_command(AudioCommand::SetMusic {
+                area: AreaMusic::Gun,
+                mood: MusicMood::Gameplay,
+            });
+            for _ in 0..50 {
+                mixer.mix_block(&mut block);
+            }
+            if let Some(b4) = boxed_tracks[4].take() {
+                assert!(bank.publish_boxed(4, b4));
+            }
+            for _ in 0..400 {
+                mixer.mix_block(&mut block);
+            }
+
+            // Publish remaining slots mid-loop and switch across Hub / Bow / Gun moods.
+            for slot in [1usize, 2, 3, 5] {
+                if let Some(b) = boxed_tracks[slot].take() {
+                    assert!(bank.publish_boxed(slot, b));
+                }
+            }
+            for (area, mood) in [
+                (AreaMusic::Hub, MusicMood::Intro),
+                (AreaMusic::Bow, MusicMood::Gameplay),
+                (AreaMusic::Bow, MusicMood::Victory),
+                (AreaMusic::Gun, MusicMood::Intro),
+                (AreaMusic::Gun, MusicMood::Victory),
+                (AreaMusic::Hub, MusicMood::Intro),
+                (AreaMusic::Gun, MusicMood::Gameplay),
+            ] {
+                mixer.apply_command(AudioCommand::SetMusic { area, mood });
+                for _ in 0..160 {
+                    mixer.mix_block(&mut block);
+                }
+            }
+            for &s in &block {
+                last_energy += s * s;
+            }
+        });
+
+        assert_eq!(
+            allocs, 0,
+            "audio callback path must perform zero heap allocations across track arrival"
+        );
+        assert_eq!(
+            deallocs, 0,
+            "audio callback path must perform zero heap deallocations across track arrival"
+        );
+        assert!(
+            last_energy > 1e-6,
+            "expected non-silent music output after tracks arrived"
+        );
     }
 }
