@@ -1,0 +1,108 @@
+# Running the Quest games on a Steam Frame
+
+Research, 2026-12-08: what it would take to run the two Quest 1 games here
+(the VR Interaction Playground and Holodeck, both on `crates/engine/pk_xr`:
+OpenXR + OpenGL ES 3 multiview, no engine) on Valve's Steam Frame. Nothing
+here has been tried on a Frame: there is none to hand. Facts about the
+headset come from Valve's partner documentation [S] and from two community
+surveys of retail units [C]; where only the community says so, it is marked.
+
+## Verdict
+
+- **Cheapest: sideload the same APK.** The Frame runs Android APKs in a
+  container (Lepton) and its OpenXR runtime (SteamVR) lists
+  `XR_KHR_opengl_es_enable` and `XR_KHR_android_create_instance`. One code
+  change is certainly needed (how `pk_xr` finds the runtime, below); the
+  rest can only be found out with the headset and `adb logcat`. Half a day
+  of work plus a session on the hardware, or two to three days if OpenGL ES
+  misbehaves there.
+- **The main risk:** every APK reported working on a Frame so far renders
+  with Vulkan. The Frame has no native GLES driver: GL is Zink on Turnip,
+  inside the Android container too [C]. No report was found of a GLES
+  OpenXR app on one, working or failing.
+- **Cleanest in the long run:** make `pk_xr::headset` build for Linux as
+  well as Android (EGL + GLES on both). One module then gives the APK
+  (Quest and Frame), a desktop OpenXR build that can be tested on a PC and
+  streamed to a Frame from SteamVR, and a native Linux ARM64 build.
+
+## What the code leans on today
+
+| Today | Where | On the Frame |
+|---|---|---|
+| The runtime is found by `dlopen("libopenxr_forwardloader.oculus.so")` and negotiated with directly; no loader is shipped | `pk_xr/src/runtime.rs` | SteamVR's `vrclient.so`, named by `/vendor/etc/openxr/1/active_runtime.json` inside Lepton [C]; or a bundled Khronos loader |
+| EGL pbuffer GLES 3 context, session through `XR_KHR_opengl_es_enable` | `pk_xr/src/headset.rs` | Listed by the runtime; GLES is Zink on Turnip |
+| Swapchain `GL_SRGB8_ALPHA8`, array of 2, formats not enumerated | `headset.rs` | Unknown: needs the hardware |
+| `glFramebufferTextureMultisampleMultiviewOVR` required | `headset.rs`, `gl.rs` | Zink has the extension upstream (checked on a desktop, not on a Frame); fall back to multiview without MSAA if absent |
+| `XR_FB_foveation` optional, but a failed profile call is fatal once enabled | `headset.rs` | Listed, documented for Vulkan only: make failure non-fatal, or `ffr=0` in `dev.txt` |
+| `XR_FB_passthrough` optional | `headset.rs` | Not available to standalone apps (monochrome cameras; `OPAQUE` only). The playground already falls back; Holodeck never uses it |
+| `XR_EXT_performance_settings` optional | `headset.rs` | Absent; already a no-op without it |
+| Only `/interaction_profiles/oculus/touch_controller` bindings | `headset.rs` | SteamVR remaps Touch bindings to the Frame's controllers [S]; its own profile (`/interaction_profiles/valve/frame_controller_valve`) is optional |
+| Manifests: `com.oculus.intent.category.VR` beside `LAUNCHER`, target SDK 29, arm64-v8a | each game's `android/AndroidManifest.xml` | Lepton wants MAIN + LAUNCHER (Android 11, API 30, arm64 [C]); the Oculus entries are expected to be ignored |
+| `android-activity` NativeActivity, JNI, `cpal` audio | each game's `app.rs` | Unchanged in Lepton; audio fails soft to silence if it does not come up |
+
+## Three routes
+
+**A. The APK, sideloaded** (recommended first). Steps 1 to 3 are done
+(2026-12-08, `crates/engine/CHANGELOG.md`); none of it has met a Frame.
+1. *Done.* `runtime.rs`: after the Meta library, fall back to the
+   `active_runtime.json` of the system (`/product`, `/odm`, `/oem`,
+   `/vendor`, `/system` under `etc/openxr/1/`) and load its `library_path`
+   with the same negotiation.
+2. *Done.* A refused foveation profile is logged, not fatal.
+3. *Done.* The log says what one `adb logcat` from the friend's headset
+   needs to: the runtime's path, its swapchain formats (`pk_xr` tag), the
+   GL driver and its multiview extensions (each game's own tag).
+4. Install: Developer Mode on the Frame, start "Lepton Development",
+   `adb connect <frame>`, then `QUEST_SERIAL=<the Frame's adb serial>
+   games/holodeck/quest.sh --install` (without the variable the script
+   looks for a model named Quest), and launch it from the Android window
+   [S]. Then `adb logcat -s pk_xr Holodeck` and send back what it says.
+5. If multisampled multiview is missing: a plain-multiview path. 0.5 to 1 day.
+6. If the session comes up but the hands do nothing: bind the Frame's own
+   controller profile beside Touch. 0.5 day.
+
+**B. A native Linux ARM64 build on the headset.** `headset` un-gated for
+Linux (EGL display as `headless.rs` makes it, `XR_MNDX_egl_enable`), runtime
+discovery from `XR_RUNTIME_JSON`, a plain `main` per game in place of
+`android_main`, an aarch64 Linux target with an ALSA sysroot. Three to five
+days and a hardware session; whether a containerised app can see SteamVR's
+runtime is not documented.
+
+**C. A desktop build streamed from a PC through SteamVR.** The same Linux
+`headset` module built for x86-64 (two to three days, shared with B). The
+friend needs a PC running SteamVR; a Linux host works with caveats, a
+Windows host would need a desktop-GL path as well (three to five more days,
+unverified).
+
+## What can be checked without a Frame
+
+- The shot tools draw on Zink, the Frame's kind of GL driver, with Mesa's
+  EGL forced:
+  `__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json MESA_LOADER_DRIVER_OVERRIDE=zink cargo run -p hd_quest --bin holodeck-quest-shot -- shots/zink.png beat=river gl=1`
+  (`gl=1` prints the driver and its multiview extensions). Tried
+  2026-12-08 on Zink over a desktop GPU's Vulkan (Mesa 26.0): the river in
+  the storm (swaying leaves, rain, water) comes out identical to the
+  native driver's picture, pixel for pixel, and Zink lists
+  `GL_OVR_multiview`, `GL_OVR_multiview2` and
+  `GL_OVR_multiview_multisampled_render_to_texture`. That is the shaders
+  and one eye; Turnip under Zink, and two eyes into a runtime's swapchain,
+  are still unknown.
+- Once `headset` builds for Linux: SteamVR's null driver, or Monado's
+  simulated headset and keyboard controllers.
+- Not checkable here: the loader path inside Lepton, GLES swapchains and
+  foveation in the Android runtime, audio, controller feel, frame rate.
+
+## Sources
+
+- [S] Valve, Steam Frame partner documentation:
+  https://partner.steamgames.com/doc/steamhardware/steamframe/engines/custom ,
+  `/input`, `/loadgames`, `/compatibility`, `/adb_lepton`, `/debugging`
+  under the same path.
+- [C] Community surveys of retail units:
+  https://github.com/lostpanda85/frame-docs (`docs/openxr.md`,
+  `docs/compatibility.md`, `docs/graphics.md`) and
+  https://github.com/saphid/frame-control/blob/main/docs/vr-apks.md
+- Valve documents no simulator, no manifest or loader rules for APKs, and
+  says nothing on GLES sessions or standalone passthrough: everything about
+  loader paths, extension lists and Zink is from [C]. Recheck before
+  relying on it.

@@ -6,6 +6,17 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: headsets other than Meta's (additive, 2026-12-08)
+
+- Where Meta's forward loader is absent, the OpenXR runtime named by the
+  system's `active_runtime.json` (`/product`, `/odm`, `/oem`, `/vendor`,
+  `/system` under `etc/openxr/1/`, as the Khronos loader searches) is
+  loaded and negotiated with instead: what a Steam Frame's Android
+  container offers. A foveation profile the runtime refuses is logged
+  (`pk_xr` tag) and the session goes on without it. Nothing changes on a
+  Quest but one more line in the log: the runtime's swapchain formats.
+  Not yet tried on a Frame (`docs/steam-frame.md` at the repo root).
+
 ### pk_xr: passthrough (additive, 2026-12-06)
 
 - `Headset::passthrough_offered()`, `start_passthrough()`,
