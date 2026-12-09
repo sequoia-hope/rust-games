@@ -94,7 +94,12 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
                 pos: None,
                 gain: 0.80,
             }),
-            GameEvent::Beat(_) | GameEvent::Said(_) | GameEvent::Freed => {}
+            GameEvent::Freed => cmds.push(AudioCommand::TriggerSfx {
+                id: SoundId::LogFreed,
+                pos: Some(game.sim.prop_pose(game.props.log).position),
+                gain: 1.0,
+            }),
+            GameEvent::Beat(_) | GameEvent::Said(_) => {}
         }
     }
     cmds
@@ -213,11 +218,33 @@ mod tests {
                 at: Vec3::new(0.0, 1.5, -1.0),
             },
             GameEvent::PowerLost,
+            GameEvent::Freed,
             GameEvent::Lodged,
             GameEvent::Reconstituted,
             GameEvent::Beat(Beat::Saved),
         ];
+        let expected_log_pos = g.sim.prop_pose(g.props.log).position;
         let cmds = story_sounds(&g, head);
+        let freed_cmd = cmds.iter().find(|c| {
+            matches!(
+                c,
+                AudioCommand::TriggerSfx {
+                    id: SoundId::LogFreed,
+                    ..
+                }
+            )
+        });
+        assert!(
+            matches!(
+                freed_cmd,
+                Some(AudioCommand::TriggerSfx {
+                    id: SoundId::LogFreed,
+                    pos: Some(p),
+                    gain,
+                }) if (*p - expected_log_pos).length() < 1e-4 && *gain <= 1.0
+            ),
+            "expected GameEvent::Freed to emit LogFreed at log position with gain <= 1.0, got {cmds:?}"
+        );
         let ids: Vec<SoundId> = cmds
             .into_iter()
             .filter_map(|c| match c {
@@ -231,6 +258,7 @@ mod tests {
                 SoundId::DeckDissolve,
                 SoundId::DeckMake,
                 SoundId::PowerLost,
+                SoundId::LogFreed,
                 SoundId::LogLodged,
                 SoundId::Reconstituted,
                 SoundId::SavedRelief,
@@ -299,5 +327,95 @@ mod tests {
         let (rms, peak) = measure_dbfs(&samples);
         assert!(rms > -45.0, "arrive.1 voice too quiet: {rms:.2} dBFS");
         assert!(peak <= -1.0, "arrive.1 voice clipped: {peak:.2} dBFS");
+    }
+
+    #[test]
+    fn dump_all_sound_hashes_when_requested() {
+        let track_bank = Arc::new(vp_audio::TrackBank::new());
+        let lead_frames = (SAMPLE_RATE as f32 * 0.08) as usize;
+        let body_frames = (SAMPLE_RATE as f32 * 2.30) as usize;
+        let head = Pose::at(Vec3::Y * 1.6);
+
+        let mut entries: Vec<(String, String)> = Vec::with_capacity(vp_audio::ALL_SOUNDS.len());
+        for &id in vp_audio::ALL_SOUNDS {
+            let mixer_inner =
+                vp_audio::Mixer::with_track_bank(SAMPLE_RATE, Arc::clone(&track_bank));
+            let mut mixer = OfflineMixer::with_mixer(mixer_inner);
+            mixer.push(AudioCommand::SetListener(head));
+            let mut buf = mixer.render_frames(lead_frames);
+            mixer.push(AudioCommand::TriggerSfx {
+                id,
+                pos: None,
+                gain: 1.0,
+            });
+            buf.extend_from_slice(&mixer.render_frames(body_frames));
+
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+            for &s in &buf {
+                for b in s.to_le_bytes() {
+                    hash ^= u64::from(b);
+                    hash = hash.wrapping_mul(0x0100_0000_01b3);
+                }
+            }
+            entries.push((format!("{id:?}"), format!("{hash:016x}")));
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+
+        if let Ok(out_path) = std::env::var("HOLODECK_DUMP_SOUND_HASHES") {
+            let mut json = String::from("{\n");
+            for (idx, (k, v)) in entries.iter().enumerate() {
+                let comma = if idx + 1 < entries.len() { "," } else { "" };
+                json.push_str(&format!("  \"{k}\": \"{v}\"{comma}\n"));
+            }
+            json.push_str("}\n");
+            if let Some(parent) = PathBuf::from(&out_path).parent()
+                && !parent.as_os_str().is_empty()
+            {
+                std::fs::create_dir_all(parent).expect("create hash output parent dir");
+            }
+            std::fs::write(&out_path, json).expect("write sound hashes json");
+        }
+        assert_eq!(entries.len(), vp_audio::ALL_SOUNDS.len());
+    }
+
+    #[test]
+    fn log_freed_renders_cleanly() {
+        let track_bank = Arc::new(vp_audio::TrackBank::new());
+        let mixer_inner = vp_audio::Mixer::with_track_bank(SAMPLE_RATE, track_bank);
+        let mut mixer = OfflineMixer::with_mixer(mixer_inner);
+        let head = Pose::at(Vec3::Y * 1.6);
+        mixer.push(AudioCommand::SetListener(head));
+
+        let lead_frames = (SAMPLE_RATE as f32 * 0.08) as usize;
+        let body_frames = (SAMPLE_RATE as f32 * 2.32) as usize;
+        let mut buf = mixer.render_frames(lead_frames);
+        mixer.push(AudioCommand::TriggerSfx {
+            id: SoundId::LogFreed,
+            pos: None,
+            gain: 1.0,
+        });
+        buf.extend_from_slice(&mixer.render_frames(body_frames));
+
+        let total_frames = buf.len() / 2;
+        let last_active_frame = (lead_frames..total_frames)
+            .rev()
+            .find(|&f| buf[f * 2].abs().max(buf[f * 2 + 1].abs()) > 1e-4)
+            .unwrap_or(lead_frames);
+        let active_dur = (last_active_frame - lead_frames) as f32 / SAMPLE_RATE as f32;
+        assert!(
+            (1.2..=2.2).contains(&active_dur),
+            "LogFreed active duration {active_dur:.2} s must be in 1.2..=2.2 s"
+        );
+
+        let (rms, peak) = measure_dbfs(&buf);
+        let max_abs = buf.iter().fold(0.0f32, |m, &s| m.max(s.abs()));
+        assert!(rms > -40.0, "LogFreed too quiet: {rms:.2} dBFS");
+        assert!(peak <= -1.0, "LogFreed peak too hot: {peak:.2} dBFS");
+        assert!(max_abs < 0.99, "LogFreed clipped: max_abs={max_abs:.4}");
+
+        if let Ok(out_path) = std::env::var("HOLODECK_DUMP_LOG_FREED") {
+            vp_audio::write_wav(&PathBuf::from(out_path), SAMPLE_RATE, &buf)
+                .expect("write LogFreed wav");
+        }
     }
 }

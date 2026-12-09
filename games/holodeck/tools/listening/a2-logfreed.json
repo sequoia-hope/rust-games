@@ -1,0 +1,98 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 1.811,
+    "rms_dbfs": -28.4,
+    "peak_dbfs": -10.39,
+    "clipped": false,
+    "blind_heard": "A fast, low, slightly buzzy rising rumble and airy whoosh—with a somewhat synthetic, filtered texture like a heavy mechanism sliding or accelerating—terminates abruptly in a sharp, dry metallic clack. It sounds like a metal bolt or latch snapping into a hard metal housing, followed by a brief, damped hollow decay.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip gets the basic two-part sequence right, opening with a grating creak followed by a distinct water splash. However, the creak sounds noticeably synthetic and raspy rather than heavy wet timber straining against rock, the splash sounds too light and airy without the deep mass or secondary roll of a 3 m log, and it plays too dry and close with little distant 15 m river ambience.",
+    "dsp_notes": "Initial 16->54 Hz stick-slip ramp sounded buzzy/mechanical; t=0.50 snap sounded metallic; splash was too quiet/airy (-10.39 dBFS peak)."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 1.875,
+    "rms_dbfs": -24.65,
+    "peak_dbfs": -9.21,
+    "clipped": false,
+    "blind_heard": "A quick, dull mechanical knock and slightly synthetic rising airy whoosh leads directly into a heavy, low-pitched impact thud. Upon impact, a coarse burst of granular crackling and crunching—resembling loose gravel, dry dirt, or broken stone debris scattering—swells briefly and tapers off into silence.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip delivers the basic two-part sequence—a rising creak followed by a low thump and a recognizable splash tail—with decent impact punch at the release. However, the opening creak sounds dry, small-scale, and synthetic (like a fast wooden ratchet or pulsing clicks rather than heavy wet timber grinding slowly between boulders), the splash sounds like a brief filtered-noise burst lacking a heavy splash-and-roll follow-through, and there is no river ambience or 15 m outdoor distance context.",
+    "dsp_notes": "6.5->14 Hz stick-slip jumps sounded like a ratchet; step jumps in phase3 water modulation sounded like dry gravel/dirt crackling."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 1.967,
+    "rms_dbfs": -21.13,
+    "peak_dbfs": -7.47,
+    "clipped": false,
+    "blind_heard": "The clip begins with a brief, low-pitched, heavily muffled tonal sound with a buzzy, hollow, synthetic quality that wavers slightly in pitch like a filtered electronic drone or distant groan. This is immediately followed by a dull, heavy low-frequency thud layered with a short, muffled burst of airy noise—resembling a damped impact on a padded or hollow surface—that fades quickly to silence, leaving specific physical objects and materials unclear.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The distant ~15 m high-frequency rolloff, continuous river-current bed, and two-part pacing (strain followed by a heavy muffled splash impact) read structurally. However, the creak sounds like a smooth, resonant synth/formant groan rather than gritty stick-slip timber grinding on wet stone, the river and splash sound like flat filtered broadband noise lacking droplet/churn detail, and the trailing 'roll' (secondary tumbling wakes or hollow wood-on-boulder knocks) is missing.",
+    "dsp_notes": "Continuous sawtooth wood oscillator read as an electronic formant drone; 0.22 pre-filter stripped out splash spray/droplet highs so splash sounded padded/muffled."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 1.957,
+    "rms_dbfs": -17.54,
+    "peak_dbfs": -7.44,
+    "clipped": false,
+    "blind_heard": "The clip starts with a few faint, quick clicks and a rapid upward-sweeping whoosh resembling pressurized air or brushed dry grit accelerating, ending abruptly in a sharp, hollow pop or knock like hollow wood, rigid plastic, or a small pressurized burst. Immediately after the impact, a brief, crisp spray of dry crackle and fizzing hiss decays into silence, with the overall sweep and burst sounding noticeably synthetic and noise-filtered rather than like a natural acoustic recording.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "A steady rushing river bed frames a clear sequence of strained wooden grinding/creaking followed by a weighted splash impact with decent low-end thump. However, the creak sounds somewhat dry and synthetically resonant rather than a massive wet 3 m log wrenching against rock, the water and splash spray have a filtered-noise sheen lacking organic droplets or deep bubbling, and the tail fades as generic wash without a distinct heavy roll or convincing 15 m distance.",
+    "dsp_notes": "Jump-switching SVF cutoff per droplet up to 2000 Hz produced an upward-sweeping whoosh + fizzing hiss; Q=4.2 wood pings sounded like clicks."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 2.007,
+    "rms_dbfs": -21.86,
+    "peak_dbfs": -7.76,
+    "clipped": false,
+    "blind_heard": "The clip begins with a brief, dry, gritty scrape or crackle, immediately followed by a dull, hollow, low-frequency muffled thump—resembling a heavy cushioned or earthen object landing or a muted burst of compressed air—and decays quickly into a short, grainy hiss like escaping air or settling dust. The sound has a noticeably synthetic, heavily muffled filtered-noise quality rather than a crisp natural recording.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "Against a steady rushing-river noise bed, the core sequence reads clearly as a low, strained grinding creak that releases into a weighty plunge thump and large water splash. However, the creak sounds noticeably synthetic and buzzy rather than wet timber scraping against stone boulders, the river and splash read like filtered noise spray that feels too bright and close for 15 m away, and a distinct heavy rolling/bumping tail for the 3 m log is largely missing.",
+    "dsp_notes": "Continuous river bed from t=0 masked opening wood creak and read like wind/compressed air; low harmonic wood oscillators read as synthetic buzz; water lacked multi-scale liquid droplets."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 2.002,
+    "rms_dbfs": -21.93,
+    "peak_dbfs": -7.3,
+    "clipped": false,
+    "blind_heard": "A low, buzzy, synthesized rising hum—resembling an electric motor or mechanical drone winding up—builds for roughly half a second and culminates in a sharp, heavy impact. The hit layers a deep low-end thud with a bright, crunchy burst of metallic clatter and noisy hiss, like heavy metal parts slamming together, before quickly decaying into silence.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The pacing and ~15 m river distance read well, with a steady water bed framing a strained wooden creak, a release snap, and a heavy low-end plunge followed by a trailing thump. However, the creak sounds noticeably synthetic and rubbery/modal rather than wet timber grinding against stone, and the splash-and-roll reads like shaped noise bursts lacking organic water-droplet detail and heavy log-rolling weight.",
+    "dsp_notes": "Accelerating 19-pulse CREAK_SLIPS (17->55 Hz) with rising pitch sounded like an electric motor winding up; 1440 Hz slap masked the droplets so splash read as clatter/hiss."
+  },
+  {
+    "iteration": 7,
+    "duration_s": 2.0,
+    "rms_dbfs": -24.17,
+    "peak_dbfs": -9.5,
+    "clipped": false,
+    "blind_heard": "The clip begins with a quick, rapid stutter of dry, gritty clicks—resembling small hard wood, plastic, or gravel pieces scraping or rattling—that immediately runs into a dull, hollow thud layered with a short burst of rushing air. The puff of air decays quickly into a dry, hissy tail that has a noticeably synthetic, filtered-noise texture.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "A steady flowing river bed sits under an opening sequence of staccato, gravelly creaks followed by a weighty low-end splash and churning water wash. The outdoor river distance and heavy splash impact work fairly well, but the grinding creak sounds synthetic and ratchety rather than heavy wet timber groaning against boulders, and the log's roll after the splash is weak and lost in a slightly hissy water wash.",
+    "dsp_notes": "Short 45 ms WOOD_POPS sounded like dry clicks/rattle; splash noise bed drowned out liquid bubble detail and read as rushing air/hiss."
+  },
+  {
+    "iteration": 8,
+    "duration_s": 1.996,
+    "rms_dbfs": -20.71,
+    "peak_dbfs": -6.56,
+    "clipped": false,
+    "blind_heard": "A short, noticeably synthesized clip opens with a brief airy noise whoosh and light muted clicks, followed immediately by a rapid ascending cascade of hollow, bubbly resonant pops resembling liquid droplets or hollow plastic and ceramic taps. It ends cleanly with a quick downward swoosh into a damped, hollow wood-or-plastic thud and soft click.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "Over a steady river-current bed, you hear a convincing low wet-wood creak and release knock followed by a two-stage heavy splash-and-roll with solid low-end plunge weight and believable distance softening. However, the stone-on-timber boulder grinding before release is quite subtle, the splash spray carries a slightly uniform filtered-noise sheen on close listening, and the overall impact feels a touch contained rather than a massive 3 m log in wide-open river acoustics.",
+    "dsp_notes": "Best iteration (4/5 described, liquid droplets and wood thud heard, A1 metrics pass); reached 8-iteration cap with blind listener still hearing synthetic bubbles/noise rather than timber wrenching loose in water."
+  }
+]

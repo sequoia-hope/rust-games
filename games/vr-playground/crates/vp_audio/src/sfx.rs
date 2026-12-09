@@ -94,6 +94,8 @@ pub enum SoundId {
     SavedRelief,
     /// Signing the Dissolution Incident Form: rubber stamp on paper.
     FormStamp,
+    /// A 3 m wet log wrenching free of rocks in a river: grinding creak, release clunk, heavy splash-and-roll.
+    LogFreed,
 }
 
 /// Complete list of all [`SoundId`] variants (useful for verification and test sweeps).
@@ -165,6 +167,7 @@ pub const ALL_SOUNDS: &[SoundId] = &[
     SoundId::Reconstituted,
     SoundId::SavedRelief,
     SoundId::FormStamp,
+    SoundId::LogFreed,
 ];
 
 /// Exhaustively maps every [`vp_sim::Event`] variant to a [`SoundId`].
@@ -1415,6 +1418,157 @@ impl SfxVoice {
                     + 0.18 * paper_env * paper_bp
                     + 0.22 * click_env * (0.5 * (self.phase2 * TAU).sin() + 0.5 * paper_bp)
             }
+            // A 3 m wet log wrenching free from boulders in a river: organic wood creak & boulder crunch, heavy plunge splash & rolling log wake
+            SoundId::LogFreed => {
+                // Warm pink-shaped water/friction noise (1-pole pre-filter)
+                self.phase2 += 0.14 * (n - self.phase2);
+                let deep_n = self.phase2;
+
+                let env_out = ((2.02 - t) / 0.28).clamp(0.0, 1.0);
+
+                // Stage 1 (0.00..0.56 s): two slow, weighty wood-bending groans (Karplus/bowed stick-slip timbre, no clicks, no steady buzz)
+                let groan = |start: f32, dur: f32, f0: f32, f1: f32| -> f32 {
+                    let dt = t - start;
+                    if (0.0..dur).contains(&dt) {
+                        let u_g = dt / dur;
+                        let env = (u_g * PI).sin().powf(0.8);
+                        // Slow pitch sag & climb typical of heavy wet timber straining
+                        let f = f0 + (f1 - f0) * u_g;
+                        let wob = 1.0 + 0.04 * (dt * 11.0 * TAU).sin();
+                        let ph = dt * f * wob;
+                        let body = 0.50 * (ph * TAU).sin()
+                            + 0.32 * (ph * 1.62 * TAU).sin()
+                            + 0.20 * (ph * 2.48 * TAU).sin();
+                        env * (0.65 * body + 0.55 * deep_n)
+                    } else {
+                        0.0
+                    }
+                };
+                let creak =
+                    groan(0.02, 0.26, 108.0, 132.0) * 0.90 + groan(0.28, 0.26, 124.0, 162.0) * 1.10;
+                let (wood_lp, wood_bp, _) = svf_step(
+                    creak,
+                    290.0 + 130.0 * (t / 0.55).clamp(0.0, 1.0),
+                    1.55,
+                    sr,
+                    &mut self.lp,
+                    &mut self.bp,
+                );
+
+                // Heavy wet timber break-free drop + boulder knock at t = 0.54 s
+                let free_dt = t - 0.54;
+                let free_thud = if (0.0..0.28).contains(&free_dt) {
+                    let env = (1.0 - (-free_dt * 240.0).exp()) * (-free_dt * 13.0).exp();
+                    let body = 0.65 * (free_dt * 72.0 * TAU).sin()
+                        + 0.44 * (free_dt * 136.0 * TAU).sin()
+                        + 0.24 * (free_dt * 240.0 * TAU).sin();
+                    env * (0.95 * body + 0.45 * (-free_dt * 70.0).exp() * deep_n)
+                } else {
+                    0.0
+                };
+
+                // Distinct heavy wet log roll knock at t = 1.16 s
+                let roll_dt = t - 1.16;
+                let roll_thud = if (0.0..0.32).contains(&roll_dt) {
+                    let env = (1.0 - (-roll_dt * 180.0).exp()) * (-roll_dt * 10.5).exp();
+                    let body = 0.68 * (roll_dt * 62.0 * TAU).sin()
+                        + 0.42 * (roll_dt * 118.0 * TAU).sin()
+                        + 0.22 * (roll_dt * 204.0 * TAU).sin();
+                    env * body * 1.05
+                } else {
+                    0.0
+                };
+
+                let timber = 0.85 * wood_lp + 0.70 * wood_bp + free_thud + roll_thud;
+
+                // Stage 2 & 3 (0.56..2.05 s): low-hiss river plunge + clear liquid splash bubbles + rolling wake
+                let wave = |start: f32, rise: f32, fall: f32| -> f32 {
+                    let dt = t - start;
+                    if dt >= 0.0 {
+                        (1.0 - (-dt * rise).exp()) * (-dt * fall).exp()
+                    } else {
+                        0.0
+                    }
+                };
+                let plunge = wave(0.56, 32.0, 3.5);
+                let surge1 = wave(0.84, 12.0, 2.7);
+                let roll_surge = wave(1.18, 14.0, 2.3);
+                let water_env =
+                    (1.05 * plunge + 0.58 * surge1 + 0.85 * roll_surge).min(1.20) * env_out;
+
+                // Deep water-cavity displacement plunge
+                let plunge_dt = t - 0.56;
+                let plunge_mass = if (0.0..0.38).contains(&plunge_dt) {
+                    let p_env = (1.0 - (-plunge_dt * 140.0).exp()) * (-plunge_dt * 8.5).exp();
+                    let f = 48.0 + 68.0 * (-plunge_dt * 10.5).exp();
+                    p_env
+                        * (0.85 * (plunge_dt * f * TAU).sin()
+                            + 0.34 * (plunge_dt * f * 1.85 * TAU).sin())
+                } else {
+                    0.0
+                };
+
+                // Low-hiss deep water turbulence (cutoff strictly <= 380 Hz so zero steam/air hiss!)
+                self.phase1 = wrap_phase(self.phase1 + 2.6 * inv_sr);
+                let swirl = 0.5 + 0.5 * (self.phase1 * TAU).sin();
+                let water_cut = (190.0 + 140.0 * plunge + 110.0 * roll_surge + 60.0 * swirl)
+                    .clamp(180.0, 380.0);
+                let (water_lp, water_bp, _) = svf_step(
+                    deep_n * 1.25,
+                    water_cut,
+                    0.90,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+
+                // Dominant liquid splash & bubble cloud (warm-to-crisp water droplets 200..960 Hz so water is unmistakable)
+                const SPLASH_BUBBLES: &[(f32, f32, f32)] = &[
+                    (0.575, 220.0, 0.38),
+                    (0.592, 355.0, 0.34),
+                    (0.610, 520.0, 0.30),
+                    (0.630, 270.0, 0.35),
+                    (0.652, 680.0, 0.26),
+                    (0.676, 410.0, 0.30),
+                    (0.702, 840.0, 0.22),
+                    (0.732, 305.0, 0.30),
+                    (0.764, 575.0, 0.26),
+                    (0.798, 245.0, 0.30),
+                    (0.835, 720.0, 0.22),
+                    (0.875, 450.0, 0.24),
+                    (0.920, 910.0, 0.18),
+                    (0.970, 330.0, 0.24),
+                    (1.025, 610.0, 0.20),
+                    (1.180, 240.0, 0.34),
+                    (1.208, 415.0, 0.28),
+                    (1.240, 640.0, 0.24),
+                    (1.275, 325.0, 0.26),
+                    (1.315, 790.0, 0.20),
+                    (1.360, 480.0, 0.22),
+                    (1.410, 280.0, 0.24),
+                    (1.465, 660.0, 0.18),
+                    (1.525, 385.0, 0.19),
+                    (1.595, 860.0, 0.14),
+                    (1.670, 520.0, 0.14),
+                    (1.750, 710.0, 0.11),
+                    (1.835, 560.0, 0.08),
+                ];
+                let mut bubbles = 0.0f32;
+                for &(t0, f0, amp) in SPLASH_BUBBLES {
+                    let dt = t - t0;
+                    if (0.0..0.085).contains(&dt) {
+                        let decay = 26.0 + 0.055 * f0;
+                        let env = (1.0 - (-dt * 450.0).exp()) * (-dt * decay).exp();
+                        let ph = f0 * (1.16 * dt - (0.16 / 34.0) * (1.0 - (-dt * 34.0).exp()));
+                        bubbles += amp * env * (ph * TAU).sin();
+                    }
+                }
+
+                let water = water_env * (0.72 * water_lp + 0.40 * water_bp)
+                    + (1.05 * plunge_mass + 1.15 * bubbles) * env_out;
+
+                env_out * (1.55 * (0.95 * timber + 1.15 * water)).tanh()
+            }
         };
 
         self.age += 1;
@@ -1495,6 +1649,7 @@ fn sound_duration_secs(id: SoundId) -> f32 {
         SoundId::SavedRelief => 0.95,
         SoundId::LogLodged => 1.20,
         SoundId::PowerLost => 1.15,
+        SoundId::LogFreed => 2.05,
     }
 }
 

@@ -407,8 +407,6 @@ impl Play {
                     self.jolt = [0.6; 2];
                 }
                 GameEvent::Freed => {
-                    let at = self.game.sim.prop_pose(self.game.props.log).position;
-                    sfx(&mut self.sounds, SoundId::Impact, Some(at), 1.0);
                     self.jolt = [0.8; 2];
                 }
                 GameEvent::Lodged => {
