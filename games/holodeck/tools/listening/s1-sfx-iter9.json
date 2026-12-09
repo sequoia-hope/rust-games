@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "I hear a soft, hollow, drum-like thud followed by a brief burst of dry filtered white noise that sounds like static or brushing rather than a heavy wooden log and liquid river water surging against it."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The muted, boxy thump and dry, sandy hiss feel noticeably synthetic and flat rather than organic and pleasant on repetition."
+  }
+]

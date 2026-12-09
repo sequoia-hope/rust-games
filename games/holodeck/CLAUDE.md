@@ -1,0 +1,64 @@
+# Holodeck: working rules for agents
+
+A VR adventure for the Quest 1 (working title): you arrive at Deck 7 of a
+mining company's training institute for orientation, the power goes, and
+what the holodeck made stops being unmade at its door. It lives in the
+rust-games monorepo at `games/holodeck/`. Read the root `CLAUDE.md` (two
+levels up) first: its rules (worktrees, `scripts/land.sh`, `status/`,
+ports) override anything here.
+
+**The brief is `docs/DESIGN.md`** (the owner's playtest notes of
+2026-12-08, distilled: the world, the rules of the holodecks, the guide,
+the company, what a level must do). **`docs/PLAN.md`** is the milestones
+and what is built; update its *Built so far* when something lands.
+`docs/DECISIONS.md` is why it is built as it is: add an entry when you make
+a choice the code can't explain.
+
+## Principles
+
+1. **The hands are the playground's.** `hd_sim` runs `vp_sim` (the VR
+   Interaction Playground's simulation) with a level of its own
+   (`Sim::with_level`); the bow, the quiver, the rope arrow, grabbing and
+   teleporting are that crate's, tuned in that game's stations. A hand-feel
+   bug is fixed there, for both games (DECISIONS H1). Don't copy its code
+   here.
+2. **`hd_sim` is the only game logic**: the level (`level.rs`), the script
+   (`lines.rs`) and the story (`lib.rs`: the beats, the Rule, the water).
+   No engine, clock or GPU (`deps.toml`). Everything a player can do is
+   tested headless with scripted hands (`tests/`): `hands.rs` plays the
+   whole of M1 with nothing but hands.
+3. **Every space has one problem only its tool solves, and something at
+   stake** (DESIGN, *What a level must do*). If a teleport or a walk solves
+   it, the level is wrong: make the test that proves it isn't
+   (`tests/level.rs`).
+4. **Nothing sits between the eyes and the hands**: words are spoken,
+   subtitled beside the gaze, and on the wrist when it is raised. System
+   actions are in the menu (the menu button, never a gameplay button).
+5. **Budget for a Quest 1**: `meshes.rs` has a test on its triangle
+   counts; the picture tool prints draw calls and triangles.
+6. **Play it before asking anyone to wear it.** A change to the story, the
+   level or what the player is told is played with `holodeck-quest-play`
+   (README, *Without a headset*): by the scripts in `playtests/`, which
+   must still end as they did, and, for anything a player has to
+   understand, by an agent that has not read the code (`docs/PLAYTESTS.md`
+   has the brief). The body is not told the objective: if a script needs a
+   step the game never tells a player to take, the game is wrong.
+
+## Layout
+
+| Where | What |
+|---|---|
+| `crates/hd_sim` | `level.rs` (Deck 7, the concourse, the river, the cut, the hollow and its hut, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: the beats, the Rule, the incident, the water) |
+| `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics), `hud.rs` (subtitle, wrist, menu, form), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands), `app.rs` (Android loop); `holodeck-quest-shot` draws frames headless on Linux |
+| `crates/hd_quest/src/body.rs`, `bin/holodeck_quest_play.rs` | the scripted body and the tool that plays the game with it, a verb at a time; `playtests/*.txt` are whole runs, `tests/playthrough.rs` plays them |
+| `tools/`, `audio/` | the voices and sounds: how they are made (`tools/voices`), and what the APK carries (`audio/`) |
+| `quest.sh` | builds `dist/quest/holodeck.apk` (`--install` puts it on the headset) |
+
+## Checks
+
+`cargo nextest run -p hd_sim -p hd_quest`, and, since the simulation is
+the playground's, `-p vp_sim -p vp_quest` whenever those crates were
+touched; then the workspace checks in the root `CLAUDE.md`. Look at a
+change with
+`cargo run -p hd_quest --bin holodeck-quest-shot -- shots/x.png beat=river`
+(`shots/` is ignored).

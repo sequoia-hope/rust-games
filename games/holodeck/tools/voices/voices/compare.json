@@ -1,0 +1,199 @@
+{
+ "candidates": {
+  "surveyor-field": {
+   "closest_others": {
+    "calling": [
+     {
+      "sim": 0.269,
+      "voice": "dj-voice/tess-sunny"
+     },
+     {
+      "sim": 0.255,
+      "voice": "announcers/dani-pipe"
+     },
+     {
+      "sim": 0.244,
+      "voice": "dj-voice/kit-bright"
+     }
+    ],
+    "relieved": [
+     {
+      "sim": 0.197,
+      "voice": "dj-voice/tess-plain"
+     },
+     {
+      "sim": 0.195,
+      "voice": "dj-voice/marisol-smoky"
+     },
+     {
+      "sim": 0.154,
+      "voice": "voices/maren-cedar--proud"
+     }
+    ],
+    "warm": [
+     {
+      "sim": 0.338,
+      "voice": "dj-voice/marisol-warm"
+     },
+     {
+      "sim": 0.245,
+      "voice": "dj-voice/marisol-smoky"
+     },
+     {
+      "sim": 0.242,
+      "voice": "announcers/wren-light"
+     }
+    ],
+    "weary": [
+     {
+      "sim": 0.401,
+      "voice": "voices/maren-cedar--wry"
+     },
+     {
+      "sim": 0.378,
+      "voice": "voices/maren-cedar--proud"
+     },
+     {
+      "sim": 0.369,
+      "voice": "dj-voice/marisol-smoky"
+     }
+    ]
+   },
+   "like_anchor": {
+    "calling": 0.116,
+    "relieved": 0.526,
+    "weary": 0.441
+   },
+   "max_other_sim": 0.401,
+   "min_mood_pair": -0.03,
+   "mood_pairs": {
+    "calling~relieved": 0.216,
+    "calling~warm": 0.116,
+    "calling~weary": -0.03,
+    "relieved~warm": 0.526,
+    "relieved~weary": 0.365,
+    "warm~weary": 0.441
+   },
+   "moods_f0_hz": {
+    "calling": 278.4,
+    "relieved": 241.0,
+    "warm": 238.2,
+    "weary": 211.0
+   },
+   "who": "surveyor"
+  },
+  "tamsin-crisp": {
+   "closest_others": {
+    "breezy": [
+     {
+      "sim": 0.647,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.579,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.38,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "brisk": [
+     {
+      "sim": 0.515,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.419,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.418,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "offhand-dark": [
+     {
+      "sim": 0.475,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.465,
+      "voice": "dj-voice/tess-sunny"
+     },
+     {
+      "sim": 0.399,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "urgent": [
+     {
+      "sim": 0.606,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.541,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.452,
+      "voice": "dj-voice/kit-punk"
+     }
+    ]
+   },
+   "like_anchor": {
+    "brisk": 0.61,
+    "offhand-dark": 0.554,
+    "urgent": 0.662
+   },
+   "max_other_sim": 0.647,
+   "min_mood_pair": 0.444,
+   "mood_pairs": {
+    "breezy~brisk": 0.61,
+    "breezy~offhand-dark": 0.554,
+    "breezy~urgent": 0.662,
+    "brisk~offhand-dark": 0.49,
+    "brisk~urgent": 0.667,
+    "offhand-dark~urgent": 0.444
+   },
+   "moods_f0_hz": {
+    "breezy": 378.1,
+    "brisk": 340.8,
+    "offhand-dark": 283.3,
+    "urgent": 371.6
+   },
+   "who": "guide"
+  }
+ },
+ "others_f0_hz": {
+  "announcers/dani-booth": 283.3,
+  "announcers/dani-jersey": 227.4,
+  "announcers/dani-pipe": 248.0,
+  "announcers/wren-booth": 261.2,
+  "announcers/wren-crisp": 301.8,
+  "announcers/wren-light": 265.8,
+  "dj-voice/dez-bright": 166.5,
+  "dj-voice/dez-sharp": 177.4,
+  "dj-voice/dez-smooth": 149.2,
+  "dj-voice/kit-bright": 393.7,
+  "dj-voice/kit-punk": 317.9,
+  "dj-voice/kit-rasp": 429.3,
+  "dj-voice/marisol-clear": 230.7,
+  "dj-voice/marisol-smoky": 201.5,
+  "dj-voice/marisol-warm": 212.2,
+  "dj-voice/teo-bright": 312.5,
+  "dj-voice/teo-easy": 219.7,
+  "dj-voice/teo-warm": 265.8,
+  "dj-voice/tess-husky": 191.2,
+  "dj-voice/tess-plain": 183.7,
+  "dj-voice/tess-sunny": 280.0,
+  "voices/maren-cedar--proud": 193.5,
+  "voices/maren-cedar--urgent": 190.1,
+  "voices/maren-cedar--warm": 176.4,
+  "voices/maren-cedar--wry": 165.5,
+  "voices/tinker-servo--anxious": 289.9,
+  "voices/tinker-servo--apologetic": 249.5,
+  "voices/tinker-servo--chipper": 280.0,
+  "voices/tinker-servo--proud": 318.9
+ }
+}

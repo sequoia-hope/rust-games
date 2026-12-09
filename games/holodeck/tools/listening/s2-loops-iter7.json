@@ -1,0 +1,14 @@
+[
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "The continuous noise bed crosses both the 4 s and 8 s boundaries smoothly without any audible click, pop, or abrupt level jump."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "The pouring water bed sounds like steady, static-like filtered noise hiss with sparse, synthetic-sounding pitched bubble bloops layered on top, lacking natural liquid splashing turbulence and resonant hollow depth."
+  }
+]

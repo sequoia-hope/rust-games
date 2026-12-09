@@ -1,0 +1,62 @@
+[
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "No click or glitch at 4 s and 8 s, with only a faint smooth density dip across the crossfade."
+  },
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It sounds more like steady filtered broadband noise with slow swells and a constant static-like hiss than a textured 8 m jungle river with turbulent water and eddies."
+  },
+  {
+    "file": "loop-rain-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "No click or glitch at 4 s and 8 s, with only a slight brief thinning in rain density at the crossfade."
+  },
+  {
+    "file": "loop-rain-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It is recognizable as rain, but the bright, sizzly static-like noise bed and sharp dry tick-like droplet transients sound thin and synthetic rather than wet jungle rain."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Seamless continuous hum with no audible click, dip, or glitch at 4 s or 8 s."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 5,
+    "heard": "Warm, soft low-frequency electrical hum with gentle harmonic shimmer fitting a holodeck threshold."
+  },
+  {
+    "file": "loop-pour-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 3,
+    "heard": "At the 4 s and 8 s seams there is a noticeable level dip and phase-smear hitch where the bubbly chirps cut and restart their pattern."
+  },
+  {
+    "file": "loop-pour-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It suggests bubbling liquid, but the tonal, chirpy resonant bloops layered over a thin noisy hiss sound clearly synthetic rather than natural water pouring into a hollow."
+  },
+  {
+    "file": "loop-river-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 3,
+    "heard": "Over 60 seconds the unchanging static-like high-frequency hiss and the exact 4-second swell-and-dip cycle repeating 15 times become noticeably monotonous and tiresome."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 2,
+    "heard": "Over 60 seconds the bright, sizzling high-frequency hiss, prickly dry tick-like droplets, and clockwork 4-second cadence repeating every few seconds become distinctly harsh and irritating."
+  }
+]

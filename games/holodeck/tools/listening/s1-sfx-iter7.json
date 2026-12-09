@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "The initial impact sounds like a relatively light, hollow wooden knock rather than a heavy 3-meter log, and the trailing surge sounds like dry filtered noise or wind without wet water splashes or turbulence."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Warm low-mid thud and smooth, dark-filtered rushing noise tail with no harsh frequencies, clipping, or fatiguing spikes, though the noise texture feels slightly dry."
+  }
+]

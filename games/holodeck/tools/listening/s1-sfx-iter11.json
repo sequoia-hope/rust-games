@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The onset sounds like a muffled, slightly hollow low-mid thump rather than heavy timber, and the following wash sounds like dry filtered static or wind rather than rushing river water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Rounded, non-fatiguing envelope with no harsh spikes or clipping, though the noise tail has a slightly dry, static-like texture."
+  }
+]

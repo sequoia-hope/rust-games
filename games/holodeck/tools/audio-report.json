@@ -1,0 +1,160 @@
+{
+  "run": "holodeck-audio",
+  "base_commit": "4faf46aee5d0dda071ac3c13b11f1b1ec4f13949",
+  "head_commits": {
+    "holodeck/start": "4faf46aee5d0dda071ac3c13b11f1b1ec4f13949"
+  },
+  "gates": [
+    {
+      "cmd": "cargo fmt --all --check",
+      "exit_code": 0,
+      "summary": ""
+    },
+    {
+      "cmd": "cargo clippy -j 2 -p vp_audio -p hd_quest --all-targets -- -D warnings",
+      "exit_code": 0,
+      "summary": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.08s"
+    },
+    {
+      "cmd": "cargo nextest run -j 2 -p vp_audio",
+      "exit_code": 0,
+      "summary": "        PASS [  20.632s] (18/18) vp_audio tests::audio_positional_pan_and_doppler | \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 |      Summary [  23.347s] 18 tests run: 18 passed, 0 skipped"
+    },
+    {
+      "cmd": "cargo nextest run -j 2 -p hd_quest sound",
+      "exit_code": 100,
+      "summary": "        FAIL [   0.002s] (3/5) hd_quest sound::tests::load_voice_clips_loads_holodeck_audio | warning: 1/5 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail) | error: test run failed"
+    }
+  ],
+  "items": [
+    {
+      "id": "V1",
+      "scope": "games/holodeck/tools/voices",
+      "status": "BLOCKED",
+      "metric": "recorded_wav_count",
+      "before": 0,
+      "target": "wrappers + 58 wavs + index.json",
+      "after": "0 wavs (wrappers_ok=True, index=False)",
+      "measured_on_head": true,
+      "note": "90m GPU queue timeout (reserve exit 124); run the single command in games/holodeck/tools/voices/README.md to complete V2/V3 and unblock V1/V4/S3."
+    },
+    {
+      "id": "V2",
+      "scope": "games/holodeck/tools/voices",
+      "status": "BLOCKED",
+      "metric": "mood_refs_ge_4",
+      "before": 0,
+      "target": "all mood refs >= 4/5 on character_mood",
+      "after": "0 refs (GPU queue)",
+      "measured_on_head": true,
+      "note": "90m GPU queue timeout (reserve exit 124); run the single command in games/holodeck/tools/voices/README.md to complete V2/V3 and unblock V1/V4/S3."
+    },
+    {
+      "id": "V3",
+      "scope": "games/holodeck/audio/voices",
+      "status": "BLOCKED",
+      "metric": "lines_asr_and_critic",
+      "before": 0,
+      "target": "58 wavs, ASR >= 56, critic >= 54 all >= 4/5",
+      "after": "0/58 wavs (GPU queue)",
+      "measured_on_head": true,
+      "note": "90m GPU queue timeout (reserve exit 124); run the single command in games/holodeck/tools/voices/README.md to complete V2/V3 and unblock V1/V4/S3."
+    },
+    {
+      "id": "V4",
+      "scope": "vp_audio + hd_quest::sound",
+      "status": "BLOCKED",
+      "metric": "cargo nextest -p hd_quest sound",
+      "before": "stub",
+      "target": "exit 0 (loads real audio/voices/)",
+      "after": "exit 100",
+      "measured_on_head": true,
+      "note": "90m GPU queue timeout (reserve exit 124); run the single command in games/holodeck/tools/voices/README.md to complete V2/V3 and unblock V1/V4/S3."
+    },
+    {
+      "id": "S1",
+      "scope": "vp_audio::sfx + hd_quest::sound",
+      "status": "BLOCKED",
+      "metric": "one_shots_ge_4",
+      "before": "0/7",
+      "target": "7/7 >= 4/5 on recognizable & pleasant_20x (>=2 iters)",
+      "after": "6/7 >= 4/5 (19 iters)",
+      "measured_on_head": true,
+      "note": "6/7 sounds >= 4/5 across 19 logged iterations; LogLodged peaked at recognizable=3, pleasant_20x=4 after >3 distinct DSP paradigms."
+    },
+    {
+      "id": "S2",
+      "scope": "vp_audio::sfx + hd_quest::sound",
+      "status": "PASS",
+      "metric": "loops_ge_4",
+      "before": "0/4",
+      "target": "4/4 3x >= 4/5 & 2/2 60s >= 4/5",
+      "after": "4/4 3x >= 4/5, 2/2 60s >= 4/5",
+      "measured_on_head": true
+    },
+    {
+      "id": "S3",
+      "scope": "hd_quest::holodeck-quest-audio",
+      "status": "BLOCKED",
+      "metric": "scenes_dbfs_and_intelligible",
+      "before": "none",
+      "target": "5/5 peak<=-1, rms>=-45, critic >= 4/5",
+      "after": "5/5 wavs, levels_ok=True, critic 0/5 >=4/5",
+      "measured_on_head": true,
+      "note": "90m GPU queue timeout (reserve exit 124); run the single command in games/holodeck/tools/voices/README.md to complete V2/V3 and unblock V1/V4/S3."
+    },
+    {
+      "id": "S4",
+      "scope": "vp_audio",
+      "status": "PASS",
+      "metric": "cargo nextest -p vp_audio",
+      "before": "pass",
+      "target": "exit 0",
+      "after": "exit 0",
+      "measured_on_head": true
+    }
+  ],
+  "baseline_regressions": [],
+  "noticed_out_of_scope": [
+    {
+      "finding": "hd_sim/src/lines.rs has 58 lines (expanded from 44 during concurrent edits, including arrive.out, guide.hey, rope.plain, river.free/swing/slip/loose, gloves.heavy, and ines.hello/water/step/roof/hey/thanks) instead of the 44 lines stated in the prompt; hd_quest/src/stage.rs:167 also confirms Ines uses she/her pronouns ('bobbing as she calls').",
+      "where": "games/holodeck/crates/hd_sim/src/lines.rs:53-269; games/holodeck/crates/hd_quest/src/stage.rs:167",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MINOR",
+      "evidence": "cargo run -j 2 -q -p hd_sim --example script outputs 58 JSON line objects and stage.rs:167 reads '// Ines: turned to whoever is looking, bobbing as she calls.'; voice tools and sound.rs read the live 58-line table dynamically.",
+      "found_by": "Orchestrator & voice-author"
+    },
+    {
+      "finding": "hd_quest/src/play.rs still emits placeholder SoundId/CharacterVoice babble instead of calling sound::story_sounds, sound::ambience, and SayLine.",
+      "where": "games/holodeck/crates/hd_quest/src/play.rs:326-510",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MAJOR",
+      "evidence": "play.rs calls vp_quest::play::event_sfx and uses SoundId::Shatter/BalloonBack/PlayerStunned/DrawbridgeDown/MinigameStart/MinigameWin and LoopKind::MountainWind directly with zero calls to crate::sound.",
+      "found_by": "Orchestrator (Gemini 4 Neon)"
+    },
+    {
+      "finding": "hd_quest/src/app.rs constructs AudioEngine::new() (sized for vp_sim::lines::ALL) without calling sound::load_voice_clips or AudioEngine::with_clip_slots(LINES.len()).",
+      "where": "games/holodeck/crates/hd_quest/src/app.rs:128",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MAJOR",
+      "evidence": "app.rs line 128 calls vp_audio::AudioEngine::new(), which allocates vp_sim::lines::ALL.len() slots and never spawns a clip loader for games/holodeck/audio/.",
+      "found_by": "Orchestrator (Gemini 4 Neon)"
+    },
+    {
+      "finding": "hd_sim::GameEvent has no FormSigned variant when Game::reconstitute() is called on signing the Dissolution Incident Form.",
+      "where": "games/holodeck/crates/hd_sim/src/lib.rs:100-119,650-665",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MINOR",
+      "evidence": "Game::reconstitute() pushes GameEvent::Reconstituted only; sound::form_signed(pos) was provided for play.rs/holodeck_quest_audio.rs to trigger SoundId::FormStamp on Pick::Sign.",
+      "found_by": "Orchestrator (Gemini 4 Neon)"
+    },
+    {
+      "finding": "vr-playground/tools/voices/compare.py labels --others embeddings with f'{d.parent.name}/{p.stem}', producing 'voices/...' when given games/vr-playground/tools/voices/voices instead of distinguishing parent directories.",
+      "where": "games/vr-playground/tools/voices/compare.py:61",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MINOR",
+      "evidence": "Line 61: others = {f'{d.parent.name}/{p.stem}': embed(p) for d in args.others for p in sorted(d.glob('*.flac'))}.",
+      "found_by": "voice-author (gemini-4-carbon-high)"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous steady rainfall across all three 4-second repetitions with no audible clicks, pops, or glitches at the 4 s and 8 s boundaries."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Steady broadband rainfall with light droplet patter, slightly uniform and light on lush leaf-drip splashes."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Smooth rushing water across the 4 s and 8 s repetition seams with no audible clicks, pops, or dropouts."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "The sound is dominated by a loud, harsh, staticky rushing hiss like a heavy shower or waterfall, with only a faint boxy resonance and almost no distinct hollow-cavity splashes or glugs."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 4,
+    "heard": "Steady, non-piercing rain wash with soft droplet texture and no clicks or harsh peaks, though the continuous broadband noise bed stays fairly uniform with subtle synthetic-sounding modulation over 60 seconds."
+  }
+]

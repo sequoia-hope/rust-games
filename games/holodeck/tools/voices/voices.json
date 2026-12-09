@@ -1,0 +1,96 @@
+{
+ "about": "Voices for Holodeck's two characters: guide (Tamsin, an orientation projection of a real human employee—never robotic) and surveyor (Ines, the field surveyor at the hut: a woman in her fifties). Each character has mood references designed with Qwen3-TTS VoiceDesign (design.py), matched to the character's anchor mood via speaker embeddings, then cloned with timbre 'anchor' in render.py so every mood stays one person. Keeps VR Playground's Qwen3-TTS lessons: register anchored in instruct/delivery rather than exclamation-mark spam, tail-energy matching on each mood's ref_text, tightened internal pauses, and explicit register anchoring on non-anchor moods.",
+ "clip_seeds": {},
+ "characters": {
+  "guide": {
+   "chosen": "tamsin-crisp",
+   "anchor": "breezy",
+   "timbre": "anchor",
+   "moods": {
+    "breezy": {
+     "delivery": "Right now she is warm, lively, and welcoming—cheerful, quick-witted, and naturally conversational, smiling easily through orientation with crisp southern-English diction, never robotic and never theatrical.",
+     "ref_text": "Morning, and welcome to orientation. Everything in here is solid, dependable, and built on a very careful budget. Take your time looking round, and let's get you started!"
+    },
+    "brisk": {
+     "delivery": "Right now she speaks in her same clear, lively early-thirties southern-English mezzo-soprano register—never higher-pitched, never breathy, never sharp or robotic—brisk, tidy, and practical, giving clear step-by-step instructions at a clean, steady pace.",
+     "ref_text": "Hold the bow level in front of you, reach cleanly over your shoulder for an arrow, and set the end against the string. Draw smoothly back to your cheek, keep both eyes open, and let go."
+    },
+    "offhand-dark": {
+     "delivery": "Right now she speaks in her same clear early-thirties southern-English mezzo-soprano register—never deeper contralto, never breathy, never theatrical—dry, deadpan, and casually matter-of-fact about alarming company procedures, with crisp wry timing.",
+     "ref_text": "Management updated the safety manual on Tuesday after two minor containment incidents in the lower corridor. Both volunteers were logged as absent, legal signed off on the paperwork, and nobody has asked about it since."
+    },
+    "urgent": {
+     "delivery": "Right now she speaks in her same grounded early-thirties southern-English mezzo-soprano register—firm, focused, and urgent at a fast, determined pace, pressing forward with genuine concern, never shrill, never high-pitched or panicked.",
+     "ref_text": "Look down by the east bank. Water is already pouring through the breach and heading straight for the lower camp. Grab the line, get across that rise, and shut the gate right now!"
+    }
+   },
+   "candidates": {
+    "tamsin-crisp": {
+     "instruct": "A woman in her early thirties with a clear, lively southern-English mezzo-soprano voice, bright crisp diction, warm natural humanity, quick wit, and the assured poise of an experienced orientation trainer; natural and grounded, never robotic, never theatrical or squeaky.",
+     "seed": 7,
+     "tries": 5,
+     "max_pause_s": 0.22,
+     "moods": {
+      "brisk": {
+       "tries": 6,
+       "max_pause_s": 0.18
+      },
+      "offhand-dark": {
+       "tries": 6,
+       "max_pause_s": 0.22
+      },
+      "urgent": {
+       "tries": 6,
+       "max_pause_s": 0.14
+      }
+     }
+    }
+   }
+  },
+  "surveyor": {
+   "chosen": "surveyor-field",
+   "anchor": "warm",
+   "timbre": "anchor",
+   "moods": {
+    "warm": {
+     "delivery": "Right now she is warm, friendly, and unhurried, talking easily with a colleague at camp after a day on the ridge, genuine and relaxed.",
+     "ref_text": "Pull up a crate and grab a mug before it goes cold. We spent all morning mapping the basalt ridge above the creek, and the whole valley clears right out once the mist lifts."
+    },
+    "relieved": {
+     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register—never high-pitched or thin—calling out across open valley air with genuine relief, warmth, and heartfelt gratitude.",
+     "ref_text": "Over here by the creek, up on the ridge. I thought the whole bank was coming through the door, and then that timber swung right into the mouth. Whoever pulled that log across, thank you!"
+    },
+    "weary": {
+     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register—never bright or rushed—tired and bone-weary after a long wet shift outdoors, quiet, steady, and grounded.",
+     "ref_text": "Fourteen miles on wet shale, boots soaked through since noon, and the rain gauge finally tipped over at dusk. I'm leaving the core samples on the bench until morning and turning in early."
+    },
+    "calling": {
+     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register—never shrill, never thin—calling up a hillside over the sound of rushing water, loud, urgent, and alarmed but capable, someone who has seen floods before and wants help now.",
+     "ref_text": "Hey! Up on the ridge! The creek is over the bank and it's coming straight through the camp. Get the gear to high ground and bring every rope you've got, right now!"
+    }
+   },
+   "candidates": {
+    "surveyor-field": {
+     "instruct": "A woman in her mid fifties with a warm, weathered, open-air American Pacific-Northwest low alto voice, slightly sun-rough and genuine, a grounded field surveyor who speaks naturally and unhurriedly; never theatrical, never bright or girlish.",
+     "seed": 11,
+     "tries": 5,
+     "max_pause_s": 0.25,
+     "moods": {
+      "relieved": {
+       "tries": 6,
+       "max_pause_s": 0.16
+      },
+      "weary": {
+       "tries": 6,
+       "max_pause_s": 0.25
+      },
+      "calling": {
+       "tries": 6,
+       "max_pause_s": 0.14
+      }
+     }
+    }
+   }
+  }
+ }
+}

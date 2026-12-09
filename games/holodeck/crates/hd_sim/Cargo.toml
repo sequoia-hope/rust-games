@@ -1,0 +1,10 @@
+[package]
+name = "hd_sim"
+description = "Holodeck's simulation: the first deck and the river beyond it as a level of the playground's simulation (vp_sim: the hands, the bow, the rope arrow), and the game's own rules on top (what the deck makes and unmakes, the story's beats, the flood)"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+vp_sim.workspace = true
+glam.workspace = true

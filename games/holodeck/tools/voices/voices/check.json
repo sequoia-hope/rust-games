@@ -1,0 +1,371 @@
+{
+ "clips": {
+  "again.1": {
+   "got": "There you are again. The river's back where it was. Don't think about it. Go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There you are. Again. The river's back where it was; don't think about it. Go!"
+  },
+  "arrive.1": {
+   "got": "Oh, good, a person. Welcome to Deck Seven. I'm Tamsin. I do orientation.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Oh good, a person! Welcome to Deck Seven. I'm Tamsin. I do orientation."
+  },
+  "arrive.2": {
+   "got": "Everything in here is made by the deck. It's solid. It's real, and it's on a budget.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Everything in here is made by the deck. It's solid, it's real, and it's on a budget."
+  },
+  "arrive.3": {
+   "got": "There's a bow on the bench under the marker. Point at it. Close your hand and flick your wrist back. Your gloves fetch small things.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There's a bow on the bench, under the marker. Point at it, close your hand and flick your wrist back. Your gloves fetch small things."
+  },
+  "arrive.out": {
+   "got": "Oh, you found the outdoors. That part's real. Orientation's in here when you're ready.",
+   "ok": true,
+   "score": 0.929,
+   "want": "Oh, you've found the outdoors! That part's real. Orientation's in here, when you're ready."
+  },
+  "bow.1": {
+   "got": "Lovely. It stays in your hand, so relax your grip. Squeeze and hold if you ever want rid of it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Lovely. It stays in your hand, so relax your grip. Squeeze and hold if you ever want rid of it."
+  },
+  "bow.2": {
+   "got": "See the balloons. Arrows live over your shoulder. Reach back. Close your hand. Bring the arrow to the string. Pull and let go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "See the balloons? Arrows live over your shoulder. Reach back, close your hand, bring the arrow to the string, pull, and let go."
+  },
+  "bow.3": {
+   "got": "Pop all three. Nobody is timing you. I'm timing you a little.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Pop all three. Nobody is timing you. I'm timing you a little."
+  },
+  "gloves.heavy": {
+   "got": "The gloves only fetch what one hand can carry. Anything bigger wants a rope.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The gloves only fetch what one hand can carry. Anything bigger wants a rope."
+  },
+  "guide.hey": {
+   "got": "That went straight through me. I'm a projection. It's fine. It's also going in your file.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That went straight through me. I'm a projection; it's fine. It's also going in your file."
+  },
+  "hint.balloons": {
+   "got": "Reach over your shoulder for an arrow. Put its end on the string. Draw back and open your hand.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Reach over your shoulder for an arrow, put its end on the string, draw back and open your hand."
+  },
+  "hint.bow": {
+   "got": "The bow's on the bench in the deck. Under the marker, pick it up or point at it. Close your hand and flick.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The bow's on the bench in the deck, under the marker. Pick it up, or point at it, close your hand and flick."
+  },
+  "hint.closer": {
+   "got": "A bit far? Push a thumbstick forward, aim at the floor, and let go. Closer counts.",
+   "ok": true,
+   "score": 1.0,
+   "want": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts."
+  },
+  "hint.haul": {
+   "got": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go."
+  },
+  "hint.leave": {
+   "got": "Take the bow and go out through the arch.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take the bow and go out through the arch."
+  },
+  "hint.return": {
+   "got": "Come back inside the deck.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Come back inside the deck."
+  },
+  "hint.river": {
+   "got": "Go to the bank by the mouth of the cut, and put a rope arrow in the log across the water.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Go to the bank by the mouth of the cut, and put a rope arrow in the log across the water."
+  },
+  "hint.rope": {
+   "got": "Hold the lower of the two buttons under your bow thumb while you reach back. That's a rope arrow. Then haul on the line.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hold the lower of the two buttons under your bow thumb while you reach back: that's a rope arrow. Then haul on the line."
+  },
+  "hint.rule": {
+   "got": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about."
+  },
+  "incident.1": {
+   "got": "So the next module is about ladders, and oh.",
+   "ok": true,
+   "score": 1.0,
+   "want": "So, the next module is about ladders, and... oh."
+  },
+  "incident.2": {
+   "got": "That was main power. That's fine. Decks have their own. That's not fine, is it?",
+   "ok": true,
+   "score": 1.0,
+   "want": "That was main power. That's fine. Decks have their own... that's not fine, is it."
+  },
+  "incident.3": {
+   "got": "The spill gates fail open when the power drops, which was a design decision.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The spill gates fail open when the power drops. Which was a design decision."
+  },
+  "incident.4": {
+   "got": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on."
+  },
+  "incident.5": {
+   "got": "Go take the bow. I know. Just try it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Go. Take the bow. I know. Just try it."
+  },
+  "ines.hello": {
+   "got": "Morning. You must be the new one. I'm Ines. Mind the cut. It's deeper than it looks.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Morning! You must be the new one. I'm Ines. Mind the cut; it's deeper than it looks."
+  },
+  "ines.hey": {
+   "got": "Hey, mind where you point that thing.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hey! Mind where you point that thing!"
+  },
+  "ines.near": {
+   "got": "You're from the deck. It's the cut. Block the mouth of the cut, or all this goes under.",
+   "ok": true,
+   "score": 1.0,
+   "want": "You're from the deck? It's the cut! Block the mouth of the cut, or all this goes under!"
+  },
+  "ines.roof": {
+   "got": "I'm on the roof now. Whatever you're doing up there, do it faster.",
+   "ok": true,
+   "score": 1.0,
+   "want": "I'm on the roof now. Whatever you're doing up there, do it faster!"
+  },
+  "ines.step": {
+   "got": "It's over the step. I'm taking the instruments up on the roof.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's over the step! I'm taking the instruments up on the roof."
+  },
+  "ines.thanks": {
+   "got": "That was you. Thank you. Properly, I owe you a lunch, and the deck owes me an explanation.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That was you? Thank you. Properly. I owe you a lunch, and the deck owes me an explanation."
+  },
+  "ines.water": {
+   "got": "Deck seven, hello. There's water coming down the cut. A lot of water.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Deck Seven? Hello? There's water coming down the cut. A lot of water!"
+  },
+  "lost.1": {
+   "got": "The hut's gone under. I'm going to log that as weather.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The hut's gone under. I'm going to log that as weather."
+  },
+  "lost.2": {
+   "got": "Good news! The deck kept a copy of you from a few minutes ago when the hut was dry. Legal says that's still you. There's a form.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Good news: the deck kept a copy of you from a few minutes ago, when the hut was dry. Legal says that's still you. There's a form."
+  },
+  "persist.1": {
+   "got": "You're still holding it. You should not still be holding it. Nobody tell compliance.",
+   "ok": true,
+   "score": 1.0,
+   "want": "You're still holding it. You should not still be holding it. Nobody tell Compliance."
+  },
+  "persist.2": {
+   "got": "I can't seem to follow you out there. Odd. I've never tried. I'm on your wrist, apparently.",
+   "ok": true,
+   "score": 1.0,
+   "want": "I can't seem to follow you out there. Odd; I've never tried. I'm on your wrist, apparently."
+  },
+  "pop.1": {
+   "got": "One.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One."
+  },
+  "pop.2": {
+   "got": "Two, you're a natural statistically.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Two. You're a natural. Statistically."
+  },
+  "pop.3": {
+   "got": "Three, wonderful.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Three! Wonderful."
+  },
+  "river.1": {
+   "got": "See the log across the water? It used to block the cut. Put a rope arrow in it and haul it back into the mouth.",
+   "ok": true,
+   "score": 1.0,
+   "want": "See the log across the water? It used to block the cut. Put a rope arrow in it and haul it back into the mouth."
+  },
+  "river.attached": {
+   "got": "You've got it. Now haul. It's wedged in the gravel, so keep at it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "You've got it! Now haul. It's wedged in the gravel, so keep at it."
+  },
+  "river.free": {
+   "got": "It's off the gravel. Keep a hand on that line, or the river takes it back.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's off the gravel! Keep a hand on that line, or the river takes it back."
+  },
+  "river.lodged": {
+   "got": "It's in. The cut's blocked. Look at the hollow. Look, it's going down.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's in. The cut's blocked. Look at the hollow. Look! It's going down."
+  },
+  "river.loose": {
+   "got": "The line's off. Put another rope arrow in it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The line's off. Put another rope arrow in it."
+  },
+  "river.slip": {
+   "got": "It's getting away. Hand over hand. Take it with the other hand before you let go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's getting away! Hand over hand: take it with the other hand before you let go."
+  },
+  "river.swing": {
+   "got": "That's it. The current has it now. Let it swing in.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's it! The current has it now. Let it swing in!"
+  },
+  "rope.1": {
+   "got": "Now the fun one. There's a supply case up on the gantry, and no stairs. Stairs were last year's budget.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Now the fun one. There's a supply case up on the gantry and no stairs. Stairs were last year's budget."
+  },
+  "rope.2": {
+   "got": "Your bow hand has two buttons under its thumb. Hold the lower one as you reach back for an arrow. That makes it a rope arrow.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Your bow hand has two buttons under its thumb. Hold the lower one as you reach back for an arrow. That makes it a rope arrow."
+  },
+  "rope.3": {
+   "got": "Put it in the case. Then take the line and haul the case into your feet, hand over hand.",
+   "ok": true,
+   "score": 0.9,
+   "want": "Put it in the case, then take the line and haul the case in to your feet, hand over hand."
+  },
+  "rope.attached": {
+   "got": "It's in now. Pull. Use your back. Not literally.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's in! Now pull. Use your back. Not literally."
+  },
+  "rope.done": {
+   "got": "There, you have just outperformed the stairs.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There. You have just outperformed the stairs."
+  },
+  "rope.plain": {
+   "got": "That was a plain arrow for one with a line on it. Hold the lower thumb button on your bow hand as you reach back.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That was a plain arrow. For one with a line on it, hold the lower thumb button on your bow hand as you reach back."
+  },
+  "rope.short": {
+   "got": "It's down. Now bring it in. Keep hauling till it's at your feet.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's down! Now bring it in. Keep hauling till it's at your feet."
+  },
+  "rule.1": {
+   "got": "Last thing, and it's the important one. There's a sample canister on the stand by the arch.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Last thing, and it's the important one. There's a sample canister on the stand by the arch."
+  },
+  "rule.2": {
+   "got": "Take it out through the arch to get about. Push a thumbstick forward. Aim at the floor, and let go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Take it out through the arch. To get about, push a thumbstick forward, aim at the floor and let go."
+  },
+  "rule.3": {
+   "got": "Completely painless for canisters. We did have a few misfires with people. Real personnel issues.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Completely painless! For canisters. We did have a few misfires with people. Real personnel issues."
+  },
+  "rule.4": {
+   "got": "Anyway, pop back inside. One more module, and then it's lunch.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Anyway! Pop back inside. One more module and then it's lunch."
+  },
+  "rule.early": {
+   "got": "That's gone. It'll be back where the deck keeps it. What the deck makes, the deck keeps. We'll get to that.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's gone. It'll be back where the deck keeps it. What the deck makes, the deck keeps; we'll get to that."
+  },
+  "rule.gone": {
+   "got": "And it's gone. That's the rule. What the deck makes, the deck keeps. Anything of ours that crosses the threshold is unmade.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And it's gone. That's the Rule: what the deck makes, the deck keeps. Anything of ours that crosses the threshold is unmade."
+  },
+  "saved.1": {
+   "got": "Hey, up there! That was you. Thank you. Come over to the edge where I can see you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hey! Up there! That was you? Thank you! Come over to the edge where I can see you!"
+  },
+  "saved.2": {
+   "got": "You saved somebody on your first day. That's eleven loyalty points. Ten after the bow.",
+   "ok": true,
+   "score": 1.0,
+   "want": "You saved somebody on your first day. That's eleven loyalty points. Ten, after the bow."
+  },
+  "saved.3": {
+   "got": "Main power's still out though, which means the other decks are one thing at a time. Lunch.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Main power's still out, though. Which means the other decks are... one thing at a time. Lunch."
+  }
+ },
+ "min": 0.8
+}

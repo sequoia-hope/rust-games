@@ -63,6 +63,12 @@ game passes in); its redesign is `crates/music/PLAN.md`.
   hand interactions in a Quest: `vp_sim` (Rapier hands, props, gloves; no
   engine) and `vp_quest` (the headset client on `pk_xr`, with
   passthrough).
+- **games/holodeck** — Holodeck (working title), a VR adventure for a
+  Quest: `hd_sim` (its level, script and story over `vp_sim`, which it
+  runs with a level of its own) and `hd_quest` (the headset client, on
+  `vp_quest`'s renderer, meshes and hands, and `vp_audio`). The one game
+  that depends on another's crates: the playground is the lab its hands
+  are tuned in (`games/holodeck/docs/DECISIONS.md`, H1).
 
 ## One workspace
 

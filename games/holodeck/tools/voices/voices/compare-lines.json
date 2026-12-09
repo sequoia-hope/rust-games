@@ -1,0 +1,32 @@
+{
+ "guide": {
+  "median_f0_hz": {
+   "breezy": 332.0,
+   "brisk": 355.4,
+   "offhand-dark": 305.0,
+   "urgent": 347.2
+  },
+  "min_mood_pair": 0.277,
+  "mood_pairs": {
+   "breezy~brisk": 0.458,
+   "breezy~offhand-dark": 0.277,
+   "breezy~urgent": 0.329,
+   "brisk~offhand-dark": 0.396,
+   "brisk~urgent": 0.521,
+   "offhand-dark~urgent": 0.329
+  }
+ },
+ "surveyor": {
+  "median_f0_hz": {
+   "calling": 253.8,
+   "relieved": 264.3,
+   "warm": 248.0
+  },
+  "min_mood_pair": 0.105,
+  "mood_pairs": {
+   "calling~relieved": 0.105,
+   "warm~calling": 0.529,
+   "warm~relieved": 0.152
+  }
+ }
+}

@@ -21,6 +21,7 @@ members = [
     "games/rover/crates/*",
     "games/rover/xtask",
     "games/vr-playground/crates/*",
+    "games/holodeck/crates/*",
 ]
 default-members = [
     "crates/engine/pk_*",
@@ -30,6 +31,7 @@ default-members = [
     "games/mech-works/crates/*",
     "games/rover/crates/*",
     "games/vr-playground/crates/*",
+    "games/holodeck/crates/*",
 ]
 # Patched dependencies (not ours to build, lint or format) and the kit's
 # template for a new game (its own workspace).
@@ -75,7 +77,9 @@ rv_sim = { path = "games/rover/crates/rv_sim" }
 # The VR Interaction Playground.
 vp_sim = { path = "games/vr-playground/crates/vp_sim" }
 vp_audio = { path = "games/vr-playground/crates/vp_audio" }
-vp_quest = { path = "games/vr-playground/crates/vp_quest" }
+vp_quest = { path = "games/vr-playground/crates/vp_quest", default-features = false }
+# Holodeck.
+hd_sim = { path = "games/holodeck/crates/hd_sim" }
 # Mech Works' and Rover's physics, the same version and features in training and the browser.
 rapier3d = { version = "=0.36.1", features = ["enhanced-determinism"] }
 # Bevy 0.19.1, pinned, for every game (the kit's PLAN.md section 3).

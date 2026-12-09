@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The impact sounds like a light, hollow double-knock rather than a heavy three-meter log, and the trailing burst sounds like dry, gritty static or escaping steam instead of water surging."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The trailing noise has a dry, grainy high-frequency static hiss, and the opening double-knock has a boxy, pitched synthetic resonance that becomes fatiguing across repeated listens."
+  }
+]

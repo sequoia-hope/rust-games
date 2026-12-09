@@ -1,0 +1,557 @@
+{
+ "clips": {
+  "again.1": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 4.73,
+   "seed": 11,
+   "text": "There you are. Again. The river's back where it was; don't think about it. Go!",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "arrive.1": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.57,
+   "seed": 11,
+   "text": "Oh good, a person! Welcome to Deck Seven. I'm Tamsin. I do orientation.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "arrive.2": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.15,
+   "seed": 11,
+   "text": "Everything in here is made by the deck. It's solid, it's real, and it's on a budget.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "arrive.3": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 7.74,
+   "seed": 11,
+   "text": "There's a bow on the bench, under the marker. Point at it, close your hand and flick your wrist back. Your gloves fetch small things.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "arrive.out": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.09,
+   "seed": 11,
+   "text": "Oh, you've found the outdoors! That part's real. Orientation's in here, when you're ready.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "bow.1": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.61,
+   "seed": 11,
+   "text": "Lovely. It stays in your hand, so relax your grip. Squeeze and hold if you ever want rid of it.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "bow.2": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 7.46,
+   "seed": 11,
+   "text": "See the balloons? Arrows live over your shoulder. Reach back, close your hand, bring the arrow to the string, pull, and let go.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "bow.3": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.87,
+   "seed": 11,
+   "text": "Pop all three. Nobody is timing you. I'm timing you a little.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "gloves.heavy": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 4.11,
+   "seed": 11,
+   "text": "The gloves only fetch what one hand can carry. Anything bigger wants a rope.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "guide.hey": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 5.49,
+   "seed": 11,
+   "text": "That went straight through me. I'm a projection; it's fine. It's also going in your file.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.balloons": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.26,
+   "seed": 11,
+   "text": "Reach over your shoulder for an arrow, put its end on the string, draw back and open your hand.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.bow": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.5,
+   "seed": 11,
+   "text": "The bow's on the bench in the deck, under the marker. Pick it up, or point at it, close your hand and flick.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.closer": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.5,
+   "seed": 11,
+   "text": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.haul": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 5.16,
+   "seed": 11,
+   "text": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.leave": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 2.18,
+   "seed": 11,
+   "text": "Take the bow and go out through the arch.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.return": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 1.39,
+   "seed": 11,
+   "text": "Come back inside the deck.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.river": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 4.8,
+   "seed": 11,
+   "text": "Go to the bank by the mouth of the cut, and put a rope arrow in the log across the water.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.rope": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 6.51,
+   "seed": 11,
+   "text": "Hold the lower of the two buttons under your bow thumb while you reach back: that's a rope arrow. Then haul on the line.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "hint.rule": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.44,
+   "seed": 11,
+   "text": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "incident.1": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 3.57,
+   "seed": 11,
+   "text": "So, the next module is about ladders, and... oh.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "incident.2": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 5.48,
+   "seed": 11,
+   "text": "That was main power. That's fine. Decks have their own... that's not fine, is it.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "incident.3": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 4.37,
+   "seed": 11,
+   "text": "The spill gates fail open when the power drops. Which was a design decision.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "incident.4": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 6.24,
+   "seed": 11,
+   "text": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "incident.5": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 2.74,
+   "seed": 11,
+   "text": "Go. Take the bow. I know. Just try it.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "ines.hello": {
+   "mood": "warm",
+   "ref": "9c59bd655f+9c59bd655f",
+   "secs": 5.56,
+   "seed": 11,
+   "text": "Morning! You must be the new one. I'm Ines. Mind the cut; it's deeper than it looks.",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.hey": {
+   "mood": "calling",
+   "ref": "091eda9e08+9c59bd655f",
+   "secs": 2.26,
+   "seed": 11,
+   "text": "Hey! Mind where you point that thing!",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.near": {
+   "mood": "calling",
+   "ref": "091eda9e08+9c59bd655f",
+   "secs": 5.51,
+   "seed": 11,
+   "text": "You're from the deck? It's the cut! Block the mouth of the cut, or all this goes under!",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.roof": {
+   "mood": "calling",
+   "ref": "091eda9e08+9c59bd655f",
+   "secs": 3.96,
+   "seed": 11,
+   "text": "I'm on the roof now. Whatever you're doing up there, do it faster!",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.step": {
+   "mood": "calling",
+   "ref": "091eda9e08+9c59bd655f",
+   "secs": 3.36,
+   "seed": 11,
+   "text": "It's over the step! I'm taking the instruments up on the roof.",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.thanks": {
+   "mood": "warm",
+   "ref": "9c59bd655f+9c59bd655f",
+   "secs": 7.14,
+   "seed": 11,
+   "text": "That was you? Thank you. Properly. I owe you a lunch, and the deck owes me an explanation.",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "ines.water": {
+   "mood": "calling",
+   "ref": "091eda9e08+9c59bd655f",
+   "secs": 5.0,
+   "seed": 11,
+   "text": "Deck Seven? Hello? There's water coming down the cut. A lot of water!",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "lost.1": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 3.36,
+   "seed": 11,
+   "text": "The hut's gone under. I'm going to log that as weather.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "lost.2": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 7.04,
+   "seed": 11,
+   "text": "Good news: the deck kept a copy of you from a few minutes ago, when the hut was dry. Legal says that's still you. There's a form.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "persist.1": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 4.57,
+   "seed": 11,
+   "text": "You're still holding it. You should not still be holding it. Nobody tell Compliance.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "persist.2": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 5.96,
+   "seed": 11,
+   "text": "I can't seem to follow you out there. Odd; I've never tried. I'm on your wrist, apparently.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "pop.1": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 0.47,
+   "seed": 11,
+   "text": "One.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "pop.2": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 2.27,
+   "seed": 11,
+   "text": "Two. You're a natural. Statistically.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "pop.3": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 1.69,
+   "seed": 11,
+   "text": "Three! Wonderful.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.1": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 5.66,
+   "seed": 11,
+   "text": "See the log across the water? It used to block the cut. Put a rope arrow in it and haul it back into the mouth.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.attached": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 3.4,
+   "seed": 11,
+   "text": "You've got it! Now haul. It's wedged in the gravel, so keep at it.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.free": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 3.93,
+   "seed": 11,
+   "text": "It's off the gravel! Keep a hand on that line, or the river takes it back.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.lodged": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 4.17,
+   "seed": 11,
+   "text": "It's in. The cut's blocked. Look at the hollow. Look! It's going down.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.loose": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 2.46,
+   "seed": 11,
+   "text": "The line's off. Put another rope arrow in it.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.slip": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 4.03,
+   "seed": 11,
+   "text": "It's getting away! Hand over hand: take it with the other hand before you let go.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "river.swing": {
+   "mood": "urgent",
+   "ref": "225aae14d0+91e9219b56",
+   "secs": 3.29,
+   "seed": 11,
+   "text": "That's it! The current has it now. Let it swing in!",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.1": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 6.34,
+   "seed": 11,
+   "text": "Now the fun one. There's a supply case up on the gantry and no stairs. Stairs were last year's budget.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.2": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 6.12,
+   "seed": 11,
+   "text": "Your bow hand has two buttons under its thumb. Hold the lower one as you reach back for an arrow. That makes it a rope arrow.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.3": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 4.95,
+   "seed": 11,
+   "text": "Put it in the case, then take the line and haul the case in to your feet, hand over hand.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.attached": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.42,
+   "seed": 11,
+   "text": "It's in! Now pull. Use your back. Not literally.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.done": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 2.54,
+   "seed": 11,
+   "text": "There. You have just outperformed the stairs.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.plain": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.61,
+   "seed": 11,
+   "text": "That was a plain arrow. For one with a line on it, hold the lower thumb button on your bow hand as you reach back.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rope.short": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 3.57,
+   "seed": 11,
+   "text": "It's down! Now bring it in. Keep hauling till it's at your feet.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.1": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.66,
+   "seed": 11,
+   "text": "Last thing, and it's the important one. There's a sample canister on the stand by the arch.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.2": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.37,
+   "seed": 11,
+   "text": "Take it out through the arch. To get about, push a thumbstick forward, aim at the floor and let go.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.3": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 6.43,
+   "seed": 11,
+   "text": "Completely painless! For canisters. We did have a few misfires with people. Real personnel issues.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.4": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 4.19,
+   "seed": 11,
+   "text": "Anyway! Pop back inside. One more module and then it's lunch.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.early": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.43,
+   "seed": 11,
+   "text": "That's gone. It'll be back where the deck keeps it. What the deck makes, the deck keeps; we'll get to that.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "rule.gone": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 7.28,
+   "seed": 11,
+   "text": "And it's gone. That's the Rule: what the deck makes, the deck keeps. Anything of ours that crosses the threshold is unmade.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "saved.1": {
+   "mood": "relieved",
+   "ref": "7799c49d4f+9c59bd655f",
+   "secs": 4.91,
+   "seed": 11,
+   "text": "Hey! Up there! That was you? Thank you! Come over to the edge where I can see you!",
+   "timbre": "anchor",
+   "voice": "surveyor-field"
+  },
+  "saved.2": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.16,
+   "seed": 11,
+   "text": "You saved somebody on your first day. That's eleven loyalty points. Ten, after the bow.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "saved.3": {
+   "mood": "offhand-dark",
+   "ref": "840457febc+91e9219b56",
+   "secs": 6.09,
+   "seed": 11,
+   "text": "Main power's still out, though. Which means the other decks are... one thing at a time. Lunch.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  }
+ },
+ "voices": {
+  "guide": "tamsin-crisp",
+  "surveyor": "surveyor-field"
+ }
+}

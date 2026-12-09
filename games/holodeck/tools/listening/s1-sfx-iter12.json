@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "The initial wood impact sounds like a small, hollow percussive knock rather than a heavy 3 m log, and the water tail sounds like airy filtered noise lacking low-end churning or liquid splash detail."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Soft, rounded woody thud and smooth filtered noise surge with no harsh peaks, clipping, or ear-fatiguing sibilance."
+  }
+]

@@ -1,0 +1,24 @@
+# A player who learns the lessons and then stands and watches the water:
+# the hut is lost, the form comes, and signing it puts them back.
+wait 8
+look bench
+call left bow
+wait 12
+arrow
+shoot balloon-1
+arrow
+shoot balloon-2
+arrow
+shoot balloon-3
+wait 16
+arrow rope
+shoot case
+pull 14
+wait 3
+wait 17
+go stand
+call right canister
+go meadow
+wait 16
+go deck
+wait 30

@@ -1,0 +1,86 @@
+[
+  {
+    "file": "sfx-dissolve.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "A smooth, glassy downward harmonic glide with a faint eerie dissonance reads as sci-fi dematerialization, though its hollow vocal-like tone feels slightly abstract without visual context."
+  },
+  {
+    "file": "sfx-dissolve.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Smooth low-mid glassy timbre with gentle attack and fade and no harsh high frequencies or distortion."
+  },
+  {
+    "file": "sfx-make.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "It sounds like a bare, hollow vocal-like synth tone bending upward and fading quickly at the peak rather than an object gathering into solid form."
+  },
+  {
+    "file": "sfx-make.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Clean, gentle mid-range upward glide with soft onset and no harsh transients, though the hollow vocal-like tone is slightly plaintive."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "Three quiet, hollow wooden-sounding taps play over a faint, thin, brief bass sweep instead of heavy electrical relays dropping out and a deep mains hum dying down."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Low-amplitude and rounded with soft clicks and low-mid sweep, producing no ear fatigue on repeated playback."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The impact sounds like a small, hollow synth drum thump followed by a brief burst of dry white-noise static rather than heavy timber wedging against surging water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The short static-like white-noise burst sounds dry, flat, and slightly gritty when repeated."
+  },
+  {
+    "file": "sfx-reconstituted.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "Bright, crisp ascending clinical chime fitting a cheerful copy-respawn cue, though purely musical without physical materialization texture."
+  },
+  {
+    "file": "sfx-reconstituted.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Clean, smooth electronic bell tones with only slight brightness on the top note when repeated."
+  },
+  {
+    "file": "sfx-saved.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "A warm, modest two-note rising wooden-bell chime clearly communicates small, quiet relief, though it relies on game context to identify what was saved."
+  },
+  {
+    "file": "sfx-saved.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Soft, warm, rounded low-mid tones with gentle decay and zero harsh frequencies."
+  },
+  {
+    "file": "sfx-form_stamp.wav",
+    "criterion": "recognizable",
+    "score": 5,
+    "heard": "Crisp self-inking stamp double-click followed by a solid, damped thwack of ink and housing hitting paper on a desk."
+  },
+  {
+    "file": "sfx-form_stamp.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Short, clean, tactile mechanical click and damped paper thump with a satisfying, non-fatiguing transient."
+  }
+]

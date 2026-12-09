@@ -1,0 +1,133 @@
+# Holodeck: play-tests
+
+The chapter is played before anyone wears it (DECISIONS H8). Two kinds of
+player use the same harness, `holodeck-quest-play`: scripts that must
+keep working (`playtests/*.txt`, run by `cargo nextest run -p hd_quest
+--test playthrough`), and agents that have not read the code, playing
+blind and writing up where they were lost. This file is what the blind
+rounds found and what was changed for it.
+
+## How a blind round is run
+
+`playtests/BLIND.md` is everything a blind player is told. Each player
+gets a frozen copy of the binary, a persona, an aim (`skill`, degrees of
+scatter) and a seed; it plays one verb a turn, writes one line of notes
+before each verb (what it believes it is supposed to do, and how it
+feels), and afterwards a report in ten fixed sections with five scores.
+A designer agent then reads the reports and may read the design
+documents; the players may not. Nothing a blind player writes is taken as
+true about the code: every finding below was reproduced with the harness
+before anything was changed, and several turned out to be the harness's
+own (listed last).
+
+The four personas, the same every round so that rounds compare:
+
+| | Persona | Aim scatter |
+|---|---|---|
+| P1 | careful first-timer: listens to every word, follows literally, anxious under a clock | 3.5° |
+| P2 | impatient gamer: acts before the guide finishes, skips tutorials | 1.5° |
+| P3 | explorer: goes where not told, takes things out early, shoots the wrong things | 2.5° |
+| P4 | distracted and slow: half-listens, fumbles, lets a timer run out | 4.0° |
+
+## Round 1 (2026-12-08, the first playable build)
+
+| | Ending | Game time | Knew my goal | Knew how | Actions mattered | Ending earned | Would play on |
+|---|---|---|---|---|---|---|---|
+| P1 | hut saved | 3:19 | 4 | 3 | 4 | 4 | 4 |
+| P2 | hut saved | 2:01 | 2 | 3 | 4 | 3 | 4 |
+| P3 | hut saved | 3:14 | 3 | 3 | 3 | 4 | 4 |
+| P4 | ran out of turns in the lessons | 2:33 | 3 | 2 | 3 | 1 | 4 |
+
+What worked, in all four reports: the Rule taught by losing something at
+the arch; the power going and the bow coming out whole ("Nobody tell
+Compliance"); the log swinging into the cut and the hollow draining;
+Tamsin's voice. All four would play the next chapter.
+
+What did not, and what was done:
+
+| Found | Who | Change |
+|---|---|---|
+| Shaky aim spent a third of the session missing the far balloon and the case; shots from the pad hit the gantry's lip | P1, P3, P4 (P4 never got past it) | Case bigger and on the gantry's near corner, balloons nearer, a rope arrow's own cone, help that grows with each miss and never touches a first shot (H12) |
+| "The lower button under your bow thumb": which button? | P1 | "Your bow hand has two buttons under its thumb. Hold the lower one…" |
+| A plain arrow in the case: no word that it was the wrong arrow | P3, P4 | Tamsin says so, once (`rope.plain`) |
+| Nobody taught teleporting before "take it outside" | P1 | The line that sends the player out now says how to get about |
+| "The bench beside you" said to someone at the river; no reaction to leaving mid-lesson | P2, P3, P4 | The bench is "under the marker"; leaving early gets a remark and the lesson waits (`arrive.out`, H13) |
+| The person on the hut's porch: unnamed, silent, hidden under the roof | P2, P3, P4 | She is Ines: a porch clear of the roof, a hello on the fair day, calls as the water rises, onto the roof with her instruments |
+| "Pop back inside" said to someone already inside; 20 s stuck waiting | P2 | Not said to anyone inside; the wrist reads "Stand by." |
+| A rusher reached the river thinking the log was a bridge: nobody had mentioned the flood | P2 | Out with the bow, the hut is told before the log |
+| The haul was a formality: pull ten times | replaying the scripted expert | The log is wedged, comes free, and the river takes line back through open hands; cannot be lost, can be slow (H11) |
+| After the thank-you: silence, no way to tell it was over | P1, P2, P3 | Ines calls the player down and has a word there; the day's card with times and "Play it again" (H14) |
+| Shooting the guide or Ines: nothing | P2, P3 | Each has one line for it |
+| Half a minute of talk indoors before "Go", about water nobody could see from there | P1, and the round's designer | What and where, then "Go"; why the gates opened is said on the way to the bank |
+| The seconds after the last haul, the log drifting in and nobody saying anything | P2, P3 | "The current has it now. Let it swing in!" |
+| "Its light is on", and no light | P1, P3 | A lantern under the hut's eave |
+| Captions over the thing being aimed at | P1, P3 | The panel sits wholly below eye level, beside the gaze |
+| "Nearest first" for the balloons, which nothing enforced | P1 | Cut |
+| White gaps under the land at the hollow | P4 | The ground goes down as far as the hollow does |
+| A hand pushed through the wall could teleport out, and a bow pushed through it was unmade | found reproducing P3's "walked through a wall" | No arc from a hand the eye cannot see; only the arch is the threshold (H15) |
+
+The harness's own faults, fixed in `body.rs` and not the game's: the
+menu's lines were not listed and could not be picked (`pick`); `go
+<place>` stopped short of floor markers and left the gaze on the floor;
+`go ahead` went looking for a door; the river's posts and the person on
+the porch were not named; the room was still "a glowing grid" after the
+power went.
+
+Not changed: the first words still arrive at a talking pace (P2 and P4
+found the waits long; a person in the headset hears a voice, a blind
+agent pays a turn to wait); the rope's end is a ball to grab, which in a
+flat picture half a metre from the face looks huge.
+
+## Round 2 (2026-12-08, with round 1's changes)
+
+| | Ending | Game time | Knew my goal | Knew how | Actions mattered | Ending earned | Would play on |
+|---|---|---|---|---|---|---|---|
+| P1 | hut saved | 3:37 | 4 | 3 | 5 | 4 | 5 |
+| P2 | hut saved | 2:59 | 3 | 4 | 4 | 4 | 4 |
+| P3 | hut saved | 3:25 | 4 | 3 | 3 | 4 | 5 |
+| P4 | hut lost once, form signed, then saved | 7:17 | 4 | 2 | 3 | 3 | 4 |
+| mean (round 1) | | | 3.75 (3.0) | 3.0 (2.75) | 3.75 (3.5) | 3.75 (3.0) | 4.5 (4.0) |
+
+All four finished; the shakiest aim, who never left the lessons in round
+1, roped the case first time and was the first blind player to lose the
+hut, sign the form and go again. The round's designer compared it with
+round 1 problem by problem: 11 gone, 11 still there, 1 worse, 1 not met.
+
+Gone: the case that could not be hit; the plain arrow nobody named; the
+menu that could not be picked; the missing ending; the unnamed stranger;
+"pop back inside" to someone inside; floor markers that could not be
+stood on.
+
+Worse, and new, and what was done:
+
+| Found | Who | Change |
+|---|---|---|
+| The bow fell out of the hand while hauling, without a word | P2, P4 | Real, and in the simulation: the bow hand, taking its turn on the line and missing it, was squeezing long enough to "drop the bow". A squeeze beside a hauling line no longer drops it (playground P30); reproduced with P4's verbs, then tested |
+| "Come down and meet me properly", and no way down | P1, P2 (worse than round 1) | "Come over to the edge where I can see you"; said only to someone who is not already beside her |
+| Ines silent to someone standing next to her during the flood | P1 | She tells them what would stop it (`ines.near`) |
+| The case hauled off the gantry short of the pad: nothing said, lesson stuck | P2, P3, P4 | The lesson is "haul it in to your feet", wherever the player stands; a case lying short gets a word (`rope.short`) |
+| Arrows past the guide and Ines still unremarked | P3 | The check follows the arrow's flight past them, not where it stuck |
+| Movement taught only at the Rule | P1, P4 | Three misses at the balloons: "A bit far? … Closer counts." (`hint.closer`) |
+| The day's card cut its last line short, and after a lost hut showed the lost try's water | P1-P4 | Card resized, numbers reset by the form, forms signed counted |
+| The form's boxes did nothing | P4 | They tick |
+| Rain fell through the concourse roof | P3 | None is drawn under it |
+| A gloves remark while aiming at the case | found replaying P4 | Not while an arrow is on the string |
+
+The harness's own: things on the floor could not be reached (it bends
+now); `go` into or out of the deck went at the wall, not the arch;
+`look balloon` did not find `balloon-1`; a tilted head stayed tilted
+through `look left`.
+
+Still there, and left: no word on which way an arrow missed; the first
+lines arrive at talking pace; the line's loose end hangs where the arrow
+was loosed and does not follow a teleport (it is the playground's rope;
+"to your feet" removes the reason to walk away from it); putting the bow
+back on the bench afterwards earns nothing; the gloves' refusal of the
+case is explained only to a hand that points for most of a second.
+
+## What only a headset can say
+
+Every round so far is text and flat pictures. Not exercised by any of
+it: whether the haul's strain and slip read in the hands, whether the
+caption's place is comfortable, the scale of the meadow, loudness, and
+anything about comfort.

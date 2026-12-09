@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The impact sounds like a light, hollow, boxy knock rather than a heavy timber thud, and the trailing surge sounds like a dry burst of gritty static or steam rather than liquid river water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The surge has a harsh, dry, fizzy static hiss in the upper-midrange alongside a dull, boxy thump, making the sound feel abrasive and fatiguing on repeated listens."
+  }
+]

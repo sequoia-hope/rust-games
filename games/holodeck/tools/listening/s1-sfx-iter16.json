@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The impact sounds like a light, hollow wooden knock with a boxy resonance rather than a heavy log, and the trailing whoosh sounds like smooth wind or escaping steam instead of surging liquid water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The dry, hissy filtered-noise tail and boxy hollow knock sound flat and noticeably synthetic when repeated."
+  }
+]

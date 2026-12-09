@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The initial impact sounds like a faint, lightweight hollow tap rather than heavy wood, and it is immediately overtaken by prominent cartoonish upward-chirping bubble bloops and a thin hissy splash that sound like a small object dropping into water rather than a surging river."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The prominent, pitched upward-chirping bubble sweeps and thin, static-like splash hiss sound noticeably synthetic and toy-like, giving the clip a repetitive motif."
+  }
+]

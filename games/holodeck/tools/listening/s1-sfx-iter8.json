@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The initial thump sounds too soft and hollow to read as a heavy wood log, and the trailing burst sounds like generic hissy static or steam rather than river water surging against a barrier."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The trailing burst has a dry, fizzy, high-mid noise hiss that sounds noticeably synthetic and slightly grating on the ears."
+  }
+]
