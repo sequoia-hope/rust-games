@@ -389,6 +389,33 @@ fn legs(c: Vec3, h: Vec3, out: &mut Vec<Piece>) {
     }
 }
 
+/// A world for the simulation to be built in (`Sim::with_level`): the fixed
+/// pieces the hands and props meet, and where the props and buttons start.
+/// The playground's own is [`Level::playground`]; a game on this simulation
+/// brings its own, in the same vocabulary of surfaces and prop kinds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Level {
+    pub pieces: Vec<Piece>,
+    pub props: Vec<PropSpawn>,
+    pub buttons: Vec<ButtonSpawn>,
+}
+
+impl Level {
+    /// The playground: the hub room and both story areas.
+    pub fn playground() -> Level {
+        let mut level = Level {
+            pieces: pieces(),
+            props: props(),
+            buttons: buttons(),
+        };
+        level.pieces.extend(bow_pieces());
+        level.pieces.extend(gun_pieces());
+        level.props.extend(minigame_props());
+        level.buttons.extend(minigame_buttons());
+        level
+    }
+}
+
 /// Every fixed piece.
 pub fn pieces() -> Vec<Piece> {
     let mut out = vec![

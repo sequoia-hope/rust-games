@@ -699,22 +699,40 @@ impl Play {
         }
 
         // One-shot SFX for every Event emitted this frame.
-        for e in &self.sim.events {
-            // An arrow's hit has its own thwack (`ArrowHit`); the tick is
-            // the bullet's.
-            if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
-                continue;
-            }
-            let pos = self.event_pos(*e);
-            cmds.push(AudioCommand::TriggerSfx {
-                id: event_to_sound(e),
-                pos,
-                gain: 1.0,
-            });
-        }
+        cmds.extend(event_sfx(&self.sim));
         cmds
     }
+}
 
+/// The one-shot sound of every event of `sim`'s last frame, each from where
+/// it happened: the playground's, and any game's on its simulation.
+pub fn event_sfx(sim: &Sim) -> Vec<AudioCommand> {
+    let mut cmds = Vec::new();
+    for e in &sim.events {
+        // An arrow's hit has its own thwack (`ArrowHit`); the tick is
+        // the bullet's.
+        if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
+            continue;
+        }
+        cmds.push(AudioCommand::TriggerSfx {
+            id: event_to_sound(e),
+            pos: event_pos(sim, *e),
+            gain: 1.0,
+        });
+    }
+    cmds
+}
+
+/// Where event `e` of `sim` happened, if it has a place.
+pub fn event_pos(sim: &Sim, e: Event) -> Option<Vec3> {
+    EventPlace { sim }.event_pos(e)
+}
+
+struct EventPlace<'a> {
+    sim: &'a Sim,
+}
+
+impl EventPlace<'_> {
     fn event_pos(&self, e: Event) -> Option<Vec3> {
         match e {
             Event::Grab { prop, .. }
@@ -765,7 +783,9 @@ impl Play {
             _ => None,
         }
     }
+}
 
+impl Play {
     /// Pushes this frame's audio commands onto the live [`vp_audio::AudioEngine`].
     #[cfg(not(target_arch = "wasm32"))]
     /// Plays the characters' recorded lines from `clips` where they have

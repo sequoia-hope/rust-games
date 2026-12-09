@@ -363,3 +363,83 @@ back. The summit, its deck, beacon and post are gone.
   each whose colour turns them on, the windsock mast and the village's
   houses in the ridge's merged statics. The heaviest ridge view measured
   103 draw calls and 54,877 triangles (E2: ≤ 150, ≤ 120,000).
+
+**P29. A level of its own: the simulation serves a second game
+(2026-12-08).** Holodeck (`games/holodeck`) is built on this game's
+crates, so that the hands, the bow and the rope arrow are tuned once, here
+(its DECISIONS, H1). What that took is all additions; `Sim::new` and
+everything the stations do are as they were:
+
+- **`room::Level`** (pieces, props, buttons) and **`Sim::with_level`**:
+  the same simulation over another level. `Level::playground()` is what
+  `Sim::new` builds. In a level of its own (`Sim::is_playground()` false)
+  the playground's own things stay off: the minigames and their areas,
+  the portals, the whiteboard's marks, the stations' special resets, the
+  balloons' paths and their coming back (there a balloon bobs where it was
+  put, and a popped one stays popped).
+- **For a game that makes and unmakes things**: `put_back`, `show_prop`,
+  `vanish`, `fix_prop`/`move_fixed` (a prop taken out of the physics and
+  moved by the game), `set_prop_velocity` (a current), `roped`.
+- **The client's parts**: `scene::sim_parts` (the props, the hands and
+  their shadows without the room), `draw::Scene::for_level` (another
+  level's statics with the same props and hands; the playground's rooms
+  and weather empty), `scene::line` and `scene::wrist_candidate` public,
+  `play::event_sfx` (the simulation's events as sounds), and the **`app`
+  feature** (default on) round `android_main`, so that a second APK can
+  link this crate as a library.
+- **Three changes of behaviour, for both games**, each found by playing
+  Holodeck's river with scripted hands: a bow hand closing on the end of
+  a rope to haul slings the bow, as it does on a rigged line (P25); a
+  free hand closing where a rope's end hangs takes the rope, not the
+  thing in the other hand (the end hangs by the bow that loosed it, and
+  the hand took the bow); a second rope arrow into a prop or the
+  drawbridge replaces the first line instead of holding the thing between
+  two.
+
+If a third game wants the hands, the interaction core should move to
+`crates/` as a library with a changelog; with two, the two games' tests
+are the contract.
+
+## P30. Wind, rain and motes in the world shader; a hand that snaps keeps its bow (2026-12-08)
+
+For Holodeck's river, usable by any level here:
+
+- **`Look::Leaf`**: lit as `Plain`, moved in the vertex shader by the
+  wind. How far a vertex goes is its normal's length beyond 1, so a mesh
+  says which parts are stiff and which are loose with no new vertex
+  attribute (the fragment shader normalises it).
+- **`Look::Rain`, `Look::Mote`**: a particle is a quad whose vertices all
+  carry its middle as their position and their own corner's offset as the
+  normal; the vertex shader makes it fall or wander and wraps it into a
+  box round the eye. A whole sky of rain is one static mesh and one draw.
+- **`Light::wind`** (0 calm, 1 a storm) rides in a spare component of the
+  frame's uniforms; `storm_light` raises it with the storm.
+- **A sticky prop jumps with a snapping hand** (`hand_snap`) instead of
+  being let go: found when Holodeck's bow caught on a hauled case.
+- `Sim::set_callable` (what a gravity glove may fetch), `Sim::unrope`,
+  and three seams on a hauled line: `rope_len`, `rope_hand` (the hand on
+  it) and `pay_out` (a load that takes line back). The playground's own
+  ropes never pay out.
+- Two tests that dropped the bow beside a rope's end now expect what P29
+  made of that squeeze: the bow slung while the hand hauls, and back in
+  the hand after (`fire_rope.rs`, `bow_minigame.rs`).
+- Fixed: `scene::impact_parts` overflowed a `u32` multiply in debug
+  builds (it wrapped, as meant, in release).
+- **Aim help, off unless a level asks** (`Tuning::rope_assist`, 0 here;
+  `Sim::set_rope_target`, `Sim::set_aim_assist`): an arrow loosed within
+  a marked prop's cone is turned onto it, with the drop over the
+  distance allowed for. Holodeck widens the cone only after misses. The
+  playground's own targets are unmarked: its ranges score the player's
+  aim, not the game's.
+- **A held line is taken anywhere along its first 0.8 m** from the hand
+  that has it (`to_held_line`), not only at its end: hand over hand works
+  without looking for the tail.
+- **`Sim::teleport_arc_seen(eye, from, dir)`**: no arc from a hand the
+  eye cannot see (pushed through a wall). `teleport_arc` is unchanged;
+  the playground's client does not use the new one yet.
+- **A squeeze of the bow hand beside a hauling line never drops the
+  bow** (`palm_by_a_rope`, within 0.5 m of the line anywhere along it):
+  it is a reach for the line that missed. Two of four blind players lost
+  their bow this way while hauling, hand over hand, with the bow hand
+  taking its turn. Away from any line the squeeze-and-hold still puts
+  the bow down.

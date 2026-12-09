@@ -20,6 +20,9 @@ out vec4 o_color;
 #define HOLE 6
 #define GHOST 7
 #define CLOUD 8
+#define LEAF 9
+#define RAIN 10
+#define MOTE 11
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -55,6 +58,11 @@ vec3 detail(vec3 albedo, vec3 p, vec3 n) {
     }
     if (v_look == WALL) {
         return albedo * (0.94 + 0.08 * noise(uv * 7.0));
+    }
+    if (v_look == LEAF) {
+        // Dappled, the pattern fixed to the leaves' place (not sliding
+        // under them as they sway).
+        return albedo * (0.82 + 0.3 * noise(floor(p.xz * 2.0) * 0.37 + p.y));
     }
     return albedo;
 }
@@ -111,6 +119,13 @@ void main() {
         float low = clamp((v_world.y + 10.0) / 50.0, 0.0, 1.0);
         vec3 sky = mix(u_ground.rgb, u_zenith.rgb, 0.4 + 0.6 * low);
         c = albedo * (0.35 + 0.9 * b) * (0.5 + 0.5 * low) + sky * 0.25 * b;
+    } else if (v_look == RAIN) {
+        // A streak of the sky's light.
+        c = mix(u_zenith.rgb, u_horizon.rgb, 0.5) * 1.6 + vec3(0.25);
+        a *= 0.3;
+    } else if (v_look == MOTE) {
+        c = albedo * 3.0;
+        a *= 0.85;
     } else if (v_look == GLOW) {
         // Bright at the rim where it is seen edge-on, breathing slowly.
         float rim = 1.0 - abs(dot(n, normalize(-v_rel)));

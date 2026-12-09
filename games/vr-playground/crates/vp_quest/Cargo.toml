@@ -17,6 +17,13 @@ path = "src/bin/playground_quest_shot.rs"
 name = "playground-quest-audio"
 path = "src/bin/playground_quest_audio.rs"
 
+# `app` is the playground's own Android app (`android_main`). A game that
+# uses this crate as a library for its renderer, meshes and hands (Holodeck)
+# turns it off: an APK has one entry point.
+[features]
+default = ["app"]
+app = []
+
 [dependencies]
 vp_sim.workspace = true
 vp_audio.workspace = true

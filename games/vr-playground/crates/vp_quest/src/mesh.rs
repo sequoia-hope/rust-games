@@ -26,6 +26,17 @@ pub enum Look {
     /// Storm cloud: dark, billowing, lit by the sky, barely fogged, so it
     /// reads as weather even far down a hazy pass.
     Cloud = 8,
+    /// Leaves and branches that sway in the wind: lit like `Plain`. How far
+    /// a vertex sways is its normal's length beyond 1 (0: still), metres
+    /// at a full gust.
+    Leaf = 9,
+    /// Rain: a streak falling, wrapped round the eye. The vertex position
+    /// is the streak's middle (anywhere in a box) and its normal is the
+    /// corner's offset from it, metres.
+    Rain = 10,
+    /// A mote adrift (pollen, a spark, a firefly): as `Rain`, but it
+    /// wanders instead of falling, and glows.
+    Mote = 11,
 }
 
 impl Look {

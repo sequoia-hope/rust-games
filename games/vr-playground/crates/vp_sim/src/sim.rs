@@ -688,6 +688,13 @@ struct Prop {
     /// SFX for hidden props (`Pop`, `Shatter`, `BurnCollapse`) still spatialize
     /// where the event happened.
     last_world_pos: Option<Vec3>,
+    /// Too much for a gravity glove (`set_callable`): never aimed at.
+    uncallable: bool,
+    /// A thing a rope arrow is meant for (`set_rope_target`).
+    rope_target: bool,
+    /// An arrow loosed within this many degrees of it flies to it
+    /// (`set_aim_assist`).
+    assist: f32,
 }
 
 struct Button {
@@ -810,19 +817,39 @@ pub struct Sim {
     drones: drones::DroneState,
     pub(crate) bow_area_state: crate::bow_area::BowAreaState,
     pub(crate) gun_area_state: crate::gun_area::GunAreaState,
+    /// Built as the playground (`new`): its balloons, portals, guides and
+    /// two story areas run. A level of a game's own (`with_level`) has
+    /// none of them.
+    playground: bool,
 }
 
 impl Sim {
+    /// The playground: its room of stations and its two story areas.
     pub fn new(tuning: Tuning) -> Self {
+        Self::build(tuning, &room::Level::playground(), true)
+    }
+
+    /// A world of a game's own: `level`'s pieces, props and buttons, with
+    /// the hands and every interaction of the playground (grabbing,
+    /// throwing, the gloves, the bow and its arrows, the pistol, hits) but
+    /// none of its stations, portals, guides or story areas. Station
+    /// numbers (`PropSpawn::station`) are the level's own: `reset_station`
+    /// puts back the props that carry one.
+    pub fn with_level(tuning: Tuning, level: &room::Level) -> Self {
+        Self::build(tuning, level, false)
+    }
+
+    /// Whether this is the playground's own world (`new`).
+    pub fn is_playground(&self) -> bool {
+        self.playground
+    }
+
+    fn build(tuning: Tuning, level: &room::Level, playground: bool) -> Self {
         let mut world = PhysicsWorld::new();
         world.gravity = rv(GRAVITY);
         world.integration_parameters.dt = tuning.dt();
         let ground = world.insert_body(RigidBodyBuilder::fixed());
-        for p in room::pieces()
-            .into_iter()
-            .chain(room::bow_pieces())
-            .chain(room::gun_pieces())
-        {
+        for p in level.pieces.iter().copied() {
             // A whiteboard is slick: a marker glides on it.
             let friction = if p.surface == room::Surface::Board {
                 0.05
@@ -847,7 +874,7 @@ impl Sim {
         }
         let hands = [LEFT, RIGHT].map(|h| Self::make_hand(&mut world, h));
         let mut props = Vec::new();
-        for spawn in room::props().into_iter().chain(room::minigame_props()) {
+        for spawn in level.props.iter().copied() {
             let joint = spawn.kind.joint();
             // Fixtures are steered along their joints every step, weightless.
             let free = spawn.kind != PropKind::Orb && joint.is_none();
@@ -915,10 +942,13 @@ impl Sim {
                 shot_at: 0,
                 locked: false,
                 last_world_pos: None,
+                uncallable: false,
+                rope_target: false,
+                assist: 0.0,
             });
         }
         let mut buttons = Vec::new();
-        for spawn in room::buttons().into_iter().chain(room::minigame_buttons()) {
+        for spawn in level.buttons.iter().copied() {
             let b = room::BUTTON_BASE;
             world.insert_collider(
                 ColliderBuilder::cuboid(b.x, b.y, b.z)
@@ -1010,6 +1040,7 @@ impl Sim {
             drones: drones::DroneState::default(),
             bow_area_state: crate::bow_area::BowAreaState::default(),
             gun_area_state: crate::gun_area::GunAreaState::default(),
+            playground,
         };
         for i in 0..sim.props.len() {
             if sim.props[i].spawn.stashed {
@@ -1017,8 +1048,10 @@ impl Sim {
             }
         }
         sim.balloons_start();
-        sim.init_bow_area();
-        sim.init_gun_area();
+        if playground {
+            sim.init_bow_area();
+            sim.init_gun_area();
+        }
         sim.prev = sim.poses();
         sim
     }
@@ -1278,62 +1311,175 @@ impl Sim {
         self.prev = self.poses();
     }
 
+    /// Puts prop `i` back where it started, as it started (out of any hand,
+    /// pocket or pistol, uncrushed, its joint at its start).
+    fn reset_prop(&mut self, i: usize) {
+        if let Some(h) = self.props[i].held_by {
+            self.release(h, false);
+        }
+        for hand in &mut self.hands {
+            for slot in [&mut hand.aim, &mut hand.lock, &mut hand.hover] {
+                if *slot == Some(i) {
+                    *slot = None;
+                }
+            }
+        }
+        if self.props[i].crushed {
+            self.set_crushed(i, false);
+        }
+        let p = &mut self.props[i];
+        p.worn = false;
+        p.flight = None;
+        p.crush = 0.0;
+        p.stroke = None;
+        p.pocket = None;
+        p.seated = None;
+        p.stashed = false;
+        p.last_world_pos = None;
+        p.rounds = match p.spawn.kind {
+            PropKind::Model(m) => m.rounds(),
+            _ => 0,
+        };
+        if let Some(g) = &mut p.gun {
+            *g = armory::Gun::default();
+        }
+        p.arrow = None;
+        let mut pose = to_r(p.spawn.pose());
+        if let Some(f) = &mut p.fixture {
+            f.x = f.joint.start;
+            f.latched = f.joint.latch && f.joint.start.abs() < 0.03;
+            f.settled = None;
+            f.tooth = 0;
+            f.grasp = None;
+            pose = to_r(f.pose_at(f.x));
+        }
+        let (body, collider) = (p.body, p.collider);
+        let b = &mut self.world.bodies[body];
+        b.set_body_type(RigidBodyType::Dynamic, true);
+        b.set_position(pose, true);
+        b.set_linvel(Vector::ZERO, true);
+        b.set_angvel(Vector::ZERO, true);
+        self.world.colliders[collider].set_collision_groups(prop_groups(true));
+    }
+
+    /// Puts prop `i` alone back where it started (a game's level: a thing
+    /// that was unmade comes back on its stand). One that starts stashed is
+    /// hidden again; its ropes are cut.
+    pub fn put_back(&mut self, i: usize) {
+        self.show_prop(i);
+        if self.props[i].spawn.stashed {
+            self.hide(i);
+        }
+        self.prev = self.poses();
+    }
+
+    /// Brings prop `i` into the world where it starts, whether or not it
+    /// starts stashed: a thing a game makes appear.
+    pub fn show_prop(&mut self, i: usize) {
+        self.remove_pull_ropes_for_target(i);
+        self.popped.retain(|&(b, _)| b != i);
+        self.reset_prop(i);
+        if self.is(i, Model::Balloon) {
+            let at = self.props[i].spawn.at;
+            self.float_balloon(i, at);
+        }
+        self.prev = self.poses();
+    }
+
+    /// Takes prop `i` out of the world: out of any hand, off any rope, out
+    /// of sight and touch until it is put back (`put_back`).
+    pub fn vanish(&mut self, i: usize) {
+        self.props[i].arrow = None;
+        self.unsling(i);
+        self.hide(i);
+    }
+
+    /// Fixes prop `i` at `pose` for good (until it is put back): out of any
+    /// hand, off any rope, a part of the level that hands and props meet.
+    pub fn fix_prop(&mut self, i: usize, pose: Pose) {
+        self.detach_prop_from_hands(i);
+        self.remove_pull_ropes_for_target(i);
+        let p = &mut self.props[i];
+        p.hands_off_until = 0;
+        let (body, collider) = (p.body, p.collider);
+        let b = &mut self.world.bodies[body];
+        b.set_body_type(RigidBodyType::KinematicPositionBased, true);
+        b.set_position(to_r(pose), true);
+        b.set_linvel(Vector::ZERO, true);
+        b.set_angvel(Vector::ZERO, true);
+        self.world.colliders[collider].set_collision_groups(prop_groups(true));
+    }
+
+    /// Moves a fixed prop (`fix_prop`) to `pose` over the next step.
+    pub fn move_fixed(&mut self, i: usize, pose: Pose) {
+        let b = &mut self.world.bodies[self.props[i].body];
+        if b.is_kinematic() {
+            b.set_next_kinematic_position(to_r(pose));
+        }
+    }
+
+    /// Sets a loose prop's velocity (a current carrying it, a gust): its
+    /// spin is left as it is. Nothing happens to one that is held or fixed.
+    pub fn set_prop_velocity(&mut self, i: usize, v: Vec3) {
+        if self.props[i].held_by.is_some() {
+            return;
+        }
+        let b = &mut self.world.bodies[self.props[i].body];
+        if b.is_dynamic() {
+            b.set_linvel(rv(v), true);
+        }
+    }
+
+    /// Whether a gravity glove can call prop `i` (it can, unless a game
+    /// says otherwise: a thing too heavy for a hand, which wants a rope).
+    /// One that is not callable is never aimed at.
+    pub fn set_callable(&mut self, i: usize, callable: bool) {
+        self.props[i].uncallable = !callable;
+    }
+
+    /// Whether a gravity glove can call prop `i` (`set_callable`).
+    pub fn callable(&self, i: usize) -> bool {
+        !self.props[i].uncallable
+    }
+
+    /// Marks prop `i` as a thing a rope arrow is meant for: one loosed
+    /// within `Tuning::rope_assist` of it flies to it.
+    pub fn set_rope_target(&mut self, i: usize, on: bool) {
+        self.props[i].rope_target = on;
+    }
+
+    /// Any arrow loosed within `degrees` of prop `i` flies to it (0, as
+    /// every prop starts: none). A game's quiet help for a player who keeps
+    /// missing.
+    pub fn set_aim_assist(&mut self, i: usize, degrees: f32) {
+        self.props[i].assist = degrees.max(0.0);
+    }
+
+    /// Takes every rope arrow's line off prop `i` (a game is done with
+    /// the haul).
+    pub fn unrope(&mut self, i: usize) {
+        self.remove_pull_ropes_for_target(i);
+    }
+
+    /// Whether a rope arrow's line is on prop `i`.
+    pub fn roped(&self, i: usize) -> bool {
+        self.rope_on(i)
+    }
+
     /// Puts station `s`'s props back where they started.
     pub fn reset_station(&mut self, s: usize) {
         self.reset_talk();
-        if s == room::WHITEBOARD && !self.strokes.is_empty() {
+        // A level of a game's own numbers its stations itself: none of
+        // them is the playground's whiteboard, armory or story area.
+        let playground = self.playground;
+        if (!playground || s == room::WHITEBOARD) && !self.strokes.is_empty() {
             self.strokes.clear();
             self.ink_rev += 1;
         }
         for i in self.props_of(s) {
-            if let Some(h) = self.props[i].held_by {
-                self.release(h, false);
-            }
-            for hand in &mut self.hands {
-                for slot in [&mut hand.aim, &mut hand.lock, &mut hand.hover] {
-                    if *slot == Some(i) {
-                        *slot = None;
-                    }
-                }
-            }
-            if self.props[i].crushed {
-                self.set_crushed(i, false);
-            }
-            let p = &mut self.props[i];
-            p.worn = false;
-            p.flight = None;
-            p.crush = 0.0;
-            p.stroke = None;
-            p.pocket = None;
-            p.seated = None;
-            p.stashed = false;
-            p.last_world_pos = None;
-            p.rounds = match p.spawn.kind {
-                PropKind::Model(m) => m.rounds(),
-                _ => 0,
-            };
-            if let Some(g) = &mut p.gun {
-                *g = armory::Gun::default();
-            }
-            p.arrow = None;
-            let mut pose = to_r(p.spawn.pose());
-            if let Some(f) = &mut p.fixture {
-                f.x = f.joint.start;
-                f.latched = f.joint.latch && f.joint.start.abs() < 0.03;
-                f.settled = None;
-                f.tooth = 0;
-                f.grasp = None;
-                pose = to_r(f.pose_at(f.x));
-            }
-            let (body, collider) = (p.body, p.collider);
-            let b = &mut self.world.bodies[body];
-            b.set_body_type(RigidBodyType::Dynamic, true);
-            b.set_position(pose, true);
-            b.set_linvel(Vector::ZERO, true);
-            b.set_angvel(Vector::ZERO, true);
-            self.world.colliders[collider].set_collision_groups(prop_groups(true));
+            self.reset_prop(i);
         }
-        if s == room::ARMORY || s == crate::area::GUN_STATION {
+        if !playground || s == room::ARMORY || s == crate::area::GUN_STATION {
             self.backpack = BACKPACK_START;
             for h in &mut self.hands {
                 h.rack = None;
@@ -1341,7 +1487,8 @@ impl Sim {
                 h.steady = None;
             }
         }
-        if s == room::ARMORY
+        if !playground
+            || s == room::ARMORY
             || s == room::ARCHERY
             || s == crate::area::BOW_STATION
             || s == crate::area::GUN_STATION
@@ -1352,20 +1499,20 @@ impl Sim {
                 }
             }
         }
-        if s == room::ARCHERY {
+        if !playground || s == room::ARCHERY {
             self.balloons_start();
         }
-        if s == room::HARPOON {
+        if !playground || s == room::HARPOON {
             self.hook = None;
         }
         self.reset_fire(s);
         self.reset_rope(s);
         self.reset_destruct(s);
         self.reset_drones(s);
-        if s == crate::area::BOW_STATION {
+        if playground && s == crate::area::BOW_STATION {
             self.reset_bow_area();
         }
-        if s == crate::area::GUN_STATION {
+        if playground && s == crate::area::GUN_STATION {
             self.reset_gun_area();
         }
         self.prev = self.poses();
@@ -1409,12 +1556,17 @@ impl Sim {
         self.steps += 1;
         self.catch();
         self.after_step();
-        self.step_bow_area(dt);
-        self.step_gun_area(dt);
+        if self.playground {
+            self.step_bow_area(dt);
+            self.step_gun_area(dt);
+        }
         self.ink();
     }
 
     fn step_minigames(&mut self, dt: f32) {
+        if !self.playground {
+            return;
+        }
         self.bow_game.tick(dt);
         self.gun_game.tick(dt);
         if self.dialogue.step(dt)
@@ -1791,6 +1943,7 @@ impl Sim {
                 || p.arrow.is_some()
                 || !self.world.bodies[p.body].is_dynamic()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
+                || p.uncallable
             {
                 continue;
             }
@@ -1835,12 +1988,13 @@ impl Sim {
                 self.release(h, true);
             }
         }
-        // A bow hand closing on a rigged line puts the bow on the back (it
-        // comes back after the ride) instead of dropping it.
+        // A bow hand closing on a rigged line, or on the tail of a rope to
+        // haul, puts the bow on the back (it comes back after the ride, or
+        // when the hand opens) instead of dropping it.
         if sticky
             && self.hands[h].pressed
             && self.holding(h).is_some_and(|p| self.is(p, Model::Bow))
-            && self.palm_on_rigged_line(h)
+            && (self.palm_on_rigged_line(h) || self.palm_on_rope_tail(h))
         {
             self.hands[h].pressed = false;
             self.sling_bow(h);
@@ -1855,7 +2009,9 @@ impl Sim {
             self.hands[h].letting_go = None;
         } else if self.hands[h].pressed {
             self.hands[h].pressed = false;
-            self.hands[h].letting_go = Some(0.0);
+            // A squeeze beside a line being hauled is a reach for the
+            // line that missed it, not a wish to be rid of the bow.
+            self.hands[h].letting_go = (!self.palm_by_a_rope(h)).then_some(0.0);
         } else if let Some(t) = self.hands[h].letting_go {
             let t = t + self.tuning.dt();
             self.hands[h].letting_go = Some(t);
@@ -1872,7 +2028,12 @@ impl Sim {
             hand.aim = None;
             return;
         }
-        let hover = self.within_reach(h);
+        // A rope's tail in the palm comes before what the other hand holds:
+        // reaching for the line just loosed, which hangs beside the bow,
+        // takes the line and leaves the bow where it is.
+        let hover = self
+            .within_reach(h)
+            .filter(|&p| !(self.props[p].held_by.is_some() && self.palm_on_rope_tail(h)));
         self.hands[h].hover = hover;
         if self.hands[h].pressed {
             if let Some(p) = hover {
@@ -2389,7 +2550,8 @@ impl Sim {
                 let on = btn.on;
                 let at = btn.spawn.at;
                 self.events.push(Event::Button { button: b, on });
-                if b >= room::PORTAL_BUTTON_START
+                if self.playground
+                    && b >= room::PORTAL_BUTTON_START
                     && b < room::PORTAL_BUTTON_START + crate::area::PORTALS.len()
                 {
                     let target_station =
@@ -2432,11 +2594,26 @@ impl Sim {
                 // Never into the furniture: a controller inside the bench
                 // leaves the hand where it is, the ghost showing the gap.
                 if (t.position - at).length() > self.tuning.hand_snap && self.hand_fits(t) {
-                    self.release(h, false);
-                    let body = &mut self.world.bodies[self.hands[h].body];
-                    body.set_position(to_r(t), true);
-                    body.set_linvel(Vector::ZERO, true);
-                    body.set_angvel(Vector::ZERO, true);
+                    // A sticky thing (a bow, a pistol) is never dropped by
+                    // accident: it jumps with the hand, as it was held.
+                    let carried = self.holding(h).filter(|&p| self.is_sticky(p)).map(|p| {
+                        let hand = to_g(self.world.bodies[self.hands[h].body].position());
+                        let prop = to_g(self.world.bodies[self.props[p].body].position());
+                        (p, hand.inverse().then(prop))
+                    });
+                    if carried.is_none() {
+                        self.release(h, false);
+                    }
+                    let mut bodies = vec![(self.hands[h].body, t)];
+                    if let Some((p, held)) = carried {
+                        bodies.push((self.props[p].body, t.then(held)));
+                    }
+                    for (b, pose) in bodies {
+                        let body = &mut self.world.bodies[b];
+                        body.set_position(to_r(pose), true);
+                        body.set_linvel(Vector::ZERO, true);
+                        body.set_angvel(Vector::ZERO, true);
+                    }
                 }
             }
         }

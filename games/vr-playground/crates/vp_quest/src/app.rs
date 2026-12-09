@@ -93,6 +93,16 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     let (mut hs, gl) = unsafe { Headset::new(activity, info)? };
     // SAFETY: a query on the current context.
     log(&unsafe { gl.get_parameter_string(glow::RENDERER) });
+    // Which of the two-eye extensions the driver has: the first thing to
+    // know on a headset this has not run on.
+    let mut multiview: Vec<&str> = gl
+        .supported_extensions()
+        .iter()
+        .filter(|e| e.contains("multiview"))
+        .map(String::as_str)
+        .collect();
+    multiview.sort_unstable();
+    log(&format!("multiview: {}", multiview.join(" ")));
     log(&format!("OpenXR extensions: {}", hs.extensions.join(" ")));
     // The cameras, if the system lets an app have them.
     let passthrough = if dev.get("passthrough") == Some("0") {

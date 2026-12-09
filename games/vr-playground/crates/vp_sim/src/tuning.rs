@@ -65,6 +65,10 @@ pub struct Tuning {
     /// How long the grip must be held squeezed to let go of a sticky thing
     /// (pistol, bow, harpoon), s: a brief squeeze keeps it.
     pub release_hold: f32,
+    /// A rope arrow loosed within this many degrees of a thing marked for
+    /// a rope (`Sim::set_rope_target`) flies to it: the rope is a tool, not
+    /// a test of aim. 0, the playground's: none.
+    pub rope_assist: f32,
     /// Beacon Ridge: how long the storm takes to close the pass once a run
     /// starts, s.
     pub storm_secs: f32,
@@ -102,6 +106,7 @@ impl Default for Tuning {
             eject_push: 1.6,
             eject_hands_off: 0.6,
             release_hold: 0.4,
+            rope_assist: 0.0,
             storm_secs: 360.0,
             holster_reach: 0.2,
         }
@@ -144,6 +149,7 @@ impl Tuning {
             "eject_push" => &mut self.eject_push,
             "eject_hands_off" => &mut self.eject_hands_off,
             "release_hold" => &mut self.release_hold,
+            "rope_assist" => &mut self.rope_assist,
             "storm_secs" => &mut self.storm_secs,
             "holster_reach" => &mut self.holster_reach,
             "pull_homing" => {

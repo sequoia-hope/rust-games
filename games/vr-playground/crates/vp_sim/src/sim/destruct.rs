@@ -142,6 +142,9 @@ impl Sim {
             shot_at: 0,
             locked: false,
             last_world_pos: None,
+            uncallable: false,
+            rope_target: false,
+            assist: 0.0,
         });
         if spawn.stashed {
             self.hide(idx);
@@ -286,6 +289,9 @@ impl Sim {
                 shot_at: 0,
                 locked: false,
                 last_world_pos: None,
+                uncallable: false,
+                rope_target: false,
+                assist: 0.0,
             });
             self.destruct.debris.push(DebrisSlot {
                 prop_idx,

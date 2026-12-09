@@ -98,17 +98,22 @@ fn draw_and_nock(
     arrow
 }
 
-/// Drops the sticky bow from the LEFT hand so both hands are free.
+/// The bow hand closes where the rope's end hangs: the bow goes onto the
+/// back for as long as that hand is on the line (P29), so both hands can
+/// haul without the bow being put down.
 fn drop_bow(hands: &mut Hands, s: &mut Sim) {
-    if s.holding(LEFT).is_some() {
-        hands.grip[LEFT] = 0.0;
-        hands.run(s, 0.05);
-        hands.grip[LEFT] = 1.0;
-        hands.run(s, 0.5);
-        hands.grip[LEFT] = 0.0;
-        hands.run(s, 0.1);
-    }
-    assert!(s.holding(LEFT).is_none(), "bow dropped");
+    let bow = s.holding(LEFT).expect("the bow is in the left hand");
+    hands.grip[LEFT] = 0.0;
+    hands.run(s, 0.05);
+    hands.grip[LEFT] = 1.0;
+    hands.run(s, 0.5);
+    assert_eq!(s.slung_bow(), Some(bow), "the bow is slung while it hauls");
+    assert!(
+        s.holding(LEFT).is_none(),
+        "the bow hand is free for the line"
+    );
+    hands.grip[LEFT] = 0.0;
+    hands.run(s, 0.1);
 }
 
 /// Performs one pull stroke with hand `h` on the first rope tail found in `rope_views()`.
@@ -472,8 +477,9 @@ fn b2_rope_arrow_quiver_button_and_drawbridge_pull() {
     );
 
     // Now shoot a second rope arrow at the loose dynamic crate and pull it closer via RopeJoint.
-    hands.take(&mut s, LEFT, bow);
-    hands.grip[LEFT] = 0.0;
+    // The bow came back off the back to the hand that slung it.
+    hands.run(&mut s, 0.5);
+    assert_eq!(s.holding(LEFT), Some(bow), "the slung bow is back in hand");
     let crate_before = s.prop_pose(crate_prop).position;
     let dist_before = (crate_before - head_at(ARCHERY).position).length();
     let rope_arrow2 = draw_and_nock(

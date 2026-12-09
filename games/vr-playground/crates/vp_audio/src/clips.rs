@@ -222,11 +222,11 @@ pub fn index_texts(json: &str) -> Result<Vec<(String, String)>, String> {
         .collect())
 }
 
-/// Loads every script line's clip into `bank`: reads `voices/index.json`
-/// and `voices/<id>.wav` through `read` (a path under `audio/`), and
-/// publishes each clip recorded from the line's current words. Returns how
-/// many it loaded. Meant for a low-priority thread ([`spawn_clip_loader`]).
-pub fn load_clips(bank: &ClipBank, read: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+fn load_clips_iter<'a>(
+    bank: &ClipBank,
+    script: impl Iterator<Item = (&'a str, &'a str)>,
+    read: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> usize {
     let Some(index) = read("voices/index.json").and_then(|b| String::from_utf8(b).ok()) else {
         return 0;
     };
@@ -234,15 +234,15 @@ pub fn load_clips(bank: &ClipBank, read: &dyn Fn(&str) -> Option<Vec<u8>>) -> us
         return 0;
     };
     let mut loaded = 0;
-    for (k, line) in vp_sim::lines::ALL.iter().enumerate() {
+    for (k, (line_id, line_text)) in script.enumerate() {
         if bank.is_stopped() {
             break;
         }
-        let current = texts.iter().any(|(id, t)| id == line.id && t == line.text);
+        let current = texts.iter().any(|(id, t)| id == line_id && t == line_text);
         if !current {
             continue;
         }
-        let Some(bytes) = read(&format!("voices/{}.wav", line.id)) else {
+        let Some(bytes) = read(&format!("voices/{line_id}.wav")) else {
             continue;
         };
         if let Ok(clip) = decode_ima_wav(&bytes)
@@ -252,6 +252,28 @@ pub fn load_clips(bank: &ClipBank, read: &dyn Fn(&str) -> Option<Vec<u8>>) -> us
         }
     }
     loaded
+}
+
+/// Loads every script line's clip into `bank`: reads `voices/index.json`
+/// and `voices/<id>.wav` through `read` (a path under `audio/`), and
+/// publishes each clip recorded from the line's current words. Returns how
+/// many it loaded. Meant for a low-priority thread ([`spawn_clip_loader`]).
+pub fn load_clips(bank: &ClipBank, read: &dyn Fn(&str) -> Option<Vec<u8>>) -> usize {
+    load_clips_iter(
+        bank,
+        vp_sim::lines::ALL.iter().map(|l| (l.id, l.text)),
+        read,
+    )
+}
+
+/// Loads clips into `bank` for an arbitrary `script` of `(id, text)` pairs,
+/// mapping slot `k` to `script[k]`.
+pub fn load_clips_for(
+    bank: &ClipBank,
+    script: &[(&str, &str)],
+    read: &dyn Fn(&str) -> Option<Vec<u8>>,
+) -> usize {
+    load_clips_iter(bank, script.iter().copied(), read)
 }
 
 /// Loads the clips on a low-priority background thread.
@@ -265,6 +287,25 @@ pub fn spawn_clip_loader(
         .spawn(move || {
             crate::output::lower_thread_priority();
             load_clips(&bank, &read)
+        })
+}
+
+/// Loads clips for an arbitrary `(id, text)` script on a low-priority background thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn spawn_clip_loader_for(
+    bank: std::sync::Arc<ClipBank>,
+    script: Vec<(String, String)>,
+    read: impl Fn(&str) -> Option<Vec<u8>> + Send + 'static,
+) -> std::io::Result<std::thread::JoinHandle<usize>> {
+    std::thread::Builder::new()
+        .name("voice-clips".to_owned())
+        .spawn(move || {
+            crate::output::lower_thread_priority();
+            let refs: Vec<(&str, &str)> = script
+                .iter()
+                .map(|(id, text)| (id.as_str(), text.as_str()))
+                .collect();
+            load_clips_for(&bank, &refs, &read)
         })
 }
 
@@ -541,5 +582,25 @@ mod tests {
         assert_eq!(bank.ready(), 1);
         // Write-once.
         assert!(!bank.publish(a.index(), Box::new(decode_ima_wav(TONE).unwrap())));
+    }
+
+    #[test]
+    fn loads_custom_script_into_sized_bank() {
+        let script = [("custom.1", "Hello world."), ("custom.2", "Second line.")];
+        let index = r#"{"clips": {
+            "custom.1": {"text": "Hello world."},
+            "custom.2": {"text": "Stale words."}
+        }}"#;
+        let read = move |rel: &str| -> Option<Vec<u8>> {
+            match rel {
+                "voices/index.json" => Some(index.as_bytes().to_vec()),
+                "voices/custom.1.wav" | "voices/custom.2.wav" => Some(TONE.to_vec()),
+                _ => None,
+            }
+        };
+        let bank = ClipBank::new(script.len());
+        assert_eq!(load_clips_for(&bank, &script, &read), 1);
+        assert!(bank.has(0));
+        assert!(!bank.has(1));
     }
 }

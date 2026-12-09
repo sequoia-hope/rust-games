@@ -135,18 +135,17 @@ impl Rig {
         self.glide(s, h, over(0.24), 0.25);
     }
 
-    /// Drops a sticky prop (like the bow) from hand `h`.
+    /// Hand `h` lets go of the bow with a squeeze held a moment. Away
+    /// from a rope that drops it; where a rope's end hangs, the bow goes
+    /// onto the back while that hand is on the line (P29).
     fn drop_sticky(&mut self, s: &mut Sim, h: usize) {
-        if s.holding(h).is_some() {
-            self.grip[h] = 0.0;
-            self.run(s, 0.05);
-            // Squeezed and held a moment: a brief squeeze keeps it.
-            self.grip[h] = 1.0;
-            self.run(s, 0.5);
-            self.grip[h] = 0.0;
-            self.run(s, 0.1);
-        }
+        self.grip[h] = 0.0;
+        self.run(s, 0.05);
+        self.grip[h] = 1.0;
+        self.run(s, 0.5);
         assert!(s.holding(h).is_none(), "hand {h} should be empty");
+        self.grip[h] = 0.0;
+        self.run(s, 0.1);
     }
 
     /// Presses a push button whose base top is at `button_at` with hand `h`.

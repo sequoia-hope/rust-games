@@ -39,6 +39,7 @@ pub fn light_for_area(area: AreaId) -> Light {
             horizon: Vec3::new(0.86, 0.46, 0.36),
             fog: 0.008,
             ground: Vec3::new(0.13, 0.20, 0.16),
+            wind: 0.0,
         },
         AreaId::RelayDepot => Light {
             sun: Vec3::new(0.62, 0.36, -0.70).normalize(),
@@ -48,6 +49,7 @@ pub fn light_for_area(area: AreaId) -> Light {
             horizon: Vec3::new(0.76, 0.48, 0.24),
             fog: 0.010,
             ground: Vec3::new(0.14, 0.15, 0.17),
+            wind: 0.0,
         },
     }
 }
@@ -1407,6 +1409,7 @@ pub fn storm_light(base: Light, storm: f32) -> Light {
         horizon: base.horizon.lerp(grey, sky),
         fog: base.fog + 0.012 * t * t,
         ground: base.ground.lerp(Vec3::new(0.07, 0.08, 0.09), sky),
+        wind: base.wind.max(t),
     }
 }
 

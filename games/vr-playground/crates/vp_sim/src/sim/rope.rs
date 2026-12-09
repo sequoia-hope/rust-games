@@ -10,6 +10,11 @@ const ZIPLINE_HIT_RADIUS: f32 = 0.85;
 const ZIPLINE_LOOSE_RADIUS: f32 = 6.0;
 /// Reach radius for grabbing a rope tail end with a closed empty hand, m.
 const ROPE_GRAB_RADIUS: f32 = 0.30;
+/// How far out along a held line the other hand may take it, m.
+const ROPE_TAKE_REACH: f32 = 0.8;
+/// How near a hauling line a squeeze of the bow hand is taken for a reach
+/// at the line (and so never drops the bow), m.
+const ROPE_NEAR: f32 = 0.5;
 /// Pull distance accumulated per `Event::RopePull` stroke, m.
 const ROPE_PULL_STROKE: f32 = 0.12;
 /// Minimum allowed rope length after pulling, m.
@@ -240,6 +245,9 @@ impl Sim {
             shot_at: 0,
             locked: false,
             last_world_pos: None,
+            uncallable: false,
+            rope_target: false,
+            assist: 0.0,
         });
         if spawn.stashed {
             self.hide(idx);
@@ -327,6 +335,93 @@ impl Sim {
         })
     }
 
+    /// Whether hand `h`'s palm is on the tail of a rope to haul on.
+    pub(super) fn palm_on_rope_tail(&self, h: usize) -> bool {
+        let palm = self.palm(h);
+        self.rope.pull_ropes.iter().any(|r| {
+            let d = if r.grabber.is_some_and(|g| g.hand != h) {
+                self.to_held_line(palm, r)
+            } else {
+                (palm - r.tail_pos).length()
+            };
+            d <= ROPE_GRAB_RADIUS
+        })
+    }
+
+    /// Whether hand `h`'s palm is beside a hauling line, anywhere along
+    /// it: nearer than `ROPE_NEAR`, further than a grab reaches.
+    pub(super) fn palm_by_a_rope(&self, h: usize) -> bool {
+        let palm = self.palm(h);
+        self.rope.pull_ropes.iter().any(|r| {
+            let out = self.rope_anchor_pos(r.anchor) - r.tail_pos;
+            let len2 = out.length_squared();
+            let t = if len2 < 1e-6 {
+                0.0
+            } else {
+                ((palm - r.tail_pos).dot(out) / len2).clamp(0.0, 1.0)
+            };
+            (palm - (r.tail_pos + out * t)).length() <= ROPE_NEAR
+        })
+    }
+
+    /// How far `palm` is from the first stretch of a line a hand has hold
+    /// of: from that hand out toward what the line is on, `ROPE_TAKE_REACH`
+    /// of it. Where the other hand reaches to take the line next.
+    fn to_held_line(&self, palm: Vec3, r: &PullRope) -> f32 {
+        let out = self.rope_anchor_pos(r.anchor) - r.tail_pos;
+        let len = out.length();
+        if len < 1e-3 {
+            return (palm - r.tail_pos).length();
+        }
+        let dir = out / len;
+        let along = (palm - r.tail_pos)
+            .dot(dir)
+            .clamp(0.0, len.min(ROPE_TAKE_REACH));
+        (palm - (r.tail_pos + dir * along)).length()
+    }
+
+    /// The line a rope arrow put on prop `i` (the first, if there are two).
+    fn rope_to(&self, i: usize) -> Option<usize> {
+        self.rope
+            .pull_ropes
+            .iter()
+            .position(|r| matches!(r.anchor, RopeAnchor::Prop { prop, .. } if prop == i))
+    }
+
+    /// How long the line on prop `i` is, m: what hauling shortens.
+    pub fn rope_len(&self, i: usize) -> Option<f32> {
+        self.rope_to(i).map(|k| self.rope.pull_ropes[k].rope_len)
+    }
+
+    /// The hand hauling on the line to prop `i`, if one has hold of it.
+    pub fn rope_hand(&self, i: usize) -> Option<usize> {
+        let k = self.rope_to(i)?;
+        self.rope.pull_ropes[k].grabber.map(|g| g.hand)
+    }
+
+    /// Lets `by` metres of the line to prop `i` back out: a load that takes
+    /// line (a current, a thing that will not come). What was hauled in is
+    /// given back; the prop is free to go that much further.
+    pub fn pay_out(&mut self, i: usize, by: f32) {
+        let Some(k) = self.rope_to(i) else { return };
+        let r = &mut self.rope.pull_ropes[k];
+        r.rope_len += by.max(0.0);
+        let len = r.rope_len;
+        if let Some(jh) = r.joint
+            && let Some(j) = self.world.impulse_joints.get_mut(jh, true)
+        {
+            j.data.set_limits(JointAxis::LinX, [0.0, len]);
+        }
+    }
+
+    /// Whether a rope to haul on is tied to prop `i`.
+    pub(super) fn rope_on(&self, i: usize) -> bool {
+        self.rope
+            .pull_ropes
+            .iter()
+            .any(|r| matches!(r.anchor, RopeAnchor::Prop { prop, .. } if prop == i))
+    }
+
     /// The bow in hand `h` goes on the back: its hand closes on a line. It
     /// comes back to that hand when the ride ends, or when the hand lets go
     /// without riding.
@@ -388,7 +483,7 @@ impl Sim {
                 .into_iter()
                 .find(|&h| self.hands[h].target.is_some() && self.hands[h].held.is_none());
             if let Some(h) = hand {
-                self.unsling(h);
+                self.unsling_to(h);
                 return;
             }
         }
@@ -396,8 +491,15 @@ impl Sim {
         self.world.bodies[self.props[sl.bow].body].set_next_kinematic_position(to_r(at));
     }
 
+    /// Prop `i` is no longer the bow on the back, if it was.
+    pub(super) fn unsling(&mut self, i: usize) {
+        if self.rope.slung.is_some_and(|s| s.bow == i) {
+            self.rope.slung = None;
+        }
+    }
+
     /// The slung bow back into hand `h`.
-    fn unsling(&mut self, h: usize) {
+    fn unsling_to(&mut self, h: usize) {
         let Some(sl) = self.rope.slung.take() else {
             return;
         };
@@ -491,6 +593,11 @@ impl Sim {
         }
 
         self.remove_pull_rope_for_arrow(arrow);
+        // One line to a thing: a new one takes the place of the old, which
+        // would hold it to where the player stood before.
+        if let Some(t) = struck.filter(|_| is_drawbridge || is_dynamic_prop) {
+            self.remove_pull_ropes_for_target(t);
+        }
 
         let anchor = if let Some(t) = struck.filter(|_| is_drawbridge || is_dynamic_prop) {
             let local = self.prop_pose(t).inverse().apply(at);
@@ -624,8 +731,10 @@ impl Sim {
                 let d = if r.grabber.is_none() {
                     (palm - r.tail_pos).length()
                 } else if hand.pressed {
-                    (palm - r.tail_pos)
-                        .length()
+                    // Hand over hand: the other hand takes the line where
+                    // it runs out from the one that has it, or where its
+                    // end first hung.
+                    self.to_held_line(palm, r)
                         .min((palm - r.home_tail).length())
                 } else {
                     continue;

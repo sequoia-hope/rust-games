@@ -21,14 +21,29 @@ pub struct Scene {
 }
 
 impl Scene {
+    /// The playground's scene.
     pub fn new(r: &mut Renderer) -> Result<Scene, String> {
+        Self::build(r, None)
+    }
+
+    /// The scene of a game with a level of its own: `statics` is its fixed
+    /// pieces (`mesh::pieces_mesh`), drawn as [`Shape::Statics`]; the
+    /// playground's room, its story areas and their weather stay empty.
+    /// The props, hands, marks and panels are the playground's.
+    pub fn for_level(r: &mut Renderer, statics: &mesh::Mesh) -> Result<Scene, String> {
+        Self::build(r, Some(statics))
+    }
+
+    fn build(r: &mut Renderer, level: Option<&mesh::Mesh>) -> Result<Scene, String> {
         let p = mesh::props();
+        let own = level.is_none();
+        let or_empty = |m: fn() -> mesh::Mesh| if own { m() } else { mesh::Mesh::default() };
         let all = [
-            (Shape::Statics, mesh::statics()),
-            (Shape::BowStatics, mesh::bow_statics()),
-            (Shape::GunStatics, mesh::gun_statics()),
-            (Shape::Ring, mesh::ring()),
-            (Shape::Holes, mesh::holes()),
+            (Shape::Statics, level.cloned().unwrap_or_else(mesh::statics)),
+            (Shape::BowStatics, or_empty(mesh::bow_statics)),
+            (Shape::GunStatics, or_empty(mesh::gun_statics)),
+            (Shape::Ring, or_empty(mesh::ring)),
+            (Shape::Holes, or_empty(mesh::holes)),
             (Shape::Lamp, mesh::lamp()),
             (Shape::Cap, mesh::cap()),
             (Shape::Bottle, p.bottle),
@@ -64,11 +79,20 @@ impl Scene {
             (Shape::StunOrb, char_mesh::stun_orb_mesh()),
             (Shape::WristShield, char_mesh::wrist_shield_mesh()),
             (Shape::Glider, char_mesh::glider_mesh()),
-            (Shape::Snow(0), crate::env_mesh::snow_mesh(700, 0x5A0F_1A4E)),
-            (Shape::Snow(1), crate::env_mesh::snow_mesh(900, 0x5A0F_2B5F)),
-            (Shape::StormWall, crate::env_mesh::storm_wall_mesh()),
-            (Shape::StripLights, crate::env_mesh::strip_lights_mesh()),
-            (Shape::Lanterns, crate::env_mesh::lantern_mesh()),
+            (
+                Shape::Snow(0),
+                or_empty(|| crate::env_mesh::snow_mesh(700, 0x5A0F_1A4E)),
+            ),
+            (
+                Shape::Snow(1),
+                or_empty(|| crate::env_mesh::snow_mesh(900, 0x5A0F_2B5F)),
+            ),
+            (Shape::StormWall, or_empty(crate::env_mesh::storm_wall_mesh)),
+            (
+                Shape::StripLights,
+                or_empty(crate::env_mesh::strip_lights_mesh),
+            ),
+            (Shape::Lanterns, or_empty(crate::env_mesh::lantern_mesh)),
             (Shape::PortalArch, char_mesh::portal_arch_mesh()),
             (Shape::Smoke, mesh::Mesh::default()),
             (Shape::Panel(0), mesh::Mesh::default()),

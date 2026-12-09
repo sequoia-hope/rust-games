@@ -101,6 +101,24 @@ impl Sim {
         }
     }
 
+    /// [`Sim::teleport_arc`] for a hand the eye at `eye` can see: with a
+    /// fixed piece between them (a hand pushed through a wall), the arc
+    /// is no more than its start and lands nowhere.
+    pub fn teleport_arc_seen(&self, eye: Vec3, from: Vec3, dir: Vec3) -> Arc {
+        let d = from - eye;
+        let len = d.length();
+        if len > 1e-3 {
+            let ray = Ray::new(rv(eye), rv(d / len));
+            if self.first_fixed_hit(&ray, len).is_some() {
+                return Arc {
+                    points: vec![from],
+                    landing: None,
+                };
+            }
+        }
+        self.teleport_arc(from, dir)
+    }
+
     fn landing(&self, at: Vec3, normal: Vec3, walkable: bool) -> Landing {
         let refusal = if !walkable {
             Some(Refusal::NotFloor)

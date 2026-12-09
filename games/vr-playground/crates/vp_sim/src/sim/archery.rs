@@ -268,6 +268,10 @@ impl Sim {
     fn loose(&mut self, a: usize, bow: usize, hand: usize, draw: f32) {
         let pose = self.prop_pose(bow).then(model::nocked(draw));
         let speed = model::ARROW_SPEED * draw / model::DRAW_MAX;
+        let mut pose = pose;
+        if let Some(dir) = self.assisted(a, pose, speed) {
+            pose.rotation = Quat::from_rotation_arc(Vec3::NEG_Z, dir);
+        }
         let v = pose.rotation * Vec3::NEG_Z * speed;
         self.props[a].arrow = Some(Arrow::Flying {
             v,
@@ -289,6 +293,42 @@ impl Sim {
             draw,
             speed,
         });
+    }
+
+    /// Where an arrow loosed from `pose` at `speed` should fly to meet the
+    /// thing it was all but aimed at: the prop nearest its line among those
+    /// it is within the cone of. A prop's cone is its own
+    /// (`set_aim_assist`), and for a rope arrow at a thing marked for a
+    /// rope (`set_rope_target`) at least `Tuning::rope_assist`. The way
+    /// there allows for the arrow's fall.
+    fn assisted(&self, a: usize, pose: Pose, speed: f32) -> Option<Vec3> {
+        if speed < 1.0 {
+            return None;
+        }
+        let rope = self.is(a, Model::RopeArrow);
+        let dir = pose.rotation * Vec3::NEG_Z;
+        self.props
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| !p.stashed && p.held_by.is_none())
+            .filter_map(|(i, p)| {
+                let cone = if rope && p.rope_target {
+                    p.assist.max(self.tuning.rope_assist)
+                } else {
+                    p.assist
+                }
+                .to_radians();
+                if cone <= 0.0 {
+                    return None;
+                }
+                let to = self.prop_pose(i).position - pose.position;
+                let t = to.length() / speed;
+                let aim = (to - 0.5 * GRAVITY * t * t).normalize_or_zero();
+                let off = dir.angle_between(aim);
+                (aim != Vec3::ZERO && off <= cone).then_some((off, aim))
+            })
+            .min_by(|x, y| x.0.total_cmp(&y.0))
+            .map(|(_, aim)| aim)
     }
 
     /// Arrows in the air: they fall, turn along their path, and stop at
@@ -403,22 +443,36 @@ impl Sim {
         )
     }
 
-    /// The balloons drift, and come back a while after they pop.
+    /// Where balloon prop `i`, the `k`th balloon, floats at time `t`: on
+    /// the playground's paths, or (a level of a game's own) bobbing where
+    /// the level put it.
+    fn balloon_place(&self, i: usize, k: usize, t: f32) -> Vec3 {
+        if self.playground {
+            Self::balloon_at(k, t)
+        } else {
+            self.props[i].spawn.at + Vec3::Y * 0.06 * (0.8 * t + 1.7 * k as f32).sin()
+        }
+    }
+
+    /// The balloons drift, and (the playground's) come back a while after
+    /// they pop; a game's own stay popped until it puts them back.
     fn balloons(&mut self, dt: f32) {
         let now = self.time() + dt;
         let back: Vec<usize> = self
             .popped
             .iter()
-            .filter(|&&(_, t)| now - t >= BALLOON_BACK)
+            .filter(|&&(_, t)| self.playground && now - t >= BALLOON_BACK)
             .map(|&(b, _)| b)
             .collect();
-        self.popped.retain(|&(_, t)| now - t < BALLOON_BACK);
+        let playground = self.playground;
+        self.popped
+            .retain(|&(_, t)| !playground || now - t < BALLOON_BACK);
         let mut k = 0;
         for i in 0..self.props.len() {
             if !self.is(i, Model::Balloon) {
                 continue;
             }
-            let at = Pose::at(Self::balloon_at(k, now));
+            let at = Pose::at(self.balloon_place(i, k, now));
             k += 1;
             if back.contains(&i) {
                 let p = &mut self.props[i];
@@ -442,14 +496,24 @@ impl Sim {
             if !self.is(i, Model::Balloon) {
                 continue;
             }
-            let p = &mut self.props[i];
-            p.stashed = false;
-            let b = &mut self.world.bodies[p.body];
-            b.set_body_type(RigidBodyType::KinematicPositionBased, true);
-            b.set_position(to_r(Pose::at(Self::balloon_at(k, now))), true);
-            self.world.colliders[p.collider].set_collision_groups(prop_groups(true));
+            let at = self.balloon_place(i, k, now);
             k += 1;
+            // A game's balloon that starts out of sight waits to be shown.
+            if !self.playground && self.props[i].spawn.stashed {
+                continue;
+            }
+            self.float_balloon(i, at);
         }
         self.popped.clear();
+    }
+
+    /// Balloon `i` in the world at `at`, on its path from here on.
+    pub(super) fn float_balloon(&mut self, i: usize, at: Vec3) {
+        let p = &mut self.props[i];
+        p.stashed = false;
+        let b = &mut self.world.bodies[p.body];
+        b.set_body_type(RigidBodyType::KinematicPositionBased, true);
+        b.set_position(to_r(Pose::at(at)), true);
+        self.world.colliders[p.collider].set_collision_groups(prop_groups(true));
     }
 }

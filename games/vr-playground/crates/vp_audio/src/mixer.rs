@@ -442,11 +442,21 @@ impl Default for OfflineMixer {
 
 impl OfflineMixer {
     pub fn new() -> Self {
+        Self::with_mixer(Mixer::new())
+    }
+
+    /// Constructs an offline mixer with a [`ClipBank`] attached for `SayLine`.
+    pub fn with_clips(clips: Arc<ClipBank>) -> Self {
+        Self::with_mixer(Mixer::new().with_clips(clips))
+    }
+
+    /// Constructs an offline mixer wrapping a pre-configured [`Mixer`].
+    pub fn with_mixer(mixer: Mixer) -> Self {
         let (producer, consumer) = ring_buffer::<AudioCommand, 256>();
         Self {
             producer,
             consumer,
-            mixer: Mixer::new(),
+            mixer,
         }
     }
 

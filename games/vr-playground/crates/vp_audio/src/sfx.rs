@@ -78,6 +78,22 @@ pub enum SoundId {
     DialogueNext,
     /// A bullet striking something: a bright tick and a gritty puff.
     Impact,
+
+    // Holodeck story one-shots
+    /// The deck unmaking an object at its door: seamless, glassy, a little wrong.
+    DeckDissolve,
+    /// The deck making an object: rising, gathering, locking into solid form.
+    DeckMake,
+    /// Main power dropping out: breaker clunk, descending mains hum, relays dropping, then silence.
+    PowerLost,
+    /// A 3 m log driven into the cut's mouth: heavy timber thud and water surging against it.
+    LogLodged,
+    /// Reconstituted as a copy in the deck: bright, clinical, slightly too cheerful.
+    Reconstituted,
+    /// The hut is saved: small, warm, understated relief.
+    SavedRelief,
+    /// Signing the Dissolution Incident Form: rubber stamp on paper.
+    FormStamp,
 }
 
 /// Complete list of all [`SoundId`] variants (useful for verification and test sweeps).
@@ -142,6 +158,13 @@ pub const ALL_SOUNDS: &[SoundId] = &[
     SoundId::MinigameWin,
     SoundId::DialogueNext,
     SoundId::Impact,
+    SoundId::DeckDissolve,
+    SoundId::DeckMake,
+    SoundId::PowerLost,
+    SoundId::LogLodged,
+    SoundId::Reconstituted,
+    SoundId::SavedRelief,
+    SoundId::FormStamp,
 ];
 
 /// Exhaustively maps every [`vp_sim::Event`] variant to a [`SoundId`].
@@ -222,6 +245,14 @@ pub enum LoopKind {
     /// A light propeller aircraft's drone, high and far (Beacon Ridge's
     /// supply glider's motor), Doppler-shifted.
     GliderDrone,
+    /// Broad 8 m jungle river: warm flowing water rush, non-fatiguing.
+    JungleRiver,
+    /// Jungle rain on foliage and ground, non-fatiguing.
+    Rain,
+    /// Deck 7's active threshold barrier: soft, slightly alien electrical hum.
+    ThresholdHum,
+    /// Water pouring down the cut into the hollow: turbulent cascade and splashes.
+    WaterPour,
 }
 
 /// Character voice profiles for dialogue babble synthesis.
@@ -319,6 +350,14 @@ fn svf_step(
     (*lp, *bp, hp)
 }
 
+#[inline]
+fn pink_step(white: f32, b0: &mut f32, b1: &mut f32, b2: &mut f32) -> f32 {
+    *b0 = 0.997_65 * *b0 + white * 0.099_046;
+    *b1 = 0.963_00 * *b1 + white * 0.296_516_4;
+    *b2 = 0.570_00 * *b2 + white * 1.052_691_3;
+    (*b0 + *b1 + *b2 + white * 0.1848) * 0.22
+}
+
 /// One pre-allocated one-shot SFX voice slot.
 #[derive(Clone, Copy, Debug)]
 pub struct SfxVoice {
@@ -331,8 +370,11 @@ pub struct SfxVoice {
     phase1: f32,
     phase2: f32,
     phase3: f32,
+    phase4: f32,
     lp: f32,
     bp: f32,
+    lp2: f32,
+    bp2: f32,
     hp_prev: f32,
     hp_y_prev: f32,
     rng: u32,
@@ -356,8 +398,11 @@ impl SfxVoice {
             phase1: 0.0,
             phase2: 0.0,
             phase3: 0.0,
+            phase4: 0.0,
             lp: 0.0,
             bp: 0.0,
+            lp2: 0.0,
+            bp2: 0.0,
             hp_prev: 0.0,
             hp_y_prev: 0.0,
             rng: 0x1234_5678,
@@ -374,8 +419,11 @@ impl SfxVoice {
         self.phase1 = 0.0;
         self.phase2 = 0.0;
         self.phase3 = 0.0;
+        self.phase4 = 0.0;
         self.lp = 0.0;
         self.bp = 0.0;
+        self.lp2 = 0.0;
+        self.bp2 = 0.0;
         self.hp_prev = 0.0;
         self.hp_y_prev = 0.0;
         self.rng = seed ^ 0xA5A5_1357;
@@ -1042,6 +1090,331 @@ impl SfxVoice {
                 self.phase2 = wrap_phase(self.phase2 + 1110.0 * inv_sr);
                 env * (0.55 * (self.phase1 * TAU).sin() + 0.3 * (self.phase2 * TAU).sin())
             }
+
+            // ── Holodeck Story One-Shots ────────────────────────────────────
+
+            // Seamless, glassy, slightly uncanny unmaking at the threshold
+            SoundId::DeckDissolve => {
+                let env = (1.0 - (-t * 45.0).exp()) * (1.0 - u).powf(1.8);
+                // Smooth downward glide of pure glassy intervals (B4, F#5, C#6 -> minor-second shift)
+                let glide = 1.0 - 0.14 * u * u;
+                self.phase1 = wrap_phase(self.phase1 + 493.88 * glide * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 739.99 * glide * inv_sr);
+                self.phase3 = wrap_phase(self.phase3 + 1108.73 * glide * inv_sr);
+                // Subtle uncanny tritone ghost partial fading out faster
+                self.phase4 = wrap_phase(self.phase4 + 698.46 * glide * inv_sr);
+                let glass = 0.42 * (self.phase1 * TAU).sin()
+                    + 0.30 * (self.phase2 * TAU).sin()
+                    + 0.16 * (self.phase3 * TAU).sin()
+                    + 0.14 * (1.0 - u) * (self.phase4 * TAU).sin();
+                // Gentle non-resonant air hush sweeping softly down to silence
+                let (air_lp, _, _) = svf_step(
+                    n,
+                    1100.0 * (1.0 - 0.75 * u) + 180.0,
+                    0.65,
+                    sr,
+                    &mut self.lp,
+                    &mut self.bp,
+                );
+                let (smooth_glass, _, _) = svf_step(
+                    glass,
+                    2600.0 * (1.0 - 0.72 * u) + 320.0,
+                    0.70,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+                env * (0.78 * smooth_glass + 0.18 * air_lp)
+            }
+            // Reverse of dissolve: gathering crystalline energy locking into solid form
+            SoundId::DeckMake => {
+                let ramp = (u / 0.62).min(1.0);
+                let gather_env = (1.0 - (-t * 28.0).exp()) * (0.35 + 0.65 * ramp);
+                let rise = 0.85 + 0.15 * ramp;
+                // Crystalline high-mid partials (no low-mid vocal bend) + bright solid lock-in ring
+                self.phase1 = wrap_phase(self.phase1 + 880.0 * rise * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 1318.51 * rise * inv_sr);
+                self.phase3 = wrap_phase(self.phase3 + 1760.0 * rise * inv_sr);
+                let gather = if u < 0.68 {
+                    let fade = (1.0 - ((u - 0.62).max(0.0) / 0.06)).clamp(0.0, 1.0);
+                    gather_env
+                        * fade
+                        * (0.45 * (self.phase1 * TAU).sin()
+                            + 0.32 * (self.phase2 * TAU).sin()
+                            + 0.22 * (self.phase3 * TAU).sin())
+                } else {
+                    0.0
+                };
+                let (shimmer_lp, _, _) = svf_step(
+                    n,
+                    600.0 + 2200.0 * ramp,
+                    0.65,
+                    sr,
+                    &mut self.lp,
+                    &mut self.bp,
+                );
+                let lock = if u >= 0.60 {
+                    let lt = (u - 0.60) / 0.40;
+                    let lock_env = (1.0 - (-lt * 60.0).exp()) * (-lt * 3.8).exp();
+                    let click_env = (-lt * 55.0).exp();
+                    self.phase4 = wrap_phase(self.phase4 + 523.25 * inv_sr);
+                    let bell = 0.48 * (self.phase4 * TAU).sin()
+                        + 0.34 * (self.phase4 * 2.0 * TAU).sin()
+                        + 0.18 * (self.phase4 * 3.0 * TAU).sin();
+                    let (_, click_bp, _) =
+                        svf_step(n, 1950.0, 1.6, sr, &mut self.lp2, &mut self.bp2);
+                    0.72 * lock_env * bell + 0.18 * click_env * click_bp
+                } else {
+                    0.0
+                };
+                gather + 0.14 * gather_env * shimmer_lp + lock
+            }
+            // Main power outage: heavy switchgear drop, electrical facility spin-down, crisp metallic relays, silence
+            SoundId::PowerLost => {
+                // Initial heavy main-breaker drop (low mechanical thump + sharp contact snap)
+                let breaker_thud = (1.0 - (-t * 320.0).exp()) * (-t * 36.0).exp();
+                let breaker_snap = (-t * 140.0).exp();
+                self.phase4 = wrap_phase(self.phase4 + 72.0 * inv_sr);
+                let (_, snap_bp, _) = svf_step(n, 2500.0, 2.0, sr, &mut self.lp, &mut self.bp);
+                // Balanced mains hum + facility ventilation spin-down winding down smoothly to dead silence
+                let smooth_end = if t > 0.82 {
+                    ((0.96 - t) / 0.14).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                let hum_env = (1.0 - (-t * 100.0).exp()) * (-t * 1.9).exp() * smooth_end;
+                let base_hz = 26.0 + 94.0 * (-t * 2.2).exp();
+                self.phase1 = wrap_phase(self.phase1 + base_hz * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + (base_hz * 2.0) * inv_sr);
+                self.phase3 = wrap_phase(self.phase3 + (base_hz * 3.0) * inv_sr);
+                let hum = 0.34 * (self.phase1 * TAU).sin()
+                    + 0.28 * (self.phase2 * TAU).sin()
+                    + 0.18 * (self.phase3 * TAU).sin()
+                    + 0.12 * (self.phase1 * 4.0 * TAU).sin()
+                    + 0.08 * (self.phase1 * 6.0 * TAU).sin();
+                let (fan_air, _, _) = svf_step(
+                    n,
+                    620.0 * (-t * 2.2).exp() + 110.0,
+                    0.9,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+                // Loud, unmistakable metallic electromechanical relay dropouts at 0.09, 0.26, 0.48 s
+                let relay = |at: f32, amp: f32| -> f32 {
+                    let dt = t - at;
+                    if (0.0..0.045).contains(&dt) {
+                        amp * (1.0 - (-dt * 900.0).exp()) * (-dt * 95.0).exp()
+                    } else {
+                        0.0
+                    }
+                };
+                let r_env = relay(0.09, 0.85) + relay(0.26, 0.72) + relay(0.48, 0.58);
+                let relay_ping = if t > 0.06 {
+                    0.35 * (t * 1680.0 * TAU).sin() + 0.25 * (t * 3150.0 * TAU).sin()
+                } else {
+                    0.0
+                };
+                let relays = r_env * (0.48 * snap_bp + relay_ping);
+                0.42 * breaker_thud * (self.phase4 * TAU).sin()
+                    + 0.32 * breaker_snap * snap_bp
+                    + hum_env * (0.55 * hum + 0.22 * fan_air)
+                    + relays
+            }
+            // Heavy 3 m log slamming & wedging + physically-based water splash bubble cloud & river surge
+            SoundId::LogLodged => {
+                // Phase 1 (0..0.30 s): crisp heavy hardwood slam (t=0.0) + far-end bank wedge (t=0.135)
+                let wood_hit = |at: f32, amp: f32| -> f32 {
+                    let dt = t - at;
+                    if !(0.0..=0.30).contains(&dt) {
+                        return 0.0;
+                    }
+                    let atk = 1.0 - (-dt * 1200.0).exp();
+                    // Balanced fixed-pitch hardwood mass + trunk resonances (NOT muffled sub-bass, NOT drum pitch-drop)
+                    let body = 0.42 * (-dt * 16.0).exp() * (dt * 52.0 * TAU).sin()
+                        + 0.48 * (-dt * 20.0).exp() * (dt * 88.0 * TAU).sin()
+                        + 0.40 * (-dt * 30.0).exp() * (dt * 176.0 * TAU).sin()
+                        + 0.24 * (-dt * 48.0).exp() * (dt * 298.0 * TAU).sin();
+                    amp * atk * (1.25 * body).tanh()
+                };
+                // Crisp woody slap & bark-splinter impact crack through SVF 1 (680-1450 Hz, 18 ms decay)
+                let slap1 = (-t * 62.0).exp();
+                let crack1 = if (0.008..0.045).contains(&t) {
+                    0.75 * (-(t - 0.008) * 110.0).exp()
+                } else {
+                    0.0
+                };
+                let slap2 = if t >= 0.135 {
+                    0.85 * (-(t - 0.135) * 68.0).exp()
+                } else {
+                    0.0
+                };
+                let crack2 = if (0.145..0.185).contains(&t) {
+                    0.60 * (-(t - 0.145) * 120.0).exp()
+                } else {
+                    0.0
+                };
+                let wood_imp_env = slap1 + crack1 + slap2 + crack2;
+                let (wood_lp, wood_bp, _) = svf_step(
+                    n,
+                    680.0 + 780.0 * (crack1 + crack2),
+                    1.6,
+                    sr,
+                    &mut self.lp,
+                    &mut self.bp,
+                );
+                let timber = wood_hit(0.0, 0.92)
+                    + wood_hit(0.135, 0.72)
+                    + wood_imp_env * (0.42 * wood_lp + 0.85 * wood_bp);
+
+                // Phase 2 (0.035..1.20 s): warm river surge (SVF 2) + 24-bubble Van den Doel liquid splash cloud
+                let wave = |start: f32, rise: f32, fall: f32| -> f32 {
+                    let dt = t - start;
+                    if dt >= 0.0 {
+                        (1.0 - (-dt * rise).exp()) * (-dt * fall).exp()
+                    } else {
+                        0.0
+                    }
+                };
+                let w_splash = wave(0.035, 26.0, 3.8);
+                let w_surge1 = wave(0.22, 10.0, 2.5);
+                let w_surge2 = wave(0.48, 7.5, 2.3);
+                let fade_out = (1.0 - ((t - 0.88).max(0.0) / 0.32).min(1.0)).clamp(0.0, 1.0);
+                let surge_env =
+                    ((w_splash + 0.82 * w_surge1 + 0.55 * w_surge2) * 0.72).min(1.1) * fade_out;
+
+                if next_unit(&mut self.rng) < 5.0 * inv_sr {
+                    self.phase2 = next_unit(&mut self.rng);
+                }
+                self.phase1 += (self.phase2 - self.phase1) * (9.5 * inv_sr);
+                let (river_lp, river_bp, _) = svf_step(
+                    n,
+                    250.0 + 280.0 * w_splash + 150.0 * self.phase1,
+                    0.95,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+
+                // Physically-based Minnaert splash bubble & droplet cascade: (t0_s, f0_hz, amp)
+                // Big plunge cavity bubbles (0.04-0.24s) -> churning surge bubbles (0.24-0.66s) -> falling droplets (0.66-1.06s)
+                const SPLASH_BUBBLES: &[(f32, f32, f32)] = &[
+                    (0.038, 235.0, 0.32),
+                    (0.052, 390.0, 0.26),
+                    (0.068, 620.0, 0.24),
+                    (0.085, 310.0, 0.28),
+                    (0.104, 880.0, 0.20),
+                    (0.125, 470.0, 0.25),
+                    (0.155, 265.0, 0.30),
+                    (0.178, 740.0, 0.22),
+                    (0.202, 1180.0, 0.16),
+                    (0.228, 355.0, 0.24),
+                    (0.265, 530.0, 0.22),
+                    (0.305, 290.0, 0.24),
+                    (0.342, 920.0, 0.17),
+                    (0.388, 430.0, 0.20),
+                    (0.435, 670.0, 0.18),
+                    (0.485, 325.0, 0.20),
+                    (0.540, 810.0, 0.16),
+                    (0.595, 510.0, 0.16),
+                    (0.660, 1080.0, 0.13),
+                    (0.725, 760.0, 0.12),
+                    (0.790, 1420.0, 0.10),
+                    (0.855, 960.0, 0.09),
+                    (0.925, 1680.0, 0.07),
+                    (0.995, 1240.0, 0.06),
+                ];
+                let mut bubbles = 0.0f32;
+                for &(t0, f0, amp) in SPLASH_BUBBLES {
+                    let dt = t - t0;
+                    if (0.0..0.095).contains(&dt) {
+                        let decay = 26.0 + 0.072 * f0;
+                        let env = (1.0 - (-dt * 600.0).exp()) * (-dt * decay).exp();
+                        // Rising Minnaert chirp: f(dt) = f0 * (1 + 0.35 * (1 - exp(-40*dt)))
+                        let phase = f0 * (1.35 * dt - (0.35 / 40.0) * (1.0 - (-dt * 40.0).exp()));
+                        bubbles += amp * env * (phase * TAU).sin();
+                    }
+                }
+                let water =
+                    surge_env * (0.68 * river_lp + 0.42 * river_bp) + fade_out * 0.72 * bubbles;
+                (timber + water).clamp(-1.35, 1.35)
+            }
+            // Bright, clinical, slightly-too-cheerful copy reconstitution chime
+            SoundId::Reconstituted => {
+                // Brief clinical materialization scan shimmer + soft solid tick
+                let scan_env = if t < 0.22 {
+                    (1.0 - (-t * 75.0).exp()) * (1.0 - t / 0.22)
+                } else {
+                    0.0
+                };
+                let scan_hz = 660.0 + 880.0 * (t / 0.22).clamp(0.0, 1.0);
+                self.phase4 = wrap_phase(self.phase4 + scan_hz * inv_sr);
+                let (scan_air, _, _) = svf_step(n, 1400.0, 0.9, sr, &mut self.lp, &mut self.bp);
+                let note = |start: f32, amp: f32| -> f32 {
+                    let dt = t - start;
+                    if dt >= 0.0 {
+                        amp * (1.0 - (-dt * 240.0).exp()) * (-dt * 5.2).exp()
+                    } else {
+                        0.0
+                    }
+                };
+                self.phase1 = wrap_phase(self.phase1 + 523.25 * inv_sr); // C5
+                self.phase2 = wrap_phase(self.phase2 + 659.25 * inv_sr); // E5
+                self.phase3 = wrap_phase(self.phase3 + 880.0 * inv_sr); // A5
+                let chime = note(0.14, 0.42) * (self.phase1 * TAU).sin()
+                    + note(0.27, 0.42) * (self.phase2 * TAU).sin()
+                    + note(0.40, 0.40) * (self.phase3 * TAU).sin();
+                let (chime_lp, _, _) =
+                    svf_step(chime, 2800.0, 0.7, sr, &mut self.lp2, &mut self.bp2);
+                0.22 * scan_env * ((self.phase4 * TAU).sin() + 0.4 * scan_air) + chime_lp
+            }
+            // Small, warm, human acoustic relief: 3-note resolving sigh + soft warm breath
+            SoundId::SavedRelief => {
+                let n1 = (1.0 - (-t * 45.0).exp()) * (-t * 4.5).exp();
+                let t2 = (t - 0.18).max(0.0);
+                let n2 = if t > 0.18 {
+                    (1.0 - (-t2 * 42.0).exp()) * (-t2 * 3.8).exp()
+                } else {
+                    0.0
+                };
+                let t3 = (t - 0.36).max(0.0);
+                let n3 = if t > 0.36 {
+                    (1.0 - (-t3 * 38.0).exp()) * (-t3 * 2.5).exp()
+                } else {
+                    0.0
+                };
+                // Warm D4 -> F#4 -> A4 resolving onto a soft warm D4+A4 cushion
+                self.phase1 = wrap_phase(self.phase1 + 293.66 * inv_sr); // D4
+                self.phase2 = wrap_phase(self.phase2 + 369.99 * inv_sr); // F#4
+                self.phase3 = wrap_phase(self.phase3 + 440.0 * inv_sr); // A4
+                self.phase4 = wrap_phase(self.phase4 + 146.83 * inv_sr); // D3 warm root
+                let raw = 0.40 * n1 * (self.phase1 * TAU).sin()
+                    + 0.42 * n2 * (self.phase2 * TAU).sin()
+                    + 0.48 * n3 * (self.phase3 * TAU).sin()
+                    + 0.24 * n3 * (self.phase4 * TAU).sin();
+                let (sigh_air, _, _) = svf_step(n, 480.0, 0.7, sr, &mut self.lp2, &mut self.bp2);
+                let (warm, _, _) = svf_step(raw, 1050.0, 0.75, sr, &mut self.lp, &mut self.bp);
+                warm + 0.08 * n1 * sigh_air
+            }
+            // Physical rubber stamp hitting paper on a desk
+            SoundId::FormStamp => {
+                // Crisp subtle paper contact rustle + firm damped desk thump
+                let thump_env = (1.0 - (-t * 500.0).exp()) * (-t * 46.0).exp();
+                let f_thump = 82.0 + 75.0 * (-t * 80.0).exp();
+                self.phase1 = wrap_phase(self.phase1 + f_thump * inv_sr);
+                let slap_env = (1.0 - (-t * 700.0).exp()) * (-t * 70.0).exp();
+                let (_, slap_bp, _) = svf_step(n, 1350.0, 1.3, sr, &mut self.lp, &mut self.bp);
+                // Paper crispness + light spring-handle recoil click at t = 0.11 s
+                let paper_env = (1.0 - (-t * 160.0).exp()) * (-t * 28.0).exp();
+                let tc = (t - 0.11).max(0.0);
+                let click_env = if t > 0.11 { (-tc * 105.0).exp() } else { 0.0 };
+                self.phase2 = wrap_phase(self.phase2 + 1950.0 * inv_sr);
+                let (_, paper_bp, _) = svf_step(n, 2400.0, 1.8, sr, &mut self.lp2, &mut self.bp2);
+                0.68 * thump_env * (self.phase1 * TAU).sin()
+                    + 0.48 * slap_env * slap_bp
+                    + 0.18 * paper_env * paper_bp
+                    + 0.22 * click_env * (0.5 * (self.phase2 * TAU).sin() + 0.5 * paper_bp)
+            }
         };
 
         self.age += 1;
@@ -1115,7 +1488,13 @@ fn sound_duration_secs(id: SoundId) -> f32 {
         | SoundId::DrawbridgeDown
         | SoundId::ZiplineStart
         | SoundId::CarrierDestroyed
-        | SoundId::MinigameWin => 0.85,
+        | SoundId::MinigameWin
+        | SoundId::Reconstituted => 0.85,
+        SoundId::FormStamp => 0.24,
+        SoundId::DeckDissolve | SoundId::DeckMake => 0.55,
+        SoundId::SavedRelief => 0.95,
+        SoundId::LogLodged => 1.20,
+        SoundId::PowerLost => 1.15,
     }
 }
 
@@ -1132,11 +1511,15 @@ pub struct LoopSlot {
     phase2: f32,
     phase3: f32,
     lfo_phase: f32,
+    lfo_phase2: f32,
     lp1: f32,
     bp1: f32,
     lp2: f32,
     bp2: f32,
+    lp3: f32,
+    bp3: f32,
     crackle_env: f32,
+    drop_hz: f32,
     rng: u32,
 }
 
@@ -1159,11 +1542,15 @@ impl LoopSlot {
             phase2: 0.0,
             phase3: 0.0,
             lfo_phase: 0.0,
+            lfo_phase2: 0.0,
             lp1: 0.0,
             bp1: 0.0,
             lp2: 0.0,
             bp2: 0.0,
+            lp3: 0.0,
+            bp3: 0.0,
             crackle_env: 0.0,
+            drop_hz: 1200.0,
             rng: seed,
         }
     }
@@ -1175,6 +1562,8 @@ impl LoopSlot {
             self.bp1 = 0.0;
             self.lp2 = 0.0;
             self.bp2 = 0.0;
+            self.lp3 = 0.0;
+            self.bp3 = 0.0;
         }
         self.active = true;
         self.pos = pos;
@@ -1279,6 +1668,136 @@ impl LoopSlot {
                     + 0.28 * (self.phase2 * TAU).sin()
                     + 0.16 * (self.phase3 * TAU).sin()
                     + 0.22 * air
+            }
+            LoopKind::JungleRiver => {
+                // Broad 8 m jungle river: warm deep current + organic aperiodic mid turbulence
+                // (all energy rolled off cleanly below ~1 kHz so zero hiss fatigue over 60 s)
+                self.phase3 += 0.72 * inv_sr;
+                if self.phase3 >= 1.0 {
+                    self.phase3 -= 1.0;
+                    self.lfo_phase2 = next_unit(&mut self.rng);
+                }
+                self.lfo_phase += (self.lfo_phase2 - self.lfo_phase) * (2.2 * inv_sr);
+                let (body, _, _) = svf_step(n, 210.0, 0.85, sr, &mut self.lp1, &mut self.bp1);
+                let (mid_lp, mid_bp, _) = svf_step(
+                    n,
+                    460.0 + 180.0 * self.lfo_phase,
+                    0.85,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+                // Subtle soft eddy laps using pre-filtered water noise (never raw white noise)
+                if next_unit(&mut self.rng) < 9.0 * inv_sr {
+                    self.crackle_env = (self.crackle_env + 0.35).min(0.8);
+                }
+                self.crackle_env *= (-6.5 * inv_sr).exp();
+                let (_, eddy, _) = svf_step(
+                    mid_lp,
+                    320.0 + 140.0 * self.lfo_phase,
+                    1.2,
+                    sr,
+                    &mut self.lp3,
+                    &mut self.bp3,
+                );
+                (0.86 + 0.14 * self.lfo_phase)
+                    * (0.58 * body + 0.34 * mid_lp + 0.20 * mid_bp + 0.26 * self.crackle_env * eddy)
+            }
+            LoopKind::Rain => {
+                // Velvety pink jungle rain + smooth non-clicking wet canopy drops (zero SVF hiss or crackling)
+                let pink = pink_step(n, &mut self.lp1, &mut self.bp1, &mut self.lp2);
+                let a_hi = (TAU * 2400.0 * inv_sr).min(0.95);
+                self.bp2 += a_hi * (pink - self.bp2);
+                let a_lo = (TAU * 160.0 * inv_sr).min(0.95);
+                self.lp3 += a_lo * (self.bp2 - self.lp3);
+                let rain_bed = self.bp2 - self.lp3;
+
+                if self.phase2 <= 0.0 || self.phase2 >= 1.0 {
+                    if next_unit(&mut self.rng) < 30.0 * inv_sr {
+                        self.phase2 = 0.001;
+                        self.phase1 = 0.0;
+                        let r = next_unit(&mut self.rng);
+                        self.crackle_env = 0.25 + 0.75 * r * r;
+                        self.drop_hz = 650.0 + 950.0 * next_unit(&mut self.rng);
+                    } else {
+                        self.phase2 = 0.0;
+                    }
+                }
+                let wet_drop = if self.phase2 > 0.0 {
+                    self.phase2 += inv_sr / 0.010;
+                    let u = self.phase2.min(1.0);
+                    let s = (u * PI).sin();
+                    let d_env = s * s;
+                    self.phase1 =
+                        wrap_phase(self.phase1 + self.drop_hz * (1.0 + 0.12 * u) * inv_sr);
+                    0.08 * d_env * self.crackle_env * ((self.phase1 * TAU).sin() + 2.5 * rain_bed)
+                } else {
+                    0.0
+                };
+                1.55 * (0.76 * rain_bed + wet_drop)
+            }
+            LoopKind::ThresholdHum => {
+                // Soft, slightly alien electrical hum of an active holodeck threshold
+                self.phase1 = wrap_phase(self.phase1 + 60.0 * inv_sr);
+                self.phase2 = wrap_phase(self.phase2 + 120.0 * inv_sr);
+                self.phase3 = wrap_phase(self.phase3 + 240.6 * inv_sr);
+                self.lfo_phase = wrap_phase(self.lfo_phase + 0.45 * inv_sr);
+                let shimmer = 0.78 + 0.22 * (self.lfo_phase * TAU).sin();
+                let (corona, _, _) = svf_step(n, 320.0, 1.2, sr, &mut self.lp1, &mut self.bp1);
+                0.38 * (self.phase1 * TAU).sin()
+                    + 0.26 * (self.phase2 * TAU).sin()
+                    + 0.12 * shimmer * (self.phase3 * TAU).sin()
+                    + 0.08 * corona
+            }
+            LoopKind::WaterPour => {
+                // Water pouring into a flooded hollow: hollow basin slosh + turbulent stream + wet splashes (zero sine bloops)
+                self.phase3 += 4.2 * inv_sr;
+                if self.phase3 >= 1.0 {
+                    self.phase3 -= 1.0;
+                    self.lfo_phase2 = next_unit(&mut self.rng);
+                }
+                self.lfo_phase += (self.lfo_phase2 - self.lfo_phase) * (11.0 * inv_sr);
+
+                // Layer 1: Hollow-cavity low-mid sloshing & echoing basin depth (210-380 Hz, Q=2.1)
+                if next_unit(&mut self.rng) < 8.5 * inv_sr {
+                    self.phase1 = (self.phase1 + 0.65).min(1.2);
+                    self.phase2 = 210.0 + 170.0 * next_unit(&mut self.rng);
+                }
+                self.phase1 *= (-9.5 * inv_sr).exp();
+                let hollow_hz = self.phase2.clamp(210.0, 380.0);
+                let (hollow_lp, hollow_bp, _) =
+                    svf_step(n, hollow_hz, 2.1, sr, &mut self.lp1, &mut self.bp1);
+                let hollow = (0.38 + 0.62 * self.phase1) * (0.45 * hollow_lp + 0.55 * hollow_bp);
+
+                // Layer 2: Modulated turbulent pouring water column (460-900 Hz, Q=1.05)
+                let (stream_lp, stream_bp, _) = svf_step(
+                    n,
+                    460.0 + 440.0 * self.lfo_phase,
+                    1.05,
+                    sr,
+                    &mut self.lp2,
+                    &mut self.bp2,
+                );
+                let stream = (0.55 + 0.45 * self.lfo_phase) * (0.50 * stream_lp + 0.42 * stream_bp);
+
+                // Layer 3: Overlapping wet liquid splashes (520-1500 Hz resonant noise bursts, Q=2.4)
+                if next_unit(&mut self.rng) < 26.0 * inv_sr {
+                    self.crackle_env =
+                        (self.crackle_env + 0.45 + 0.55 * next_unit(&mut self.rng)).min(1.4);
+                    self.drop_hz = 520.0 + 980.0 * next_unit(&mut self.rng);
+                }
+                self.crackle_env *= (-18.0 * inv_sr).exp();
+                let (_, splash_bp, _) = svf_step(
+                    stream_lp + 0.45 * n,
+                    self.drop_hz.clamp(520.0, 1500.0),
+                    2.4,
+                    sr,
+                    &mut self.lp3,
+                    &mut self.bp3,
+                );
+                let splashes = 0.78 * self.crackle_env * splash_bp;
+
+                0.95 * (hollow + stream + splashes)
             }
         };
 

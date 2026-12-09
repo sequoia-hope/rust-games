@@ -129,7 +129,7 @@ pub struct Part {
 }
 
 impl Part {
-    pub(crate) fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
+    pub fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
         Self {
             shape,
             model,
@@ -181,6 +181,23 @@ pub fn parts(
         Part::new(Shape::Holes, Mat4::IDENTITY, [255; 3]),
         Part::new(Shape::Ink, Mat4::IDENTITY, [255; 3]),
     ];
+    let (sim, blobs) = sim_parts(props, hands, buttons, head, time);
+    out.extend(sim);
+    (out, blobs)
+}
+
+/// The parts and soft shadows of the simulation's own views (the buttons,
+/// the props, the hands and their beams), without the playground's room:
+/// what a game on this simulation with a level of its own draws, over its
+/// own statics (`draw::Scene::for_level`).
+pub fn sim_parts(
+    props: &[PropView],
+    hands: &[HandView; 2],
+    buttons: &[ButtonView],
+    head: Vec3,
+    time: f32,
+) -> (Vec<Part>, Vec<Vec4>) {
+    let mut out = Vec::new();
     for b in buttons {
         out.push(Part::new(Shape::Cap, b.cap.to_mat4(), b.color));
         let lamp = if b.on {
@@ -419,7 +436,7 @@ pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
         for k in 0..n {
             let h = v
                 .seed
-                .wrapping_add(k * 0x9E37_79B9)
+                .wrapping_add((k as u32).wrapping_mul(0x9E37_79B9))
                 .wrapping_mul(0x85EB_CA6B);
             let a = (h & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU;
             let spread = 0.5 + 0.5 * ((h >> 16) & 0xFF) as f32 / 255.0;
@@ -548,7 +565,9 @@ pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
 }
 
 /// A thin straight line from `a` to `b`.
-fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Part> {
+/// A line from `a` to `b`, `width` thick: `shape` is a unit box along -Z
+/// ([`Shape::Segment`], [`Shape::Beam`]). Kept when the room fades.
+pub fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Part> {
     let len = (b - a).length();
     if len < 1e-4 {
         return None;
@@ -711,6 +730,12 @@ const GUIDE_CLEAR: f32 = 0.25;
 /// client shows it after [`crate::hud::WRIST_DWELL`] of this.
 pub fn wrist_guide_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     sim.minigame_here()?;
+    wrist_candidate(sim)
+}
+
+/// The wrist being read, wherever the player is: [`wrist_guide_candidate`]
+/// without its minigame, for a game with a wrist panel of its own.
+pub fn wrist_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     let head = sim.head();
     let eye = head.position;
     let ahead = head.rotation * Vec3::NEG_Z;
