@@ -1,5 +1,6 @@
 # A player who knows the chapter: every lesson first time, the hut saved.
 # One verb a line (holodeck-quest-play help); the playthrough test runs it.
+# The Deck 7 chapter, with the Rule running: `new chapter=deck7`.
 wait 8
 look bench
 call left bow

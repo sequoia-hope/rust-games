@@ -1,6 +1,7 @@
 # A player who knows the chapter but hauls badly: lets the line go to look
 # about, and is told. The river takes line back; the hut is saved anyway.
 # One verb a line (holodeck-quest-play help); the playthrough test runs it.
+# The Deck 7 chapter, with the Rule running: `new chapter=deck7`.
 wait 8
 look bench
 call left bow

@@ -1,0 +1,74 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 1.6,
+    "rms_dbfs": -20.49,
+    "peak_dbfs": -8.23,
+    "clipped": false,
+    "blind_heard": "The audio sounds like a sudden burst of pressurized air, steam, or sizzling spray combined with a loud, piercing mechanical screech, resembling a high-pressure valve release, screeching metal, or a screaming turbine/firework whistle. It opens immediately with a gritty, crackling broadband hiss that swells rapidly into a shrill, slightly wavering high-pitched wail bending downward toward the end, with a harsh, synthetic, alarming timbre. There are no intelligible words, standout single voice, laughter, or loop seams, though the screech has heavy saturation/grit approaching clipping and ends somewhat abruptly.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The overall pacing and structure align with the prompt, opening with a brief hiss, moving into a ~1-second rising pitch sweep, and finishing with a small soft click. However, the rising servo whir sounds overtly synthetic and buzzy\u2014like a raw electronic oscillator glide\u2014rather than a smooth, realistic electromechanical canopy motor. The opening pneumatic hiss feels like a flat burst of static noise lacking crisp valve texture, while the closing latch click is overly faint and muffled at the tail. While all three stages are technically present in the right mood, the artificial timbre and weak latch resolution keep it from sounding natural or convincing.",
+    "dsp_notes": "Initial pass: 620->960 Hz + 2x gear tones with Q=4.2 brush read as a shrill mechanical screech/whistle; opening hiss sounded static/gritty and final latch click was too quiet."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 1.6,
+    "rms_dbfs": -22.32,
+    "peak_dbfs": -4.11,
+    "clipped": false,
+    "blind_heard": "I hear a very short, dry percussive pop or crisp mechanical tap, resembling a small hard object or switch being flicked or snapped in an isolated, noiseless space. It begins with a sharp, punchy transient attack that briefly resonates with a tight, hollow tone before decaying smoothly to silence within a fraction of a second, giving a clean, slightly synthetic and brisk timbre rather than anything harsh, alarming, or glitchy. No clipping, loop seams, intelligible words, standout single voices, laughter, or unintended trailing clicks or pops are audible.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "All three requested stages appear in the right order and roughly the right one-second timeframe: a brief initial puff of air, a rising motor sweep, and a soft click at the end. However, the central servo whir is conspicuously buzzy, raspy, and synthetic\u2014sounding like a coarse oscillator pitch sweep rather than a smooth, natural canopy servo. In addition, the opening seal-release hiss is blunt and weighed down by a dull low thud, and the servo tone cuts off rather abruptly right before a slightly tonal, synthetic-sounding final click.",
+    "dsp_notes": "Iter 2: 18.2 dB crest factor (-4.11 dBFS peak vs -22.32 RMS) caused blind listener to hear only a short pop/tap; servo still sounded raspy/buzzy."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 1.6,
+    "rms_dbfs": -21.81,
+    "peak_dbfs": -6.79,
+    "clipped": false,
+    "blind_heard": "The audio features a single male human voice letting out a sudden, forceful scream or yell starting with a sharp, breathy burst at the onset. It quickly swells into a sustained, high-energy vocal roar that drops slightly in pitch as it ends, with a raw, harsh, and alarming timbre that sounds like a natural, heavily strained voice. There are no intelligible words, laughter, distinct clicks/pops, or loop seams, though it is a standout single voice with audible saturation/clipping on the loudest peaks and a relatively abrupt cutoff at the tail.",
+    "blind_pass": false,
+    "described_score": 2,
+    "described_heard": "The clip opens with a brief burst of white-noise hiss that roughly suggests a seal release, though it sounds somewhat abrupt and static-like. Instead of a smooth, steadily rising servo whir lasting about a second, the middle section is dominated by a harsh, buzzy, raspy synthetic groan that sounds gritty and strained rather than clean or clearly rising in pitch. At the end, there is no distinct, crisp soft latch click to cleanly punctuate the canopy settling open.",
+    "dsp_notes": "Iter 3: actuator groan sounded raspy/vocal (read as strained human roar) and final latch click was lost."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 1.6,
+    "rms_dbfs": -22.5,
+    "peak_dbfs": -7.45,
+    "clipped": false,
+    "blind_heard": "1. The clip consists of a brief sound combining a low, steady electrical or mechanical buzz/hum with a broad layer of airy static or pressurized hiss. 2. It enters quickly, maintains a flat pitch and continuous noisy texture briefly, and fades out smoothly at the end, with a synthetic, mechanical, and slightly harsh timbre. 3. No clicks, pops, clipping, loop seams, intelligible words, standout single voice, or laughter are audible.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "All three stages are present in the right sequence with good pacing and a calm mood: a short opening hiss, a roughly one-second rising whir, and a soft, unobtrusive latch click at the end. However, the opening seal release sounds like plain filtered white noise lacking a crisp pressurized transient, and the rising servo has a noticeably synthetic, buzzy oscillator timbre rather than a convincing electromechanical motor texture. The overall sound is also quite dry and bare, missing subtle housing resonance and mechanical detail to tie the three stages together naturally.",
+    "dsp_notes": "Iter 4: eliminated vocal scream, described improved 2->3, but constant-speed motor sounded flat-pitched/buzzy and overlapped the static hiss without clear rising servo + final latch click."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 1.6,
+    "rms_dbfs": -20.12,
+    "peak_dbfs": -6.72,
+    "clipped": false,
+    "blind_heard": "I hear a brief, airy rushing sound\u2014resembling gentle airflow, a soft gust across a hollow opening, or a light sweeping whoosh\u2014followed at the end by a short, hollow, upward-gliding tonal chirp or whistle-like pop. The audio progresses smoothly from muffled, low-to-mid-frequency rushing air noise into a clean, rounded, upward-bending pitch, giving it a soft, slightly synthetic and calm-to-playful timbre rather than a harsh, glitchy, or alarming one. There are no clicks, pops, clipping, loop seams, intelligible words, or laughter, though the final rising tone has a brief nonverbal \"ooh-up\" quality and ends abruptly into silence.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "All three requested stages appear in the right order and pacing\u2014a short opening hiss, roughly one second of smooth upward glide, and a soft click at the end\u2014with a tidy, non-alarming mood. However, the rising servo whir sounds overly synthetic, reading like a pure oscillator pitch sweep rather than a convincing physical motor with subtle harmonic or mechanical texture. The opening seal-release also sounds like a brief generic puff of filtered noise and the final latch click is quite faint and pop-like, leaving the clip feeling more like a clean synth sketch than a natural shuttle canopy lifting open.",
+    "dsp_notes": "Iter 5: 210->400 Hz pure sine sweep read as a pure synth whistle/pop rather than electromechanical servo + crisp pneumatic release + clear latch click."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 1.6,
+    "rms_dbfs": -21.18,
+    "peak_dbfs": -7.12,
+    "clipped": false,
+    "blind_heard": "I hear a single, very brief, dry percussive tap or mechanical switch click occurring in a dead acoustic space with minimal room ambience. Acoustically, it begins with an abrupt, crisp transient impulse and decays almost immediately through a short, slightly hollow woody/plastic-like resonance into silence, with a clean, neutral timbre that feels mildly synthetic or close-miked rather than harsh, alarming, or glitchy. Beyond the intentional sharp onset of the tap itself, there are no audible artifacts such as clipping, unintended pops, loop seams, intelligible words, standout voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "All three requested stages appear in the right order and pacing: a short initial pneumatic hiss, roughly a second of rising motor pitch, and a soft latch click at the end. The relative levels work well, with a restrained opening hiss and an appropriately quiet final click. However, the rising servo sound is distinctly buzzy, raspy, and synthetic\u2014more like a harsh low-pitched oscillator sweep than a smooth, polished canopy servo whir. The transition out of the rising buzz into the small, slightly muffled click at the end also feels somewhat abrupt and stitched-together rather than like a cohesive mechanical hatch settling open.",
+    "dsp_notes": "Iter 6 (3/5 described): all three stages in right order/pacing with restrained hiss and final click, but servo motor sounded buzzy/synthetic and blind listener latched onto the crisp transient tap."
+  }
+]

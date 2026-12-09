@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use android_activity::{AndroidApp, MainEvent, PollEvent};
 use glam::Vec3;
 use glow::HasContext as _;
-use hd_sim::Beat;
+use hd_sim::{Beat, Chapter};
 use pk_xr::dev::Settings;
 use pk_xr::headset::{Activity, AppInfo, Eyes, Headset, Space};
 use pk_xr::touch::{LEFT, RIGHT, Touch};
@@ -67,14 +67,14 @@ fn head_of(eyes: &[Eye]) -> Pose {
 
 fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     // `dev.txt` beside the app's external files: options for a test run
-    // (README): beat=<name>, stats=1, scale=, msaa=, ffr=, and any of
-    // vp_sim's tuning numbers.
+    // (README): chapter=<name>, beat=<name>, stats=1, scale=, msaa=, ffr=,
+    // and any of vp_sim's tuning numbers.
     let dev = app
         .external_data_path()
         .map(|p| Settings::read(&p.join("dev.txt")))
         .unwrap_or_default();
     let mut tuning = Tuning::default();
-    let known = ["beat", "stats", "scale", "msaa", "ffr"];
+    let known = ["chapter", "beat", "stats", "scale", "msaa", "ffr"];
     let unknown = tuning.apply(
         dev.0
             .iter()
@@ -93,6 +93,15 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             beat
         }
         None => None,
+    };
+    // The chapter: the one named, or the one the beat belongs to, or the
+    // whole game from the shuttle.
+    let chapter = match crate::play::chapter_for(dev.get("chapter"), first) {
+        Ok(c) => c,
+        Err(e) => {
+            log(&format!("dev.txt: {e}"));
+            Chapter::Arrival
+        }
     };
     let info = AppInfo {
         name: "Holodeck",
@@ -136,7 +145,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     let mut r = unsafe { Renderer::new(gl, 2)? };
     let mut stage = Stage::new(&mut r)?;
     let mut audio = vp_audio::AudioEngine::with_clip_slots(hd_sim::lines::LINES.len());
-    let mut play = Play::new(tuning);
+    let mut play = Play::chapter(tuning, chapter);
     // The recorded lines, from the APK's assets (`audio/`), decoded on a
     // low-priority thread; a line babbles until its recording is in.
     play.set_clips(std::sync::Arc::clone(audio.clip_bank()));
@@ -212,7 +221,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         if !placed {
             // Wherever the player stands in their room, the story starts
             // them on its spot.
-            play.skip_to(first.unwrap_or(Beat::Arrive), head);
+            play.skip_to(first.unwrap_or(chapter.first()), head);
             placed = true;
         }
         // A long frame (the app coming back from the system's menu) is

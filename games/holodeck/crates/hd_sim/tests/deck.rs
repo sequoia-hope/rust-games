@@ -6,7 +6,7 @@ mod common;
 use common::*;
 use hd_sim::level::START;
 use hd_sim::vp_sim::{HitKind, LEFT, RIGHT, Tuning, Vec3};
-use hd_sim::{Beat, Game, GameEvent};
+use hd_sim::{Beat, Chapter, Game, GameEvent};
 
 /// Takes the bow from the bench with the left hand.
 fn take_bow(h: &mut Hands, g: &mut Game) {
@@ -88,7 +88,7 @@ fn to_the_incident(h: &mut Hands, g: &mut Game) {
 
 #[test]
 fn the_lessons_run_from_the_bow_to_the_rule() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.5);
     assert!(h.said("arrive.1"));
@@ -107,7 +107,7 @@ fn the_lessons_run_from_the_bow_to_the_rule() {
 
 #[test]
 fn what_the_deck_makes_is_unmade_at_the_threshold_and_made_again() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     take_bow(&mut h, &mut g);
     let bow = g.props.bow;
@@ -140,7 +140,7 @@ fn what_the_deck_makes_is_unmade_at_the_threshold_and_made_again() {
 
 #[test]
 fn after_the_power_goes_the_bow_comes_out_whole() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     to_the_incident(&mut h, &mut g);
     // Back inside; she finishes, and the lights go.
@@ -192,7 +192,7 @@ fn lines_said(h: &Hands) -> Vec<&'static str> {
 
 #[test]
 fn out_of_the_door_before_the_lesson_she_says_so_and_then_goes_on() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.5);
     h.stand(
@@ -223,7 +223,7 @@ fn out_of_the_door_before_the_lesson_she_says_so_and_then_goes_on() {
 
 #[test]
 fn someone_who_runs_out_with_the_bow_hears_about_the_hut_before_the_log() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     to_the_incident(&mut h, &mut g);
     h.stand(&mut g, START, 0.0);

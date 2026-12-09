@@ -10,6 +10,7 @@
 pub mod char_mesh;
 pub mod hud;
 pub mod mesh;
+pub mod panels;
 pub mod play;
 pub mod scene;
 pub mod text;

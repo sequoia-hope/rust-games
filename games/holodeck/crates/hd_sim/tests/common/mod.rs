@@ -70,7 +70,7 @@ impl Hands {
         self.yaw = yaw;
     }
 
-    fn input(&self) -> Input {
+    pub fn input(&self) -> Input {
         let mut i = Input {
             head: self.head(),
             ..Input::default()
@@ -178,6 +178,77 @@ impl Hands {
         self.run(g, 0.1);
         self.grip[RIGHT] = 0.0;
         self.run(g, 0.05);
+    }
+
+    /// A teleport toward `to` (a point on the floor): an arc from the
+    /// chest, thrown the way a player would aim it, lower or higher until
+    /// it comes down as near `to` as it can; then standing where it
+    /// landed, facing the way it went. `None` if the level or the game
+    /// would not have any of them.
+    pub fn teleport(&mut self, g: &mut Game, to: Vec3) -> Option<Vec3> {
+        if !g.may_teleport() {
+            return None;
+        }
+        let flat = Vec3::new(to.x - self.feet.x, 0.0, to.z - self.feet.z);
+        let ahead = flat.normalize_or(Vec3::NEG_Z);
+        let eye = self.head().position;
+        let hand = self.feet + Vec3::Y * 1.2 + ahead * 0.3;
+        let at = [
+            -1.2, -0.8, -0.5, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45, 0.6, 0.8,
+        ]
+        .into_iter()
+        .filter_map(|up| {
+            g.sim
+                .teleport_arc_seen(eye, hand, ahead + Vec3::Y * up)
+                .landing
+                .filter(|l| l.ok() && g.may_land(l.at))
+                .map(|l| l.at)
+        })
+        .min_by(|a, b| (*a - to).length().total_cmp(&(*b - to).length()))?;
+        self.stand(g, at, ahead.x.atan2(-ahead.z));
+        Some(at)
+    }
+
+    /// Teleports toward `to` until within `near` of it (flat), a moment
+    /// between each. Panics if it cannot get there in a dozen.
+    pub fn go(&mut self, g: &mut Game, to: Vec3, near: f32) {
+        for _ in 0..12 {
+            let left = Vec3::new(to.x - self.feet.x, 0.0, to.z - self.feet.z).length();
+            if left < near {
+                return;
+            }
+            self.teleport(g, to)
+                .unwrap_or_else(|| panic!("no landing toward {to} from {}", self.feet));
+            self.run(g, 0.2);
+        }
+        panic!("never got to {to}: at {}", self.feet);
+    }
+
+    /// The right hand that puts the tip of a pen it holds at `tip`, the
+    /// fingers tipped down by `pitch` (radians).
+    pub fn writing(&self, tip: Vec3, pitch: f32) -> Pose {
+        let r = facing(self.yaw) * Quat::from_rotation_x(-pitch);
+        let grip = vp_sim::room::PropKind::Marker
+            .grip()
+            .expect("a marker has a grip");
+        Pose::new(tip - r * grip.apply(vp_sim::room::MARKER_TIP), r)
+    }
+
+    /// One line on the sheet with the pen in the right hand, from `a` to
+    /// `b` (right and up from the sheet's middle, m): down onto it, along,
+    /// and off.
+    pub fn stroke(&mut self, g: &mut Game, a: vp_sim::Vec2, b: vp_sim::Vec2, secs: f32) {
+        let sheet = hd_sim::level::SHEET;
+        let pitch = 0.3;
+        let (off, on) = (0.05, -0.004);
+        let from = self.writing(sheet.at(a, off), pitch);
+        self.glide(g, RIGHT, from, 0.35);
+        let down = self.writing(sheet.at(a, on), pitch);
+        self.glide(g, RIGHT, down, 0.15);
+        let along = self.writing(sheet.at(b, on), pitch);
+        self.glide(g, RIGHT, along, secs);
+        let up = self.writing(sheet.at(b, off), pitch);
+        self.glide(g, RIGHT, up, 0.15);
     }
 
     pub fn said(&self, id: &str) -> bool {

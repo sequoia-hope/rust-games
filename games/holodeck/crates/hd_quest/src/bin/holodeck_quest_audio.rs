@@ -13,7 +13,7 @@ use std::sync::Arc;
 use glam::Vec3;
 use hd_quest::sound;
 use hd_sim::lines::{LINES, Speaker};
-use hd_sim::{Beat, Game, GameEvent, level};
+use hd_sim::{Beat, Chapter, Game, GameEvent, level};
 use vp_audio::clips::read_from;
 use vp_audio::{
     AreaMusic, AudioCommand, CharacterVoice, ClipBank, LoopKind, Mixer, MusicMood, OfflineMixer,
@@ -278,8 +278,8 @@ fn aim_arc(from: Vec3, target: Vec3) -> Vec3 {
 
 fn voice_of(s: Speaker) -> CharacterVoice {
     match s {
-        Speaker::Guide => CharacterVoice::Tinker7,
-        Speaker::Surveyor => CharacterVoice::Maren,
+        Speaker::Guide | Speaker::Pilot => CharacterVoice::Tinker7,
+        Speaker::Surveyor | Speaker::Clerk => CharacterVoice::Maren,
     }
 }
 
@@ -421,7 +421,7 @@ where
 }
 
 fn render_deck(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::new(Tuning::default());
+    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut rig = Rig::at(level::START, 0.0);
     let mut driver = AudioDriver::new(bank, 0.0);
     let mut phase = 0u8;
@@ -490,7 +490,7 @@ fn render_deck(bank: Arc<ClipBank>) -> Vec<f32> {
 }
 
 fn render_incident(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::new(Tuning::default());
+    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
     game.skip_to(Beat::Return);
     let mut rig = Rig::at(level::START, std::f32::consts::FRAC_PI_2);
     let mut driver = AudioDriver::new(bank, 0.0);
@@ -523,7 +523,7 @@ fn render_incident(bank: Arc<ClipBank>) -> Vec<f32> {
 }
 
 fn render_river(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::new(Tuning::default());
+    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
     game.skip_to(Beat::River);
     let mut rig = Rig::at(level::HAUL_SPOT, std::f32::consts::FRAC_PI_2);
     let mut driver = AudioDriver::new(bank, 0.65);
@@ -572,7 +572,7 @@ fn render_river(bank: Arc<ClipBank>) -> Vec<f32> {
 }
 
 fn render_saved(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::new(Tuning::default());
+    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
     game.skip_to(Beat::River);
     let mut rig = Rig::at(level::HAUL_SPOT, std::f32::consts::FRAC_PI_2);
     let mut driver = AudioDriver::new(bank, 0.65);
@@ -626,7 +626,7 @@ fn render_saved(bank: Arc<ClipBank>) -> Vec<f32> {
 }
 
 fn render_lost(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::new(Tuning::default());
+    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
     game.skip_to(Beat::Incident);
     let mut rig = Rig::at(level::CHECKPOINT, level::CHECKPOINT_YAW);
     // Advance silently until just before the hollow hits 1.0

@@ -72,6 +72,114 @@
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
+  "desk.ask": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 4.52,
+   "seed": 11,
+   "text": "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.close": {
+   "mood": "dry",
+   "ref": "f0f8b15373+db788b075d",
+   "secs": 3.35,
+   "seed": 11,
+   "text": "We'll call that an X. It's whatever I file it as.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.dropped": {
+   "mood": "dry",
+   "ref": "f0f8b15373+db788b075d",
+   "secs": 3.7,
+   "seed": 11,
+   "text": "It's back on the desk. Everybody drops something on day one.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.hail": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 3.14,
+   "seed": 11,
+   "text": "New arrival? Over here, at the desk! Welcome to the Institute.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.mark": {
+   "mood": "dry",
+   "ref": "f0f8b15373+db788b075d",
+   "secs": 5.35,
+   "seed": 11,
+   "text": "Nearly. An X is two lines that cross. Have another go; the sheet has seen worse.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.on": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 6.31,
+   "seed": 11,
+   "text": "There. Raise it and look: the arrow points to where you're due. That's Deck Seven, archery. Off you go.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.signed": {
+   "mood": "dry",
+   "ref": "f0f8b15373+db788b075d",
+   "secs": 3.89,
+   "seed": 11,
+   "text": "That's an X. You're in the system now. It's a very thorough system.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.watch.1": {
+   "mood": "dry",
+   "ref": "f0f8b15373+db788b075d",
+   "secs": 3.91,
+   "seed": 11,
+   "text": "This is your watch, and it's yours to keep. Don't lose it; there's a form.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "desk.watch.2": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 3.84,
+   "seed": 11,
+   "text": "Pick it up off the desk and press it to your other wrist. It holds on by itself.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "done.1": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 5.55,
+   "seed": 11,
+   "text": "And that's day one. You signed in, you found the room and you popped three balloons. Model employee.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "done.2": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 7.2,
+   "seed": 11,
+   "text": "The program's ending, so the bow goes back to the deck, and the door's open. That's you finished for today. Rope work tomorrow.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "door.shut": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.32,
+   "seed": 11,
+   "text": "That's just the door. It does that while a program is running.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "gloves.heavy": {
    "mood": "brisk",
    "ref": "9774493bdd+91e9219b56",
@@ -116,6 +224,33 @@
    "text": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
+  },
+  "hint.descent": {
+   "mood": "easy",
+   "ref": "afb757c46e+afb757c46e",
+   "secs": 3.05,
+   "seed": 11,
+   "text": "Nothing to do yet but look out of the windows. We're nearly down.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
+  },
+  "hint.disembark": {
+   "mood": "plain",
+   "ref": "eae1ced6b6+afb757c46e",
+   "secs": 6.71,
+   "seed": 11,
+   "text": "Out of the hatch and down the path: thumbstick forward, aim at the ground, let go. The glass doors are straight ahead.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
+  },
+  "hint.finddeck": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 5.2,
+   "seed": 11,
+   "text": "Raise your wrist and look at the watch. Its arrow points the way to Deck Seven. Thumbstick forward to move.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
   },
   "hint.haul": {
    "mood": "urgent",
@@ -170,6 +305,24 @@
    "text": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
+  },
+  "hint.signin": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 4.83,
+   "seed": 11,
+   "text": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
+  },
+  "hint.watch": {
+   "mood": "welcoming",
+   "ref": "db788b075d+db788b075d",
+   "secs": 3.52,
+   "seed": 11,
+   "text": "The watch is on the desk. Close your hand on it, then press it against your other wrist.",
+   "timbre": "anchor",
+   "voice": "clerk-bright"
   },
   "incident.1": {
    "mood": "offhand-dark",
@@ -297,6 +450,15 @@
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
+  "module.bow": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 4.54,
+   "seed": 11,
+   "text": "Ready for the next one? The bow is back on the bench. Take it as you did before.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "persist.1": {
    "mood": "offhand-dark",
    "ref": "840457febc+91e9219b56",
@@ -314,6 +476,42 @@
    "text": "I can't seem to follow you out there. Odd; I've never tried. I'm on your wrist, apparently.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
+  },
+  "pilot.1": {
+   "mood": "easy",
+   "ref": "afb757c46e+afb757c46e",
+   "secs": 4.5,
+   "seed": 11,
+   "text": "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
+  },
+  "pilot.2": {
+   "mood": "easy",
+   "ref": "afb757c46e+afb757c46e",
+   "secs": 4.31,
+   "seed": 11,
+   "text": "Stay on your feet if you like. I do this twice a day and nobody has spilled a thing.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
+  },
+  "pilot.down": {
+   "mood": "easy",
+   "ref": "afb757c46e+afb757c46e",
+   "secs": 3.01,
+   "seed": 11,
+   "text": "And we're down. Hatch is opening. Mind the ramp.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
+  },
+  "pilot.go": {
+   "mood": "plain",
+   "ref": "eae1ced6b6+afb757c46e",
+   "secs": 7.16,
+   "seed": 11,
+   "text": "To get about, push a thumbstick forward, aim at the ground and let go. Intake is through the glass doors, straight ahead.",
+   "timbre": "anchor",
+   "voice": "pilot-easy"
   },
   "pop.1": {
    "mood": "brisk",
@@ -551,7 +749,9 @@
   }
  },
  "voices": {
+  "clerk": "clerk-bright",
   "guide": "tamsin-crisp",
+  "pilot": "pilot-easy",
   "surveyor": "surveyor-field"
  }
 }

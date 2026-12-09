@@ -48,6 +48,78 @@
    "score": 1.0,
    "want": "Pop all three. Nobody is timing you. I'm timing you a little."
   },
+  "desk.ask": {
+   "got": "Sign in, please. Close your hand on the pen by the sheet and put a big X on the sheet in front of you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you."
+  },
+  "desk.close": {
+   "got": "We'll call that an X. It's whatever I file it as.",
+   "ok": true,
+   "score": 1.0,
+   "want": "We'll call that an X. It's whatever I file it as."
+  },
+  "desk.dropped": {
+   "got": "It's back on the desk. Everybody drops something on day one.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's back on the desk. Everybody drops something on day one."
+  },
+  "desk.hail": {
+   "got": "New arrival over here at the desk. Welcome to the institute.",
+   "ok": true,
+   "score": 1.0,
+   "want": "New arrival? Over here, at the desk! Welcome to the Institute."
+  },
+  "desk.mark": {
+   "got": "Nearly an X is two lines that cross. Have another go. The sheet has seen worse.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Nearly. An X is two lines that cross. Have another go; the sheet has seen worse."
+  },
+  "desk.on": {
+   "got": "There, raise it and look. The arrow points to where you're due. That's deck seven. Archery. Off you go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There. Raise it and look: the arrow points to where you're due. That's Deck Seven, archery. Off you go."
+  },
+  "desk.signed": {
+   "got": "That's an X. You're in the system now. It's a very thorough system.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's an X. You're in the system now. It's a very thorough system."
+  },
+  "desk.watch.1": {
+   "got": "This is your watch, and it's yours to keep. Don't lose it. There's a form.",
+   "ok": true,
+   "score": 1.0,
+   "want": "This is your watch, and it's yours to keep. Don't lose it; there's a form."
+  },
+  "desk.watch.2": {
+   "got": "Pick it up off the desk and press it to your other wrist. It holds on by itself.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Pick it up off the desk and press it to your other wrist. It holds on by itself."
+  },
+  "done.1": {
+   "got": "And that's day one. You signed in. You found the room, and you popped three balloons. Model employee.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And that's day one. You signed in, you found the room and you popped three balloons. Model employee."
+  },
+  "done.2": {
+   "got": "The program's ending, so the bow goes back to the deck, and the doors open. That's you finished for today. Rope work tomorrow.",
+   "ok": true,
+   "score": 0.957,
+   "want": "The program's ending, so the bow goes back to the deck, and the door's open. That's you finished for today. Rope work tomorrow."
+  },
+  "door.shut": {
+   "got": "That's just the door. It does that while a program is running.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's just the door. It does that while a program is running."
+  },
   "gloves.heavy": {
    "got": "The gloves only fetch what one hand can carry. Anything bigger wants a rope.",
    "ok": true,
@@ -77,6 +149,24 @@
    "ok": true,
    "score": 1.0,
    "want": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts."
+  },
+  "hint.descent": {
+   "got": "Nothing to do yet, but look out of the windows. We're nearly down.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Nothing to do yet but look out of the windows. We're nearly down."
+  },
+  "hint.disembark": {
+   "got": "Out of the hatch and down the path. Thumbstick forward. Aim at the ground. Let go. The glass doors are straight ahead.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Out of the hatch and down the path: thumbstick forward, aim at the ground, let go. The glass doors are straight ahead."
+  },
+  "hint.finddeck": {
+   "got": "Raise your wrist and look at the watch. Its arrow points the way to deck seven. Thumbstick forward to move.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Raise your wrist and look at the watch. Its arrow points the way to Deck Seven. Thumbstick forward to move."
   },
   "hint.haul": {
    "got": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go.",
@@ -113,6 +203,18 @@
    "ok": true,
    "score": 1.0,
    "want": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about."
+  },
+  "hint.signin": {
+   "got": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet."
+  },
+  "hint.watch": {
+   "got": "The watch is on the desk. Close your hand on it, then press it against your other wrist.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The watch is on the desk. Close your hand on it, then press it against your other wrist."
   },
   "incident.1": {
    "got": "So the next module is about ladders, and oh.",
@@ -198,6 +300,12 @@
    "score": 1.0,
    "want": "Good news: the deck kept a copy of you from a few minutes ago, when the hut was dry. Legal says that's still you. There's a form."
   },
+  "module.bow": {
+   "got": "Ready for the next one? The bow is back on the bench. Take it as you did before.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Ready for the next one? The bow is back on the bench. Take it as you did before."
+  },
   "persist.1": {
    "got": "You're still holding it. You should not still be holding it. Nobody tell compliance.",
    "ok": true,
@@ -209,6 +317,30 @@
    "ok": true,
    "score": 1.0,
    "want": "I can't seem to follow you out there. Odd; I've never tried. I'm on your wrist, apparently."
+  },
+  "pilot.1": {
+   "got": "Morning. That's the institute coming up through the haze. The big glass pavilion by the river.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river."
+  },
+  "pilot.2": {
+   "got": "Stay on your feet if you like. I do this twice a day, and nobody has spilled a thing.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Stay on your feet if you like. I do this twice a day and nobody has spilled a thing."
+  },
+  "pilot.down": {
+   "got": "And we're down. Hatch is opening. Mind the ramp.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And we're down. Hatch is opening. Mind the ramp."
+  },
+  "pilot.go": {
+   "got": "To get about, push a thumbstick forward, aim at the ground, and let go. Intake is through the glass doors, straight ahead.",
+   "ok": true,
+   "score": 1.0,
+   "want": "To get about, push a thumbstick forward, aim at the ground and let go. Intake is through the glass doors, straight ahead."
   },
   "pop.1": {
    "got": "One.",

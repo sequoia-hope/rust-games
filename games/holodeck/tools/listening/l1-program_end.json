@@ -1,0 +1,74 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 2.05,
+    "rms_dbfs": -21.98,
+    "peak_dbfs": -8.81,
+    "clipped": false,
+    "blind_heard": "I hear a brief two-chord motif played on a warm, bell-tinged electric-piano-like synthesizer in a softly reverberant space. It begins with a gentle initial chord that quickly steps upward to a fuller, brighter sustained chord before decaying smoothly to silence, with a calm, mellow, and lightly synthetic timbre rather than anything harsh, alarming, or glitchy. There are no audible clicks, pops, clipping, loop seams, intelligible words, standout single voice, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a soft, glassy high shimmer and gentle downward harmonic movement that folds smoothly into a warm, consonant low-mid tone without any buzzy artifacts or power-failure sag. Its resolution feels calm, tidy, and finished, with a clean mix balance between the airy upper sparkle and the soft resting tone as it fades smoothly out. The only slight drawback is that the transition is fairly compact and reads a bit like a polished synth UI chime fading to silence rather than establishing a fuller sense of a quiet physical room.",
+    "dsp_notes": "Initial pass: resolved_tone at t=0.62s entered louder and brighter than the opening, causing blind listener to hear a motif stepping UPWARD instead of folding back down into quiet room stillness."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 2.3,
+    "rms_dbfs": -23.77,
+    "peak_dbfs": -10.32,
+    "clipped": false,
+    "blind_heard": "The audio is a short, melodic chime flourish resembling an electric piano, vibraphone, or bell-like keyboard played in a softly reverberant space. It progresses through a quick ascending cluster of notes over a warm sustaining harmonic chord, then decays smoothly into silence. The timbre is mildly synthetic yet calm, bright, and pleasant rather than harsh, alarming, or glitchy. There are no audible clicks, pops, clipping, loop seams, intelligible words, standout voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a light, airy crystalline shimmer that smoothly filters and folds downward without any electrical sag, harsh buzz, or power-failure artifacts. It transitions cleanly via a gentle descending harmonic interval and settles onto a soft, warm, consonant resolved tone that fades tidily into silence. The mood is calm, reassuring, and clearly finished, with a balanced, pleasant mix and clean envelopes. The only minor limitation is that the sequence is fairly brief and leans slightly toward a compact UI/pad cadence rather than giving the shimmer a touch more spatial tail as it recedes into a quiet room.",
+    "dsp_notes": "Iter 2: described=4/5, but blind listener still heard an 'ascending cluster of notes' rather than folding gently back down into a quiet room."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 2.4,
+    "rms_dbfs": -23.98,
+    "peak_dbfs": -8.73,
+    "clipped": false,
+    "blind_heard": "I hear a brief, delicate, pitched metallic chime or small bell-like tone (resembling a glockenspiel, celesta, or small chime) sounding in a quiet, lightly reverberant space. It starts with a crisp, gentle percussive strike that opens into a bright, airy harmonic ring and decays smoothly into silence; the timbre is clean and slightly glassy/synthetic-leaning, with a calm, pleasant, and non-alarming mood. There are no audible artifacts such as unwanted clicks, pops, clipping, loop seams, voices, intelligible words, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a light, airy crystalline shimmer over a warm pad that smoothly tapers off in brightness, creating a calm sense of the hologram receding. A gentle, consonant downward tonal resolution settles cleanly onto a soft, warm resting note and decays neatly into silence with no clicks, buzz, or power-failure pitch sag. The mood is tidy, reassuring, and finished rather than ominous or broken. Its only minor limitation is that the shimmer and room-folding stage is fairly brief and reads slightly like a clean synth chime rather than a richly spatial field shutting down, though the mix balance and ending are very pleasant.",
+    "dsp_notes": "Iter 3: described=4/5, blind heard a pleasant chime/bell decaying cleanly, but missed the downward folding/settling motion."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 2.4,
+    "rms_dbfs": -21.93,
+    "peak_dbfs": -8.98,
+    "clipped": false,
+    "blind_heard": "The audio resembles a small music box, celesta, or delicate metal chimes playing a brief melodic phrase in a quiet, lightly reverberant space. It progresses through a gentle sequence of soft, overlapping bell-like plucks that resolve warmly and decay smoothly, with a calm, delicate, and natural-sounding timbre rather than anything synthetic-harsh, alarming, or glitchy. Only a subtle underlying noise floor and the soft, natural attack transients of the chimes are audible, with no clicks, pops, clipping, loop seams, intelligible words, standout voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a soft, airy shimmer and glassy harmonic tones that smoothly fold downward without any power-failure sag or glitching. It lands on a warm, gentle, harmonically resolved tone that fades out cleanly, giving a tidy, calm, and finished mood. The mix is well balanced and free of harsh or buzzy artifacts, though the initial shimmer relies noticeably on a brief filtered-noise sweep. Its fade to silence is also a bit abrupt, leaving only a minimal sense of settling into an open quiet room.",
+    "dsp_notes": "Iter 4: described=4/5, blind heard a pleasant music-box/chime phrase resolving warmly, though didn't note the downward folding into a quiet room."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 2.4,
+    "rms_dbfs": -22.3,
+    "peak_dbfs": -7.27,
+    "clipped": false,
+    "blind_heard": "The audio is a brief musical chime resembling a soft vibraphone or warm electric-bell synthesizer sounding in a lightly reverberant space. It starts on a mellow low-mid tone and steps quickly upward through a short ascending arpeggio into a softly shimmering harmonic decay, conveying a calm, pleasant, subtly synthetic mood. No clicks, pops, clipping, loop seams, intelligible words, standout voices, or laughter are audible, and the tail fades cleanly to silence.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a delicate, airy shimmer that folds smoothly downward in brightness and pitch without any sagging or power-failure feel, immediately establishing a calm and tidy mood. Its descending harmonic chime motion settles cleanly onto a soft, warm, resolved tone with a smooth mix balance and no buzzy or harsh synthetic artifacts. The tail tapers evenly into stillness with zero clicks, though the \"quiet room\" impression comes mostly from a clean fade to silence rather than subtle spatial room ambience.",
+    "dsp_notes": "Iter 5: described=4/5, but overlapping notes at start caused blind listener to still hear an 'ascending arpeggio' instead of shimmering downward folding into a quiet room."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 2.4,
+    "rms_dbfs": -21.23,
+    "peak_dbfs": -7.42,
+    "clipped": false,
+    "blind_heard": "I hear a brief, resonant musical flourish made of bright, bell-like or electric-chime tones played as a rapid ascending arpeggio into a sustained chord. Acoustically, the quick, crisp rising notes bloom into a warm, reverberant harmonic ring that decays smoothly to silence, with a lightly synthetic, clean, pleasant, and uplifting mood rather than harsh, alarming, or glitchy. There are no audible artifacts such as clicks, pops, clipping, loop seams, intelligible words, standout single voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a gentle, airy shimmer wash paired with bright, clean descending crystalline tones that smoothly fold downward in pitch and brightness without sounding like sagging power or mechanical failure. It settles cleanly onto a soft, warm, consonant tone that decays gracefully into silence, giving a distinctly calm, tidy, and finished mood. The mix is well-balanced and free of harsh buzz, clicks, or abrupt cutoffs, though the brief filtered-air shimmer and compact pacing lean slightly toward a UI confirmation chime rather than a spacious holographic room powering down.",
+    "dsp_notes": "Iter 6 (4/5 described): described praised descending shimmer settling onto a calm, tidy resolved tone with zero power-failure sag, while blind listener still heard a bright chime flourish/arpeggio."
+  }
+]

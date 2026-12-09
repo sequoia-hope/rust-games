@@ -1,5 +1,5 @@
 {
- "about": "Voices for Holodeck's two characters: guide (Tamsin, an orientation projection of a real human employee\u2014never robotic) and surveyor (Ines, the field surveyor at the hut: a woman in her fifties). Each character has mood references designed with Qwen3-TTS VoiceDesign (design.py), matched to the character's anchor mood via speaker embeddings, then cloned with timbre 'anchor' in render.py so every mood stays one person. Keeps VR Playground's Qwen3-TTS lessons: register anchored in instruct/delivery rather than exclamation-mark spam, tail-energy matching on each mood's ref_text, tightened internal pauses, and explicit register anchoring on non-anchor moods.",
+ "about": "Voices for Holodeck's characters: guide (Tamsin, an orientation projection of a real human employee\u2014never robotic) and surveyor (Ines, the field surveyor at the hut: a woman in her fifties). Each character has mood references designed with Qwen3-TTS VoiceDesign (design.py), matched to the character's anchor mood via speaker embeddings, then cloned with timbre 'anchor' in render.py so every mood stays one person. Keeps VR Playground's Qwen3-TTS lessons: register anchored in instruct/delivery rather than exclamation-mark spam, tail-energy matching on each mood's ref_text, tightened internal pauses, and explicit register anchoring on non-anchor moods. Level 1 adds two placeholder voices until the owner settles the story: pilot (the shuttle's pilot, heard over the cabin intercom) and clerk (the sign-in desk), both men so that neither is taken for Tamsin or Ines.",
  "clip_seeds": {
   "pop.2": 21,
   "pop.3": 41,
@@ -110,6 +110,64 @@
       "calling": {
        "tries": 6,
        "max_pause_s": 0.14
+      }
+     }
+    }
+   }
+  },
+  "pilot": {
+   "chosen": "pilot-easy",
+   "anchor": "easy",
+   "timbre": "anchor",
+   "moods": {
+    "easy": {
+     "delivery": "Right now he is relaxed, unhurried, and quietly amused, a shuttle pilot talking to his passengers over the cabin intercom on a calm morning run he has flown a thousand times, friendly and reassuring.",
+     "ref_text": "Morning, everybody. We're about ten minutes out, the air is smooth all the way down, and there's a fine view of the valley off to the left. Sit back, and I'll have you on the ground shortly."
+    },
+    "plain": {
+     "delivery": "Right now he speaks in his same relaxed, warm mid-forties American baritone register\u2014never higher, never hurried, never stern\u2014giving clear, friendly, practical directions over the cabin intercom, one step at a time.",
+     "ref_text": "When the doors open, keep to the marked path and follow it straight up to the main building. Take your bag with you, watch the step on the way out, and somebody will meet you inside."
+    }
+   },
+   "candidates": {
+    "pilot-easy": {
+     "instruct": "A man in his mid forties with a relaxed, warm American baritone voice, an easy unhurried drawl, the calm good humour of a veteran pilot speaking to passengers; natural and grounded, never theatrical, never gravelly or gruff.",
+     "seed": 17,
+     "tries": 5,
+     "max_pause_s": 0.25,
+     "moods": {
+      "plain": {
+       "tries": 6,
+       "max_pause_s": 0.2
+      }
+     }
+    }
+   }
+  },
+  "clerk": {
+   "chosen": "clerk-bright",
+   "anchor": "welcoming",
+   "timbre": "anchor",
+   "moods": {
+    "welcoming": {
+     "delivery": "Right now he is bright, friendly, and helpful in his natural adult male speaking register, a young front-desk clerk greeting a newcomer on their first day, cheerful and clear without raising his pitch, a little pleased with his own efficiency.",
+     "ref_text": "Hello there, come on over! First day, is it? Lovely. Pop your bag down by the counter, and I'll find your name on the list. It won't take a minute, and then we'll get you on your way."
+    },
+    "dry": {
+     "delivery": "Right now he speaks in his same light, clear mid-twenties English tenor register\u2014never deeper, never slow, never gloomy\u2014dry, deadpan, and politely amused, a clerk who enjoys his paperwork and makes small jokes about it with a straight face.",
+     "ref_text": "That goes in the blue tray, and the blue tray goes to the third floor, where nobody has ever read anything. Still, it has to be filed. I didn't make the rules; I only laminate them."
+    }
+   },
+   "candidates": {
+    "clerk-bright": {
+     "instruct": "A man in his late twenties with a light, clear English tenor voice in a natural adult male mid-range, bright friendly diction, quick and precise, the cheerful helpfulness of a young front-desk clerk with a dry sense of humour; natural and grounded, never theatrical, never high-pitched, never falsetto, nasal or squeaky.",
+     "seed": 25,
+     "tries": 5,
+     "max_pause_s": 0.22,
+     "moods": {
+      "dry": {
+       "tries": 6,
+       "max_pause_s": 0.22
       }
      }
     }

@@ -5,19 +5,17 @@ use crate::char_mesh;
 use crate::mesh;
 use crate::render::{Item, MeshId, Renderer};
 use crate::scene::{Part, Shape};
-use crate::text::{self, DEFAULT_CAP_HEIGHT, PanelSpec};
+use crate::text;
 
-/// Cap height of the wrist guide's text, m: about 3 cm per metre at 0.4 m.
-pub const WRIST_CAP_HEIGHT: f32 = 0.012;
-/// The wrist guide's width and height, m.
-pub const WRIST_GUIDE_SIZE: (f32, f32) = (0.34, 0.20);
+/// The wrist guide's size and its text's (they were here first).
+pub use crate::panels::{WRIST_CAP_HEIGHT, WRIST_GUIDE_SIZE};
 
 pub struct Scene {
     ids: Vec<(Shape, MeshId)>,
     /// The ink revision on the GPU.
     ink_rev: Option<u64>,
     /// Cached panel text keys so dynamic panels only re-upload on change.
-    panel_keys: [String; 10],
+    panel_keys: [String; crate::panels::PANELS],
 }
 
 impl Scene {
@@ -121,192 +119,12 @@ impl Scene {
     }
 
     /// Rebuilds any 3D UI text panel whose content changed since last frame
-    /// (panel 7, the wrist guide, is read from about 0.4 m: small text;
-    /// 8 is the subtitle, 9 the menu: `hud`).
+    /// (`panels::panel_texts` says what each one reads).
     pub fn panels(&mut self, r: &mut Renderer, play: &crate::play::Play) -> Result<(), String> {
-        use crate::hud::{SUBTITLE_CAP, SUBTITLE_SIZE, menu_body, menu_spec, subtitle_text};
-        use vp_sim::minigame::{CharacterId, MinigameId, MinigameState};
-        let sim = &play.sim;
-
-        let chars = sim.character_views();
-        let bow = sim.minigame_view(MinigameId::Bow);
-        let gun = sim.minigame_view(MinigameId::Gun);
-
-        let format_objectives = |objs: &[vp_sim::minigame::Objective]| -> String {
-            objs.iter()
-                .map(|o| format!("[{}] {}", if o.done { "X" } else { " " }, o.label))
-                .collect::<Vec<_>>()
-                .join("\n")
-        };
-
-        let maren_line = chars
-            .iter()
-            .find(|c| c.id == CharacterId::Maren)
-            .and_then(|c| c.line)
-            .unwrap_or(sim.guide(MinigameId::Bow).how);
-        let tinker_line = chars
-            .iter()
-            .find(|c| c.id == CharacterId::Tinker7)
-            .and_then(|c| c.line)
-            .unwrap_or(sim.guide(MinigameId::Gun).how);
-
-        let bow_status = match bow.state {
-            MinigameState::Idle => "READY",
-            MinigameState::Intro => "BRIEFING",
-            MinigameState::Playing => "ACTIVE",
-            MinigameState::Won => "GLIDER DOWN!",
-            MinigameState::Lost => "PASS CLOSED",
-        };
-        // The storm's bar while a run is played: what is left of it.
-        let storm = sim.storm_left().map_or(String::new(), |left| {
-            let total = sim.tuning.storm_secs.max(1.0);
-            let bars = ((left / total) * 10.0).ceil().clamp(0.0, 10.0) as usize;
-            let secs = left.ceil() as u32;
-            format!(
-                "STORM {}{} {}:{:02} | ",
-                "|".repeat(bars),
-                ".".repeat(10 - bars),
-                secs / 60,
-                secs % 60
-            )
-        });
-        let gun_status = if gun.stunned {
-            "SHIELD REBOOTING"
-        } else {
-            match gun.state {
-                MinigameState::Idle => "READY",
-                MinigameState::Intro => "BRIEFING",
-                MinigameState::Playing => "ACTIVE",
-                MinigameState::Won => "DEPOT CLEAR!",
-                MinigameState::Lost => "OFFLINE",
-            }
-        };
-
-        let specs = [
-            (
-                "MAREN - RIDGE KEEPER",
-                maren_line.to_string(),
-                "Tap Maren to hear the next step again".to_string(),
-                1.95f32,
-                0.92f32,
-                [245u8, 165, 62],
-            ),
-            (
-                "BEACON RIDGE - OBJECTIVES",
-                format_objectives(&bow.objectives),
-                format!(
-                    "{storm}{bow_status} | SCORE: {} | BEST: {}",
-                    bow.score, bow.best_score
-                ),
-                2.05,
-                1.25,
-                [245, 165, 62],
-            ),
-            (
-                "TINKER-7 - DEPOT BOT",
-                tinker_line.to_string(),
-                "Tap Tinker-7 to hear the next step again".to_string(),
-                1.95,
-                0.92,
-                [72, 200, 235],
-            ),
-            (
-                "RELAY DEPOT - OBJECTIVES",
-                format_objectives(&gun.objectives),
-                format!(
-                    "{gun_status} | W{} | SH {}/{} | SC {} | HI {}",
-                    gun.wave, gun.shield, gun.max_shield, gun.score, gun.best_score
-                ),
-                2.25,
-                1.30,
-                [72, 200, 235],
-            ),
-            (
-                "MINIGAME PORTALS",
-                "LEFT: BEACON RIDGE (BOW & FIRE/ROPE)\nRIGHT: RELAY DEPOT (PISTOL & DRONES)"
-                    .to_string(),
-                "Press a pedestal button or step into a portal".to_string(),
-                2.40,
-                0.96,
-                [140, 205, 255],
-            ),
-        ];
-
-        let exit_sign = (
-            "BACK TO HUB",
-            "Walk through this door to leave the game.".to_string(),
-            String::new(),
-            1.30f32,
-            0.62f32,
-            [150u8, 235, 170],
-        );
-        let here = sim.minigame_here();
-        let guide = here.map(|id| (id, sim.guide(id)));
-        let wrist_title = guide.map_or(String::new(), |(_, g)| g.step.to_uppercase());
-        let wrist = (
-            wrist_title.as_str(),
-            guide.map_or(String::new(), |(_, g)| g.how.to_string()),
-            String::new(),
-            WRIST_GUIDE_SIZE.0,
-            WRIST_GUIDE_SIZE.1,
-            match here {
-                Some(MinigameId::Gun) => [72u8, 200, 235],
-                _ => [245, 165, 62],
-            },
-        );
-        let (sub_title, sub_body) = subtitle_text(sim).unwrap_or_default();
-        let subtitle = (
-            sub_title.as_str(),
-            sub_body.to_string(),
-            String::new(),
-            SUBTITLE_SIZE.0,
-            SUBTITLE_SIZE.1,
-            match sim.dialogue_line().map(|l| l.speaker) {
-                Some(CharacterId::Tinker7) => [72u8, 200, 235],
-                _ => [245, 165, 62],
-            },
-        );
-        let menu_text = play
-            .menu
-            .as_ref()
-            .map_or(String::new(), |m| menu_body(&m.items));
-        let ms = menu_spec(&menu_text);
-        let menu = (
-            ms.title,
-            menu_text.clone(),
-            String::new(),
-            ms.width,
-            ms.height,
-            ms.accent,
-        );
-        let caps = [
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            DEFAULT_CAP_HEIGHT,
-            WRIST_CAP_HEIGHT,
-            SUBTITLE_CAP,
-            ms.cap_height,
-        ];
-        let specs = specs
-            .into_iter()
-            .chain([exit_sign.clone(), exit_sign, wrist, subtitle, menu]);
-        for (idx, (title, body, footer, width, height, accent)) in specs.enumerate() {
-            let key = format!("{title}\n{body}\n{footer}");
+        for (idx, p) in crate::panels::panel_texts(play).into_iter().enumerate() {
+            let key = format!("{}\n{}\n{}", p.title, p.body, p.footer);
             if self.panel_keys[idx] != key {
-                let mesh = text::build_panel_mesh(&PanelSpec {
-                    title,
-                    body: &body,
-                    footer: &footer,
-                    width,
-                    height,
-                    cap_height: caps[idx],
-                    accent,
-                    bg: [22, 26, 34],
-                });
+                let mesh = text::build_panel_mesh(&p.spec());
                 r.replace(self.id(Shape::Panel(idx)), &mesh)?;
                 self.panel_keys[idx] = key;
             }

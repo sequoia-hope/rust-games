@@ -1,20 +1,23 @@
 //! A scripted body that plays the game the way a headset does: a head, two
 //! controllers and their sticks and buttons, handed to [`Play::update`]
 //! every frame. It knows how to move (look, teleport, reach, close a hand,
-//! flick a glove, draw an arrow from the quiver, shoot, haul a line), and
-//! nothing about what the game wants: what to do next is the caller's to
-//! decide, from what the body reports it saw, heard and felt.
+//! flick a glove, draw an arrow from the quiver, shoot, haul a line, draw
+//! a line with a pen, bring a hand to a place on itself, raise a wrist and
+//! read it, go the way an arrow points), and nothing about what the game
+//! wants: what to do next is the caller's to decide, from what the body
+//! reports it saw, heard and felt.
 //!
 //! It is what the play tests are made of: `holodeck-quest-play` gives its
 //! verbs to an agent that has never seen the game, a line at a time, and
 //! the personas in `tests/` play whole runs with it.
 
 use glam::{Quat, Vec2, Vec3};
-use hd_sim::{Beat, GameEvent, level};
+use hd_sim::people::PersonKind;
+use hd_sim::{Beat, Chapter, GameEvent, level};
 use pk_xr::touch::{Touch, button};
 use vp_quest::play::{Controls, to_xr};
 use vp_sim::model::{self, Model};
-use vp_sim::room::PropKind;
+use vp_sim::room::{MARKER_TIP, PropKind};
 use vp_sim::{Event, GRAB_POINT, HandInput, LEFT, Pose, RIGHT, facing};
 
 use crate::play::Play;
@@ -24,10 +27,28 @@ pub const FRAME: f32 = 1.0 / 72.0;
 /// Eye height, m, and how far a hand reaches from its shoulder.
 const EYE: f32 = 1.6;
 const REACH: f32 = 1.0;
+/// How far the shoulders lean out over the feet for a thing just out of
+/// reach, m, as anyone does at a desk.
+const LEAN: f32 = 0.3;
 /// How near a thing the body teleports: within reach, not on top of it.
 const STAND_OFF: f32 = 0.6;
+/// Where a line too slack to take at its grip mark is taken instead: this
+/// far out from the reel on the belt along it, m.
+const BELT_TAKE: f32 = 0.3;
 /// What counts as in view: this far off the gaze, radians.
 const VIEW: f32 = 0.96;
+/// How far off a person walking by is still told of, m.
+const PEOPLE_NEAR: f32 = 16.0;
+/// Writing: how far the fingers tip down, radians; how far off the paper
+/// the pen is carried to a line's start and lifted at its end, and how
+/// far past the face it is pressed, m; how fast a line is drawn, m/s.
+const PEN_PITCH: f32 = 0.3;
+const PEN_OFF: f32 = 0.05;
+const PEN_ON: f32 = 0.004;
+const PEN_SPEED: f32 = 0.4;
+/// How far a hand's line wanders for each degree of [`Body::skill`], m: a
+/// fair hand's X is a millimetre or two out, a first day's wobbles.
+const PEN_WOBBLE: f32 = 0.0012;
 /// Where the hands hang (in the body's frame: +X right, -Z ahead).
 const REST: [Vec3; 2] = [Vec3::new(-0.22, 1.05, -0.38), Vec3::new(0.22, 1.05, -0.38)];
 
@@ -38,6 +59,9 @@ pub struct Thing {
     pub at: Vec3,
     /// The prop it is, if a hand could take it.
     pub prop: Option<usize>,
+    /// How big it is, m: it is seen if a look gets this near its middle
+    /// (a hut is seen by its wall).
+    pub size: f32,
 }
 
 /// What a run has counted, for the play-test report.
@@ -84,6 +108,9 @@ pub struct Body {
     /// run).
     /// How far the knees are bent to reach something low, m.
     crouch: f32,
+    /// How far the head and shoulders lean out over the feet, in the
+    /// room (the tracking space), m.
+    lean: Vec3,
     pub on_frame: Option<OnFrame>,
 }
 
@@ -115,6 +142,7 @@ impl Body {
             felt: Vec::new(),
             counts: Counts::default(),
             crouch: 0.0,
+            lean: Vec3::ZERO,
             on_frame: None,
         }
     }
@@ -122,7 +150,7 @@ impl Body {
     /// The head in the tracking space.
     pub fn head(&self) -> Pose {
         Pose::new(
-            Vec3::Y * (EYE - self.crouch),
+            Vec3::Y * (EYE - self.crouch) + self.lean,
             facing(self.turn + self.look.0) * Quat::from_rotation_x(self.look.1),
         )
     }
@@ -155,6 +183,34 @@ impl Body {
         let x = if h == LEFT { -0.2 } else { 0.2 };
         self.body()
             .apply(Vec3::new(x, EYE - 0.22 - self.crouch, 0.0))
+            + self.play.rig.rotation * self.lean
+    }
+
+    /// Leans the head and shoulders `by` (in the world, level) over the
+    /// feet, in `secs`; `Vec3::ZERO` stands straight again.
+    fn lean_to(&mut self, by: Vec3, secs: f32) {
+        let to = self.play.rig.rotation.inverse() * Vec3::new(by.x, 0.0, by.z);
+        let from = self.lean;
+        if (to - from).length() < 1e-4 {
+            return;
+        }
+        let frames = (secs / FRAME).round().max(1.0) as usize;
+        for k in 1..=frames {
+            self.lean = from.lerp(to, k as f32 / frames as f32);
+            self.step();
+        }
+    }
+
+    /// Leans toward `at` if hand `h` would otherwise fall just short of
+    /// it; returns how far it then is from the shoulder.
+    fn lean_for(&mut self, h: usize, at: Vec3) -> f32 {
+        let to = at - self.shoulder(h);
+        let far = to.length();
+        if far > REACH && far < REACH + LEAN {
+            let flat = Vec3::new(to.x, 0.0, to.z).normalize_or(Vec3::ZERO);
+            self.lean_to(flat * (far - REACH + 0.08).min(LEAN), 0.25);
+        }
+        (at - self.shoulder(h)).length()
     }
 
     fn unit(&mut self) -> f32 {
@@ -245,8 +301,13 @@ impl Body {
                     self.counts.words += l.text.split_whitespace().count() as u32;
                     felt.push(format!("{} says: \"{}\"", l.speaker.name(), l.text));
                 }
-                GameEvent::Dissolved { prop, .. } => felt.push(format!(
+                GameEvent::Dissolved { prop, .. } if g.rule_runs() => felt.push(format!(
                     "The {} breaks up into light at the arch and is gone.",
+                    self.name(prop)
+                )),
+                GameEvent::Dissolved { prop, .. } => felt.push(format!(
+                    "The {} breaks up into light where it is and is gone: the deck has taken \
+                     it back.",
                     self.name(prop)
                 )),
                 GameEvent::Made { prop, .. } => felt.push(format!(
@@ -267,6 +328,39 @@ impl Body {
                 GameEvent::Reconstituted => {
                     felt.push("A white flash. You are standing in the deck by the arch.".into())
                 }
+                GameEvent::Touchdown => felt.push(
+                    "A bump up through the floor, in both hands too. The shuttle is down; nothing outside the windows moves any more."
+                        .into(),
+                ),
+                GameEvent::HatchOpened => felt.push(
+                    "A clunk, and the hatch in front of you starts to swing up and out. Daylight comes in under it."
+                        .into(),
+                ),
+                GameEvent::Signed { .. } => felt.push(
+                    "A stamp comes down on the sheet with a thump you feel in the pen.".into(),
+                ),
+                GameEvent::WatchOut { .. } => felt.push(
+                    "The person behind the desk puts something small down on the desk with a click."
+                        .into(),
+                ),
+                GameEvent::WatchOn { hand } => felt.push(format!(
+                    "The strap snaps shut round your {} wrist. The watch's screen lights.",
+                    ["left", "right"][hand]
+                )),
+                GameEvent::Door { open: true } => {
+                    felt.push("A door slides open somewhere near, with a hiss.".into())
+                }
+                GameEvent::Door { open: false } => {
+                    felt.push("A door slides shut somewhere near, with a clack.".into())
+                }
+                GameEvent::ProgramEnded => felt.push(
+                    "A chime all round. The country beyond the walls fades; the room is a room of blue grid again."
+                        .into(),
+                ),
+                GameEvent::PutBack { prop, .. } => felt.push(format!(
+                    "The {} is back where it was first, without anyone seeming to have moved it.",
+                    self.name(prop)
+                )),
                 GameEvent::Beat(_) => {}
             }
         }
@@ -325,6 +419,14 @@ impl Body {
             "log".into()
         } else if props.balloons.contains(&p) {
             "balloon".into()
+        } else if p == props.pen {
+            "pen".into()
+        } else if p == props.watch {
+            "watch".into()
+        } else if p == props.hatch {
+            "hatch".into()
+        } else if p == props.door {
+            "door".into()
         } else if props.rope_arrows.contains(&p) {
             "rope arrow".into()
         } else if props.arrows.contains(&p) {
@@ -339,50 +441,118 @@ impl Body {
         let g = &self.play.game;
         let sim = &g.sim;
         let mut out = Vec::new();
-        let mut place = |name: &str, at: Vec3| {
+        let mut sized = |name: &str, at: Vec3, size: f32| {
             out.push(Thing {
                 name: name.into(),
                 at,
                 prop: None,
+                size,
             })
         };
-        place("bench", level::BENCH + Vec3::Y * level::BENCH_HALF.y);
-        place("gantry", level::GANTRY);
-        // The pad is dark until its lesson.
-        if g.beat() >= Beat::Haul {
-            place("pad", level::PAD);
-        }
-        place("stand", level::STAND + Vec3::Y * level::STAND_HALF.y);
         let arch_z = 0.5 * (level::ARCH_Z.0 + level::ARCH_Z.1);
-        place("arch", Vec3::new(level::THRESHOLD_X, 1.0, arch_z));
-        place("deck", level::START + Vec3::Y);
-        place("meadow", Vec3::new(level::THRESHOLD_X + 5.0, 0.0, arch_z));
-        place("river", Vec3::new(21.0, level::WATER_Y, 5.0));
-        place("channel", level::MOUTH);
-        place("hut", level::HUT + Vec3::Y * 0.8);
-        place(
+        {
+            let mut place = |name: &str, at: Vec3| sized(name, at, 0.3);
+            place("bench", level::BENCH + Vec3::Y * level::BENCH_HALF.y);
+            place("gantry", level::GANTRY);
+            // The pad is dark until its lesson.
+            if g.beat() >= Beat::Haul {
+                place("pad", level::PAD);
+            }
+            place("stand", level::STAND + Vec3::Y * level::STAND_HALF.y);
+            place("arch", Vec3::new(level::THRESHOLD_X, 1.0, arch_z));
+            place("deck", level::START + Vec3::Y);
+            place("meadow", Vec3::new(level::THRESHOLD_X + 5.0, 0.0, arch_z));
+            place("channel", level::MOUTH);
+        }
+        sized("river", Vec3::new(21.0, level::WATER_Y, 5.0), 4.0);
+        sized("hut", level::HUT + Vec3::Y * 0.8, 2.4);
+        sized(
             "posts",
             Vec3::new(
                 0.5 * (level::RIVER_X.0 + level::RIVER_X.1),
                 0.2,
                 level::BOOM_Z,
             ),
+            0.3,
         );
         let guide = g.guide();
         if guide.presence > 0.2 {
-            place("guide", guide.at + Vec3::Y * 1.4);
+            sized("guide", guide.at + Vec3::Y * 1.4, 0.3);
         }
         // Someone at the hut, until she has said who she is.
         let ines = g.surveyor();
-        place(
+        sized(
             if ines.met { "ines" } else { "stranger" },
             ines.at + Vec3::Y * 1.4,
+            0.3,
         );
+        // The pad, the shuttle, the pavilion and what is in it.
+        let cabin = level::CABIN;
+        let south = cabin.z + level::CABIN_HALF.y;
+        sized("shuttle", cabin + Vec3::Y * 1.2, 2.6);
+        sized("hatch", level::hatch_pose(g.hatch()).position, 0.5);
+        if g.hatch() > 0.5 {
+            sized(
+                "ramp",
+                Vec3::new(cabin.x, 0.5 * cabin.y, south + 0.5 * level::RAMP_RUN),
+                0.3,
+            );
+        }
+        if level::in_cabin(self.eye().position) {
+            let y = cabin.y + 0.5 * (level::SHUTTLE_WINDOW_Y.0 + level::SHUTTLE_WINDOW_Y.1);
+            for (name, x) in [
+                ("right-window", -level::CABIN_HALF.x),
+                ("left-window", level::CABIN_HALF.x),
+            ] {
+                sized(name, Vec3::new(cabin.x + x, y, cabin.z), 0.3);
+            }
+        }
+        let (pad0, pad1) = level::LANDING;
+        let _ = pad0;
+        sized(
+            "landing-pad",
+            Vec3::new(cabin.x, 0.0, 0.5 * (south + level::RAMP_RUN + pad1.y)),
+            1.0,
+        );
+        let (path0, path1) = level::PATH;
+        sized(
+            "path",
+            Vec3::new(0.5 * (path0.x + path1.x), 0.0, 0.5 * (path0.y + path1.y)),
+            0.3,
+        );
+        let (a0, a1) = level::ATRIUM;
+        let doors_x = 0.5 * (level::DOORS_X.0 + level::DOORS_X.1);
+        sized("glass-doors", Vec3::new(doors_x, 1.2, a0.y), 1.2);
+        sized(
+            "pavilion",
+            Vec3::new(0.5 * (a0.x + a1.x), 3.0, 0.5 * (a0.y + a1.y)),
+            9.0,
+        );
+        sized("desk", level::DESK + Vec3::Y * level::DESK_TOP, 0.5);
+        sized("sheet", level::SHEET.center, 0.1);
+        if let Some(c) = g.clerk() {
+            sized("desk-person", c.at + Vec3::Y * 1.4, 0.3);
+        }
+        for (number, z) in level::OTHER_DECKS {
+            sized(
+                &format!("deck-{number}-door"),
+                Vec3::new(a0.x + 0.1, level::DECK_DOOR_HALF.y, z),
+                0.3,
+            );
+        }
+        // Deck 7's own door, while there is one to see: in the arch, or
+        // on its way into the wall.
+        if g.door() < 0.98 {
+            sized("deck-7-door", level::door_pose(g.door()).position, 0.4);
+        }
+        for (k, person) in g.people().iter().enumerate() {
+            sized(&format!("person-{}", k + 1), person.at + Vec3::Y * 1.4, 0.3);
+        }
         if let Some(m) = self.play.marker() {
-            place("marker", m);
+            sized("marker", m, 0.3);
         }
         if let Some(tail) = sim.rope_views().into_iter().find_map(|r| r.tail) {
-            place("rope-end", tail);
+            sized("rope-end", tail, 0.3);
         }
         let held = |p: usize| [LEFT, RIGHT].iter().any(|&h| sim.holding(h) == Some(p));
         let props = &g.props;
@@ -392,6 +562,7 @@ impl Body {
                     name,
                     at: sim.prop_pose(p).position,
                     prop: Some(p),
+                    size: 0.15,
                 });
             }
         };
@@ -399,6 +570,8 @@ impl Body {
         prop("case".into(), props.case);
         prop("canister".into(), props.canister);
         prop("log".into(), props.log);
+        prop("pen".into(), props.pen);
+        prop("watch".into(), props.watch);
         for (k, &b) in props.balloons.iter().enumerate() {
             if !g.popped(k) {
                 prop(format!("balloon-{}", k + 1), b);
@@ -407,22 +580,133 @@ impl Body {
         out
     }
 
-    /// Whether the eye could see `at`: in the cone of view, and not
-    /// through the deck's wall (only through its arch).
+    /// Where `at` is to the eye: on the way down in the shuttle, the land
+    /// and everything on it is shown below and ahead (`Game::descent`);
+    /// only the cabin is where it is.
+    fn shown(&self, at: Vec3) -> Vec3 {
+        match self.play.game.descent() {
+            Some(off) if !level::in_cabin(at) => at - off,
+            _ => at,
+        }
+    }
+
+    /// Whether the eye could see `at`: in the cone of view, with nothing
+    /// in between that cannot be seen through (a wall, a shut door; glass
+    /// can).
     pub fn sees(&self, at: Vec3) -> bool {
+        self.sees_within(at, 0.1)
+    }
+
+    /// The same for a thing `size` big: a look need only get that near.
+    fn sees_within(&self, at: Vec3, size: f32) -> bool {
         let eye = self.eye();
-        let to = at - eye.position;
-        if to.length() > 0.3 && (eye.rotation * Vec3::NEG_Z).angle_between(to) > VIEW {
+        let to = self.shown(at) - eye.position;
+        let far = to.length();
+        if far > 0.3 && (eye.rotation * Vec3::NEG_Z).angle_between(to) > VIEW {
             return false;
         }
-        let (a, b) = (level::in_deck(eye.position), level::in_deck(at));
-        if a == b {
-            return true;
+        // On the way down, the cabin's own walls are all that is in the
+        // way of the land below, and only the big things on it are made
+        // out.
+        if self.play.game.descent().is_some() && !level::in_cabin(at) {
+            let through = eye.position + to.normalize_or(Vec3::NEG_Z) * 4.0;
+            return size >= 1.0 && !self.play.blocked(eye.position, through);
         }
-        // Where the sight line crosses the threshold's plane.
-        let t = (level::THRESHOLD_X - eye.position.x) / to.x;
-        let p = eye.position + to * t;
-        p.z > level::ARCH_Z.0 && p.z < level::ARCH_Z.1 && p.y < level::ARCH_TOP
+        let short = (far - size).max(0.5 * far);
+        !self
+            .play
+            .blocked(eye.position, eye.position + to / far.max(1e-3) * short)
+    }
+
+    /// Where the body stands, as a player would say it.
+    fn whereabouts(&self) -> String {
+        let g = &self.play.game;
+        let eye = self.eye().position;
+        if let Some(off) = g.descent() {
+            return if off != Vec3::ZERO {
+                format!(
+                    "standing in the cabin of a small shuttle in flight: a window along each \
+                     side, a hatch with a window in it in the end wall. Through the glass the \
+                     land is {} and coming up",
+                    if off.y >= 1.5 {
+                        format!("about {:.0} m below", off.y)
+                    } else {
+                        "just under the shuttle".into()
+                    }
+                )
+            } else {
+                "standing in the shuttle's cabin. It is on the ground; the hatch is shut".into()
+            };
+        }
+        if level::in_cabin(eye) {
+            return if g.hatch() > 0.5 {
+                "in the shuttle's cabin. The hatch is open: a ramp runs down from it to a \
+                 landing pad, and a paved path goes on from there to a glass building"
+                    .into()
+            } else {
+                "in the shuttle's cabin, on the ground. The hatch is opening".into()
+            };
+        }
+        if level::in_deck(eye) {
+            return if self.play.scene > 0.5 {
+                "in the deck, but it does not look like a room: open country all round under \
+                 a wide sky, an archery range. Where a hand comes near a wall, a patch of \
+                 glowing grid shows it is still there"
+                    .into()
+            } else if g.power() {
+                "inside the deck (a room of dark panels and a glowing grid)".into()
+            } else {
+                "inside the deck (dark panels, dim; the grid has gone a dull red)".into()
+            };
+        }
+        if level::in_atrium(eye) {
+            return "indoors, in a tall hall with glass walls (the pavilion): a desk in the \
+                    middle, numbered doors along one side, people about"
+                .into();
+        }
+        if level::under_roof(eye) {
+            return "under the roof of a covered walk along the pavilion's side".into();
+        }
+        let on =
+            |(lo, hi): (Vec2, Vec2)| eye.x > lo.x && eye.x < hi.x && eye.z > lo.y && eye.z < hi.y;
+        if on(level::LANDING) {
+            "outdoors, on the landing pad by the shuttle".into()
+        } else if on(level::PATH) {
+            "outdoors, on the paved path between the landing pad and the glass pavilion".into()
+        } else {
+            "outdoors".into()
+        }
+    }
+
+    /// Which way `at` is from where the body faces, as a watch's arrow
+    /// shows it: in words.
+    fn way_words(&self, at: Vec3) -> &'static str {
+        let b = self.body();
+        let to = at - b.position;
+        let f = b.rotation * Vec3::NEG_Z;
+        let bearing = (to.x.atan2(-to.z) - f.x.atan2(-f.z)).to_degrees();
+        let bearing = (bearing + 540.0).rem_euclid(360.0) - 180.0;
+        let right = bearing > 0.0;
+        match bearing.abs() {
+            a if a < 15.0 => "straight ahead",
+            a if a < 50.0 && right => "ahead and a little to your right",
+            a if a < 50.0 => "ahead and a little to your left",
+            a if a < 125.0 && right => "to your right",
+            a if a < 125.0 => "to your left",
+            a if a < 165.0 && right => "right and a little behind you",
+            a if a < 165.0 => "left and a little behind you",
+            _ => "behind you",
+        }
+    }
+
+    /// A point on the sheet as the body says it: across and up, in
+    /// hundredths of the sheet, from its near left corner.
+    fn on_sheet(uv: Vec2) -> (f32, f32) {
+        let h = level::SHEET.half;
+        (
+            (50.0 + 50.0 * uv.x / h[0]).round(),
+            (50.0 + 50.0 * uv.y / h[1]).round(),
+        )
     }
 
     fn find(&self, name: &str) -> Result<Thing, String> {
@@ -446,23 +730,19 @@ impl Body {
             s += &format!("- {f}\n");
         }
         let eye = self.eye();
-        let inside = level::in_deck(eye.position);
-        s += &format!(
-            "YOU ARE {}.\n",
-            if inside && g.power() {
-                "inside the deck (a room of dark panels and a glowing grid)"
-            } else if inside {
-                "inside the deck (dark panels, dim; the grid has gone a dull red)"
-            } else {
-                "outdoors"
-            }
-        );
+        s += &format!("YOU ARE {}.\n", self.whereabouts());
         for h in [LEFT, RIGHT] {
             let what = match g.sim.holding(h) {
                 Some(p) => self.name(p),
                 None => "empty".into(),
             };
             s += &format!("{} HAND: {what}\n", side(h).to_uppercase());
+        }
+        if let Some(h) = g.watch() {
+            s += &format!(
+                "ON YOUR {} WRIST: a watch, its small screen lit.\n",
+                side(h).to_uppercase()
+            );
         }
         if let Some(bow) = [LEFT, RIGHT]
             .into_iter()
@@ -476,10 +756,18 @@ impl Body {
         let fwd = eye.rotation * Vec3::NEG_Z;
         let mut any = false;
         for t in self.things() {
-            if !self.sees(t.at) {
+            // Of the crowd, those near enough to matter.
+            let person = t.name.strip_prefix("person-").and_then(|k| {
+                let k: usize = k.parse().ok()?;
+                g.people().get(k - 1)
+            });
+            if person.is_some_and(|p| (p.at - eye.position).length() > PEOPLE_NEAR) {
                 continue;
             }
-            let to = t.at - eye.position;
+            if !self.sees_within(t.at, t.size) {
+                continue;
+            }
+            let to = self.shown(t.at) - eye.position;
             let bearing = (to.x.atan2(-to.z) - fwd.x.atan2(-fwd.z)).to_degrees();
             let bearing = (bearing + 540.0).rem_euclid(360.0) - 180.0;
             let where_ = if bearing.abs() < 8.0 {
@@ -489,16 +777,50 @@ impl Body {
             } else {
                 format!("{:.0}° left", -bearing)
             };
-            s += &format!(" {} ({:.1} m, {where_});", t.name, to.length());
+            let doing = match person.map(|p| p.kind) {
+                Some(PersonKind::Walking) => ", walking",
+                Some(PersonKind::Waiting) => ", stopped, waiting for you to move",
+                Some(PersonKind::Talking) => ", standing talking",
+                None => "",
+            };
+            s += &format!(" {} ({:.1} m, {where_}{doing});", t.name, to.length());
             any = true;
         }
         if !any {
             s += " nothing you can name";
         }
         s += "\n";
+        // The sheet, to someone standing at it: what is on it.
+        let sheet = level::SHEET;
+        if (sheet.center - eye.position).length() < 1.6 && self.sees(sheet.center) {
+            s += "THE SHEET lies on the desk in front of you, tilted up toward you: paper, 30 cm \
+                  wide and 22 cm tall, with a box printed in the middle of it. A point on it is \
+                  named across,up in hundredths from its near left corner (50,50 is its middle).";
+            let ink = g.sim.strokes();
+            if ink.is_empty() {
+                s += " There is no ink on it.\n";
+            } else {
+                s += " Ink on it:";
+                for k in ink {
+                    if let (Some(&a), Some(&b)) = (k.points.first(), k.points.last()) {
+                        let (a, b) = (Self::on_sheet(a), Self::on_sheet(b));
+                        s += &format!(
+                            " a line from {:.0},{:.0} to {:.0},{:.0} ({:.0} cm);",
+                            a.0,
+                            a.1,
+                            b.0,
+                            b.1,
+                            100.0 * k.length
+                        );
+                    }
+                }
+                s += "\n";
+            }
+        }
         // A panel to point at: what it says, and which lines can be picked.
-        for (what, panel) in [("FORM", &self.play.form), ("MENU", &self.play.menu)] {
+        for (what, panel) in [("FORM", &self.play.form), ("PANEL", &self.play.menu)] {
             let Some(p) = panel else { continue };
+            let what = if p.title == "MENU" { "MENU" } else { what };
             s += &format!(
                 "A {what} hangs in front of you, headed \"{}\". A beam from your hand points at it. It reads:\n",
                 p.title
@@ -576,6 +898,209 @@ impl Body {
         }
     }
 
+    /// Raises the wrist with the watch on it, whatever that hand holds,
+    /// and reads it: what it says, and which way its arrow points from
+    /// where the body faces.
+    pub fn read_watch(&mut self) -> String {
+        let Some(h) = self.play.game.watch() else {
+            // No watch (the first chapter, or not yet): the wrist as it
+            // was always read there.
+            if self.play.game.chapter_played() == Chapter::Deck7 {
+                return self.read_wrist();
+            }
+            let pitch = self.look.1;
+            self.raise_wrist(LEFT);
+            self.look_to(self.turn, pitch);
+            self.rest(LEFT, 0.3);
+            return "You raise your left wrist and look at it. It is bare.".into();
+        };
+        let pitch = self.look.1;
+        self.raise_wrist(h);
+        let shown = self.play.wrist.shown.is_some();
+        let (title, footer) = self.play.wrist_text();
+        let way = self.play.game.waypoint();
+        let words = way.map(|w| self.way_words(w.at));
+        self.look_to(self.turn, pitch);
+        self.rest(h, 0.3);
+        if !shown {
+            return format!(
+                "You raise your {} wrist and look at the watch, but nothing comes up beside it.",
+                side(h)
+            );
+        }
+        match words {
+            Some(words) => format!(
+                "Your watch reads: \"{title}\" Over it floats an arrow, lying level. The arrow \
+                 on your watch points {words}: {footer}."
+            ),
+            None if footer.is_empty() => {
+                format!("Your watch reads: \"{title}\" There is no arrow over it.")
+            }
+            None => format!("Your watch reads: \"{title}\" and under it \"{footer}\""),
+        }
+    }
+
+    /// Brings hand `h`'s wrist up in front of the chest, its back to the
+    /// eyes, and looks down at it for long enough to read.
+    fn raise_wrist(&mut self, h: usize) {
+        let s = if h == LEFT { -1.0 } else { 1.0 };
+        let up = self.body().then(Pose::new(
+            Vec3::new(0.05 * s, 1.25, -0.32),
+            Quat::from_rotation_y(s * std::f32::consts::FRAC_PI_2),
+        ));
+        self.glide(h, up, 0.3);
+        self.look_to(self.turn, -40f32.to_radians());
+        self.run(0.8);
+    }
+
+    /// Goes the way the watch's arrow points, a hop of up to `metres`.
+    pub fn follow(&mut self, metres: f32) -> Result<String, String> {
+        let g = &self.play.game;
+        if g.watch().is_none() {
+            return Err("You have no arrow to follow.".into());
+        }
+        let Some(way) = g.waypoint() else {
+            return Err("Your watch shows no arrow just now.".into());
+        };
+        let eye = self.eye().position;
+        let to = Vec3::new(way.at.x - eye.x, 0.0, way.at.z - eye.z);
+        // No farther than the watch says there is to go.
+        let far = metres.clamp(0.5, 30.0).min(way.left.max(0.5));
+        let dir = to.normalize_or(Vec3::NEG_Z);
+        // The next corner of the way, if it is nearer than that: a look
+        // at the arrow on arriving shows the turn.
+        let far = if way.last {
+            far
+        } else {
+            far.min(to.length() + 0.4)
+        };
+        let target = Vec3::new(eye.x, 0.0, eye.z) + dir * far;
+        self.go_to(target, 0.0, 5)
+    }
+
+    /// A line on the sheet with the pen in hand, from `a` to `b`: points
+    /// across,up in hundredths of the sheet from its near left corner.
+    /// As straight as this body's hand is steady ([`Body::skill`]).
+    pub fn stroke(&mut self, a: Vec2, b: Vec2) -> Result<String, String> {
+        let sim = &self.play.game.sim;
+        let Some(h) = [RIGHT, LEFT].into_iter().find(|&h| {
+            sim.holding(h)
+                .is_some_and(|p| sim.prop_kind(p) == PropKind::Marker)
+        }) else {
+            return Err("You have nothing in either hand that writes.".into());
+        };
+        let sheet = level::SHEET;
+        let far = self.lean_for(h, sheet.center + (sheet.center - self.shoulder(h)) * 0.06);
+        if far > REACH || !self.sees_within(sheet.center, 0.0) {
+            self.lean_to(Vec3::ZERO, 0.2);
+            self.counts.refused += 1;
+            return Err(format!(
+                "There is no sheet within reach to write on (it is {far:.1} m from your shoulder)."
+            ));
+        }
+        let half = Vec2::from(sheet.half);
+        let uv = |p: Vec2| (p / 50.0 - Vec2::ONE) * half;
+        // An unsteady hand starts and ends a little off, and wanders on
+        // the way.
+        let wobble = self.skill * PEN_WOBBLE;
+        let off = |b: &mut Body, k: f32| Vec2::new(b.noise(), b.noise()) * wobble * k;
+        let (from, to) = (uv(a) + off(self, 1.5), uv(b) + off(self, 1.5));
+        let length = (to - from).length();
+        let steps = ((length / 0.012).ceil() as usize).clamp(2, 40);
+        let mut drift = Vec2::ZERO;
+        let path: Vec<Vec2> = (0..=steps)
+            .map(|k| {
+                drift = drift * 0.7 + off(self, 0.6);
+                from.lerp(to, k as f32 / steps as f32) + drift
+            })
+            .collect();
+        let before = self.play.game.sim.strokes().len();
+        let grip = PropKind::Marker.grip().expect("a pen has a grip");
+        let r = self.body().rotation * Quat::from_rotation_x(-PEN_PITCH);
+        let writing =
+            |p: Vec2, lift: f32| Pose::new(sheet.at(p, lift) - r * grip.apply(MARKER_TIP), r);
+        self.look_at(sheet.center);
+        self.glide(h, writing(path[0], PEN_OFF), 0.35);
+        self.glide(h, writing(path[0], -PEN_ON), 0.15);
+        let each = (length / PEN_SPEED / steps as f32).max(FRAME);
+        for &p in &path[1..] {
+            self.glide(h, writing(p, -PEN_ON), each);
+        }
+        self.glide(h, writing(path[steps], PEN_OFF), 0.15);
+        self.rest(h, 0.3);
+        self.lean_to(Vec3::ZERO, 0.2);
+        let ink = self.play.game.sim.strokes();
+        if ink.len() > before
+            && let Some(k) = ink.last()
+            && let (Some(&p), Some(&q)) = (k.points.first(), k.points.last())
+        {
+            let (p, q) = (Self::on_sheet(p), Self::on_sheet(q));
+            Ok(format!(
+                "You draw a line on the sheet from {:.0},{:.0} to {:.0},{:.0}.",
+                p.0, p.1, q.0, q.1
+            ))
+        } else {
+            Err("You move the pen over the sheet, but it leaves no line.".into())
+        }
+    }
+
+    /// Brings hand `h`, and whatever it holds, to a place on the body:
+    /// the other wrist, the chest, the face, a shoulder, a hip.
+    pub fn bring(&mut self, h: usize, place: &str) -> Result<String, String> {
+        let what = match self.play.game.sim.holding(h) {
+            Some(p) => format!("the {} in your {} hand", self.name(p), side(h)),
+            None => format!("your empty {} hand", side(h)),
+        };
+        let s = if h == LEFT { -1.0 } else { 1.0 };
+        let b = self.body();
+        let wrist = |of: usize| {
+            if of == LEFT {
+                "left-wrist"
+            } else {
+                "right-wrist"
+            }
+        };
+        if place == wrist(h) {
+            return Err("A hand cannot reach its own wrist.".into());
+        }
+        let before = self.felt.len();
+        if place == wrist(1 - h) {
+            // The other forearm up across the body, the back of its
+            // wrist uppermost; then this hand down onto it.
+            let other = 1 - h;
+            let arm = b.then(Pose::new(Vec3::new(-0.2 * s, 1.15, -0.3), Quat::IDENTITY));
+            self.glide(other, arm, 0.3);
+            self.run(0.3);
+            let onto = self.grabbing(arm.apply(level::WRIST) + Vec3::Y * 0.03);
+            self.glide(h, onto, 0.5);
+            self.run(0.4);
+            self.rest(h, 0.3);
+            self.rest(other, 0.3);
+        } else {
+            let at = match place {
+                "chest" => Vec3::new(0.0, 1.25, -0.2),
+                "face" => Vec3::new(0.0, EYE - 0.05, -0.18),
+                "shoulder" => Vec3::new(0.15 * s, EYE - 0.1, 0.15),
+                "hip" => Vec3::new(0.2 * s, 0.95, -0.1),
+                _ => {
+                    return Err(format!(
+                        "\"{place}\" is not a place on you that a hand can go to. Say \
+                         left-wrist, right-wrist, chest, face, shoulder or hip."
+                    ));
+                }
+            };
+            self.glide(h, self.grabbing(b.apply(at)), 0.5);
+            self.run(0.4);
+            self.rest(h, 0.3);
+        }
+        let place = place.replace('-', " ");
+        Ok(if self.felt.len() > before {
+            format!("You bring {what} to your {place}.")
+        } else {
+            format!("You bring {what} to your {place}. Nothing comes of it.")
+        })
+    }
+
     /// Where a teleport arc thrown toward `to` could come down nearest
     /// it: the hand to throw it with, and the landing.
     fn arc_to(&self, h: usize, to: Vec3, off: f32, sides: usize) -> Option<(Pose, Vec3)> {
@@ -601,7 +1126,12 @@ impl Body {
                     hand.apply(Vec3::new(0.0, 0.0, -0.08)),
                     dir,
                 );
-                let Some(l) = arc.landing.filter(|l| l.ok()) else {
+                // Where the arc shows blue: ground to stand on, and not
+                // somewhere the game will not have it (a shut door).
+                let Some(l) = arc
+                    .landing
+                    .filter(|l| l.ok() && self.play.game.may_land(l.at))
+                else {
                     continue;
                 };
                 // Arm's length from it on this side, not on top of it.
@@ -623,6 +1153,14 @@ impl Body {
     /// further to either side than `sides` tries of 7.5 degrees (few: a
     /// step taken blind does not go looking for a door).
     pub fn go_to(&mut self, to: Vec3, off: f32, sides: usize) -> Result<String, String> {
+        if !self.play.game.may_teleport() {
+            self.counts.refused += 1;
+            return Err(
+                "You push the thumbstick forward, but no arc comes from your hand: there is \
+                 no going anywhere just now."
+                    .into(),
+            );
+        }
         let h = RIGHT;
         let feet = |b: &Body| {
             let p = b.eye().position;
@@ -717,8 +1255,9 @@ impl Body {
         // Knees bent for a thing on the floor, as anyone would.
         self.crouch = (0.9 - t.at.y).clamp(0.0, 0.75);
         self.look_at(t.at);
-        let far = (t.at - self.shoulder(h)).length();
+        let far = self.lean_for(h, t.at);
         if far > REACH {
+            self.lean_to(Vec3::ZERO, 0.2);
             self.crouch = 0.0;
             self.counts.refused += 1;
             return Err(format!(
@@ -742,6 +1281,7 @@ impl Body {
         }
         self.crouch = 0.0;
         self.rest(h, 0.35);
+        self.lean_to(Vec3::ZERO, 0.2);
         if self.play.game.sim.holding(h) == Some(p) {
             Ok(format!("You pick up the {name} in your {} hand.", side(h)))
         } else if got {
@@ -960,7 +1500,7 @@ impl Body {
             let ropes = self.play.game.sim.rope_views();
             let shoulder = self.shoulder(h);
             // The nearest loose end.
-            let Some((tail, far)) = ropes
+            let Some((tail, far, reel)) = ropes
                 .iter()
                 .filter_map(|r| {
                     let tail = r.tail?;
@@ -969,7 +1509,7 @@ impl Body {
                         .iter()
                         .copied()
                         .max_by(|a, b| (*a - tail).length().total_cmp(&(*b - tail).length()))?;
-                    Some((tail, far))
+                    Some((tail, far, r.reel))
                 })
                 .min_by(|a, b| {
                     (a.0 - shoulder)
@@ -978,6 +1518,15 @@ impl Body {
                 })
             else {
                 break;
+            };
+            // The line is taken at its grip mark; where that hangs too low
+            // to reach (a slack line sags), where it leaves the reel on the
+            // belt, a hand's length out, as anyone would.
+            let tail = match reel {
+                Some(reel) if (tail - shoulder).length() > REACH => {
+                    reel + (far - reel).normalize_or(Vec3::NEG_Z) * BELT_TAKE
+                }
+                _ => tail,
             };
             let reach = (tail - self.shoulder(h)).length();
             if reach > REACH {
@@ -1071,7 +1620,9 @@ impl Body {
         let to = panel.row_point(n - 1);
         let before = (
             self.play.form.is_some(),
-            self.play.menu.is_some(),
+            // Which panel, not only whether: a pick may put one panel in
+            // place of another.
+            self.play.menu.as_ref().map(|m| m.title),
             self.felt.len(),
         );
         let from = self.eye().position + self.eye().rotation * Vec3::new(0.22, -0.42, -0.2);
@@ -1088,7 +1639,9 @@ impl Body {
         self.rest(RIGHT, 0.3);
         let after = (
             self.play.form.is_some(),
-            self.play.menu.is_some(),
+            // Which panel, not only whether: a pick may put one panel in
+            // place of another.
+            self.play.menu.as_ref().map(|m| m.title),
             self.felt.len(),
         );
         if before == after {
@@ -1128,7 +1681,10 @@ impl Body {
                 self.run(secs.clamp(0.1, 60.0));
                 Ok(format!("You wait {:.0} s.", secs.clamp(0.1, 60.0)))
             }
-            ["look", "wrist"] => Ok(self.read_wrist()),
+            ["look", "wrist"] if self.play.game.chapter_played() == Chapter::Deck7 => {
+                Ok(self.read_wrist())
+            }
+            ["look", "wrist" | "watch"] => Ok(self.read_watch()),
             [
                 "look",
                 dir @ ("left" | "right" | "behind" | "up" | "down" | "level"),
@@ -1173,7 +1729,17 @@ impl Body {
                     let _ = self.go_to(door(far), 0.0, 24);
                 }
                 // A place on the floor is stood on; a thing, stood by.
-                if ["pad", "marker", "meadow", "deck"].contains(name) {
+                let floor = [
+                    "pad",
+                    "marker",
+                    "meadow",
+                    "deck",
+                    "landing-pad",
+                    "path",
+                    "ramp",
+                    "glass-doors",
+                ];
+                if floor.contains(name) {
                     self.go_to(t.at, 0.0, 24)
                 } else {
                     self.go(t.at)
@@ -1188,6 +1754,26 @@ impl Body {
                 let t = self.find(name)?;
                 self.shoot(t.at)
             }
+            ["follow"] => self.follow(4.0),
+            ["follow", m] => self.follow(m.parse().map_err(|_| "follow how many metres?")?),
+            ["stroke", a, b] => {
+                let point = |s: &str| -> Result<Vec2, String> {
+                    let bad = || {
+                        format!(
+                            "\"{s}\" is not a point on the sheet: say across,up (0 to 100 each)."
+                        )
+                    };
+                    let (x, y) = s.split_once(',').ok_or_else(bad)?;
+                    let (x, y): (f32, f32) =
+                        (x.parse().map_err(|_| bad())?, y.parse().map_err(|_| bad())?);
+                    if !(0.0..=100.0).contains(&x) || !(0.0..=100.0).contains(&y) {
+                        return Err(bad());
+                    }
+                    Ok(Vec2::new(x, y))
+                };
+                self.stroke(point(a)?, point(b)?)
+            }
+            ["bring", h, place] => self.bring(hand(h)?, place),
             ["pull"] => self.haul(1),
             ["pull", n] => self.haul(n.parse().map_err(|_| "pull how many times?")?),
             ["menu"] => {
@@ -1208,11 +1794,17 @@ pub const HELP: &str = "\
 You are in a VR headset with a controller in each hand. Things you can do, one per turn:
   look <thing>             turn and look at something you have seen named
   look left|right|behind|up|down|level
-  look wrist               raise your left wrist and read what is written there
+  look wrist               raise your wrist and read what is written there (your watch, once you wear one)
   go <thing>               teleport toward it (thumbstick arc); it lands only on ground you can stand on
   go ahead <metres>        teleport the way you are looking
+  follow [metres]          teleport the way the arrow on your watch points (4 m unless you say)
   grab left|right <thing>  reach out and close that hand on it (arm's reach only)
   drop left|right          let go
+  bring left|right <place> bring that hand, and what it holds, to a place on you:
+                           left-wrist, right-wrist, chest, face, shoulder, hip
+  stroke <a> <b>           with a pen in hand, draw one line on a sheet in reach, from point a to
+                           point b; a point is across,up in hundredths of the sheet from its near
+                           left corner (stroke 20,20 80,80 runs from near-left to far-right)
   call left|right <thing>  point at it, close your hand and flick your wrist back (the gloves you wear)
   arrow                    reach over your shoulder and close your hand
   arrow rope               the same, holding the lower button under your bow-hand thumb

@@ -1,5 +1,6 @@
 # A player who learns the lessons and then stands and watches the water:
 # the hut is lost, the form comes, and signing it puts them back.
+# The Deck 7 chapter, with the Rule running: `new chapter=deck7`.
 wait 8
 look bench
 call left bow

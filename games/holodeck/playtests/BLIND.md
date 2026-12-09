@@ -1,7 +1,10 @@
 # A blind play-test
 
-How the chapter is played by agents that have never seen it: what each
-is told, and what the designer who reads their reports is told. The
+How a level is played by agents that have never seen it: what each is
+told, and what the designer who reads their reports is told. A session
+starts at the game's start (Level 1, in the shuttle); `chapter=deck7` on
+`new` starts the earlier Deck 7 chapter instead, and a round says which
+it plays. The
 agents get a built `holodeck-quest-play` and a folder to write in, and
 nothing else of this repository. `docs/PLAYTESTS.md` has what the runs
 found.
@@ -17,11 +20,11 @@ and there is no undo.
 
 ## What each player is told (exactly this, and one row of the table)
 You are a person playing a VR game for the first time. You have just been handed a headset and two controllers and told nothing about the game. You play by running one harness command per turn and reading what comes back. You may also open the VIEW picture (do it at least every 4th turn and whenever you are unsure what is around you) and say what you can and cannot make out in it.
-- Start: `bin/holodeck-quest-play <work>/<ID> new skill=<persona skill> seed=<persona seed>`
+- Start: `bin/holodeck-quest-play <work>/<ID> new skill=<persona skill> seed=<persona seed>` (a round of the earlier chapter adds `chapter=deck7`)
 - Then one `do <verb>` per turn. Read `help` output first; it is the only manual.
 - Stay in character (your persona row). Decide each verb from what a person in the headset would believe at that moment, not from what a game designer would want.
 - BEFORE each verb, write one line in your notes file `<ID>-notes.md`: `t=<TIME> | I think I am supposed to: <belief> | so I will: <verb> | feeling: <bored/curious/confused/tense/pleased/annoyed/…>`. AFTER surprising results add `| surprised because: …`.
-- Play until the game clearly ends (someone thanks you, or you fail and are returned), then play 10 more verbs to see what the game does afterwards; or stop at 90 verbs.
+- Play until the game clearly ends (a card or a person tells you it is over, someone thanks you, or you fail and are returned), then play 10 more verbs to see what the game does afterwards; or stop at 90 verbs.
 - Exception to no-retry: if you reach an ending in under 45 verbs, start ONE more session `<ID>-b` and deliberately do something different (your persona decides what) to see how the game responds.
 - Then write `<ID>-report.md` (≤ 120 lines) with these sections exactly:
   1. `Outcome` — what ending, game time, verbs used.
@@ -49,8 +52,9 @@ The designer reads the reports, notes and transcripts, and only then the
 design (`docs/DESIGN.md`, `docs/DECISIONS.md`, `docs/PLAN.md`,
 `crates/hd_sim/src/lines.rs`).
 
-- FIXED (the owner's brief; do not propose removing these): a holodeck room as the safe tutorial; then one clearing, one river, one problem that only the rope arrow solves; rising water as the timer; a guide who is a breezy human projection; bow, rope arrow and gravity gloves as the tools; target hardware is a standalone headset (low polygon budget); the first chapter is under 10 minutes.
+- FIXED for Level 1 (the owner's brief, 2026-12-09; do not propose removing these): the level is only arrival and training, and nothing goes wrong or hints that it will; arrive by shuttle, which lands and opens; walk into a big glass pavilion with people about; sign in by putting an X on a sheet with a pen; be issued a watch that stays on the wrist and whose arrow points the way; follow it to archery training in a holodeck; names and story are placeholders; target hardware is a standalone headset (low polygon budget).
+- FIXED for the Deck 7 chapter (the owner's first brief; do not propose removing these): a holodeck room as the safe tutorial; then one clearing, one river, one problem that only the rope arrow solves; rising water as the timer; a guide who is a breezy human projection; bow, rope arrow and gravity gloves as the tools; target hardware is a standalone headset (low polygon budget); the first chapter is under 10 minutes.
 - Write `design-proposals.md` (≤ 150 lines): a table of at most 10 changes, ranked by expected gain in "the game makes sense" and "I want to keep playing". Columns: `# | Problem (with evidence: which players, which TIME, quote) | Change (concrete: what the player sees/hears/does differently) | Why it makes the game more compelling | Cost guess (S/M/L) | How to verify with the harness (what a blind player would do differently)`.
 - For each change tag `NEW` or `CONTESTS <decision id>` if it goes against a row in DECISIONS.md.
 - Then ≤ 30 lines: `The one-paragraph pitch` of the chapter as it should feel after the changes, and `What to cut` (lines or beats that cost time and give nothing; quote them).
-- MUST NOT propose more than 10 changes. MUST NOT propose new tools or mechanics beyond the three fixed tools unless one change is tagged `STRETCH`.
+- MUST NOT propose more than 10 changes. MUST NOT propose new tools or mechanics beyond the level's own (Level 1: teleport, pen, watch, bow; Deck 7: the three fixed tools) unless one change is tagged `STRETCH`.

@@ -32,8 +32,12 @@ a choice the code can't explain.
    it, the level is wrong: make the test that proves it isn't
    (`tests/level.rs`).
 4. **Nothing sits between the eyes and the hands**: words are spoken,
-   subtitled beside the gaze, and on the wrist when it is raised. System
-   actions are in the menu (the menu button, never a gameplay button).
+   subtitled beside the gaze, and on the wrist when it is raised
+   (DECISIONS H28). `tests/sightlines.rs` computes it for every beat:
+   when a beat has the player look at something new, give it a step
+   there and name the thing in `Play::task_points`. System actions are
+   in the menu (the menu button, never a gameplay button); B and Y only
+   hide the words.
 5. **Budget for a Quest 1**: `meshes.rs` has a test on its triangle
    counts; the picture tool prints draw calls and triangles.
 6. **Play it before asking anyone to wear it.** A change to the story, the
@@ -49,7 +53,7 @@ a choice the code can't explain.
 | Where | What |
 |---|---|
 | `crates/hd_sim` | `level.rs` (Deck 7, the concourse, the river, the cut, the hollow and its hut, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: the beats, the Rule, the incident, the water) |
-| `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics), `hud.rs` (subtitle, wrist, menu, form), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands), `app.rs` (Android loop); `holodeck-quest-shot` draws frames headless on Linux |
+| `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics, which chapter), `hud.rs` (subtitle, wrist and watch, menu, form, the day's cards), `sight.rs` (what blocks a line of sight), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands: the land, the pavilion, the shuttle, the crowd, the deck as a room and as a place), `app.rs` (Android loop); `holodeck-quest-shot` draws frames headless on Linux |
 | `crates/hd_quest/src/body.rs`, `bin/holodeck_quest_play.rs` | the scripted body and the tool that plays the game with it, a verb at a time; `playtests/*.txt` are whole runs, `tests/playthrough.rs` plays them |
 | `tools/`, `audio/` | the voices and sounds: how they are made (`tools/voices`), and what the APK carries (`audio/`) |
 | `quest.sh` | builds `dist/quest/holodeck.apk` (`--install` puts it on the headset) |
@@ -61,4 +65,5 @@ the playground's, `-p vp_sim -p vp_quest` whenever those crates were
 touched; then the workspace checks in the root `CLAUDE.md`. Look at a
 change with
 `cargo run -p hd_quest --bin holodeck-quest-shot -- shots/x.png beat=river`
-(`shots/` is ignored).
+(`shots/` is ignored), and read the picture: the tool's `do=` plays the
+scripted body's verbs first, so any moment of a level can be looked at.

@@ -136,10 +136,15 @@ impl Rig {
     }
 
     /// Hand `h` lets go of the bow with a squeeze held a moment. Away
-    /// from a rope that drops it; where a rope's end hangs, the bow goes
-    /// onto the back while that hand is on the line (P29).
+    /// from a rope that drops it; brought down to a line where it leaves
+    /// the belt's reel, the bow goes onto the back while that hand is on
+    /// the line (P29).
     fn drop_sticky(&mut self, s: &mut Sim, h: usize) {
         self.grip[h] = 0.0;
+        if let Some(mark) = s.rope_views().into_iter().find_map(|rv| rv.tail) {
+            let r = self.hand_rot();
+            self.glide(s, h, palm_pose(mark, r), 0.3);
+        }
         self.run(s, 0.05);
         self.grip[h] = 1.0;
         self.run(s, 0.5);
@@ -251,13 +256,13 @@ impl Rig {
         self.run(s, 0.05);
     }
 
-    /// Pulls the active pull-rope tail with hand `h` along `pull_vec`.
+    /// Pulls the active pull-rope tail with hand `h` along `pull_vec`. A
+    /// line whose work is done has come off (the bridge is down): then
+    /// there is nothing to pull.
     fn pull_rope_stroke(&mut self, s: &mut Sim, h: usize, pull_vec: Vec3) {
-        let tail = s
-            .rope_views()
-            .into_iter()
-            .find_map(|rv| rv.tail)
-            .expect("active pull rope tail");
+        let Some(tail) = s.rope_views().into_iter().find_map(|rv| rv.tail) else {
+            return;
+        };
         let r = self.hand_rot();
         self.grip[h] = 0.0;
         self.glide(s, h, palm_pose(tail, r), 0.2);

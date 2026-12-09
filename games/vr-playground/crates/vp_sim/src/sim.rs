@@ -487,9 +487,9 @@ pub enum Event {
     },
 }
 
-/// A line of ink on the whiteboard: its points in the board's plane
-/// (`room::BOARD`, right and up from its centre, m), sampled every step
-/// the tip touched.
+/// A line of ink on the level's board: its points in the board's plane
+/// (`Sim::board`: `room::BOARD` in the playground; right and up from its
+/// centre, m), sampled every step the tip touched.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Stroke {
     pub color: [u8; 3],
@@ -790,6 +790,8 @@ pub struct Sim {
     pub stats: PullStats,
     strokes: Vec<Stroke>,
     ink_rev: u64,
+    /// The surface that takes ink (`room::Level::board`).
+    board: Option<room::Board>,
     /// Rounds in the backpack.
     backpack: u32,
     pub lane: LaneStats,
@@ -1000,6 +1002,7 @@ impl Sim {
             events: Vec::new(),
             stats: PullStats::default(),
             strokes: Vec::new(),
+            board: level.board,
             ink_rev: 0,
             backpack: BACKPACK_START,
             lane: LaneStats::default(),
@@ -1212,7 +1215,13 @@ impl Sim {
         self.props[i].worn
     }
 
-    /// The ink on the whiteboard.
+    /// The surface that takes ink in this level (`room::Level::board`):
+    /// the playground's whiteboard, a game's own sheet, or none.
+    pub fn board(&self) -> Option<room::Board> {
+        self.board
+    }
+
+    /// The ink on the board ([`Sim::board`]), in its plane.
     pub fn strokes(&self) -> &[Stroke] {
         &self.strokes
     }
@@ -1653,10 +1662,12 @@ impl Sim {
         }
     }
 
-    /// The whiteboard: markers ink where their tips touch it, the eraser
-    /// rubs out what it covers.
+    /// The board: markers ink where their tips touch it, the eraser rubs
+    /// out what it covers. A level without one takes no ink.
     fn ink(&mut self) {
-        let board = room::BOARD;
+        let Some(board) = self.board else {
+            return;
+        };
         let hz = self.tuning.physics_hz;
         for i in 0..self.props.len() {
             let kind = self.props[i].spawn.kind;
@@ -1769,7 +1780,9 @@ impl Sim {
     /// Rubs out the ink an eraser at `pose` covers, if it is on the board;
     /// whether any went.
     fn erase(&mut self, pose: Pose) -> bool {
-        let board = room::BOARD;
+        let Some(board) = self.board else {
+            return false;
+        };
         let h = room::ERASER_HALF;
         let (uv, d) = board.local(pose.position);
         let n = (pose.rotation.inverse() * board.normal).abs();

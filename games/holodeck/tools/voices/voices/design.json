@@ -1,4 +1,70 @@
 {
+ "clerk-bright--dry": {
+  "candidate": "clerk-bright",
+  "like_anchor": 0.9873,
+  "median_f0_hz": 180.0,
+  "mood": "dry",
+  "ref_text": "That goes in the blue tray, and the blue tray goes to the third floor, where nobody has ever read anything. Still, it has to be filed. I didn't make the rules; I only laminate them.",
+  "secs": 10.88,
+  "seed": 24,
+  "tried": [
+   23,
+   24,
+   25,
+   26,
+   27,
+   28
+  ],
+  "who": "clerk",
+  "words_per_sec": 3.31
+ },
+ "clerk-bright--welcoming": {
+  "candidate": "clerk-bright",
+  "like_anchor": 1.0,
+  "median_f0_hz": 180.5,
+  "mood": "welcoming",
+  "ref_text": "Hello there, come on over! First day, is it? Lovely. Pop your bag down by the counter, and I'll find your name on the list. It won't take a minute, and then we'll get you on your way.",
+  "secs": 8.69,
+  "seed": 25,
+  "tried": [
+   25
+  ],
+  "who": "clerk",
+  "words_per_sec": 4.37
+ },
+ "pilot-easy--easy": {
+  "candidate": "pilot-easy",
+  "like_anchor": 1.0,
+  "median_f0_hz": 91.3,
+  "mood": "easy",
+  "ref_text": "Morning, everybody. We're about ten minutes out, the air is smooth all the way down, and there's a fine view of the valley off to the left. Sit back, and I'll have you on the ground shortly.",
+  "secs": 9.64,
+  "seed": 17,
+  "tried": [
+   17
+  ],
+  "who": "pilot",
+  "words_per_sec": 3.84
+ },
+ "pilot-easy--plain": {
+  "candidate": "pilot-easy",
+  "like_anchor": 0.9861,
+  "median_f0_hz": 91.6,
+  "mood": "plain",
+  "ref_text": "When the doors open, keep to the marked path and follow it straight up to the main building. Take your bag with you, watch the step on the way out, and somebody will meet you inside.",
+  "secs": 8.97,
+  "seed": 17,
+  "tried": [
+   17,
+   18,
+   19,
+   20,
+   21,
+   22
+  ],
+  "who": "pilot",
+  "words_per_sec": 4.02
+ },
  "surveyor-field--calling": {
   "candidate": "surveyor-field",
   "like_anchor": 0.9817,

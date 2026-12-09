@@ -1,31 +1,40 @@
 # Holodeck: the plan
 
 The design is `DESIGN.md`. This is the order it is built in and what is
-built. Each milestone ends playable in the headset.
+built.
 
-## Milestones
+## Levels
 
-- **M1. The first deck and the river.** Deck 7's three lessons, the
-  incident, one river, one log, one hut; saved or the form. *Built; not
-  yet tried in a headset.*
-- **M2. In the headset.** The owner plays M1. Tune what the session finds
-  (the haul's length and weight, the arc's reach across the meadow, text
-  sizes, the four minutes), fix the hand-feel bugs it finds in `vp_sim`
-  before anything new. Before that session, the chapter is played without
-  a headset (`holodeck-quest-play`, DECISIONS H8) until a blind player
-  gets through it knowing why.
-- **M3. The deck looks broken.** The notes' art target: grid walls that
-  flicker and tear after the incident with the jungle behind them, props
-  that glitch between wireframe and solid as they are made. *Done ahead
-  of it: rain, motes, trees with boughs that sway, reeds, recorded voices
-  and a river that sounds like one (H10, `tools/`).*
-- **M4. A second space that twists the rope arrow** (a dam of several
-  logs, or a thing that must be held while another is hauled), and the
-  form with checkboxes that are ticked.
-- **M5. A second deck, a second tool, a checkpoint**: a damaged deck found
-  in the land, brought back online to become the spawn point, issuing the
-  next tool (the notes' candidates: vines, the gravity glove, the
-  netherworld orb), in a space only it solves.
+The game is built a level at a time (`DESIGN.md`, *The shape of the
+game*; DECISIONS H17). Each ends playable in the headset.
+
+- **Level 1. Arrival.** The shuttle down to the pad, the pavilion and
+  its people, the X at the desk, the watch and its arrow, archery in
+  Deck 7 with its door shut, the day done. Nothing goes wrong.
+  *Built, simulation and client, and played through by the scripted
+  body (below); not worn.*
+- **Level 2 and on. More training rooms**, each a deck off the atrium
+  (Decks 5 and 6 are there, shut): the rope arrow (the old chapter's rope
+  lesson, reached today by `Game::next_module`), a power drill and
+  screws, rope skills. The owner's direction on the story comes first.
+- **Later: the Rule, the incident and the river.** `Chapter::Deck7`, the
+  first chapter as it was built (M1), kept whole and picked from the
+  menu until the story reaches it. What was planned after it still
+  stands for when it does: the deck that looks broken (grid walls that
+  flicker and tear, props that glitch as they are made), a second space
+  that twists the rope arrow, the form with checkboxes that are ticked,
+  a second deck brought back online as a checkpoint with a second tool.
+
+Before any level goes to the owner it is played without a headset
+(`holodeck-quest-play`, DECISIONS H8) until a blind player gets through
+it knowing why; what a headset session finds is tuned before anything
+new is built.
+
+The old milestones, for the record: **M1** the first deck and the river
+(built, now `Chapter::Deck7`); **M2** in the headset (played once: the
+session that asked for levels); **M3** the deck looks broken; **M4** a
+second space for the rope arrow; **M5** a second deck, a second tool, a
+checkpoint. M3 to M5 are the last item above.
 
 ## Built so far
 
@@ -88,7 +97,87 @@ replaces the first line.
 - `pk_xr` finds a runtime that is not Meta's (`docs/steam-frame.md` at
   the repo root): untried on a Steam Frame.
 
-**Known gaps**: a session started at `beat=river` has no bow in hand;
+**Level 1, the simulation** (2026-12-09; headless-tested, none of it
+seen in a headset or drawn by the client yet):
+
+- The world north of the concourse (`level`): a landing pad and a
+  shuttle (cabin 2.4 by 4 m, windows either side and in the hatch, a
+  ramp under 12 degrees), a path, an atrium 16 by 16 by 7.5 m with glass
+  to the north and east, the sign-in desk with its tilted sheet, Decks 5
+  and 6 shut along the west wall, the ground and the river carried on
+  north. `level::parts` says which pieces are glass, shuttle or a deck's
+  door; `pieces()` is still all that collides.
+- `Chapter::Arrival`, eight beats (H17): the descent as a shown offset
+  (H19), the hatch, the clerk's hail, the X and what passes for one
+  (H20), the watch on either wrist (H21), its arrow to Deck 7 (H22), the
+  welcome on walking in, the door shut on the running program (H18), two
+  closing lines, the program ended, a day's report.
+- A crowd (H23) and a clerk; twenty-two new lines for the pilot, the
+  clerk and Tamsin, appended after the old ones.
+- In the playground: a level says where its board is (P33).
+- Tests (`tests/arrival.rs`, `pavilion.rs`, `people.rs`, with the unit
+  tests of `sign`, `route` and `lines`): the whole day with hands alone,
+  every move a teleport arc the game takes; each rule above; arcs that
+  must land and arcs that must not (through glass, into the river, out
+  of a shut shuttle); the arrow from everywhere; the crowd for ten
+  minutes alone and round a player in the way; determinism.
+- Not done: the pavilion stands, empty, in `Chapter::Deck7` too. A hand
+  shoved 40 cm past a shut door or hatch goes through it, as through
+  any wall here.
+
+**Level 1, the client** (2026-12-09; played by the scripted body and
+looked at in pictures, not worn):
+
+- `Play::new` is the whole game from the shuttle; `Play::chapter` and a
+  row of the menu pick the earlier chapter (`chapter=deck7` in
+  `dev.txt` and the tools). The old chapter's three scripts end as they
+  did.
+- **The descent** (H26): the world drawn lower and farther back, the
+  cabin where it is; no teleport until the hatch opens; a jolt in both
+  hands at touchdown. The shuttle has a tail, engines, wings, a rail
+  and an intercom; its hatch has its window.
+- **The pavilion**: see-through glass in steel mullions, the desk with
+  its printed sheet and the ink on it, the pen, the watch, the other
+  decks' numbered doors, Deck 7's own door. **The crowd** and the clerk
+  (H27): one mesh a frame, a walk cycle, a dozen looks, an arm up to
+  hail and a hand out to offer.
+- **The watch** (H32): on the wrist that wears it; raised, the
+  objective, the place and the metres to go, and a level arrow over it.
+  Before it exists, markers in the world; after, a beam only on what is
+  in sight.
+- **Deck 7 as a place** (H29) while its program runs: an archery range
+  in open country, the room's walls as grid only where touched.
+- **Words** (H28): the subtitle at 1.8 m, off the lines of sight, in
+  front of walls, hidden by B or Y. `tests/sightlines.rs` checks every
+  beat of both chapters (seven findings on its first run, none now).
+- **Sounds** (H30): its own for every new event (touchdown, hatch,
+  the sign-in chime, the watch's clasp, the deck's door, the program
+  starting and ending), the cabin in flight and the atrium's murmur;
+  the river and the threshold only where they make sense. The new lines
+  play from their recordings (a pilot and a clerk, placeholder voices).
+- **The end card** of day one: what was done, "Carry on to the rope
+  lesson" (`Game::next_module`), "Play it again", "Stay a while". It
+  comes along with the player, and the menu has it again (H33).
+- **A first blind round** (`docs/PLAYTESTS.md`, H33): all four players
+  finished the day; what they tripped on is changed (the card, two
+  lines, a 16 s descent, a board to Deck 7, a door that says "INTAKE
+  FIRST", the gantry's struts).
+- **The rope arrow's line** runs to a reel on the belt (H25), drawn
+  with the belt while a line is out.
+- **The scripted body** (H31): `stroke`, `bring`, `follow`, the watch
+  read as a person reads it. `playtests/arrival.txt` (35 verbs, 2:26 of
+  game time) and `arrival-fumbler.txt` (57 verbs, 3:01: a scribble, a
+  dropped watch, a wander, three missed arrows) both end at `DayDone`,
+  as tests.
+- Measured with the picture tool: the heaviest view of day one is
+  45,300 triangles in 73 draw calls; the earlier chapter's is 41,800 in
+  79 (it was 37,200 in 70 before the pavilion stood north of it). The
+  land's fixed mesh is 29,700 triangles, under the test's 30,000.
+
+**Known gaps**: walkers go round the pad while the shuttle is still
+coming down onto it; the pavilion's people have no voices; the watch's
+panel is the old wrist panel with an arrow beside it, not a face drawn
+on the watch; a session started at `beat=river` has no bow in hand;
 a glove's catch at the arch can be told twice (caught, then unmade); the
 form's checkboxes are text; the log and the case are
 plain boxes; the guide outside the deck is a voice with no wrist figure;

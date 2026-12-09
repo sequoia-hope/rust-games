@@ -501,7 +501,12 @@ const INK_PIECE: f32 = 0.004;
 
 /// The ink on the whiteboard, as flat ribbons in each stroke's colour.
 pub fn ink(strokes: &[vp_sim::Stroke]) -> Mesh {
-    let b = room::BOARD;
+    ink_on(&room::BOARD, strokes)
+}
+
+/// Ink on any board (a level's own: `vp_sim::Level::board`), as [`ink`]
+/// draws the whiteboard's.
+pub fn ink_on(b: &room::Board, strokes: &[vp_sim::Stroke]) -> Mesh {
     let w = 0.5 * room::INK_WIDTH;
     let mut m = Mesh::default();
     for s in strokes {

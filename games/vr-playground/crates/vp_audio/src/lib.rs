@@ -1112,8 +1112,10 @@ mod tests {
             LoopKind::Rain,
             LoopKind::ThresholdHum,
             LoopKind::WaterPour,
+            LoopKind::ShuttleCabin,
+            LoopKind::CrowdMurmur,
         ];
-        let mut levels = [0.0f32; 4];
+        let mut levels = [0.0f32; 6];
         let (allocs, deallocs) = count_allocs_and_deallocs(|| {
             for (idx, &kind) in kinds.iter().enumerate() {
                 mixer.apply_command(AudioCommand::SetLoop {

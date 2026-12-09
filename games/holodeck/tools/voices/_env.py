@@ -17,8 +17,8 @@ common.OUT = common.GAME / 'audio' / 'voices'
 common.REFS = _HERE / 'voices'
 common.PREVIEW = _HERE / 'preview'
 
-_SPEAKERS = {'TAMSIN': 'guide', 'INES': 'surveyor'}
-_FALLBACK_MOOD = {'guide': 'brisk', 'surveyor': 'relieved'}
+_SPEAKERS = {'TAMSIN': 'guide', 'INES': 'surveyor', 'PILOT': 'pilot', 'DESK': 'clerk'}
+_FALLBACK_MOOD = {'guide': 'brisk', 'surveyor': 'relieved', 'pilot': 'easy', 'clerk': 'welcoming'}
 
 
 def _lines():

@@ -12,6 +12,7 @@ pub mod body;
 pub mod hud;
 pub mod meshes;
 pub mod play;
+pub mod sight;
 pub mod sound;
 
 #[cfg(not(target_arch = "wasm32"))]

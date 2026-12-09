@@ -1,0 +1,38 @@
+# Day one, by a player who knows it: from the shuttle's cabin to the day's
+# end card. `new` (or `new chapter=arrival`) starts here.
+# One verb a line (holodeck-quest-play help); the playthrough test runs it.
+wait 12
+look left-window
+wait 14
+wait 10
+go glass-doors
+go desk
+wait 9
+grab right pen
+stroke 23,23 77,77
+stroke 23,77 77,23
+wait 12
+drop right
+grab right watch
+bring right left-wrist
+wait 9
+look watch
+follow
+follow
+follow
+follow
+follow
+follow
+follow
+look watch
+call left bow
+wait 12
+arrow
+shoot balloon-1
+arrow
+shoot balloon-2
+arrow
+shoot balloon-3
+wait 14
+look watch
+wait 8

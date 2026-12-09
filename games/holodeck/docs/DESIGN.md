@@ -88,7 +88,82 @@ From the notes' verdict on the archery level, as rules:
 9. **Block out, play until the shot and the pull feel good, add the twist,
    then dress it.** Fix hand-feel bugs before adding anything new.
 
-## The first chapter (M1, built)
+## The shape of the game: levels (the owner, 2026-12-09)
+
+After the first headset session with M1 (Deck 7 and the river): "It's
+very rough. There was some effort to pack everything into the first
+level. The way video games work, you have a story that unfolds over
+multiple levels. The power doesn't go out in the first level. The first
+level is just training." So:
+
+- **The story is told over several levels.** The first is arrival and
+  training. Nothing goes wrong in it, and there is "no hint of anything
+  going wrong. Everything just looks normal."
+- **The Rule waits.** "You're gonna find that you can't take things out of
+  the holodeck, and we really shouldn't introduce that for a while." No
+  level says or shows it until the story is ready for it; until then a
+  deck's door is shut while its program runs, and a program that ends
+  takes its things with it, which is only what a holodeck does.
+- **The place is alive.** "You've just arrived at some big pavilion, like
+  the headquarters for the Star Trek Federation, only it's not Star Trek:
+  the headquarters for some big organization, a lot of people moving
+  around, big open glass walls. You see people going in and out, walking
+  around, going places. It's a place with a lot of people with a lot of
+  things happening."
+- **Training is several rooms.** "You're undergoing training, so you're
+  gonna have multiple training rooms, and nothing's gonna go wrong, and
+  you're gonna learn about all these things." Candidates for later rooms,
+  to be prototyped inside this world of training: a **power drill**
+  ("grab the screws with one hand and hold them, and run the drill in"),
+  **rope skills**, the rope arrow.
+- **The decks themselves are too plain**: "to spice the holodecks up a
+  little bit, they just seem very flat."
+- More direction on the story is to come from the owner; until it does,
+  names (the company, the institute, the clerk, the pilot) are
+  placeholders, and nothing here should be hard to rename.
+
+## Level 1: arrival (built from the 2026-12-09 direction)
+
+In the owner's order:
+
+1. **The shuttle.** "You arrive by spaceship. The spaceship brought you
+   from somewhere else, but you're now on a planet. You have a little bit
+   of landing in the spaceship, and then the spaceship opens." You stand
+   in a small cabin with windows; it comes down through the haze onto a
+   pad in front of the pavilion; the hatch opens.
+2. **The pavilion.** "Then you walk into the pavilion." A path from the
+   pad to glass doors, an atrium with glass walls and a high roof, people
+   crossing it, a sign-in desk straight ahead.
+3. **Signing in.** "You have a sign-in where you grab a pen and put a big
+   X on a sheet, and that's your sign-in. Right off the bat we're using
+   some of our novel interactions." The pen is the playground's marker,
+   the sheet a board on the desk; two strokes that cross are an X, and
+   the clerk is easy about what counts.
+4. **The watch.** "When you go into training, they give you some
+   equipment that stays with you. Maybe later in the game we upgrade this
+   equipment. I like the idea of a watch: a little watch that has a
+   little rectangular screen on it, and it'll be useful for something."
+   The clerk puts it on the desk; you press it to your other wrist and it
+   stays. It replaces the bare-wrist objective panel: from here on what
+   there is to do is read off the watch.
+5. **The arrow.** "It gives you an arrow, and you hold up the arrow, and
+   the arrow points for where you need to go, and it points you to your
+   next training." Raised, the watch shows an arrow that lies level and
+   points along the way to where you are due, with the place's name and
+   how far.
+6. **Archery.** "You do the archery training": Deck 7, Tamsin, the bow
+   from the bench by the gloves, three balloons. The door shuts while the
+   program runs, and the deck shows a place, not a grid: sky and land
+   beyond its walls, which show as a grid only near a hand, a head or an
+   arrow that finds them.
+7. **The day ends.** Tamsin says so, the program ends and takes the bow
+   with it, the door opens, and a card says what is next.
+
+The old first chapter (the rope lesson, the Rule, the incident, the
+river) is kept whole as a chapter of its own, picked from the menu, until
+the story reaches it again: `Chapter::Deck7`. Its tests are its contract.
+
+## The Deck 7 chapter (M1, built; now `Chapter::Deck7`, for later in the story)
 
 Deck 7, orientation: the bow (three balloons), the rope arrow (a case
 hauled off a gantry onto a pad), the Rule (carry a canister out through

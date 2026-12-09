@@ -2,7 +2,7 @@
 
 use hd_sim::level::{self, GROUND_Y, HAUL_SPOT, RIVER_X, START};
 use hd_sim::vp_sim::{Tuning, Vec3};
-use hd_sim::{Beat, Game};
+use hd_sim::{Beat, Chapter, Game};
 
 /// Where an arc thrown from chest height at `from` along `dir` comes down,
 /// if somewhere to stand.
@@ -16,7 +16,7 @@ fn lands(g: &Game, from: Vec3, dir: Vec3) -> Option<Vec3> {
 
 #[test]
 fn the_way_from_the_deck_to_the_bank_is_all_landings() {
-    let g = Game::new(Tuning::default());
+    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
     // Across the deck, out through the arch, along the concourse, over
     // its edge onto the grass, to the bank.
     let ahead = Vec3::new(0.0, 0.3, -1.0);
@@ -43,7 +43,7 @@ fn the_way_from_the_deck_to_the_bank_is_all_landings() {
 
 #[test]
 fn nothing_but_a_rope_crosses_the_water() {
-    let g = Game::new(Tuning::default());
+    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let bank = Vec3::new(RIVER_X.0 - 0.4, GROUND_Y, 0.0);
     // Flat, high and in between: into the river, and at the far bank.
     for up in [0.0, 0.3, 0.6, 1.0, 1.4] {
@@ -73,7 +73,7 @@ fn nothing_but_a_rope_crosses_the_water() {
 
 #[test]
 fn the_deck_starts_with_a_bow_and_nothing_else_to_see() {
-    let g = Game::new(Tuning::default());
+    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let p = &g.props;
     assert!(!g.sim.is_stashed(p.bow));
     assert!(!g.sim.is_stashed(p.log), "the log is the world's");
@@ -111,7 +111,7 @@ fn every_beat_has_somewhere_to_stand_and_something_to_say() {
         Beat::Lost,
     ];
     for b in beats {
-        let mut g = Game::new(Tuning::default());
+        let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
         g.skip_to(b);
         assert_eq!(g.beat(), b);
         assert!(!b.objective().is_empty());
@@ -130,7 +130,7 @@ fn every_beat_has_somewhere_to_stand_and_something_to_say() {
 
 #[test]
 fn the_only_way_out_of_the_deck_is_the_arch() {
-    let g = Game::new(Tuning::default());
+    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let (z0, z1) = level::ARCH_Z;
     let mut out = 0;
     for from in [
@@ -167,7 +167,7 @@ fn the_only_way_out_of_the_deck_is_the_arch() {
 
 #[test]
 fn a_hand_pushed_through_the_wall_throws_no_arc() {
-    let g = Game::new(Tuning::default());
+    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
     // Standing at the east wall, north of the arch, the hand through it.
     let x = level::DECK_HALF.x;
     let eye = Vec3::new(x - 0.25, 1.6, -2.0);

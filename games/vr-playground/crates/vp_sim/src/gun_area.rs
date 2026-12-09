@@ -662,6 +662,37 @@ impl Sim {
         }
     }
 
+    /// For pictures and tests: starts a Relay Depot run with its first
+    /// `done` objectives done (lockers, power, waves, carrier) and the wave
+    /// that goes with them flying: the first until the waves are done, then
+    /// the carrier's. The world's props are left as they are.
+    pub fn stage_gun_run(&mut self, done: usize) {
+        self.start_gun_run();
+        let ids: Vec<&'static str> = self
+            .gun_game
+            .view()
+            .objectives
+            .iter()
+            .map(|o| o.id)
+            .collect();
+        let waves_done = ids.iter().take(done).any(|&id| id == "waves");
+        for id in ids.into_iter().take(done) {
+            self.gun_game.complete_objective(id);
+        }
+        if waves_done {
+            self.stage_gun_wave(3);
+        }
+    }
+
+    /// For pictures and tests: puts wave `wave` (1..=3) of a Relay Depot
+    /// run in the air in place of the one flying.
+    pub fn stage_gun_wave(&mut self, wave: u32) {
+        let wave = wave.clamp(1, 3);
+        self.gun_area_state.active_wave = wave;
+        self.gun_game.wave = wave;
+        self.spawn_gun_wave(wave);
+    }
+
     pub(crate) fn step_gun_area(&mut self, _dt: f32) {
         // 1. Check Reset button press first.
         if let Some(reset_btn) = self.gun_area_state.reset_button {

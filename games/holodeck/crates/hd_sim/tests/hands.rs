@@ -8,7 +8,7 @@ use common::*;
 use hd_sim::level::{self, HAUL_SPOT, START};
 use hd_sim::vp_sim::room::PropKind;
 use hd_sim::vp_sim::{LEFT, RIGHT, Tuning, Vec3, model::Model};
-use hd_sim::{Beat, Game};
+use hd_sim::{Beat, Chapter, Game};
 
 fn take_bow(h: &mut Hands, g: &mut Game) -> usize {
     let bow = g.props.bow;
@@ -18,7 +18,7 @@ fn take_bow(h: &mut Hands, g: &mut Game) -> usize {
 
 #[test]
 fn the_deck_is_played_through_with_the_bow_in_hand() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);
     let bow = take_bow(&mut h, &mut g);
@@ -64,7 +64,7 @@ fn the_deck_is_played_through_with_the_bow_in_hand() {
 
 #[test]
 fn the_log_is_roped_from_the_bank_with_an_arrow_from_the_string() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     let bow = take_bow(&mut h, &mut g);
     g.skip_to(Beat::River);
@@ -100,7 +100,7 @@ fn the_log_is_roped_from_the_bank_with_an_arrow_from_the_string() {
 #[test]
 fn the_gloves_fetch_small_things_and_refuse_the_heavy() {
     // The bow comes to an open hand that flicks at it...
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(level::START, 0.0);
     h.run(&mut g, 0.3);
     let bow = g.sim.prop_pose(g.props.bow).position;
@@ -114,7 +114,7 @@ fn the_gloves_fetch_small_things_and_refuse_the_heavy() {
     );
 
     // ...and the log, across the river, does not: she says why, once.
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::River);
     let mut h = Hands::at(HAUL_SPOT, std::f32::consts::FRAC_PI_2);
     let log = g.sim.prop_pose(g.props.log).position;
@@ -143,7 +143,7 @@ fn beside(eye: Vec3, target: Vec3, degrees: f32) -> Vec3 {
 
 #[test]
 fn a_first_arrow_wide_of_a_balloon_misses_and_the_ones_after_are_helped() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);
     let bow = take_bow(&mut h, &mut g);
@@ -173,7 +173,7 @@ fn a_first_arrow_wide_of_a_balloon_misses_and_the_ones_after_are_helped() {
 
 #[test]
 fn a_rope_arrow_all_but_on_the_case_finds_it_and_a_plain_arrow_does_not() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::Haul);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);
@@ -195,7 +195,7 @@ fn a_rope_arrow_all_but_on_the_case_finds_it_and_a_plain_arrow_does_not() {
 
 #[test]
 fn a_plain_arrow_in_the_case_is_called_what_it_is_once() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::Haul);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);
@@ -217,7 +217,7 @@ fn a_plain_arrow_in_the_case_is_called_what_it_is_once() {
 
 #[test]
 fn an_arrow_through_the_guide_goes_in_the_file() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::Balloons);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);
@@ -231,7 +231,7 @@ fn an_arrow_through_the_guide_goes_in_the_file() {
 
 #[test]
 fn a_squeeze_of_the_bow_hand_beside_the_line_is_not_a_wish_to_drop_the_bow() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::Haul);
     let mut h = Hands::at(START, 0.0);
     h.run(&mut g, 0.3);

@@ -1,0 +1,74 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 0.55,
+    "rms_dbfs": -28.93,
+    "peak_dbfs": -9.65,
+    "clipped": false,
+    "blind_heard": "The audio consists of a brief, two-note ascending synthesized bell or chime sound heard in a clean, dry space with a light ambient tail. It begins with a gentle, crisp lower chime tone that quickly steps up to a brighter, higher tone before decaying smoothly into silence, with a clean, pleasant, and mildly synthetic timbre that feels calm rather than harsh or alarming. No clicks, pops, clipping, loop seams, voices, intelligible words, or laughter are audible.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "Both stages are cleanly separated and well paced: a small, brief mechanical click/snap opens the clip, followed after a short pause by a tiny, bright, clean electronic blip. The power-on blip has a pleasant, tidy, high-pitched chime quality with no buzzy artifacts or harshness, fitting a compact wrist device well. However, the opening clasp snap is relatively quiet, dry, and slightly soft-edged rather than unmistakably crisp metallic clasp foley, with little audible strap or wrist-contact texture. Because the blip is noticeably louder and brighter than the snap, the mechanical clasping stage feels slightly recessed in the mix despite the clip's natural timing and mood.",
+    "dsp_notes": "Initial pass: two-pip wake tone (B5->F#6) overpowered the quiet opening clasp snap, causing blind listener to hear a two-note chime instead of clasp snap + tiny blip."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 0.58,
+    "rms_dbfs": -29.1,
+    "peak_dbfs": -4.94,
+    "clipped": false,
+    "blind_heard": "The clip is a very brief, close-miked one-shot sound resembling a quick swipe through the air or a short burst of pressurized air paired with a soft, damped thud in an acoustically dry space with minimal room reverb. It starts with an immediate, crisp onset combining a light low-mid pulse and broadband airy friction, then decays smoothly and rapidly into silence within a fraction of a second; the timbre sounds lightly processed/synthetic yet clean and neutral, rather than harsh, alarming, or glitchy. Apart from the tight, slightly sharp attack transient of the onset itself, there are no clicks, pops, clipping, loop seams, intelligible words, voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a tight, watch-scale mechanical snap\u2014a faint initial contact followed closely by a clean, crisp little clasp click with no heavy or oversized low-end thud. After a natural short pause, a tiny, bright, ascending electronic blip chimes cleanly with a pleasant, tidy mood and zero harsh buzz or aliasing. Mix balance and intimacy are well matched between both elements, keeping everything at a believable wristwatch scale. The only minor shortcoming is that any strap-wrapping texture before the clasp snap is barely audible, making the opening feel slightly dry.",
+    "dsp_notes": "Iter 2: described=4/5, but 24.2 dB crest factor and noisy strap brush masked the tiny blip for the blind listener, who heard an air swipe + damped thud."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 0.48,
+    "rms_dbfs": -21.66,
+    "peak_dbfs": -6.81,
+    "clipped": false,
+    "blind_heard": "I hear a single, very brief dry percussive tap or mechanical switch knock occurring in complete silence with no room ambience or background noise. It starts immediately with a crisp attack and a short, slightly hollow low-mid woody or plastic body resonance that decays cleanly within a fraction of a second, giving a clean, neutral, slightly synthetic timbre rather than anything harsh, alarming, or glitchy. Aside from the single percussive click itself, there is no clipping, trailing truncation pop, loop seam, intelligible speech, standout voice, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a subtle faint contact tick immediately followed by a small, dry, crisp mechanical snap that fits the compact scale of a wristwatch clasp. After a short pause, it plays a tiny, clean, bright high-pitched digital blip that sounds tidy, pleasant, and clearly reads as a watch powering on without any harsh buzziness or distortion. The mix balance and timing between the two stages work nicely, though the strap-around-wrist texture before the snap is quite minimal, making the first event feel slightly like a bare click rather than a strap settling against a wrist.",
+    "dsp_notes": "Iter 3: described=4/5, but blind listener heard only the dry mechanical tap/switch knock and missed the tiny power-on blip."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 0.56,
+    "rms_dbfs": -26.32,
+    "peak_dbfs": -7.63,
+    "clipped": false,
+    "blind_heard": "This clip contains a very short, crisp electronic chirp, similar to a small digital device chime or synthesized indicator tone. Acoustically, it begins with a brief lower-pitched blip that steps rapidly upward into a brighter, higher tone with a quick, smooth decay; the timbre is clean and synthetic, sounding snappy and pleasant rather than harsh, alarming, or glitchy. No artifacts are audible\u2014there are no clicks, pops, clipping, loop seams, background noise, intelligible words, voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The timing and overall tidy, small-scale mood are right, with a tiny, clean, bright electronic power-on blip that sounds pleasant and free of harsh artifacts. However, the preceding clasp snap is too quiet and soft/muffled, reading more like a faint dull tap or muted tick than a crisp mechanical watch clasp latching shut. There is also no subtle strap-settling texture to sell the wrist-clasping action, and the mix balance leans noticeably toward the brighter blip over the understated click.",
+    "dsp_notes": "Iter 4: blind heard the bright power-on blip clearly now, but clasp snap was too soft/muffled so blind missed the mechanical clasp snap."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 0.54,
+    "rms_dbfs": -23.17,
+    "peak_dbfs": -5.37,
+    "clipped": false,
+    "blind_heard": "The clip is a very short, dry percussive sound resembling a quick two-part hollow tap or resonant pop\u2014similar to flicking a small hollow wooden or plastic object, or a clean droplet-like blip\u2014in a quiet, dead acoustic space. Acoustically, a brief initial low-mid tap immediately steps into a slightly brighter, upward-pitched resonant pop that decays smoothly and rapidly to silence, with a clean, rounded, lightly synthetic-yet-organic timbre and a calm, gentle, non-alarming mood. There is no clipping, distortion, background hiss, loop seam, speech, standout voice, laughter, or unintended digital click/pop artifact; the crisp initial transient sounds like the natural attack of the double-tap itself.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a very brief, subtle pre-contact tap into a small, crisp mechanical clasp snap that is well-scaled for a wristwatch rather than an oversized latch. After a short, natural pause, a clean, bright, high-pitched rising blip plays smoothly with a tidy decay and no harsh or buzzy artifacts, fitting a friendly small-device power-on mood. The main limitation is that strap-wrapping texture around the wrist is minimal\u2014the first stage reads mostly as a dry, slightly plasticky-metallic click\u2014and the snap sits slightly quieter in the mix than the prominent blip.",
+    "dsp_notes": "Iter 5: described back to 4/5; blind heard both events clearly ('quick two-part hollow tap or resonant pop / droplet-like blip') but blip lacked crisp digital watch piezo character and strap lacked wrist-clasping texture."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 0.56,
+    "rms_dbfs": -22.61,
+    "peak_dbfs": -6.45,
+    "clipped": false,
+    "blind_heard": "The audio is a very brief, close-mic one-shot sound resembling a soft, muffled low tap or nudge immediately followed by a light, dry rustling or brushing action (like fabric, paper, or fine loose debris shifting). Acoustically, it begins with a gentle muted onset, swells briefly into a crisp, airy, slightly granular swish, and tapers smoothly to silence with a calm, natural, understated timbre rather than anything synthetic, harsh, alarming, or glitchy. There is no clipping, loop seam, harsh digital click/pop, intelligible speech, standout single voice, or laughter, with only subtle organic grain within the rustle itself.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens with a small, crisp mechanical latch click at an intimate wristwatch scale, followed after a natural beat by a tiny, bright, clean electronic power-on blip. Mix balance, timing, and mood are spot-on\u2014tidy, responsive, and completely free of harsh buzz or synthetic artifacts. As a minor shortfall, the snap is very dry and brief with virtually no preceding strap-wrapping or wrist-contact friction, leaving the physical clasp texture slightly minimal.",
+    "dsp_notes": "Iter 6 (best tied, 4/5 described): described praised spot-on mix balance, timing, and wristwatch scale, though blind listener read the 25ms strap brush + short clasp as a muffled tap + rustle and missed the power-on blip."
+  }
+]

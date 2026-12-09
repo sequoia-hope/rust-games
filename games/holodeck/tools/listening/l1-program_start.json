@@ -1,0 +1,26 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 2.05,
+    "rms_dbfs": -21.13,
+    "peak_dbfs": -8.83,
+    "clipped": false,
+    "blind_heard": "The audio consists of a single short, resonant harmonic chord produced by a soft, glassy chime or warm bell-like pad in a spacious, reverberant acoustic setting. It begins with a gentle, rounded onset, sustains briefly with a smooth harmonic shimmer, and decays cleanly into silence, conveying a calm, pleasant, and mildly synthetic yet smooth mood without any harshness or alarm. No audible artifacts are present\u2014there are no clicks, pops, clipping, loop seams, standout voices, intelligible words, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip opens cleanly with a warm, ascending harmonic shimmer that conveys gentle wonder rather than threat, smoothly blossoming without harshness or buzzy artifacts. As the bright tonal swell peaks and recedes, a soft, airy breeze widens the soundscape and transitions into subtle, distant bird-like chirps that suggest an open outdoor space. The mix balance and stage progression work well overall, though the tonal swell feels slightly compact and synth-pad-like and the airy outdoor tail with its faint, slightly whistle-like chirps fades out a bit quickly before the space feels fully expansive.",
+    "dsp_notes": "Initial pass: described scored 4/5, but blind listener heard only a short chime/pad chord and missed the rising transition opening out into outdoor air/space."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 2.4,
+    "rms_dbfs": -22.54,
+    "peak_dbfs": -9.22,
+    "clipped": false,
+    "blind_heard": "The audio consists of a bright ascending arpeggio of resonant bell-like chimes or soft synth tones layered with a gentle, airy whoosh resembling a light breeze. It progresses smoothly from clean, rising musical notes with light reverb into a soft filtered-noise swell that fades cleanly to silence, giving it a calm, warm, slightly synthetic yet soothing and uplifting mood. There are no audible clicks, pops, clipping, loop seams, intelligible words, standout voices, or laughter.",
+    "blind_pass": true,
+    "described_score": 4,
+    "described_heard": "The clip opens with a clean, ascending crystalline shimmer and gentle harmonic chimes that convey calm wonder rather than any threat or harshness. As the shimmer rises and brightens, a smooth airy breeze blooms alongside it, creating a clear sense of expansion with good mix balance and no buzzy or clipping artifacts. The tail fades cleanly into open air, though the outdoor space cue relies mostly on soft filtered wind noise and feels slightly understated rather than richly atmospheric.",
+    "dsp_notes": "Iter 2 PASS (blind_pass=true, described=4/5): rising crystalline shimmer + open airy breeze read clearly and calmly."
+  }
+]

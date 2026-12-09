@@ -1,0 +1,36 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 60.0,
+    "rms_dbfs": -27.76,
+    "peak_dbfs": -15.56,
+    "clipped": false,
+    "max_1s_dev_db": 1.1,
+    "blind_heard": "This audio sounds like a continuous, steady rushing airflow\u2014resembling gentle steady wind, distant waterfall/surf, or air moving smoothly through a large ventilation duct. It enters cleanly and maintains an almost uniform level across the clip with only very slight, slow undulations, featuring a balanced low-end rumble and soft airy hiss that feels calm and natural rather than synthetic, harsh, alarming, or glitchy. There are no audible clicks, pops, clipping, noticeable loop seams, intelligible words, standout single voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "A smooth, calm low-frequency engine thrum blends steadily with a soft, rolled-off cabin air rush, conveying an enclosed shuttle in uninterrupted flight with zero rattles, alarms, or harsh buzzing. The upper midrange and highs are gently tamed without sharp hiss, leaving ample clarity in the speech band so dialogue would sit comfortably on top without masking. On close listening, the low-end hum sounds slightly simple and tonal rather than richly mechanical, and the air rush sits a bit quietly behind the low-mid cabin warmth, keeping it just shy of top realism.",
+    "seam_pass": true,
+    "seam_heard": "The clip is a steady, warm, low-frequency mechanical/cabin-style ambient rumble with soft rushing air texture. No clicks, pops, bumps, volume drops, pitch jumps, or obvious repeat boundaries are audible at the 4 s and 8 s transitions, and the smooth, muffled frequency balance presents no harshness or listening fatigue. There are no voices, intelligible words, or laughter spikes anywhere in the recording.",
+    "fatigue_60s_pass": true,
+    "fatigue_60s_heard": "The clip is a continuous, dark low-frequency rumble and soft filtered airflow drone that remains steady across all 60 seconds. There are no audible clicks, pops, bumps, volume drops, pitch jumps, or detectable repeat boundaries. Upper frequencies are smooth and non-harsh without grating resonances or listening fatigue, and no voices, intelligible words, or laughter are present.",
+    "dsp_notes": "Initial pass: seam and 60s fatigue both passed, described scored 4/5, but blind listener read it as wind/waterfall/ventilation rather than an aircraft/shuttle cabin engine thrum + air."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 60.0,
+    "rms_dbfs": -29.24,
+    "peak_dbfs": -18.16,
+    "clipped": false,
+    "max_1s_dev_db": 0.66,
+    "blind_heard": "The clip sounds like a steady, low-frequency mechanical drone and airflow rumble, resembling a large ventilation fan, HVAC system, or enclosed engine/turbine room ambience. It maintains a uniform level and texture throughout with only subtle, slow fluctuations in the airy rumble, giving a calm, neutral, slightly synthetic yet natural-sounding timbre that is neither harsh, alarming, nor glitchy. There are no audible clicks, pops, clipping, loop seams, intelligible words, standout single voices, or laughter.",
+    "blind_pass": true,
+    "described_score": 4,
+    "described_heard": "The clip convincingly captures an enclosed cabin ambience with a steady, warm low-frequency engine thrum layered beneath a soft, muted air rush. The mood is calm and stable throughout, with zero rattles, harsh transients, or alarm-like tones, and the subdued midrange and highs leave clear headroom for speech without masking. What keeps it from a 5 is a slightly static, synthetic quality to the fixed tonal hum and uniform filtered-noise airflow, which lack subtle organic airframe or ventilation variation, and a low-end thrum that sits a bit heavy relative to the air rush.",
+    "seam_pass": true,
+    "seam_heard": "The clip is a steady, dark, low-frequency ambient rumble and hum with soft filtered air texture. Across the 4 s and 8 s boundaries, there are no clicks, pops, bumps, amplitude drops, pitch jumps, or obvious repeat seams. There are no harsh frequencies or listening fatigue, and no voices, laughter, or intelligible words are present.",
+    "fatigue_60s_pass": true,
+    "fatigue_60s_heard": "This 60-second clip is a continuous, dark ventilation or mechanical room-tone ambience combining a steady low-frequency hum with soft, filtered airflow noise. There are no clicks, pops, bumps, volume drops, pitch jumps, or obvious repeat boundaries anywhere across the clip. The tonal balance is smooth and subdued in the upper frequencies without harsh resonances or listening fatigue, and no voices, intelligible words, or laughter spikes are present.",
+    "dsp_notes": "Iter 2 PASS (blind_pass=true, described=4/5, seam_pass=true, fatigue_60s_pass=true): multi-harmonic cabin engine thrum + steady slipstream read cleanly as enclosed engine/turbine ambience with zero fatigue."
+  }
+]

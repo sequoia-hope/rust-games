@@ -1,0 +1,200 @@
+{
+  "run": "holodeck-l1-sfx",
+  "base_commit": "2d45ab555ac1d8f0f9d994c47165612150192019",
+  "head_commits": {
+    "holodeck/start": "2d45ab555ac1d8f0f9d994c47165612150192019"
+  },
+  "gates": [
+    {
+      "cmd": "rustfmt --edition 2024 --check games/vr-playground/crates/vp_audio/src/sfx.rs games/vr-playground/crates/vp_audio/src/lib.rs games/vr-playground/crates/vp_audio/examples/render_sfx.rs",
+      "exit_code": 0,
+      "summary": ""
+    },
+    {
+      "cmd": "cargo clippy -j 4 -p vp_audio --all-targets -- -D warnings",
+      "exit_code": 0,
+      "summary": "Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s"
+    },
+    {
+      "cmd": "cargo nextest run -j 4 -p vp_audio",
+      "exit_code": 0,
+      "summary": "        PASS [  33.398s] (18/18) vp_audio tests::audio_positional_pan_and_doppler | \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500 |      Summary [  33.443s] 18 tests run: 18 passed, 0 skipped"
+    },
+    {
+      "cmd": "git diff --cached --quiet",
+      "exit_code": 0,
+      "summary": ""
+    }
+  ],
+  "items": [
+    {
+      "id": "T0",
+      "scope": "vp_audio::examples::render_sfx + listening/l1-baseline-hashes.json",
+      "status": "PASS",
+      "metric": "baseline_hash_entries",
+      "before": 0,
+      "target": "render_sfx example + 77 deterministic FNV-1a baseline hashes",
+      "after": "baseline=77 hashes, live=86 hashes (rc=0)",
+      "measured_on_head": true
+    },
+    {
+      "id": "T1",
+      "scope": "vp_audio::sfx::SoundId::ShuttleTouchdown",
+      "status": "BLOCKED",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 2.0..3.0s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=2.75s, rms=-22.44dBFS, peak=-7.34dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=6, blind_pass=False, desc=4",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='The clip captures a short, heavy mechanical impact\u2014resembling a sturdy metal hatch or door slamming shut, or a heavy metallic mechanism striking and latching in a resonant space. It begins with a brief, gritty metallic clatter and rush of air that immediately swells into a deep, booming low-frequency thump before decaying rapidly; the timbre is dense, weighty, and somewhat harsh/industrial rather than calm or natural. There are no audible clipping, unintended pops or clicks, loop seams, intelligible words, standout single voices, or laughter.'; described_heard='The clip captures a warm, muffled interior cabin perspective with a calm, competent mood\u2014starting on a steady low thruster hum followed by a soft, cushioned double thump of the landing gear touching down without harshness or crash energy. Immediately after touchdown, the engines spool cleanly downward in both pitch and rumble level to quiet, with balanced low-end weight and no buzzy artifacts, clipping, or abrupt tail cutoffs. However, the brief hull settle is very subtle and largely blends into the post-thump rumble rather than reading as a distinct structural or suspension settle, and the brisk engine wind-down has a slightly simple, procedural synth-glide character.'"
+    },
+    {
+      "id": "T2",
+      "scope": "vp_audio::sfx::SoundId::HatchOpen",
+      "status": "BLOCKED",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 1.4..1.8s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=1.60s, rms=-21.18dBFS, peak=-7.12dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=6, blind_pass=False, desc=3",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='I hear a single, very brief, dry percussive tap or mechanical switch click occurring in a dead acoustic space with minimal room ambience. Acoustically, it begins with an abrupt, crisp transient impulse and decays almost immediately through a short, slightly hollow woody/plastic-like resonance into silence, with a clean, neutral timbre that feels mildly synthetic or close-miked rather than harsh, alarming, or glitchy. Beyond the intentional sharp onset of the tap itself, there are no audible artifacts such as clipping, unintended pops, loop seams, intelligible words, standout voices, or laughter.'; described_heard='All three requested stages appear in the right order and pacing: a short initial pneumatic hiss, roughly a second of rising motor pitch, and a soft latch click at the end. The relative levels work well, with a restrained opening hiss and an appropriately quiet final click. However, the rising servo sound is distinctly buzzy, raspy, and synthetic\u2014more like a harsh low-pitched oscillator sweep than a smooth, polished canopy servo whir. The transition out of the rising buzz into the small, slightly muffled click at the end also feels somewhat abrupt and stitched-together rather than like a cohesive mechanical hatch settling open.'"
+    },
+    {
+      "id": "T3",
+      "scope": "vp_audio::sfx::SoundId::SignedChime",
+      "status": "PASS",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 0.5..1.0s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=0.85s, rms=-21.28dBFS, peak=-7.30dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=2, blind_pass=True, desc=4",
+      "measured_on_head": true
+    },
+    {
+      "id": "T4",
+      "scope": "vp_audio::sfx::SoundId::WatchOn",
+      "status": "BLOCKED",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 0.4..0.8s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=0.56s, rms=-22.61dBFS, peak=-6.45dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=6, blind_pass=False, desc=4",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='The audio is a very brief, close-mic one-shot sound resembling a soft, muffled low tap or nudge immediately followed by a light, dry rustling or brushing action (like fabric, paper, or fine loose debris shifting). Acoustically, it begins with a gentle muted onset, swells briefly into a crisp, airy, slightly granular swish, and tapers smoothly to silence with a calm, natural, understated timbre rather than anything synthetic, harsh, alarming, or glitchy. There is no clipping, loop seam, harsh digital click/pop, intelligible speech, standout single voice, or laughter, with only subtle organic grain within the rustle itself.'; described_heard='The clip opens with a small, crisp mechanical latch click at an intimate wristwatch scale, followed after a natural beat by a tiny, bright, clean electronic power-on blip. Mix balance, timing, and mood are spot-on\u2014tidy, responsive, and completely free of harsh buzz or synthetic artifacts. As a minor shortfall, the snap is very dry and brief with virtually no preceding strap-wrapping or wrist-contact friction, leaving the physical clasp texture slightly minimal.'"
+    },
+    {
+      "id": "T5",
+      "scope": "vp_audio::sfx::SoundId::DeckDoor",
+      "status": "BLOCKED",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 1.0..1.3s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=1.28s, rms=-20.55dBFS, peak=-8.23dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=6, blind_pass=False, desc=3",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='The clip is a very brief, single one-shot sound resembling a rapid air whoosh or a heavy object passing quickly by, ending with a soft, muffled low-frequency puff or dull thud. Acoustically, it sweeps quickly upward from a breathy, low-mid rush into a deeper bassy peak before dropping off rapidly, with a slightly processed/synthetic, smooth, and punchy timbre that feels mildly energetic rather than harsh or alarming. There are no audible clicks, pops, clipping, loop seams, intelligible words, voices, or laughter, just a quick decay to silence at the end.'; described_heard='The clip captures the right pacing, calm weighty mood, and overall envelope, moving smoothly from a rising servo hum into a steady glide and decelerating into a gentle, non-slamming low thud. However, the sliding phase sounds noticeably synthetic, relying on hollow, airy bandpass-filtered noise and a clean oscillator-like drone rather than crisp physical roller bearings on a precision interior track. Additionally, the final stop feels somewhat muffled and cuts off slightly abruptly, lacking subtle tactile rubber-seal compression or soft-latch detail to ground it as a real interior door rather than a muted sci-fi hatch.'"
+    },
+    {
+      "id": "T6",
+      "scope": "vp_audio::sfx::SoundId::ProgramStart",
+      "status": "PASS",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 1.5..2.5s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=2.40s, rms=-22.54dBFS, peak=-9.22dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=2, blind_pass=True, desc=4",
+      "measured_on_head": true
+    },
+    {
+      "id": "T7",
+      "scope": "vp_audio::sfx::SoundId::ProgramEnd",
+      "status": "BLOCKED",
+      "metric": "LEVEL_and_critic",
+      "before": "none",
+      "target": "dur 1.5..2.5s, rms [-32,-16]dBFS, peak [-12,-3]dBFS, first250ms>-60dBFS, tail20ms<-50dBFS, unclipped, blind_pass=true, described_score>=4",
+      "after": "dur=2.40s, rms=-21.23dBFS, peak=-7.42dBFS, tail20ms=(-120.0/-120.0)dBFS, clipped=False, iters=6, blind_pass=False, desc=4",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='I hear a brief, resonant musical flourish made of bright, bell-like or electric-chime tones played as a rapid ascending arpeggio into a sustained chord. Acoustically, the quick, crisp rising notes bloom into a warm, reverberant harmonic ring that decays smoothly to silence, with a lightly synthetic, clean, pleasant, and uplifting mood rather than harsh, alarming, or glitchy. There are no audible artifacts such as clicks, pops, clipping, loop seams, intelligible words, standout single voices, or laughter.'; described_heard='The clip opens with a gentle, airy shimmer wash paired with bright, clean descending crystalline tones that smoothly fold downward in pitch and brightness without sounding like sagging power or mechanical failure. It settles cleanly onto a soft, warm, consonant tone that decays gracefully into silence, giving a distinctly calm, tidy, and finished mood. The mix is well-balanced and free of harsh buzz, clicks, or abrupt cutoffs, though the brief filtered-air shimmer and compact pacing lean slightly toward a UI confirmation chime rather than a spacious holographic room powering down.'"
+    },
+    {
+      "id": "T8",
+      "scope": "vp_audio::sfx::LoopKind::ShuttleCabin",
+      "status": "PASS",
+      "metric": "LOOPLEVEL_and_critic",
+      "before": "none",
+      "target": "60s rms [-34,-24]dBFS, peak<-9dBFS, max_1s_dev<=4.0dB, unclipped, blind_pass=true, described_score>=4, seam_pass=true, fatigue_60s_pass=true",
+      "after": "60s: dur=60.00s, rms=-29.24dBFS, peak=-18.16dBFS, max_1s_dev=0.66dB, clipped=False, iters=2, blind=True, desc=4, seam=True, fatigue60s=True",
+      "measured_on_head": true
+    },
+    {
+      "id": "T9",
+      "scope": "vp_audio::sfx::LoopKind::CrowdMurmur",
+      "status": "BLOCKED",
+      "metric": "LOOPLEVEL_and_critic",
+      "before": "none",
+      "target": "60s rms [-34,-24]dBFS, peak<-9dBFS, max_1s_dev<=6.0dB, unclipped, blind_pass=true, described_score>=4, seam_pass=true, fatigue_60s_pass=true",
+      "after": "60s: dur=60.00s, rms=-28.77dBFS, peak=-12.67dBFS, max_1s_dev=1.63dB, clipped=False, iters=6, blind=True, desc=2, seam=True, fatigue60s=False",
+      "measured_on_head": true,
+      "note": "After 6 iterations numeric invariants pass but critic failed: blind_heard='The audio sounds like dense, indistinct crowd murmur and hubbub in a noisy, reverberant indoor space, heavily layered with a continuous broadband rushing noise (resembling air handling, tape hiss, or distant rain/traffic) and a low-frequency rumble. Its progression is largely steady from start to finish with only subtle swells in the mid-range murmur, and its timbre is boxy, grainy, and somewhat harsh/lo-fi, creating a cluttered, slightly oppressive mood rather than a calm or natural one. There are no sharp clicks, pops, digital clipping, or obvious internal loop seams, and no intelligible words, standout single voices, or laughter, though the clip begins and ends abruptly without fades.'; described_heard='The clip captures a distant, diffuse reverberant space with steady dynamics, avoiding any intelligible words, standout voices, or laughter spikes. However, the crowd murmur sounds distinctly synthetic\u2014more like hollow, formant-filtered noise swells and smeared metallic resonances than twenty or thirty real human voices\u2014and sits inside an overly prominent, constant broadband hiss reminiscent of wind or loud ventilation. Occasional muted thuds appear in the background, but they are too indistinct and buried in the noisy wash to read convincingly as soft footsteps on a glass-atrium floor.'"
+    },
+    {
+      "id": "T10",
+      "scope": "vp_audio::sfx (68 frozen SoundIds + 9 frozen LoopKinds)",
+      "status": "PASS",
+      "metric": "frozen_hash_mismatches",
+      "before": 0,
+      "target": "0 hash mismatches across all 77 frozen baseline sounds and loops",
+      "after": "0 mismatches across 77 frozen entries",
+      "measured_on_head": true
+    },
+    {
+      "id": "T11",
+      "scope": "vp_audio::sfx::ALL_SOUNDS + vp_audio::tests::holodeck_loops_render_audibly_with_zero_allocs",
+      "status": "PASS",
+      "metric": "l1_unit_and_zero_alloc_tests",
+      "before": "68 SoundIds, 4 Holodeck loops",
+      "target": "7 new SoundIds in ALL_SOUNDS + 2 new LoopKinds in zero-alloc test + nextest exit 0",
+      "after": "missing_sounds=[], missing_loops=[], nextest_exit=0",
+      "measured_on_head": true
+    }
+  ],
+  "baseline_regressions": [],
+  "noticed_out_of_scope": [
+    {
+      "finding": "audio_all_events_mapped manual events slice omits Event::Holster, Event::MinigameLost, and Event::Impact.",
+      "where": "games/vr-playground/crates/vp_audio/src/lib.rs:284-439",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MINOR",
+      "evidence": "event_to_sound in sfx.rs:199,234,237 maps Holster, MinigameLost, and Impact, and the ALL_SOUNDS sweep at lib.rs:464 covers their SoundIds, so only the manual Event array omits those 3 variants.",
+      "found_by": "author"
+    },
+    {
+      "finding": "Existing baseline-sound-hashes.json contains 67 entries, predating SoundId::LogFreed and all 9 LoopKind variants.",
+      "where": "games/holodeck/tools/listening/baseline-sound-hashes.json",
+      "why_not_acted": "OUTSIDE_WRITE_SET",
+      "severity_guess": "MINOR",
+      "evidence": "baseline-sound-hashes.json has 67 keys vs 68 frozen SoundIds + 9 frozen LoopKinds = 77 keys captured in l1-baseline-hashes.json.",
+      "found_by": "author"
+    },
+    {
+      "finding": "Requested author model gemini-4-argon-high was not listed by swarm{action:\"models\", all:true}; substituted gemini-4-carbon-high.",
+      "where": "swarm models roster",
+      "why_not_acted": "OUT_OF_SCOPE",
+      "severity_guess": "MINOR",
+      "evidence": "swarm{action:\"models\", all:true} returned gemini-4-carbon-*, gemini-4-hydrogen-*, gemini-4-neon-*, and gemini-pro-orchestrator* without gemini-4-argon-high.",
+      "found_by": "orchestrator"
+    },
+    {
+      "finding": "s1_audio_engine_new_fast_and_sfx_while_pending can exceed its 50 ms startup budget on a cold compile/test run under heavy host load before passing on warm re-runs.",
+      "where": "games/vr-playground/crates/vp_audio/src/lib.rs:722-734",
+      "why_not_acted": "FROZEN",
+      "severity_guess": "MINOR",
+      "evidence": "Baseline cold cargo nextest run -j 4 -p vp_audio exited 100 once, then subsequent warm runs passed 18/18 tests.",
+      "found_by": "orchestrator"
+    },
+    {
+      "finding": "T5 DeckDoor in sfx.rs holds restored Iteration 3 (described_score=4), while l1-sfx-measure.py reads log[-1] from l1-deck_door.json (Iteration 6, described_score=3).",
+      "where": "games/holodeck/tools/l1-sfx-measure.py:297 & games/holodeck/tools/listening/l1-deck_door.json:63-74",
+      "why_not_acted": "OUTSIDE_WRITE_SET",
+      "severity_guess": "MINOR",
+      "evidence": "l1-deck_door.json has restored_best_iteration: 3 (matching HEAD rms=-20.55dBFS, peak=-8.23dBFS, described_score=4), while l1-sfx-report.json T5 displays desc=3 from log[-1]; BLOCKED status is unchanged.",
+      "found_by": "verifier (gemini-4-hydrogen-high)"
+    }
+  ]
+}

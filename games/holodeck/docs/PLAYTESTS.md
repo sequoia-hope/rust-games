@@ -125,6 +125,80 @@ was loosed and does not follow a teleport (it is the playground's rope;
 back on the bench afterwards earns nothing; the gloves' refusal of the
 case is explained only to a hand that points for most of a second.
 
+## Day one (2026-12-09): scripts only, no blind round yet
+
+Level 1 has been played by two scripts and by nobody blind. The scripts
+were written from what the pilot, the clerk and the guide say and what
+the watch shows, a verb at a time, and neither needed a step the game
+does not tell a player to take.
+
+| | Verbs | Game time | Ends | Of note |
+|---|---|---|---|---|
+| `arrival.txt` (aim scatter 0.6) | 35 | 2:26 | `DayDone` | no hint line heard; three arrows, three balloons; the watch on the left wrist |
+| `arrival-fumbler.txt` (3.0) | 57 | 3:01 | `DayDone` | tries to teleport in the air (no arc comes: the body says so and nothing in the game does); a scribble before the X ("Nearly. An X is two lines that cross", `desk.mark`); drops the watch and has it put back (`desk.dropped`); wanders to Deck 5's door; six arrows for three balloons |
+
+What the scripts cannot say and a blind round should: whether "put a big
+X on the sheet" is enough to make someone draw two strokes; whether
+anyone raises the watch without being told twice; whether the arrow's
+"left and a little behind you" is followed or fought; what a player
+makes of the people. The harness is ready for it: `stroke`, `bring` and
+`follow` are motor verbs, and `playtests/BLIND.md` needs only its first
+paragraph changed to start in the shuttle.
+
+## Day one, round 1 blind (2026-12-09)
+
+Four fresh players (the same four personas) played from the shuttle,
+told only `playtests/BLIND.md`. All four reached the end of day one; two
+carried on into the rope lesson and the Deck 7 chapter behind it.
+
+| | Ending | Day one took | Knew my goal | Knew how | Actions mattered | Ending earned | Would play on |
+|---|---|---|---|---|---|---|---|
+| P1 | day one, then on: hut saved | 2:19 | 3 | 2 | 4 | 4 | 5 |
+| P2 | day one | 1:15 | 3 | 3 | 2 | 1 | 3 |
+| P3 | day one | 2:25 | 4 | 3 | 3 | 2 | 4 |
+| P4 | day one, then on: out of turns at the river | 2:35 | 2 | 2 | 3 | 2 | 4 |
+
+What they said worked: the pavilion as a place ("sunlit glass pavilion",
+"the holodeck illusion against the grid"), Tamsin, the clerk's dryness,
+the deck turning into open country. What it lacked for them: stakes (it
+is a day on which nothing goes wrong, by the owner's brief), and anything
+to do once the three balloons were popped.
+
+Reproduced with the harness and changed (DECISIONS H33):
+
+| Found | By | Was | Now |
+|---|---|---|---|
+| The day's card never seen | P2, P3 | it opened while they were mid-teleport, was left behind like the menu, and never came back; they went looking for lunch | the card comes along after a teleport, and the menu has "How the day went" once a day is done (`the_days_card_comes_along_and_can_be_had_again`) |
+| "Go and find lunch" | P2, P3 | read as a quest: a cafeteria to find | "That's you finished for today. Rope work tomorrow." |
+| "It's yours for as long as you're ours" | P1, P2 | read as ominous, on a day that must not hint at anything | "This is your watch, and it's yours to keep." |
+| Landed, and locked in | all four | the cabin hung a hand's breadth over the pad for four seconds before the bump (24 s, cubic ease), and the harness called it "on the ground" | 16 s, a shorter ease, moving until it is down; the harness says "on the ground" only after the bump |
+| The way to Deck 7 | P1, P2, P4 | the watch's arrow was followed to a glass wall and to Deck 6: nothing in the atrium says where the decks are | a "DECK 7" board over the atrium's open side onto the covered walk |
+| Deck 7's door, shut, says nothing | P2 (went straight there, unsigned) | a lit cyan 7 that did nothing | to someone with no watch: numeral unlit, red bars, "INTAKE FIRST" |
+| The gantry floats | P1, P3, P4 | a shelf in the air with a stub under it | two struts to the wall (in the room; in the place it stands on legs) |
+| The card's choices look like its facts | P1 (picture) | plain lines | choices marked `>` |
+
+Seen and left:
+
+- **Arrows missing a balloon at 0.6 to 3 m** (P1 five times, P3 twice):
+  the scripted body aims from the eye and looses from the bow, which at
+  arm's length is a different line. A harness fault, to mend before the
+  next round; a person aims with their own hands.
+- **Silence after a step** (P4): a blind player's clock moves only when
+  they act, so a two-second pause before the next line is a wasted turn.
+  In a headset it is two seconds.
+- **Tutorial lines after the fact** (P2): "Lovely. It stays in your
+  hand" to empty hands, the teleport lesson to someone who has
+  teleported. H13 (a remark never costs an instruction) queues them; a
+  later pass should drop an instruction whose deed is already done.
+- **`go desk` behind the desk, `sign` at the sheet** (P3, P4): the
+  harness's, not the game's.
+- **Nothing reacts once the day is done** (P2, P3): the desk, Ines and
+  the other decks have one beat each. Wanted, and waits for the owner's
+  story.
+- The designer's ten proposals also covered the Deck 7 chapter (the
+  river's "let it swing in", Ines's ending): kept for when that chapter
+  is next worked on.
+
 ## What only a headset can say
 
 Every round so far is text and flat pictures. Not exercised by any of

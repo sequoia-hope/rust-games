@@ -25,7 +25,7 @@ mod play {
     use std::rc::Rc;
 
     use hd_quest::body::{Body, HELP};
-    use hd_quest::play::Play;
+    use hd_quest::play::{Play, chapter_for};
     use hd_quest::stage::{self, Stage};
     use hd_sim::{Beat, GameEvent};
     use pk_xr::headless::{Headless, Picture, save_png};
@@ -66,13 +66,14 @@ mod play {
         }
 
         fn body(&self) -> Result<Body, String> {
-            let mut play = Play::new(Tuning::default());
             let beat = match self.opts.get("beat") {
-                Some(name) => Beat::named(name).ok_or(format!("no beat \"{name}\""))?,
-                None => Beat::Arrive,
+                Some(name) => Some(Beat::named(name).ok_or(format!("no beat \"{name}\""))?),
+                None => None,
             };
+            let chapter = chapter_for(self.opts.get("chapter").map(String::as_str), beat)?;
+            let mut play = Play::chapter(Tuning::default(), chapter);
             let head = Pose::new(Vec3::Y * 1.6, facing(0.0));
-            play.skip_to(beat, head);
+            play.skip_to(beat.unwrap_or(chapter.first()), head);
             let mut b = Body::new(play, self.num("skill", 1.5), self.num("seed", 1.0) as u32);
             b.run(0.5);
             Ok(b)

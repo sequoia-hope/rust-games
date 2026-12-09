@@ -1,10 +1,16 @@
 //! Every line anyone says, in one table: the words shown as subtitles and
-//! on the wrist, and (later) recorded, by id. Keep ids stable; edit words
-//! freely. `cargo run -p hd_sim --example script` prints the table as JSON
-//! for the voice tools.
+//! on the wrist, and recorded, by id. Keep ids stable. The recordings are
+//! found by a line's place in the table (`audio/voices/index.json`), so a
+//! new line goes at the END, and a line that has a recording is not
+//! reworded without recording it again. `cargo run -p hd_sim --example
+//! script` prints the table as JSON for the voice tools.
 //!
 //! The guide is breezy, helpful, and confirms very dangerous things in
 //! passing; the company is petty rather than evil (`docs/DESIGN.md`).
+//! Level 1 (the pilot, the desk, the guide's `door.shut` and `done.*`) has
+//! no danger in it and not a word about the Rule: nothing goes wrong on
+//! the first day. An instruction names the thing by what the player can
+//! see and says the gesture.
 
 /// Who is speaking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -14,6 +20,10 @@ pub enum Speaker {
     Guide,
     /// The surveyor in the hut.
     Surveyor,
+    /// The shuttle's pilot, on the cabin's intercom.
+    Pilot,
+    /// The clerk at the sign-in desk.
+    Clerk,
 }
 
 impl Speaker {
@@ -21,6 +31,9 @@ impl Speaker {
         match self {
             Speaker::Guide => "TAMSIN",
             Speaker::Surveyor => "INES",
+            // Nobody has named these two yet: what they are, for now.
+            Speaker::Pilot => "PILOT",
+            Speaker::Clerk => "DESK",
         }
     }
 }
@@ -45,6 +58,22 @@ const fn surveyor(id: &'static str, text: &'static str) -> Line {
     Line {
         id,
         speaker: Speaker::Surveyor,
+        text,
+    }
+}
+
+const fn pilot(id: &'static str, text: &'static str) -> Line {
+    Line {
+        id,
+        speaker: Speaker::Pilot,
+        text,
+    }
+}
+
+const fn clerk(id: &'static str, text: &'static str) -> Line {
+    Line {
+        id,
+        speaker: Speaker::Clerk,
         text,
     }
 }
@@ -275,6 +304,142 @@ pub const LINES: &[Line] = &[
         "hint.haul",
         "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go.",
     ),
+    // Level 1, arrival (2026-12-09). The pilot, on the way down and on
+    // the pad.
+    pilot(
+        "pilot.1",
+        "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river.",
+    ),
+    pilot(
+        "pilot.2",
+        "Stay on your feet if you like. I do this twice a day and nobody has spilled a thing.",
+    ),
+    pilot(
+        "pilot.down",
+        "And we're down. Hatch is opening. Mind the ramp.",
+    ),
+    pilot(
+        "pilot.go",
+        "To get about, push a thumbstick forward, aim at the ground and let go. Intake is through the glass doors, straight ahead.",
+    ),
+    // The clerk at the sign-in desk.
+    clerk(
+        "desk.hail",
+        "New arrival? Over here, at the desk! Welcome to the Institute.",
+    ),
+    clerk(
+        "desk.ask",
+        "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you.",
+    ),
+    clerk(
+        "desk.mark",
+        "Nearly. An X is two lines that cross. Have another go; the sheet has seen worse.",
+    ),
+    clerk(
+        "desk.close",
+        "We'll call that an X. It's whatever I file it as.",
+    ),
+    clerk(
+        "desk.signed",
+        "That's an X. You're in the system now. It's a very thorough system.",
+    ),
+    clerk(
+        "desk.watch.1",
+        "This is your watch, and it's yours to keep. Don't lose it; there's a form.",
+    ),
+    clerk(
+        "desk.watch.2",
+        "Pick it up off the desk and press it to your other wrist. It holds on by itself.",
+    ),
+    clerk(
+        "desk.on",
+        "There. Raise it and look: the arrow points to where you're due. That's Deck Seven, archery. Off you go.",
+    ),
+    clerk(
+        "desk.dropped",
+        "It's back on the desk. Everybody drops something on day one.",
+    ),
+    // The guide, in a Deck 7 where nothing goes wrong.
+    guide(
+        "door.shut",
+        "That's just the door. It does that while a program is running.",
+    ),
+    guide(
+        "done.1",
+        "And that's day one. You signed in, you found the room and you popped three balloons. Model employee.",
+    ),
+    guide(
+        "done.2",
+        "The program's ending, so the bow goes back to the deck, and the door's open. That's you finished for today. Rope work tomorrow.",
+    ),
+    // To whoever carries on into the rope lesson after the first day.
+    guide(
+        "module.bow",
+        "Ready for the next one? The bow is back on the bench. Take it as you did before.",
+    ),
+    // Level 1's hints.
+    pilot(
+        "hint.descent",
+        "Nothing to do yet but look out of the windows. We're nearly down.",
+    ),
+    pilot(
+        "hint.disembark",
+        "Out of the hatch and down the path: thumbstick forward, aim at the ground, let go. The glass doors are straight ahead.",
+    ),
+    clerk(
+        "hint.signin",
+        "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
+    ),
+    clerk(
+        "hint.watch",
+        "The watch is on the desk. Close your hand on it, then press it against your other wrist.",
+    ),
+    clerk(
+        "hint.finddeck",
+        "Raise your wrist and look at the watch. Its arrow points the way to Deck Seven. Thumbstick forward to move.",
+    ),
+];
+
+/// The lines Level 1 may say: its own, and the first chapter's that fit a
+/// day on which nothing goes wrong. Nothing else is ever said in
+/// `Chapter::Arrival` before `Game::next_module` (a test plays it and
+/// checks).
+pub const LEVEL_ONE: &[&str] = &[
+    "pilot.1",
+    "pilot.2",
+    "pilot.down",
+    "pilot.go",
+    "desk.hail",
+    "desk.ask",
+    "desk.mark",
+    "desk.close",
+    "desk.signed",
+    "desk.watch.1",
+    "desk.watch.2",
+    "desk.on",
+    "desk.dropped",
+    "door.shut",
+    "done.1",
+    "done.2",
+    "hint.descent",
+    "hint.disembark",
+    "hint.signin",
+    "hint.watch",
+    "hint.finddeck",
+    "arrive.1",
+    "arrive.2",
+    "arrive.3",
+    "bow.1",
+    "bow.2",
+    "bow.3",
+    "pop.1",
+    "pop.2",
+    "pop.3",
+    "hint.bow",
+    "hint.balloons",
+    "hint.closer",
+    "guide.hey",
+    "ines.hello",
 ];
 
 /// The line with this id. Panics on an id the table doesn't have: every id
@@ -314,6 +479,45 @@ mod tests {
             );
             assert!(l.text.len() <= 140, "{} is too long to read", l.id);
             assert!(l.text.is_ascii(), "{}: the panel's font is ASCII", l.id);
+        }
+    }
+
+    #[test]
+    fn the_first_chapters_lines_are_where_their_recordings_look_for_them() {
+        // `audio/voices/index.json` finds a clip by its line's place here:
+        // the first chapter's 61 lines stay first, in their order.
+        assert_eq!(LINES[0].id, "arrive.1");
+        assert_eq!(LINES[20].id, "arrive.out");
+        assert_eq!(LINES[60].id, "hint.haul");
+        assert_eq!(LINES[61].id, "pilot.1");
+    }
+
+    #[test]
+    fn level_one_says_nothing_of_the_rule_or_of_anything_going_wrong() {
+        for id in LEVEL_ONE {
+            let l = line(id);
+            let text = l.text.to_lowercase();
+            for word in [
+                "rule",
+                "threshold",
+                "unmade",
+                "unmake",
+                "dissol",
+                "misfire",
+                "power",
+                "danger",
+                "emergency",
+            ] {
+                assert!(!text.contains(word), "{id} says \"{word}\"");
+            }
+        }
+        // Every new line is Level 1's or the one that leads on from it.
+        for l in &LINES[61..] {
+            assert!(
+                LEVEL_ONE.contains(&l.id) || l.id == "module.bow",
+                "{} is new and nobody's",
+                l.id
+            );
         }
     }
 }

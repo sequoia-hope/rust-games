@@ -6,12 +6,12 @@ mod common;
 use common::*;
 use hd_sim::level::{self, HAUL_SPOT};
 use hd_sim::vp_sim::{HitKind, RIGHT, Tuning, Vec3};
-use hd_sim::{Beat, FLOOD_SECS, Game, GameEvent, WEDGE_HAUL};
+use hd_sim::{Beat, Chapter, FLOOD_SECS, Game, GameEvent, WEDGE_HAUL};
 
 const EAST: f32 = std::f32::consts::FRAC_PI_2;
 
 fn at_the_river() -> (Game, Hands) {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::River);
     let mut h = Hands::at(HAUL_SPOT, EAST);
     h.run(&mut g, 0.5);
@@ -106,7 +106,7 @@ fn left_alone_the_hut_goes_under_and_the_form_puts_it_back() {
 
 #[test]
 fn the_water_waits_while_she_explains_then_rises_evenly() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::Incident);
     let mut h = Hands::at(level::START, 0.0);
     h.run(&mut g, 30.0);
@@ -137,7 +137,7 @@ fn the_same_hands_give_the_same_river() {
 
 #[test]
 fn a_log_let_go_upstream_is_carried_down_into_the_mouth() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     g.skip_to(Beat::River);
     // From well upstream of the mouth: the log comes to the bank there.
     let spot = Vec3::new(HAUL_SPOT.x, HAUL_SPOT.y, -1.0);
@@ -227,7 +227,7 @@ fn ines_calls_up_as_the_water_rises_and_takes_to_the_roof() {
 
 #[test]
 fn ines_says_hello_to_whoever_comes_out_on_the_fair_day() {
-    let mut g = Game::new(Tuning::default());
+    let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
     let mut h = Hands::at(level::START, 0.0);
     h.run(&mut g, 3.0);
     assert!(!h.said("ines.hello"), "not from inside the deck");

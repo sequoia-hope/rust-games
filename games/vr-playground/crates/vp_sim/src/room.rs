@@ -398,6 +398,11 @@ pub struct Level {
     pub pieces: Vec<Piece>,
     pub props: Vec<PropSpawn>,
     pub buttons: Vec<ButtonSpawn>,
+    /// The surface a marker's tip inks and an eraser rubs (`Sim::board`,
+    /// `Sim::strokes`): anywhere, at any tilt. The level's pieces should
+    /// put something solid behind its face (`Surface::Board` is slick).
+    /// `None`: nothing takes ink.
+    pub board: Option<Board>,
 }
 
 impl Level {
@@ -407,6 +412,7 @@ impl Level {
             pieces: pieces(),
             props: props(),
             buttons: buttons(),
+            board: Some(BOARD),
         };
         level.pieces.extend(bow_pieces());
         level.pieces.extend(gun_pieces());
@@ -1332,6 +1338,11 @@ pub fn buttons() -> Vec<ButtonSpawn> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_playgrounds_board_is_its_whiteboard() {
+        assert_eq!(Level::playground().board, Some(BOARD));
+    }
 
     #[test]
     fn props_start_on_something_at_their_station() {

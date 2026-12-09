@@ -1,23 +1,31 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `holodeck-quest-shot <out.png> [beat=arrive|balloons|haul|rule|return|incident|river|hauling|saved|lost]
+//! `holodeck-quest-shot <out.png> [chapter=arrival|deck7]
+//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|daydone|haul|rule|return|incident|river|hauling|saved|lost]
 //! [scene=rest|bow|wrist|menu|aim|rope] [stand=<x>,<z>] [face=<deg>] [look=<yaw>,<pitch>]
-//! [secs=…] [w=1280] [h=960] [fov=90]`
+//! [secs=…] [t=…] [do="verb; verb; …"] [skill=1] [w=1280] [h=960] [fov=90]`
 //!
 //! The head stands 1.6 m up where the beat happens (or at `stand=`, facing
 //! `face=` degrees right of -Z), looking `look=` degrees right and up from
-//! there; the game runs `secs=` at 72 frames a second with the scene's
-//! scripted controllers: `bow` takes the bow from the bench, `wrist` reads
-//! the wrist, `menu` opens the menu and points at it, `aim` throws a
-//! teleport arc, `rope` puts a rope arrow in the log.
+//! there; the game runs `secs=` (or `t=`: `beat=descent t=8` is eight
+//! seconds down) at 72 frames a second with the scene's scripted
+//! controllers: `bow` takes the bow from the bench, `wrist` reads the
+//! wrist, `menu` opens the menu and points at it, `aim` throws a teleport
+//! arc, `rope` puts a rope arrow in the log.
+//!
+//! With `do=`, the scripted body (`hd_quest::body`, the play tool's)
+//! does those verbs from there instead, and the picture is what its eye
+//! sees after the last (turned by `look=`, if given): `beat=signin
+//! do="grab right pen; stroke 23,23 77,77; look sheet"` is the desk with
+//! half an X drawn.
 
 #[cfg(target_os = "linux")]
 mod shot {
     use std::collections::HashMap;
 
     use glam::{Quat, Vec3};
-    use hd_quest::play::Play;
+    use hd_quest::play::{Play, chapter_for};
     use hd_quest::stage::{self, Stage};
     use hd_sim::Beat;
     use pk_xr::headless::{Headless, Picture, save_png};
@@ -61,11 +69,13 @@ mod shot {
         let (w, h) = (num("w", 1280.0) as i32, num("h", 960.0) as i32);
         let scene = o.get("scene").map_or("rest", |s| s.as_str());
         let beat = match o.get("beat") {
-            Some(name) => Beat::named(name).ok_or(format!("no beat \"{name}\""))?,
-            None => Beat::Arrive,
+            Some(name) => Some(Beat::named(name).ok_or(format!("no beat \"{name}\""))?),
+            None => None,
         };
+        let chapter = chapter_for(o.get("chapter").map(String::as_str), beat)?;
+        let beat = beat.unwrap_or(chapter.first());
 
-        let mut play = Play::new(Tuning::default());
+        let mut play = Play::chapter(Tuning::default(), chapter);
         let head = Pose::new(Vec3::Y * 1.6, facing(0.0));
         play.skip_to(beat, head);
         if let Some([x, z]) = pair(o.get("stand")) {
@@ -92,12 +102,39 @@ mod shot {
 
         let secs = num(
             "secs",
-            match scene {
-                "bow" | "rope" => 2.0,
-                _ => 0.6,
-            },
+            num(
+                "t",
+                match scene {
+                    "bow" | "rope" => 2.0,
+                    _ => 0.6,
+                },
+            ),
         );
-        let frames = (secs / FRAME).round().max(1.0) as usize;
+        let mut frames = (secs / FRAME).round().max(1.0) as usize;
+        // The scripted body's verbs, and where its eye is after them.
+        let mut eye_at = None;
+        if let Some(verbs) = o.get("do") {
+            let mut body = hd_quest::body::Body::new(play, num("skill", 1.0), 1);
+            body.run(secs);
+            for verb in verbs.split(';').map(str::trim).filter(|v| !v.is_empty()) {
+                match body.act(verb) {
+                    Ok(said) => eprintln!("{verb}: {}", said.lines().next().unwrap_or("")),
+                    Err(why) => eprintln!("{verb}: REFUSED: {why}"),
+                }
+            }
+            // `look=` after verbs: from the way the body faces.
+            let eye = body.eye();
+            eye_at = Some(match pair(o.get("look")) {
+                Some([yaw, pitch]) => Pose::new(
+                    eye.position,
+                    facing(eye.yaw() + yaw.to_radians())
+                        * Quat::from_rotation_x(pitch.to_radians()),
+                ),
+                None => eye,
+            });
+            play = body.play;
+            frames = 0;
+        }
         // A hand in the player's own frame: right, up, ahead of the feet.
         let feet = |play: &Play| {
             let p = play.rig.then(head);
@@ -207,8 +244,12 @@ mod shot {
             }
         }
 
+        let eye_at = eye_at.unwrap_or_else(|| {
+            play.rig
+                .then(Pose::new(head.position, head.rotation * look))
+        });
         let eye = Eye {
-            pose: to_xr(play.rig).then(pk_xr::view::Pose::new(head.position, head.rotation * look)),
+            pose: to_xr(eye_at),
             fov: Fov::symmetric(num("fov", 90.0).to_radians(), w as f32 / h as f32),
         };
         let ctx = Headless::new()?;

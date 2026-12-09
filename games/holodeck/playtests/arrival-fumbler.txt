@@ -1,0 +1,63 @@
+# Day one, by someone on their first day in a headset (skill 3): tries to
+# walk off before the shuttle is down, wanders about the atrium, scribbles
+# before the X, drops the watch on the floor, goes back to the doors
+# instead of the way the arrow points, and misses balloons until they go
+# closer. The day ends well anyway. `new chapter=arrival skill=3`.
+# One verb a line (holodeck-quest-play help); the playthrough test runs it.
+wait 6
+go ahead 3
+look right-window
+wait 22
+wait 8
+go landing-pad
+look shuttle
+go glass-doors
+go deck-5-door
+look desk-person
+go desk
+wait 8
+grab right pen
+stroke 5,90 30,93
+wait 5
+stroke 25,22 76,74
+stroke 24,76 74,20
+wait 12
+drop right
+grab right watch
+look behind
+drop right
+wait 6
+look desk
+grab left watch
+bring left right-wrist
+wait 9
+go glass-doors
+look watch
+follow
+follow 6
+follow 6
+follow 6
+follow 6
+follow
+follow
+look watch
+look bench
+grab right bow
+wait 12
+arrow
+shoot balloon-1
+arrow
+shoot balloon-2
+arrow
+shoot balloon-3
+arrow
+shoot balloon
+look balloon
+go ahead 2
+arrow
+shoot balloon
+arrow
+shoot balloon
+wait 16
+look watch
+wait 6
