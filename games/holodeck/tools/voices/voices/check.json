@@ -25,9 +25,9 @@
    "want": "There's a bow on the bench, under the marker. Point at it, close your hand and flick your wrist back. Your gloves fetch small things."
   },
   "arrive.out": {
-   "got": "Oh, you found the outdoors. That part's real. Orientation's in here when you're ready.",
+   "got": "Oh, you've found the outdoors. That part's real. Orientation's in here when you're ready.",
    "ok": true,
-   "score": 0.929,
+   "score": 1.0,
    "want": "Oh, you've found the outdoors! That part's real. Orientation's in here, when you're ready."
   },
   "bow.1": {
@@ -139,15 +139,15 @@
    "want": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on."
   },
   "incident.5": {
-   "got": "Go take the bow. I know. Just try it.",
+   "got": "Go, take the bow. I know. Just try it.",
    "ok": true,
    "score": 1.0,
    "want": "Go. Take the bow. I know. Just try it."
   },
   "ines.hello": {
-   "got": "Morning. You must be the new one. I'm Ines. Mind the cut. It's deeper than it looks.",
+   "got": "Morning. You must be the new one. I'm Inez. Mind the cut. It's deeper than it looks.",
    "ok": true,
-   "score": 1.0,
+   "score": 0.941,
    "want": "Morning! You must be the new one. I'm Ines. Mind the cut; it's deeper than it looks."
   },
   "ines.hey": {
@@ -289,7 +289,7 @@
    "want": "Put it in the case, then take the line and haul the case in to your feet, hand over hand."
   },
   "rope.attached": {
-   "got": "It's in now. Pull. Use your back. Not literally.",
+   "got": "It's in. Now pull. Use your back, not literally.",
    "ok": true,
    "score": 1.0,
    "want": "It's in! Now pull. Use your back. Not literally."
@@ -301,7 +301,7 @@
    "want": "There. You have just outperformed the stairs."
   },
   "rope.plain": {
-   "got": "That was a plain arrow for one with a line on it. Hold the lower thumb button on your bow hand as you reach back.",
+   "got": "That was a plain arrow. For one with a line on it, hold the lower thumb button on your bow hand as you reach back.",
    "ok": true,
    "score": 1.0,
    "want": "That was a plain arrow. For one with a line on it, hold the lower thumb button on your bow hand as you reach back."
@@ -319,7 +319,7 @@
    "want": "Last thing, and it's the important one. There's a sample canister on the stand by the arch."
   },
   "rule.2": {
-   "got": "Take it out through the arch to get about. Push a thumbstick forward. Aim at the floor, and let go.",
+   "got": "Take it out through the arch. To get about, push a thumbstick forward. Aim at the floor, and let go.",
    "ok": true,
    "score": 1.0,
    "want": "Take it out through the arch. To get about, push a thumbstick forward, aim at the floor and let go."
