@@ -1,8 +1,9 @@
 # Day one, by someone on their first day in a headset (skill 3): tries to
 # walk off before the shuttle is down, wanders about the atrium, scribbles
-# before the X, drops the watch on the floor, goes back to the doors
-# instead of the way the arrow points, and misses balloons until they go
-# closer. The day ends well anyway. `new chapter=arrival skill=3`.
+# before the X, drops the watch on the floor, wears it on the right wrist,
+# misses a lot, ropes the case from far down the trail and walks the line
+# in, grabs food before a tray, teleports with a loaded tray and spills it,
+# drops a bit at the table. The day ends well anyway. `new skill=3`.
 # One verb a line (holodeck-quest-play help); the playthrough test runs it.
 wait 6
 go ahead 3
@@ -39,10 +40,10 @@ follow 6
 follow 6
 follow 6
 follow
-follow
 look watch
-look bench
-grab right bow
+step ahead 1.5
+wait 3
+call left bow
 wait 12
 arrow
 shoot balloon-1
@@ -52,12 +53,111 @@ arrow
 shoot balloon-3
 arrow
 shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+wait 10
 look balloon
 go ahead 2
 arrow
 shoot balloon
 arrow
 shoot balloon
-wait 16
+wait 8
 look watch
+follow
 wait 6
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+wait 4
+follow
+wait 8
+look case
+arrow rope
+shoot case
+pull 16
+pull 4
+wait 5
+look watch
+pull 8
+wait 4
+go second-pennant
+pull 10
+wait 5
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+wait 3
+follow
+wait 4
+look bell
+arrow
+shoot bell
+arrow
+shoot bell
+arrow
+shoot bell
+wait 8
+wait 6
+look watch
+follow 6
+follow 6
+follow 6
+follow 6
+follow 6
+go pan-of-chickpeas
+grab left chickpeas
+wait 3
+grab right tray
+put left tray
+grab left tofu
+put left tray
+go pan-of-roast-veg
+grab left roast-veg
+put left tray
+step to pan-of-salad
+grab left salad
+put left tray
+wait 3
+go seat-2
+put right table-2
+wait 2
+grab left tofu-bit
+drop left
+grab left roast-veg-bit
+bring left mouth
+grab right chickpeas-bit
+bring right mouth
+grab left tofu-bit
+bring left mouth
+wait 10

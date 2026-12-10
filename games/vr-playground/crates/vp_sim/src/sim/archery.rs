@@ -300,7 +300,7 @@ impl Sim {
     /// it is within the cone of. A prop's cone is its own
     /// (`set_aim_assist`), and for a rope arrow at a thing marked for a
     /// rope (`set_rope_target`) at least `Tuning::rope_assist`. The way
-    /// there allows for the arrow's fall.
+    /// there allows for the arrow's fall, and leads a thing on the move.
     fn assisted(&self, a: usize, pose: Pose, speed: f32) -> Option<Vec3> {
         if speed < 1.0 {
             return None;
@@ -321,7 +321,14 @@ impl Sim {
                 if cone <= 0.0 {
                     return None;
                 }
-                let to = self.prop_pose(i).position - pose.position;
+                // Where it will be when the arrow gets there, if it is
+                // on its way somewhere (a drifting balloon).
+                let at = self.prop_pose(i).position - pose.position;
+                let v = self.prop_velocity(i);
+                let mut to = at;
+                for _ in 0..3 {
+                    to = at + v * (to.length() / speed);
+                }
                 let t = to.length() / speed;
                 let aim = (to - 0.5 * GRAVITY * t * t).normalize_or_zero();
                 let off = dir.angle_between(aim);
@@ -450,7 +457,7 @@ impl Sim {
         if self.playground {
             Self::balloon_at(k, t)
         } else {
-            self.props[i].spawn.at + Vec3::Y * 0.06 * (0.8 * t + 1.7 * k as f32).sin()
+            self.float_home(i, t) + Vec3::Y * 0.06 * (0.8 * t + 1.7 * k as f32).sin()
         }
     }
 

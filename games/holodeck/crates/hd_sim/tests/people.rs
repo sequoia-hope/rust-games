@@ -2,12 +2,12 @@
 //! the player or stands where the player has to go, that a queue keeps
 //! its gaps and clears, and that the same hour twice is the same hour.
 
+use hd_sim::Game;
 use hd_sim::level::{self, ATRIUM};
 use hd_sim::people::{
     self, ARCH, DOORS, GAP, HATCH, KEEP, OPENING, People, PersonKind, Rect, SIGN,
 };
 use hd_sim::vp_sim::{Tuning, Vec2, Vec3};
-use hd_sim::{Chapter, Game};
 
 const FRAME: f32 = 1.0 / 72.0;
 
@@ -345,13 +345,8 @@ fn the_same_hour_twice_is_the_same_crowd() {
     let (a, b) = (run(), run());
     assert_eq!(a, b);
     assert_ne!(a, People::new().people().to_vec());
-    // The game runs the one crowd for Level 1, none for the old chapter.
+    // The game runs the one crowd.
     let g = Game::new(Tuning::default());
     assert_eq!(g.people(), People::new().people());
-    assert!(
-        Game::chapter(Tuning::default(), Chapter::Deck7)
-            .people()
-            .is_empty()
-    );
     let _ = people::STRIDE;
 }

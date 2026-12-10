@@ -1,16 +1,17 @@
 //! A frame of the game on the GPU: the playground's scene for the level,
 //! the props and the hands, and this game's own meshes over it.
 //!
-//! Three things here are not what they seem (DECISIONS H26, H27, H29):
+//! Three things here are not what they seem (DECISIONS H26, H27, H35):
 //! the shuttle's descent is the world drawn lower and farther back, the
 //! cabin and the player where they are; the crowd is one mesh, built
-//! again every frame; and Deck 7, while its program runs, is not drawn at
-//! all: a place is, and its walls only where something is near them.
+//! again every frame; and Deck 7's program is a place of its own a
+//! kilometre away, drawn instead of the world while the player is in it,
+//! with a curtain of light in the arch so that the room behind the door
+//! is never seen before it is revealed.
 
 use glam::{Mat4, Vec3, Vec4};
 use hd_sim::level::{self, *};
 use hd_sim::lines::Speaker;
-use hd_sim::{Beat, Chapter};
 use vp_quest::draw;
 use vp_quest::render::{Item, Light, MeshId, Renderer};
 use vp_quest::scene::{self, Part, Shape};
@@ -25,13 +26,10 @@ use crate::play::Play;
 const SUBTITLE: usize = 0;
 const WRIST: usize = 1;
 const MENU: usize = 2;
-const FORM: usize = 3;
 
 const HOVER: [u8; 3] = [70, 150, 170];
 const RAY_ON: [u8; 3] = [150, 240, 250];
 const RAY_IDLE: [u8; 3] = [120, 130, 150];
-/// The deck's lights on emergency power.
-const EMERGENCY: [u8; 3] = [255, 70, 40];
 /// How see-through the pavilion's and the shuttle's glass is.
 const GLASS: f32 = 0.2;
 /// How far over the watch its arrow floats, m.
@@ -41,15 +39,11 @@ pub struct Stage {
     base: draw::Scene,
     grid: MeshId,
     curtain: MeshId,
-    pad: MeshId,
     water: MeshId,
     guide: MeshId,
-    surveyor: MeshId,
     shimmer: MeshId,
-    rain: MeshId,
     motes: MeshId,
     deck_shell: MeshId,
-    deck_furniture: MeshId,
     glass: MeshId,
     shuttle: MeshId,
     shuttle_glass: MeshId,
@@ -62,16 +56,17 @@ pub struct Stage {
     watch_band: MeshId,
     needle: MeshId,
     range: MeshId,
-    /// Built again each frame: the crowd, and the deck's walls where
-    /// something is near them.
+    bell: MeshId,
+    bird_body: MeshId,
+    bird_wing: MeshId,
+    /// Built again each frame: the crowd and the staff.
     people: MeshId,
-    wall_grid: MeshId,
     /// The ink on the sheet, and the revision of it on the GPU.
     ink: MeshId,
     ink_rev: Option<u64>,
-    panels: [MeshId; 4],
+    panels: [MeshId; 3],
     /// The text each panel's mesh was built from.
-    keys: [String; 4],
+    keys: [String; 3],
 }
 
 impl Stage {
@@ -81,15 +76,11 @@ impl Stage {
             base: draw::Scene::for_level(r, &meshes::statics())?,
             grid: r.upload(&meshes::grid())?,
             curtain: r.upload(&meshes::curtain())?,
-            pad: r.upload(&meshes::pad())?,
             water: r.upload(&meshes::water())?,
             guide: r.upload(&meshes::guide())?,
-            surveyor: r.upload(&meshes::surveyor())?,
             shimmer: r.upload(&meshes::shimmer())?,
-            rain: r.upload(&meshes::rain())?,
             motes: r.upload(&meshes::motes())?,
             deck_shell: r.upload(&meshes::deck_shell())?,
-            deck_furniture: r.upload(&meshes::deck_furniture())?,
             glass: r.upload(&meshes::glass())?,
             shuttle: r.upload(&meshes::shuttle())?,
             shuttle_glass: r.upload(&meshes::shuttle_glass())?,
@@ -102,16 +93,13 @@ impl Stage {
             watch_band: r.upload(&meshes::watch_band())?,
             needle: r.upload(&meshes::needle())?,
             range: r.upload(&meshes::range())?,
+            bell: r.upload(&meshes::bell())?,
+            bird_body: r.upload(&meshes::bird_body())?,
+            bird_wing: r.upload(&meshes::bird_wing())?,
             people: r.upload(&empty)?,
-            wall_grid: r.upload(&empty)?,
             ink: r.upload(&empty)?,
             ink_rev: None,
-            panels: [
-                r.upload(&empty)?,
-                r.upload(&empty)?,
-                r.upload(&empty)?,
-                r.upload(&empty)?,
-            ],
+            panels: [r.upload(&empty)?, r.upload(&empty)?, r.upload(&empty)?],
             keys: Default::default(),
         })
     }
@@ -140,23 +128,25 @@ impl Stage {
         // where the simulation has them (`Game::descent`).
         let offset = g.descent().unwrap_or(Vec3::ZERO);
         let flying = offset.length_squared() > 1e-6;
-        // Deck 7 showing a place: neither the room nor the world is drawn.
-        let place = play.scene >= 0.5;
+        // In Deck 7's program: the range, and nothing of the world.
+        let place = play.in_program();
         let see_through = |a: f32| Vec4::new(0.0, 0.0, 0.0, a);
         // A mesh built about the world's origin, far from which the
         // player may stand: never culled by its origin's distance.
         let fixed = |mesh: MeshId| Item::new(mesh, Mat4::IDENTITY).cull_at(head);
 
-        // The props: the hatch, the door and the watch are this game's own
-        // meshes; nothing on the ground is drawn from the air; and in the
-        // deck's place only what is in the deck is there.
+        // The props: the hatch, the door, the watch, the bell and the
+        // birds are this game's own meshes; nothing on the ground is
+        // drawn from the air; and what is in the program is there only
+        // to whoever is (and the world's only to whoever is not).
         let ids = &g.props;
         let all = sim.prop_views();
         let hands = sim.hand_views();
         let mut props = all.clone();
         for (k, p) in props.iter_mut().enumerate() {
-            let own = k == ids.hatch || k == ids.door || k == ids.watch;
-            let outside = place && p.held.is_none() && !level::in_deck(p.pose.position);
+            let own =
+                k == ids.hatch || k == ids.door || k == ids.watch || k == ids.bell || ids.bird(k);
+            let outside = p.held.is_none() && level::in_program(p.pose.position) != place;
             if own || flying || outside {
                 p.hidden = true;
             }
@@ -178,63 +168,46 @@ impl Stage {
         }
         let mut items = self.base.items(&parts);
 
-        // The deck's light: steady with power, guttering as it goes, then
-        // the emergency lamps' red.
-        let dark = g.dark_for();
-        let (deck_color, deck_level) = if g.power() {
-            (DECK_LIGHT, 0.85 + 0.08 * (play.time * 1.3).sin())
-        } else if dark < 5.0 {
-            let gutter = ((dark * 31.0).sin() * (dark * 12.7).sin()).abs();
-            (DECK_LIGHT, 0.85 * (1.0 - dark / 5.0) * gutter)
-        } else {
-            (EMERGENCY, 0.30 + 0.05 * (play.time * 2.1).sin())
-        };
-        // The room becoming a place and back: its grid flares, the place
-        // is there, and the lines die away over it.
-        let turning = 1.0 - (2.0 * play.scene - 1.0).abs();
-        let grid_level = if place {
-            deck_level * turning
-        } else {
-            deck_level * (1.0 + 2.5 * turning)
-        };
-        if grid_level > 0.01 {
+        // The deck's light, and its grid: there all along, unseen behind
+        // the curtain in its arch until the program ends round the player;
+        // then it flares and settles.
+        let (deck_color, deck_level) = (DECK_LIGHT, 0.85 + 0.08 * (play.time * 1.3).sin());
+        let flare = play.revealed.map_or(0.0, |t| {
+            (1.0 - t / crate::play::REVEAL_SECS).clamp(0.0, 1.0)
+        });
+        if !place {
             let mut grid = fixed(self.grid).srgb(deck_color);
-            grid.color *= grid_level;
+            grid.color *= deck_level * (1.0 + 2.5 * flare);
             items.push(grid);
         }
-        items.push(fixed(self.deck_furniture));
         if place {
             items.push(fixed(self.range));
-            // The room's real walls, where a hand, the head or an arrow
-            // is at them.
-            let mut probes = vec![(head, 0.9)];
-            probes.extend(
-                hands
-                    .iter()
-                    .filter_map(|h| h.pose)
-                    .map(|p| (p.position, 1.0)),
-            );
-            probes.extend(
-                ids.arrows
-                    .iter()
-                    .map(|&k| all[k])
-                    .filter(|p| !p.hidden && p.held.is_none())
-                    .map(|p| (p.pose.position, 0.75)),
-            );
-            let walls = meshes::wall_grid(&probes);
-            if !walls.indices.is_empty() {
-                r.replace(self.wall_grid, &walls)?;
-                let mut it = fixed(self.wall_grid).srgb([255; 3]);
-                it.color *= deck_level;
-                items.push(it);
+            // In the program the guide is a person like any other, a
+            // warden on the range: nothing says deck until the end (H34).
+            let guide = g.guide();
+            if guide.presence > 0.5 {
+                let her = hd_sim::ClerkView {
+                    at: guide.at,
+                    yaw: guide.yaw,
+                    speaking: guide.speaking,
+                    hailing: false,
+                    offering: false,
+                };
+                let eye = head + offset;
+                let mesh = meshes::people(&[], &[(her, meshes::GUIDE_LOOK)], play.time, eye);
+                r.replace(self.people, &mesh)?;
+                items.push(fixed(self.people));
             }
         } else {
             items.push(fixed(self.deck_shell));
             // Deck 7's door: in the arch, or on its way into the wall.
             if g.door() < 0.999 {
                 // Shut to a newcomer with no watch yet, it says why.
-                let locked = g.chapter_played() == hd_sim::Chapter::Arrival && g.watch().is_none();
-                let door = if locked { self.door_locked } else { self.door };
+                let door = if g.watch().is_none() {
+                    self.door_locked
+                } else {
+                    self.door
+                };
                 items.push(Item::new(door, all[ids.door].pose.to_mat4()));
             }
             if !sim.strokes().is_empty() || self.ink_rev.is_some() {
@@ -248,54 +221,63 @@ impl Stage {
                     items.push(fixed(self.ink));
                 }
             }
-            // The crowd and the clerk.
-            if g.chapter_played() == Chapter::Arrival {
-                let eye = head + offset;
-                let crowd = meshes::people(g.people(), g.clerk(), play.time, eye);
-                if !crowd.indices.is_empty() {
-                    r.replace(self.people, &crowd)?;
-                    items.push(fixed(self.people));
-                }
+            // The crowd, the clerk and the cook.
+            let eye = head + offset;
+            let staff = [
+                (g.clerk(), meshes::CLERK_LOOK),
+                (g.cook(), meshes::COOK_LOOK),
+            ];
+            let crowd = meshes::people(g.people(), &staff, play.time, eye);
+            if !crowd.indices.is_empty() {
+                r.replace(self.people, &crowd)?;
+                items.push(fixed(self.people));
             }
-        }
-        if g.beat() == Beat::Haul {
-            let mut pad = Item::new(self.pad, Mat4::IDENTITY).srgb(DECK_LIGHT);
-            pad.color *= 0.9 + 0.4 * (play.time * 3.0).sin();
-            items.push(pad);
         }
         let figure = |mesh, at: Vec3, yaw: f32| {
             Item::new(mesh, Mat4::from_rotation_translation(facing(yaw), at))
         };
-        // Ines: turned to whoever is looking, bobbing as she calls.
-        if !place {
-            let ines = g.surveyor();
-            let to = head - ines.at;
-            let hail = if ines.hailing {
-                0.05 * (play.time * 7.0).sin().abs()
-            } else {
-                0.0
-            };
-            items.push(figure(
-                self.surveyor,
-                ines.at + Vec3::Y * hail,
-                to.x.atan2(-to.z),
-            ));
+        // The bell, swinging as its prop does; the paper birds, beating
+        // their wings, nose along the way they go.
+        if place {
+            let bell = &all[ids.bell];
+            if !bell.hidden {
+                items.push(Item::new(self.bell, bell.pose.to_mat4()));
+            }
+            for &b in &ids.birds {
+                let p = &all[b];
+                if p.hidden {
+                    continue;
+                }
+                let v = sim.prop_velocity(b);
+                let yaw = if v.x.hypot(v.z) > 0.05 {
+                    v.x.atan2(-v.z)
+                } else {
+                    b as f32
+                };
+                let body = Mat4::from_rotation_translation(facing(yaw), p.pose.position);
+                let beat = 0.7 * (play.time * 9.0 + b as f32 * 1.3).sin();
+                items.push(Item::new(self.bird_body, body));
+                for side in [1.0f32, -1.0] {
+                    items.push(Item::new(
+                        self.bird_wing,
+                        body * Mat4::from_scale(Vec3::new(side, 1.0, 1.0))
+                            * Mat4::from_rotation_z(beat),
+                    ));
+                }
+            }
         }
-
         // The see-through things, far to near enough: water, the glass,
         // the threshold, the guide, what the deck makes and unmakes.
-        let water_tone = Vec3::splat(1.0 - 0.45 * play.storm);
         let mut water = |lo: glam::Vec2, hi: glam::Vec2, y: f32| {
             let mid = 0.5 * (lo + hi);
             let size = hi - lo;
-            let mut it = Item::new(
+            let it = Item::new(
                 self.water,
                 Mat4::from_translation(Vec3::new(mid.x, y, mid.y))
                     * Mat4::from_scale(Vec3::new(size.x, 1.0, size.y)),
             )
             .tint(see_through(0.8))
             .cull_at(head);
-            it.color = water_tone;
             if !place {
                 items.push(it);
             }
@@ -306,21 +288,16 @@ impl Stage {
             glam::Vec2::new(RIVER_X.1, 420.0),
             WATER_Y,
         );
-        if play.cut > 0.02 {
-            let y = BED_Y + 0.02 + (WATER_Y - BED_Y - 0.02) * play.cut;
-            water(CUT_A.0, CUT_A.1, y);
-            water(CUT_B.0, CUT_B.1, y);
-        }
-        let hollow = level::hollow_water(g.flood());
-        if hollow > HOLLOW_Y + 0.01 {
-            water(HOLLOW.0, HOLLOW.1, hollow);
-        }
+        // The cut off it, full.
+        water(CUT_A.0, CUT_A.1, WATER_Y);
+        water(CUT_B.0, CUT_B.1, WATER_Y);
         if !place {
             items.push(fixed(self.glass).srgb([255; 3]).tint(see_through(GLASS)));
         }
-        // The threshold's light is the Rule's: none before the Rule.
-        if g.rule_runs() && !place && deck_level > 0.02 && (g.power() || dark < 5.0) {
-            let alpha = 0.30 * deck_level;
+        // A curtain of light in the arch while its door is open: the room
+        // behind is not seen until the program ends in it (DECISIONS H36).
+        if !place && g.door() > 0.001 && play.revealed.is_none() {
+            let alpha = 0.92;
             items.push(
                 Item::new(self.curtain, Mat4::IDENTITY)
                     .srgb(DECK_LIGHT)
@@ -328,7 +305,7 @@ impl Stage {
             );
         }
         let guide = g.guide();
-        if guide.presence > 0.02 {
+        if guide.presence > 0.02 && !place {
             let nod = if guide.speaking {
                 1.0 + 0.012 * (play.time * 9.0).sin()
             } else {
@@ -352,42 +329,6 @@ impl Stage {
                 .srgb(DECK_LIGHT)
                 .tint(see_through(0.7 * (1.0 - t))),
             );
-        }
-
-        // Water thrown up: a ring that widens and sinks, and drops that
-        // go up and out and fall back.
-        for s in g.splashes() {
-            let t = s.age.clamp(0.0, 1.0);
-            let white = [226, 240, 248];
-            let fade = 0.8 * (1.0 - t) * (1.0 - t);
-            let wide = s.size * (0.25 + 0.75 * t.sqrt());
-            items.push(
-                Item::new(
-                    self.shimmer,
-                    Mat4::from_translation(s.at)
-                        * Mat4::from_scale(Vec3::new(wide, 0.5 * (1.0 - t) + 0.04, wide)),
-                )
-                .srgb(white)
-                .tint(see_through(fade)),
-            );
-            for k in 0..7 {
-                let a = k as f32 * 0.9 + s.at.x;
-                let out = 0.5 * s.size * (0.35 + 0.1 * (k % 3) as f32) * t;
-                let up = (1.6 + 0.5 * (k % 2) as f32) * s.size * 0.4;
-                let y = up * 4.0 * t * (0.75 - t);
-                if y < -0.05 {
-                    continue;
-                }
-                items.push(
-                    Item::new(
-                        self.shimmer,
-                        Mat4::from_translation(s.at + Vec3::new(a.cos() * out, y, a.sin() * out))
-                            * Mat4::from_scale(Vec3::splat(0.09 + 0.05 * (k % 2) as f32)),
-                    )
-                    .srgb(white)
-                    .tint(see_through(0.85 * (1.0 - t))),
-                );
-            }
         }
 
         // All of that is the world: from the shuttle on its way down, it
@@ -424,7 +365,7 @@ impl Stage {
         if let Some(aim) = &play.aim {
             parts.extend(scene::teleport_parts(aim));
         }
-        for p in [&play.menu, &play.form].into_iter().flatten() {
+        for p in play.menu.iter() {
             if let Some(k) = p.hover {
                 let (y, half) = p.row_y(k);
                 let size = Vec3::new(0.5 * p.size.0 - 0.02, half - 0.002, 0.0008);
@@ -474,19 +415,17 @@ impl Stage {
             ));
         }
 
-        // The air: the deck's sparks inside it while it has power, pollen
-        // out in the fair day (and in the day the deck shows), rain as the
-        // storm comes over. None in the shuttle or under the pavilion's
-        // glass.
+        // The air: the deck's sparks in the room, pollen out in the fair
+        // day (and in the range). None in the shuttle or under the
+        // pavilion's glass.
         let indoors = level::in_deck(head);
-        let enclosed = level::in_cabin(head) || level::in_atrium(head);
-        let storm = play.storm.clamp(0.0, 1.0);
+        let enclosed = level::in_cabin(head) || level::in_atrium(head) || level::in_cafe(head);
         let (mote, thick) = if enclosed {
             ([0; 3], 0.0)
-        } else if indoors && !place {
-            (DECK_LIGHT, if g.power() { 0.75 } else { 0.0 })
+        } else if indoors {
+            (DECK_LIGHT, 0.75)
         } else {
-            ([255, 236, 170], 0.7 * (1.0 - 2.5 * storm).max(0.0))
+            ([255, 236, 170], 0.7)
         };
         if thick > 0.02 {
             items.push(
@@ -495,16 +434,6 @@ impl Stage {
                     .tint(see_through(thick)),
             );
         }
-        // Rain is drawn round the eye: under a roof there is none to
-        // draw (and none falls through the roof).
-        let dry = indoors || enclosed || level::under_roof(head);
-        if !dry && storm > 0.08 {
-            items.push(
-                Item::new(self.rain, Mat4::IDENTITY)
-                    .tint(see_through(((storm - 0.08) * 1.8).min(0.999))),
-            );
-        }
-
         // The panels.
         let bg = [22, 26, 34];
         if let (Some(model), Some(saying)) = (play.subtitle.model(), g.saying()) {
@@ -520,9 +449,9 @@ impl Stage {
                     cap_height: SUBTITLE_CAP,
                     accent: match saying.line.speaker {
                         Speaker::Guide => DECK_LIGHT,
-                        Speaker::Surveyor => [226, 190, 120],
                         Speaker::Pilot => [150, 200, 236],
                         Speaker::Clerk => [214, 206, 180],
+                        Speaker::Cook => [236, 176, 120],
                     },
                     bg,
                 },
@@ -547,35 +476,33 @@ impl Stage {
             )?;
             items.push(Item::new(mesh, model).kept());
         }
-        for (k, p) in [(MENU, &play.menu), (FORM, &play.form)] {
-            if let Some(p) = p {
-                let body = p.body();
-                let mesh = self.panel(r, k, &p.spec(&body))?;
-                items.push(Item::new(mesh, p.model()).kept());
-            }
+        if let Some(p) = &play.menu {
+            let body = p.body();
+            let mesh = self.panel(r, MENU, &p.spec(&body))?;
+            items.push(Item::new(mesh, p.model()).kept());
         }
         Ok((items, blobs))
     }
 }
 
-/// The light: the deck's fair day, going to a storm's dusk as the water
-/// rises (`Play::storm`); and from the shuttle on its way down, the land
-/// coming up through haze that thins as it nears.
+/// The light: a fair day, in the land and in the range alike; and from
+/// the shuttle on its way down, the land coming up through haze that
+/// thins as it nears.
 pub fn light(play: &Play) -> Light {
-    let s = play.storm.clamp(0.0, 1.0);
-    let mix = |a: [f32; 3], b: [f32; 3]| Vec3::from(a).lerp(Vec3::from(b), s);
     let high = play.game.descent().map_or(0.0, |o| {
         (o.length() / DESCENT_FROM.length()).clamp(0.0, 1.0)
     });
+    // The range is wide open: the air clearer, to see its hills.
+    let open = if play.in_program() { 0.6 } else { 1.0 };
     Light {
         sun: Vec3::new(0.45, 0.8, 0.35).normalize(),
-        sun_color: mix([1.95, 1.8, 1.55], [0.5, 0.56, 0.68]),
-        exposure: 0.62 - 0.06 * s,
-        zenith: mix([0.26, 0.46, 0.74], [0.07, 0.09, 0.13]),
-        horizon: mix([0.72, 0.82, 0.78], [0.26, 0.3, 0.33]),
-        fog: 0.009 + 0.022 * s + 0.012 * high,
-        ground: mix([0.2, 0.26, 0.16], [0.09, 0.11, 0.1]),
-        // A breeze on the fair day; the storm's wind as it comes.
-        wind: 0.12 + 0.88 * s,
+        sun_color: Vec3::new(1.95, 1.8, 1.55),
+        exposure: 0.62,
+        zenith: Vec3::new(0.26, 0.46, 0.74),
+        horizon: Vec3::new(0.72, 0.82, 0.78),
+        fog: 0.009 * open + 0.012 * high,
+        ground: Vec3::new(0.2, 0.26, 0.16),
+        // A breeze.
+        wind: 0.12,
     }
 }

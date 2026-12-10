@@ -1,6 +1,5 @@
 //! The panels: the subtitle that follows the gaze, the objective at the
-//! wrist (the watch's, in Level 1), the menu, the day's cards, and the
-//! Dissolution Incident Form.
+//! wrist (the watch's), the menu, and the day's card.
 //!
 //! Words keep out of the way (DECISIONS H28): the subtitle sits beside
 //! the gaze and under it, as far off as the room allows, clear of what
@@ -8,7 +7,7 @@
 //! being said. `tests/sightlines.rs` plays every beat against [`shown`].
 
 use glam::{Mat4, Vec2, Vec3};
-use hd_sim::{Chapter, Game, lines};
+use hd_sim::Game;
 use vp_quest::hud::{RAY_LENGTH, Ray, facing_eye};
 use vp_quest::panels::Quad;
 use vp_quest::text::{self, PanelSpec};
@@ -25,22 +24,13 @@ const TRIGGER_OFF: f32 = 0.4;
 pub enum Pick {
     /// The guide says what to do again.
     Repeat,
-    /// Back to the arch of Deck 7.
+    /// Back to where this part of the day began.
     Checkpoint,
     /// The whole thing from the start.
     StartOver,
     Close,
     /// The day's card again (the menu offers it once the day is done).
     Card,
-    /// Another chapter, from its beginning.
-    Chapter(Chapter),
-    /// From Level 1's end card: on into the rope lesson
-    /// (`Game::next_module`).
-    NextModule,
-    /// The form's signature.
-    Sign,
-    /// One of the form's boxes, by its row: ticked or cleared.
-    Tick(usize),
 }
 
 /// One body line of a panel, and what picking it does (nothing: it is
@@ -51,7 +41,7 @@ pub struct Row {
     pub pick: Option<Pick>,
 }
 
-/// A panel in the world to point at: the menu, the form.
+/// A panel in the world to point at: the menu, the day's card.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Panel {
     /// Its middle and turn (it faces the player), in the world.
@@ -113,128 +103,37 @@ impl Panel {
         }
     }
 
-    /// The menu, in front of the head `head` (in the world): what the
-    /// guide said again, a way back to where this part began, the chapter
-    /// over, and the chapters to pick from.
+    /// The menu, in front of the head `head` (in the world): what was
+    /// said again, a way back to where this part began, the day over.
     pub fn menu(head: Pose, game: &Game) -> Panel {
         let row = |text: &'static str, pick| Row {
             text: text.into(),
             pick: Some(pick),
         };
-        // The arch is where the Rule's chapter keeps its copy of the
-        // player; Level 1 has no such place, only where each part began.
-        let back = if game.rule_runs() {
-            "Back to the arch"
-        } else {
-            "Back to where this part began"
-        };
         Panel {
             title: "MENU",
             rows: vec![
                 row("Say that again", Pick::Repeat),
-                row(back, Pick::Checkpoint),
+                row("Back to where this part began", Pick::Checkpoint),
                 row("Start over", Pick::StartOver),
-                row("Day one: arrival", Pick::Chapter(Chapter::Arrival)),
-                row(
-                    "Deck 7: the river (earlier chapter)",
-                    Pick::Chapter(Chapter::Deck7),
-                ),
                 row("Close", Pick::Close),
             ]
             .into_iter()
-            // Once a day is done, its card can be had again.
+            // Once the day is done, its card can be had again.
             .chain(
-                (game.day_report().is_some() || game.report().is_some())
+                game.day_report()
+                    .is_some()
                     .then(|| row("How the day went", Pick::Card)),
             )
             .collect(),
-            size: (0.74, 0.52),
+            size: (0.66, 0.42),
             cap: 0.026,
             ..Panel::open(head)
         }
     }
 
-    /// The Dissolution Incident Form: its last line is where to sign.
-    pub fn form(head: Pose) -> Panel {
-        let mut rows: Vec<Row> = lines::FORM_BODY
-            .lines()
-            .enumerate()
-            .map(|(k, text)| Row {
-                text: text.into(),
-                pick: text.starts_with("[ ]").then_some(Pick::Tick(k)),
-            })
-            .collect();
-        if let Some(last) = rows.last_mut() {
-            last.pick = Some(Pick::Sign);
-        }
-        Panel {
-            title: lines::FORM_TITLE,
-            rows,
-            footer: lines::FORM_FOOTER,
-            size: (0.94, 0.34),
-            cap: 0.022,
-            accent: [240, 200, 110],
-            ..Panel::open(head)
-        }
-    }
-
-    /// The day's report, when the hut is saved and the talking is done:
-    /// how it went, and the two things to do next.
-    pub fn report(head: Pose, r: &hd_sim::Report) -> Panel {
-        let text = |t: String| Row {
-            text: t.into(),
-            pick: None,
-        };
-        let pick = |t: &'static str, pick| Row {
-            text: t.into(),
-            pick: Some(pick),
-        };
-        let secs = r.saved_after.round() as u32;
-        let mut rows = vec![
-            text(if r.ines_on_roof {
-                "Hut: dry. Ines: on the roof, coming down.".into()
-            } else {
-                "Hut: dry. Ines: dry.".into()
-            }),
-            text(format!(
-                "Lights out to log in: {}:{:02}.",
-                secs / 60,
-                secs % 60
-            )),
-            text(format!(
-                "The water stopped {:.0} cm under her floor.",
-                (r.water_short * 100.0).round()
-            )),
-        ];
-        if r.line_lost >= 0.5 {
-            rows.push(text(format!(
-                "Line the river took back: {:.1} m.",
-                r.line_lost
-            )));
-        }
-        if r.forms > 0 {
-            rows.push(text(format!(
-                "Dissolution Incident Forms signed: {}.",
-                r.forms
-            )));
-        }
-        rows.push(pick("Play it again", Pick::StartOver));
-        rows.push(pick("Stay a while", Pick::Close));
-        Panel {
-            title: "DECK 7: FIRST DAY",
-            rows,
-            footer: "The other decks are still dark.",
-            stays: true,
-            size: (0.70, 0.46),
-            cap: 0.026,
-            accent: [150, 230, 160],
-            ..Panel::open(head)
-        }
-    }
-
-    /// Level 1's end card, when the day is done and said: what was done,
-    /// and what next. The same panel as [`Panel::report`], so nothing new
-    /// to learn.
+    /// The day's end card, when lunch is eaten and the talking is done:
+    /// what was done, and what next.
     pub fn day(head: Pose, r: &hd_sim::DayReport) -> Panel {
         let text = |t: String| Row {
             text: t.into(),
@@ -245,6 +144,8 @@ impl Panel {
             pick: Some(pick),
         };
         let secs = r.secs.round() as u32;
+        let plural =
+            |n: u32, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
         Panel {
             title: "DAY ONE: DONE",
             rows: vec![
@@ -253,48 +154,38 @@ impl Panel {
                 } else {
                     "Signed in: filed as an X.".into()
                 }),
-                text("Watch: issued, and worn.".into()),
                 text(format!(
-                    "Balloons: {} of 3, with {} arrow{}.",
-                    r.balloons,
-                    r.arrows,
-                    if r.arrows == 1 { "" } else { "s" }
+                    "Targets: {}, with {}.",
+                    r.targets,
+                    plural(r.arrows, "arrow", "arrows")
+                )),
+                text("The bell: rung.".into()),
+                text(format!("Lunch: {}.", plural(r.bites, "bite", "bites"))),
+                text(format!(
+                    "On the floor: {}.",
+                    plural(r.on_floor, "bit", "bits")
                 )),
                 text(format!("Since touchdown: {}:{:02}.", secs / 60, secs % 60)),
-                pick("Carry on to the rope lesson", Pick::NextModule),
                 pick("Play it again", Pick::StartOver),
                 pick("Stay a while", Pick::Close),
             ],
-            footer: "Rope work tomorrow.",
+            footer: "Deck 5 tomorrow.",
             stays: true,
-            size: (0.70, 0.50),
+            size: (0.70, 0.56),
             cap: 0.026,
             accent: [150, 230, 160],
             ..Panel::open(head)
         }
     }
 
-    /// Ticks or clears the box on row `k` (of the form).
-    pub fn tick(&mut self, k: usize) {
-        if let Some(row) = self.rows.get_mut(k) {
-            let rest = row.text[3..].to_string();
-            let mark = if row.text.starts_with("[ ]") {
-                "[x]"
-            } else {
-                "[ ]"
-            };
-            row.text = format!("{mark}{rest}").into();
-        }
-    }
-
     /// The body text: a row a line. A row that can be picked is marked
     /// with an arrowhead, so that what is told and what is offered do not
-    /// look alike (a form's lines have their own tick boxes).
+    /// look alike.
     pub fn body(&self) -> String {
         self.rows
             .iter()
             .map(|r| {
-                if r.pick.is_some() && !r.text.starts_with('[') {
+                if r.pick.is_some() {
                     format!("> {}", r.text)
                 } else {
                     r.text.to_string()
@@ -826,8 +717,8 @@ pub struct Shown {
 }
 
 /// The text panels that show by themselves this frame, and where: the
-/// subtitle and the wrist's. (The menu, the day's cards and the form are
-/// opened to be pointed at, and shut the same way.)
+/// subtitle and the wrist's. (The menu and the day's card are opened to
+/// be pointed at, and shut the same way.)
 pub fn shown(play: &crate::play::Play) -> Vec<Shown> {
     let mut out = Vec::new();
     if let Some(quad) = play.subtitle.face() {
@@ -863,24 +754,19 @@ mod tests {
 
     fn day() -> hd_sim::DayReport {
         hd_sim::DayReport {
-            secs: 754.0,
-            arrows: 10,
-            balloons: 3,
+            secs: 1754.0,
+            arrows: 14,
+            targets: 9,
             tidy_x: false,
+            bites: 3,
+            on_floor: 11,
         }
     }
 
     #[test]
     fn the_panels_show_all_their_text_a_row_a_line() {
-        let tuning = vp_sim::Tuning::default;
-        let arrival = Game::chapter(tuning(), Chapter::Arrival);
-        let deck7 = Game::chapter(tuning(), Chapter::Deck7);
-        for p in [
-            Panel::menu(head(), &arrival),
-            Panel::menu(head(), &deck7),
-            Panel::form(head()),
-            Panel::day(head(), &day()),
-        ] {
+        let g = Game::new(vp_sim::Tuning::default());
+        for p in [Panel::menu(head(), &g), Panel::day(head(), &day())] {
             let body = p.body();
             let spec = p.spec(&body);
             assert!(text::fits(&spec), "{} fits its panel", p.title);
@@ -895,15 +781,16 @@ mod tests {
     }
 
     #[test]
-    fn the_menu_picks_a_chapter_and_the_days_card_goes_on() {
-        let g = Game::chapter(vp_sim::Tuning::default(), Chapter::Arrival);
+    fn the_menu_and_the_days_card_offer_what_they_say() {
+        let g = Game::new(vp_sim::Tuning::default());
         let picks = |p: &Panel| p.rows.iter().filter_map(|r| r.pick).collect::<Vec<_>>();
-        let menu = picks(&Panel::menu(head(), &g));
-        assert!(menu.contains(&Pick::Chapter(Chapter::Arrival)));
-        assert!(menu.contains(&Pick::Chapter(Chapter::Deck7)));
+        assert_eq!(
+            picks(&Panel::menu(head(), &g)),
+            vec![Pick::Repeat, Pick::Checkpoint, Pick::StartOver, Pick::Close]
+        );
         assert_eq!(
             picks(&Panel::day(head(), &day())),
-            vec![Pick::NextModule, Pick::StartOver, Pick::Close]
+            vec![Pick::StartOver, Pick::Close]
         );
     }
 
@@ -929,14 +816,15 @@ mod tests {
     }
 
     #[test]
-    fn a_ray_on_the_forms_last_line_signs_it_once() {
+    fn a_ray_on_a_row_picks_it_once() {
         let mut sim = Sim::new(vp_sim::Tuning::default());
         let h = head();
-        let mut form = Panel::form(h);
-        let sign = form.rows.len() - 1;
-        let target = form.row_point(sign);
+        let g = Game::new(vp_sim::Tuning::default());
+        let mut menu = Panel::menu(h, &g);
+        let close = menu.rows.len() - 1;
+        let target = menu.row_point(close);
         // The right controller a little out from the chest, pointing at
-        // the line.
+        // the row.
         let from = Vec3::new(0.2, 1.2, -0.2);
         let aim = glam::Quat::from_rotation_arc(Vec3::NEG_Z, (target - from).normalize());
         let mut input = vp_sim::Input {
@@ -947,31 +835,11 @@ mod tests {
             vp_sim::HandInput::from_hand(vp_sim::RIGHT, Pose::new(from, aim), 0.0);
         sim.advance(1.0 / 72.0, &input);
         // Open with the trigger held: nothing, until it has been let go.
-        assert_eq!(form.step(&sim, [0.0, 1.0]), None);
-        assert_eq!(form.hover, Some(sign));
-        assert_eq!(form.step(&sim, [0.0, 0.0]), None);
-        assert_eq!(form.step(&sim, [0.0, 1.0]), Some(Pick::Sign));
-        assert_eq!(form.step(&sim, [0.0, 1.0]), None);
-        // The lines above it are only text.
-        assert_eq!(form.row_at(form.row_y(0).0), None);
-    }
-
-    #[test]
-    fn the_forms_boxes_tick_and_clear() {
-        let mut form = Panel::form(Pose::new(Vec3::new(0.0, 1.6, 0.0), glam::Quat::IDENTITY));
-        let k = form
-            .rows
-            .iter()
-            .position(|r| r.text.starts_with("[ ]"))
-            .expect("a box");
-        assert_eq!(form.rows[k].pick, Some(Pick::Tick(k)));
-        let said = form.rows[k].text[3..].to_string();
-        form.tick(k);
-        assert_eq!(form.rows[k].text, format!("[x]{said}"));
-        form.tick(k);
-        assert_eq!(form.rows[k].text, format!("[ ]{said}"));
-        // The signature is still the last line, and still signs.
-        assert_eq!(form.rows.last().expect("rows").pick, Some(Pick::Sign));
+        assert_eq!(menu.step(&sim, [0.0, 1.0]), None);
+        assert_eq!(menu.hover, Some(close));
+        assert_eq!(menu.step(&sim, [0.0, 0.0]), None);
+        assert_eq!(menu.step(&sim, [0.0, 1.0]), Some(Pick::Close));
+        assert_eq!(menu.step(&sim, [0.0, 1.0]), None);
     }
 
     fn saying(k: usize) -> Option<hd_sim::Saying> {

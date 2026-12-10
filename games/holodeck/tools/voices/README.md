@@ -1,14 +1,16 @@
 # Holodeck Character Voices
 
-Recorded dialogue for Holodeck's two characters (`guide` / Tamsin and
-`surveyor`), generated with Qwen3-TTS (`VoiceDesign` for mood references,
+Recorded dialogue for Holodeck's characters (`guide` / Tamsin, `pilot`,
+`clerk` and `cook`), generated with Qwen3-TTS (`VoiceDesign` for mood references,
 `Base` ICL cloning with `"timbre": "anchor"` for lines) by wrapping
 `games/vr-playground/tools/voices/*.py` via `_env.py`.
 
 | Character | Candidate | Moods |
 |---|---|---|
 | `guide` (Tamsin) | `tamsin-crisp` | `breezy` (anchor), `brisk`, `offhand-dark`, `urgent` |
-| `surveyor` (Ines) | `surveyor-field` | `warm` (anchor), `relieved`, `weary`, `calling` |
+| `pilot` | `pilot-easy` | `easy` (anchor), `plain` |
+| `clerk` | `clerk-bright` | `welcoming` (anchor), `dry` |
+| `cook` | `cook-canteen` | `gruff` (anchor), `pleased` |
 
 ## Updating the script
 

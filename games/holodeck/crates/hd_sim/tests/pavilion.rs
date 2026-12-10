@@ -7,7 +7,7 @@ use hd_sim::level::{self, ATRIUM, CABIN, DESK, DOORS_X, Part, RIVER_X, SHEET, SI
 use hd_sim::route::Net;
 use hd_sim::vp_sim::room::Surface;
 use hd_sim::vp_sim::{Tuning, Vec2, Vec3};
-use hd_sim::{Beat, Chapter, Game};
+use hd_sim::{Beat, Game};
 
 /// Where an arc thrown from chest height at `from` along `dir` comes down,
 /// if somewhere to stand.
@@ -105,7 +105,7 @@ fn no_arc_leaves_the_atrium_through_its_glass() {
     let g = Game::new(Tuning::default());
     let (a0, a1) = ATRIUM;
     let (c0, c1) = level::CONCOURSE;
-    let mut out = [0; 2];
+    let mut out = [0; 3];
     for from in [
         Vec3::new(a0.x + 0.8, 0.0, a0.y + 0.8),
         Vec3::new(a1.x - 0.8, 0.0, a0.y + 0.8),
@@ -124,10 +124,19 @@ fn no_arc_leaves_the_atrium_through_its_glass() {
             if level::in_atrium(at + Vec3::Y) {
                 continue;
             }
-            // The straight line to it leaves by the doors (north) or by
-            // the open side (south), never by a pane or a deck.
+            // The straight line to it leaves by the doors (north), the
+            // cafeteria's doorway (east) or the open side (south), never
+            // by a pane or a deck.
             let cross = |z: f32| from.x + (z - from.z) / (at.z - from.z) * (at.x - from.x);
-            if at.z < a0.y {
+            if at.x > a1.x {
+                let z = from.z + (a1.x - from.x) / (at.x - from.x) * (at.z - from.z);
+                let (d0, d1) = level::CAFE_DOOR_Z;
+                assert!(
+                    z > d0 && z < d1 && (level::in_cafe(at + Vec3::Y) || at.x < level::CAFE.0.x),
+                    "from {from} an arc landed out east at {at}, not through the cafeteria's doorway"
+                );
+                out[2] += 1;
+            } else if at.z < a0.y {
                 let x = cross(a0.y);
                 assert!(
                     x > DOORS_X.0 && x < DOORS_X.1 && at.x > a0.x && at.x < a1.x,
@@ -144,7 +153,10 @@ fn no_arc_leaves_the_atrium_through_its_glass() {
             }
         }
     }
-    assert!(out[0] > 0 && out[1] > 0, "and both ways out are ways out");
+    assert!(
+        out.iter().all(|&n| n > 0),
+        "and every way out is a way out: {out:?}"
+    );
 }
 
 #[test]
@@ -153,7 +165,7 @@ fn nothing_lands_in_the_river_north_of_the_old_ground_either() {
     for z in [-14.0, -30.0, -60.0, -120.0] {
         let bank = Vec3::new(RIVER_X.0 - 0.4, level::GROUND_Y, z);
         assert!(
-            lands(&g, bank, Vec3::new(-1.0, 0.2, 0.0)).is_some(),
+            lands(&g, bank, Vec3::new(-0.2, -1.0, 0.0)).is_some(),
             "the bank at z = {z} is ground"
         );
         for up in [0.0, 0.3, 0.6, 1.0, 1.4] {
@@ -253,14 +265,15 @@ fn glass_doors_and_the_shuttle_are_told_apart_and_all_of_it_collides() {
     let pieces = level::pieces();
     assert_eq!(parts.len(), pieces.len());
     let count = |want: fn(&Part) -> bool| parts.iter().filter(|(_, p)| want(p)).count();
-    // Panes: three in the north wall, the east wall, over the other decks
-    // and over the concourse's opening. Two windows in the shuttle.
-    assert_eq!(count(|p| *p == Part::Glass), 6);
+    // Panes: three in the north wall, three in the east (round the
+    // cafeteria's doorway), over the other decks, over the concourse's
+    // opening, and the cafeteria's window. Two windows in the shuttle.
+    assert_eq!(count(|p| *p == Part::Glass), 9);
     assert_eq!(count(|p| *p == Part::ShuttleGlass), 2);
     assert!(count(|p| *p == Part::Shuttle) >= 12);
     assert_eq!(count(|p| matches!(p, Part::DeckDoor(_))), 2);
     let glass = level::glass();
-    assert_eq!(glass.len(), 8);
+    assert_eq!(glass.len(), 11);
     for pane in &glass {
         assert!(pieces.contains(pane), "a pane the simulation does not hold");
         assert_eq!(pane.surface, Surface::Wall, "glass takes no landing");
@@ -276,10 +289,8 @@ fn glass_doors_and_the_shuttle_are_told_apart_and_all_of_it_collides() {
             assert!((piece.center.x - ATRIUM.0.x).abs() < 0.1);
         }
     }
-    // The first chapter's pieces come first, as they were.
-    assert!(parts[..40].iter().all(|(_, part)| *part == Part::Plain));
     // The simulation is built from all of it, and the sheet takes ink.
-    let g = Game::chapter(Tuning::default(), Chapter::Deck7);
+    let g = Game::new(Tuning::default());
     assert_eq!(g.sim.board(), Some(SHEET));
 }
 
@@ -333,7 +344,9 @@ fn the_watchs_arrow_never_points_through_a_wall_and_always_leads_to_the_deck() {
             let wet = [ca, cb, ho].into_iter().any(|(lo, hi)| {
                 p.x > lo.x - 0.3 && p.x < hi.x + 0.3 && p.y > lo.y - 0.3 && p.y < hi.y + 0.3
             });
-            if !clear || wet {
+            // Nor behind the cafeteria's counter, which is shut off.
+            let cook = p.x > level::CAFE.0.x && p.x < level::CAFE.1.x && p.y < level::COUNTER.z;
+            if !clear || wet || cook {
                 continue;
             }
             stood += 1;

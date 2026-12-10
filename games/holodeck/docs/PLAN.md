@@ -9,21 +9,21 @@ The game is built a level at a time (`DESIGN.md`, *The shape of the
 game*; DECISIONS H17). Each ends playable in the headset.
 
 - **Level 1. Arrival.** The shuttle down to the pad, the pavilion and
-  its people, the X at the desk, the watch and its arrow, archery in
-  Deck 7 with its door shut, the day done. Nothing goes wrong.
-  *Built, simulation and client, and played through by the scripted
-  body (below); not worn.*
-- **Level 2 and on. More training rooms**, each a deck off the atrium
-  (Decks 5 and 6 are there, shut): the rope arrow (the old chapter's rope
-  lesson, reached today by `Game::next_module`), a power drill and
-  screws, rope skills. The owner's direction on the story comes first.
-- **Later: the Rule, the incident and the river.** `Chapter::Deck7`, the
-  first chapter as it was built (M1), kept whole and picked from the
-  menu until the story reaches it. What was planned after it still
-  stands for when it does: the deck that looks broken (grid walls that
-  flicker and tear, props that glitch as they are made), a second space
-  that twists the rope arrow, the form with checkboxes that are ticked,
-  a second deck brought back online as a checkpoint with a second tool.
+  its people, the X at the desk, the watch and its arrow; Deck 7 bigger
+  on the inside (a trail of ranges ending at a bell), the program ending
+  to show the room; lunch in the cafeteria; the day done. Nothing goes
+  wrong. *Built as the owner's second direction asked (H34 to H37), and
+  played through by the scripted body (below); not worn.*
+- **Level 2 and on. More training decks** off the atrium (Decks 5 and 6
+  are there, shut): tentacle hands next (DESIGN.md), then a power drill
+  and screws, rope skills. The owner's direction on the story comes
+  first.
+- **Later: the Rule, the incident and the river.** The first chapter as
+  it was built (M1) is cut from the game (H34) and is in the history.
+  What was planned after it still stands for when the story wants it:
+  the deck that looks broken, a second space that twists the rope
+  arrow, a second deck brought back online as a checkpoint with a
+  second tool.
 
 Before any level goes to the owner it is played without a headset
 (`holodeck-quest-play`, DECISIONS H8) until a blind player gets through
@@ -174,12 +174,34 @@ looked at in pictures, not worn):
   79 (it was 37,200 in 70 before the pavilion stood north of it). The
   land's fixed mesh is 29,700 triangles, under the test's 30,000.
 
+**Level 1, rebuilt** (2026-12-10; played by the scripted body, not
+worn), the owner's second direction:
+
+- **The river chapter is cut** (H34): the Rule, the incident, the storm,
+  the surveyor, the form, `Chapter` and its menu row, and the three
+  scripts that played it.
+- **Deck 7 is bigger on the inside** (H34): the program is a world of
+  its own at `PROGRAM`, entered by walking through the arch and left,
+  wherever the player is, in the middle of a bigger room; nothing of the
+  deck shows until the end (H36), then the reveal.
+- **A trail of ranges** (H35): balloons, drifting balloons, the rope
+  arrow at a case on a ledge, paper birds out of the case, the bell.
+  Moving targets are steered game balloons the assist leads (P34).
+- **Lunch** (H37): the cafeteria, the cook, trays, four pans of
+  handfuls that come apart, eating by hand; the card counts bites and
+  bits on the floor.
+- New lines for Tamsin, and a cook with a voice of her own (`tools/voices`).
+- The scripted body learned `put`, `step`, `step to`, the free hand's
+  arc with a tray held, and to take the nearest of a kind (H37).
+  `playtests/arrival.txt` (5:11 of game time) and `arrival-fumbler.txt`
+  (7:01: a scribble, a dropped watch, the right wrist, 29 arrows for 9
+  targets, six bits on the floor) end at `DayDone`, as tests.
+
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's
 panel is the old wrist panel with an arrow beside it, not a face drawn
-on the watch; a session started at `beat=river` has no bow in hand;
-a glove's catch at the arch can be told twice (caught, then unmade); the
-form's checkboxes are text; the log and the case are
-plain boxes; the guide outside the deck is a voice with no wrist figure;
+on the watch; the case is a plain box; the guide outside the deck is a
+voice with no wrist figure, and inside the program she is drawn as the
+same hologram she is in the room; the new lines are not recorded yet;
 nothing here has been measured on a Quest 1 (the heaviest picture is
-under 30,000 triangles of statics, by test).
+under 32,000 triangles of statics, by test).

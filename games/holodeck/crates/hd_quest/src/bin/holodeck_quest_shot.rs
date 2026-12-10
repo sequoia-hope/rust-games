@@ -1,8 +1,8 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `holodeck-quest-shot <out.png> [chapter=arrival|deck7]
-//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|daydone|haul|rule|return|incident|river|hauling|saved|lost]
+//! `holodeck-quest-shot <out.png>
+//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|drift|ledge|birds|bell|reveal|lunch|serve|eat|daydone]
 //! [scene=rest|bow|wrist|menu|aim|rope] [stand=<x>,<z>] [face=<deg>] [look=<yaw>,<pitch>]
 //! [secs=…] [t=…] [do="verb; verb; …"] [skill=1] [w=1280] [h=960] [fov=90]`
 //!
@@ -12,7 +12,7 @@
 //! seconds down) at 72 frames a second with the scene's scripted
 //! controllers: `bow` takes the bow from the bench, `wrist` reads the
 //! wrist, `menu` opens the menu and points at it, `aim` throws a teleport
-//! arc, `rope` puts a rope arrow in the log.
+//! arc, `rope` puts a rope arrow in the case on the ledge.
 //!
 //! With `do=`, the scripted body (`hd_quest::body`, the play tool's)
 //! does those verbs from there instead, and the picture is what its eye
@@ -25,7 +25,7 @@ mod shot {
     use std::collections::HashMap;
 
     use glam::{Quat, Vec3};
-    use hd_quest::play::{Play, chapter_for};
+    use hd_quest::play::Play;
     use hd_quest::stage::{self, Stage};
     use hd_sim::Beat;
     use pk_xr::headless::{Headless, Picture, save_png};
@@ -72,10 +72,9 @@ mod shot {
             Some(name) => Some(Beat::named(name).ok_or(format!("no beat \"{name}\""))?),
             None => None,
         };
-        let chapter = chapter_for(o.get("chapter").map(String::as_str), beat)?;
-        let beat = beat.unwrap_or(chapter.first());
+        let beat = beat.unwrap_or(Beat::Descent);
 
-        let mut play = Play::chapter(Tuning::default(), chapter);
+        let mut play = Play::new(Tuning::default());
         let head = Pose::new(Vec3::Y * 1.6, facing(0.0));
         play.skip_to(beat, head);
         if let Some([x, z]) = pair(o.get("stand")) {
@@ -145,7 +144,7 @@ mod shot {
             Pose::new(f.apply(Vec3::new(right, up, -ahead)), f.rotation)
         };
         if scene == "rope" {
-            let log = play.game.sim.prop_pose(play.game.props.log).position;
+            let log = play.game.sim.prop_pose(play.game.props.case).position;
             let from = play.rig.then(head).position + Vec3::new(0.4, -0.2, 0.0);
             let flight = (log - from).length() / vp_sim::model::ARROW_SPEED;
             let aim = (log + Vec3::Y * (0.1 + 4.9 * flight * flight) - from).normalize();
@@ -218,9 +217,9 @@ mod shot {
                     c.sticks[RIGHT] = glam::Vec2::new(0.0, 1.0);
                     touch(&play, [rest[0], Some((p, 0.0))])
                 }
-                // The form up, the right hand on its last line.
-                _ if play.form.is_some() => {
-                    let form = play.form.as_ref().expect("the form");
+                // A panel up, the right hand on its last line.
+                _ if play.menu.is_some() => {
+                    let form = play.menu.as_ref().expect("the panel");
                     let from =
                         play.head.position + play.head.rotation * Vec3::new(0.22, -0.42, -0.2);
                     let to = form.row_point(form.rows.len() - 1);
@@ -300,15 +299,13 @@ mod shot {
         let g = &play.game;
         let at = play.head.position;
         println!(
-            "{out}: {:?}, {scene}; head ({:.1}, {:.1}, {:.1}); power {}; flood {:.2}; storm {:.2}; \
+            "{out}: {:?}, {scene}; head ({:.1}, {:.1}, {:.1}); in the program {}; \
              {} draw calls, {} triangles; holding ({:?}, {:?}); saying {:?}",
             g.beat(),
             at.x,
             at.y,
             at.z,
-            g.power(),
-            g.flood(),
-            play.storm,
+            play.in_program(),
             stats.draw_calls,
             stats.triangles,
             g.sim.holding(LEFT).map(|p| g.sim.prop_kind(p).name()),

@@ -3,8 +3,11 @@
 //! second.
 #![allow(dead_code)]
 
-use hd_sim::vp_sim::{self, Event, HandInput, Input, LEFT, Pose, Quat, RIGHT, Vec3, facing};
-use hd_sim::{Game, GameEvent};
+use hd_sim::level;
+use hd_sim::vp_sim::{
+    self, Event, HandInput, Input, LEFT, Pose, Quat, RIGHT, Tuning, Vec2, Vec3, facing,
+};
+use hd_sim::{Beat, Game, GameEvent};
 
 pub const FRAME: f32 = 1.0 / 72.0;
 
@@ -85,9 +88,47 @@ impl Hands {
     pub fn run(&mut self, g: &mut Game, secs: f32) {
         let frames = (secs / FRAME).round().max(1.0) as usize;
         for _ in 0..frames {
-            g.advance(FRAME, &self.input());
-            self.events.extend(g.sim.events.iter().copied());
-            self.game_events.extend(g.events.iter().copied());
+            self.frame(g);
+        }
+    }
+
+    /// One frame; if the game moved the player, the rig goes with them.
+    pub fn frame(&mut self, g: &mut Game) {
+        g.advance(FRAME, &self.input());
+        self.events.extend(g.sim.events.iter().copied());
+        self.game_events.extend(g.events.iter().copied());
+        for e in &g.events {
+            if let GameEvent::Moved { by } = *e {
+                self.feet += by;
+                for p in &mut self.pose {
+                    p.position += by;
+                }
+            }
+        }
+    }
+
+    /// Walks to `to` (on the floor) over `secs`, the hands coming along:
+    /// steps, not a teleport. Stops at once if the game moves the player.
+    pub fn walk(&mut self, g: &mut Game, to: Vec3, secs: f32) {
+        let from = self.feet;
+        let frames = (secs / FRAME).round().max(1.0) as usize;
+        let mut last = from;
+        for k in 1..=frames {
+            let want = from.lerp(to, k as f32 / frames as f32);
+            let step = want - last;
+            last = want;
+            self.feet += step;
+            for p in &mut self.pose {
+                p.position += step;
+            }
+            let moved = self.game_events.len();
+            self.frame(g);
+            if self.game_events[moved..]
+                .iter()
+                .any(|e| matches!(e, GameEvent::Moved { .. }))
+            {
+                return;
+            }
         }
     }
 
@@ -158,8 +199,12 @@ impl Hands {
             let r = toward(d);
             Pose::new(eye + r * Vec3::new(0.0, 0.0, -0.55), r)
         };
-        let launch = aimed((target - eye).normalize()).position;
-        let dir = aim(launch, target);
+        // The arrow flies along the line it lies on, nocked: off to the
+        // bow's side of where the bow is held, so aimed from there.
+        let mut dir = (target - eye).normalize();
+        for _ in 0..4 {
+            dir = aim(aimed(dir).then(model::nocked(0.0)).position, target);
+        }
         let holding = |m: Model, h: usize, pose: Pose| pose.then(m.grip(h).unwrap().inverse());
         self.glide(g, LEFT, holding(Model::Bow, LEFT, aimed(dir)), 0.35);
         self.run(g, 0.1);
@@ -273,4 +318,162 @@ pub fn toward(d: Vec3) -> Quat {
 pub fn aim(from: Vec3, target: Vec3) -> Vec3 {
     let flight = (target - from).length() / vp_sim::model::ARROW_SPEED;
     (target + Vec3::Y * 0.5 * 9.81 * flight * flight - from).normalize()
+}
+
+/// The ids of the lines said, in order.
+pub fn lines_said(h: &Hands) -> Vec<&'static str> {
+    h.game_events
+        .iter()
+        .filter_map(|e| match e {
+            GameEvent::Said(l) => Some(l.id),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Waits until nobody is speaking and nothing is waiting to be said.
+pub fn hear_out(h: &mut Hands, g: &mut Game) {
+    let from = g.time();
+    h.run(g, 0.1);
+    while g.saying().is_some() {
+        h.run(g, 0.25);
+        assert!(
+            g.time() - from < 60.0,
+            "somebody never stopped talking: {:?}",
+            lines_said(h).iter().rev().take(8).collect::<Vec<_>>()
+        );
+    }
+}
+
+/// Down in the shuttle to the open hatch, and the pilot's last word.
+pub fn land(h: &mut Hands, g: &mut Game) {
+    while g.beat() == Beat::Descent {
+        h.run(g, 0.5);
+        assert!(g.time() < 40.0, "the shuttle never landed");
+    }
+    hear_out(h, g);
+}
+
+/// From the cabin to the desk, and what the clerk has to say.
+pub fn to_the_desk(h: &mut Hands, g: &mut Game) {
+    h.go(g, level::SIGN_SPOT, 0.6);
+    // The last step is the player's own, in their room.
+    h.stand(g, level::SIGN_SPOT, level::SIGN_YAW);
+    hear_out(h, g);
+}
+
+/// An X on the sheet with the pen in the right hand.
+pub fn draw_x(h: &mut Hands, g: &mut Game) {
+    h.stroke(g, Vec2::new(-0.08, -0.06), Vec2::new(0.08, 0.06), 0.5);
+    h.stroke(g, Vec2::new(-0.08, 0.06), Vec2::new(0.08, -0.06), 0.5);
+    h.run(g, 0.2);
+}
+
+/// Takes the watch off the desk with hand `with` and presses it to the
+/// other hand's wrist.
+pub fn put_on_watch(h: &mut Hands, g: &mut Game, with: usize) {
+    let watch = g.props.watch;
+    let other = 1 - with;
+    h.grip[with] = 0.0;
+    h.run(g, 0.2);
+    h.take(g, with, watch);
+    let side = if other == LEFT { -0.2 } else { 0.2 };
+    let arm = h.hand(side, 1.15, 0.3);
+    h.glide(g, other, arm, 0.3);
+    h.run(g, 0.3);
+    assert_eq!(g.watch(), None, "held, it is not yet worn");
+    let wrist = arm.apply(level::WRIST);
+    let onto = h.grabbing(wrist + Vec3::Y * 0.03);
+    h.glide(g, with, onto, 0.5);
+    h.run(g, 0.2);
+}
+
+/// A game skipped to `beat`, and hands standing where it happens.
+pub fn at(beat: Beat) -> (Game, Hands) {
+    let mut g = Game::new(Tuning::default());
+    g.skip_to(beat);
+    let (feet, yaw) = beat.spot();
+    // Past the bench, in the program, the bow is in hand.
+    if beat.in_program() && beat > Beat::Balloons {
+        let mut h = Hands::at(level::START, 0.0);
+        h.run(&mut g, 0.3);
+        let bow = g.props.bow;
+        h.take(&mut g, LEFT, bow);
+        h.stand(&mut g, feet, yaw);
+        h.run(&mut g, 0.3);
+        assert_eq!(g.sim.holding(LEFT), Some(bow));
+        return (g, h);
+    }
+    let mut h = Hands::at(feet, yaw);
+    h.run(&mut g, 0.3);
+    (g, h)
+}
+
+/// How many times line `id` was said.
+pub fn times(h: &Hands, id: &str) -> usize {
+    lines_said(h).into_iter().filter(|said| *said == id).count()
+}
+
+/// From wherever the watch is on, its arrow followed to Deck 7's arch,
+/// and through it on foot: into the program.
+pub fn enter_deck(h: &mut Hands, g: &mut Game) {
+    let outside = Vec3::new(hd_sim::level::THRESHOLD_X + 1.0, 0.0, 1.0);
+    for _ in 0..20 {
+        let left = Vec3::new(outside.x - h.feet.x, 0.0, outside.z - h.feet.z).length();
+        if left < 1.6 {
+            break;
+        }
+        let way = g.waypoint().expect("the watch points somewhere");
+        assert_eq!(way.name, "DECK 7");
+        let to = if way.last { outside } else { way.at };
+        h.teleport(g, to)
+            .unwrap_or_else(|| panic!("no landing toward {to} from {}", h.feet));
+        h.run(g, 1.2);
+    }
+    h.stand(g, outside, -std::f32::consts::FRAC_PI_2);
+    while g.door() < 1.0 {
+        h.run(g, 0.25);
+        assert!(g.beat_time() < 60.0, "the door never opened");
+    }
+    let inside = Vec3::new(hd_sim::level::THRESHOLD_X - 1.0, 0.0, 1.0);
+    h.walk(g, inside, 1.2);
+    h.run(g, 0.2);
+}
+
+/// Looses arrows from the bow in the left hand at prop `mark` (a thing
+/// that may be moving: aimed where it will be when the arrow gets
+/// there) until `hit` says so or `tries` are spent. The arrows it took.
+pub fn shoot(
+    h: &mut Hands,
+    g: &mut Game,
+    rope: bool,
+    mark: usize,
+    tries: usize,
+    hit: impl Fn(&Game) -> bool,
+) -> usize {
+    let bow = g.props.bow;
+    for k in 1..=tries {
+        let arrow = h.quiver(g, rope);
+        // Watched a moment: how it goes, and how that is changing (a bird
+        // on its circle).
+        let v0 = g.sim.prop_velocity(mark);
+        h.run(g, 0.2);
+        let c = g.sim.prop_pose(mark).position;
+        let v = g.sim.prop_velocity(mark);
+        let acc = (v - v0) / 0.2;
+        let ahead = |t: f32| c + v * t + 0.5 * acc * t * t;
+        let eye = h.head().position;
+        // The draw takes about 1.3 s from here; then the flight.
+        let mut at = ahead(1.3);
+        for _ in 0..3 {
+            let flight = (at - eye).length() / hd_sim::vp_sim::model::ARROW_SPEED;
+            at = ahead(1.3 + flight);
+        }
+        h.loose_at(g, bow, arrow, at);
+        h.run(g, 1.2);
+        if hit(g) {
+            return k;
+        }
+    }
+    panic!("missed {mark} {tries} times");
 }

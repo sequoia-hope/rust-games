@@ -74,20 +74,50 @@ const TO_DECK7: &[[f32; 2]] = &[
     [8.0, 14.5],
     [17.2, 8.4],
     [17.2, 12.5],
-    [0.0, 5.6],
-    [-5.0, 5.0],
-    [-5.0, -2.0],
+    [0.0, 7.7],
+    [-7.7, 7.7],
+    [-7.7, -2.0],
+    [-7.7, -5.05],
     [-13.0, -2.0],
     [-13.0, -24.0],
     [-5.0, -25.0],
     [13.5, -25.0],
-    [15.0, -13.0],
+    [17.5, -25.0],
+    [17.5, -7.0],
+    [14.5, -13.0],
+    [14.8, -9.0],
+    [14.8, -16.9],
+    [13.0, -15.0],
+    [11.0, -15.0],
     [14.0, -4.0],
     [-1.0, -1.0],
     [0.0, 2.2],
 ];
 
+/// Inside the cafeteria, before the counter: where the way to lunch
+/// ends; and its doorway, either side.
+pub const CAFE_INSIDE: Vec2 = Vec2::new(14.7, -17.6);
+const TO_CAFE: &[[f32; 2]] = &[
+    [CAFE_INSIDE.x, CAFE_INSIDE.y],
+    [13.0, -15.0],
+    [11.2, -15.0],
+    [9.0, -15.0],
+];
+
 impl Net {
+    /// The way to the cafeteria from anywhere: in by its doorway off the
+    /// atrium, and otherwise as the way to Deck 7 goes (out of the room
+    /// by its arch, along the concourse).
+    pub fn to_cafe() -> Net {
+        let mut nodes: Vec<Vec2> = TO_CAFE.iter().map(|&[x, z]| Vec2::new(x, z)).collect();
+        nodes.extend(TO_DECK7.iter().map(|&[x, z]| Vec2::new(x, z)));
+        nodes.push(Vec2::new(
+            crate::level::ROOM_MIDDLE.x,
+            crate::level::ROOM_MIDDLE.z,
+        ));
+        Net::new(nodes, "CAFETERIA")
+    }
+
     /// The way to Deck 7 from anywhere.
     pub fn to_deck7() -> Net {
         let nodes: Vec<Vec2> = TO_DECK7.iter().map(|&[x, z]| Vec2::new(x, z)).collect();

@@ -1,5 +1,5 @@
 //! A play-test by computation, in the manner of the playground's
-//! (`vp_quest/tests/sightlines.rs`): at every beat of both chapters a
+//! (`vp_quest/tests/sightlines.rs`): at every beat of the day a
 //! player stands where the beat is played and looks at what it has them
 //! look at, aim at or reach for, and no text may be in the way.
 //!
@@ -26,8 +26,8 @@ use glam::{Quat, Vec3};
 use hd_quest::body::toward;
 use hd_quest::hud;
 use hd_quest::play::Play;
+use hd_sim::Beat;
 use hd_sim::level::{self, *};
-use hd_sim::{Beat, Chapter};
 use pk_xr::touch::Touch;
 use vp_quest::play::{Controls, to_xr};
 use vp_sim::{HandInput, LEFT, Pose, Tuning, facing};
@@ -76,7 +76,6 @@ fn look(what: &str, at: Vec3, hands: Hands) -> Look {
 }
 
 struct Step {
-    chapter: Chapter,
     beat: Beat,
     /// Where the player may stand: a name, the feet, the way they face
     /// when the line begins.
@@ -107,10 +106,6 @@ fn prop(play: &Play, k: usize) -> Vec3 {
 
 const SPEAKER_UP: Vec3 = Vec3::new(0.0, 1.5, 0.0);
 
-fn arch() -> Vec3 {
-    Vec3::new(THRESHOLD_X, 1.3, 0.5 * (ARCH_Z.0 + ARCH_Z.1))
-}
-
 fn guide(play: &Play) -> Look {
     look("the guide", play.game.guide().at + SPEAKER_UP, Hands::Rest)
 }
@@ -121,15 +116,24 @@ fn steps() -> Vec<Step> {
     let east = FRAC_PI_2;
     let west = -FRAC_PI_2;
     let south = PI;
-    let bank = HAUL_SPOT;
-    let deck = vec![
+    let range = vec![
         ("the start", START, 0.0),
-        ("the room's middle", Vec3::new(-0.6, 0.0, 0.6), 0.0),
-        ("by the arch", CHECKPOINT, west),
+        ("a step on", START + Vec3::new(-0.6, 0.0, -1.6), 0.0),
+        ("inside the gate", ARRIVAL, west),
     ];
+    let stop = |b: Beat| {
+        let (at, yaw) = b.spot();
+        vec![
+            ("the stop", at, yaw),
+            (
+                "a step short of it",
+                at + facing(yaw) * Vec3::new(0.4, 0.0, 1.2),
+                yaw,
+            ),
+        ]
+    };
     vec![
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::Descent,
             stands: vec![
                 ("the cabin", cabin, south),
@@ -198,7 +202,6 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::Disembark,
             stands: vec![
                 ("the cabin", cabin, south),
@@ -227,7 +230,6 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::SignIn,
             stands: vec![
                 ("in the doors", Vec3::new(4.0, 0.0, -20.8), south),
@@ -260,7 +262,6 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::Watch,
             stands: vec![
                 ("the desk", SIGN_SPOT, SIGN_YAW),
@@ -288,7 +289,6 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::FindDeck,
             stands: vec![
                 ("the desk", SIGN_SPOT, SIGN_YAW),
@@ -315,9 +315,8 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::Arrive,
-            stands: deck.clone(),
+            stands: range.clone(),
             looks: |play| {
                 let mut out = tasks(play, Hands::Reach);
                 out.extend([
@@ -330,53 +329,8 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Arrival,
             beat: Beat::Balloons,
-            stands: deck.clone(),
-            looks: |play| {
-                let mut out = tasks(play, Hands::Bow);
-                out.extend(
-                    BALLOONS
-                        .iter()
-                        .enumerate()
-                        .map(|(k, &b)| look(&format!("balloon {k}"), b, Hands::Bow)),
-                );
-                out.push(guide(play));
-                out.push(look(
-                    "the range beyond the balloons",
-                    Vec3::new(0.0, 0.5, -26.0),
-                    Hands::Bow,
-                ));
-                out
-            },
-        },
-        Step {
-            chapter: Chapter::Arrival,
-            beat: Beat::DayDone,
-            stands: deck.clone(),
-            looks: |play| {
-                let mut out = tasks(play, Hands::Rest);
-                out.extend([guide(play), look("the way out", arch(), Hands::Rest)]);
-                out
-            },
-        },
-        Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Arrive,
-            stands: deck.clone(),
-            looks: |play| {
-                let mut out = tasks(play, Hands::Reach);
-                out.extend([
-                    look("the bow", prop(play, play.game.props.bow), Hands::Reach),
-                    guide(play),
-                ]);
-                out
-            },
-        },
-        Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Balloons,
-            stands: deck.clone(),
+            stands: range.clone(),
             looks: |play| {
                 let mut out = tasks(play, Hands::Bow);
                 out.extend(
@@ -390,14 +344,26 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Haul,
-            stands: deck.clone(),
+            beat: Beat::Drift,
+            stands: stop(Beat::Drift),
+            looks: |play| {
+                let mut out = tasks(play, Hands::Bow);
+                for (k, &d) in play.game.props.drifters.iter().enumerate() {
+                    out.push(look(&format!("drifter {k}"), prop(play, d), Hands::Bow));
+                }
+                out.push(guide(play));
+                out.push(look("the watch", Vec3::ZERO, Hands::Wrist));
+                out
+            },
+        },
+        Step {
+            beat: Beat::Ledge,
+            stands: stop(Beat::Ledge),
             looks: |play| {
                 let mut out = tasks(play, Hands::Bow);
                 out.extend([
                     look("the case", prop(play, play.game.props.case), Hands::Bow),
-                    look("the pad", PAD, Hands::Rest),
+                    look("the rock", LEDGE + Vec3::Y * LEDGE_HALF.y, Hands::Rest),
                     // The reel on the belt, where the line is taken.
                     look(
                         "the line at the hip",
@@ -410,125 +376,115 @@ fn steps() -> Vec<Step> {
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Rule,
-            stands: vec![
-                ("the start", START, 0.0),
-                ("at the stand", Vec3::new(2.2, 0.0, 2.3), east),
-                ("by the arch", CHECKPOINT, east),
-            ],
+            beat: Beat::Birds,
+            stands: stop(Beat::Ledge),
             looks: |play| {
-                let mut out = tasks(play, Hands::Reach);
+                let mut out = tasks(play, Hands::Bow);
+                out.push(look(
+                    "the birds' sky",
+                    BIRDS_AROUND + Vec3::Y * 5.5,
+                    Hands::Bow,
+                ));
+                out.push(guide(play));
+                out
+            },
+        },
+        Step {
+            beat: Beat::Bell,
+            stands: stop(Beat::Bell),
+            looks: |play| {
+                let mut out = tasks(play, Hands::Bow);
                 out.extend([
-                    look(
-                        "the canister",
-                        prop(play, play.game.props.canister),
-                        Hands::Reach,
-                    ),
-                    look("the arch", arch(), Hands::Rest),
+                    look("the bell", BELL, Hands::Bow),
+                    look("the ridge", BELL_ROCK, Hands::Rest),
                     guide(play),
                 ]);
                 out
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Return,
-            stands: vec![
-                ("the concourse", Vec3::new(6.0, 0.0, 1.0), west),
-                ("the meadow", Vec3::new(12.0, 0.0, 2.0), west),
-                ("by the arch", CHECKPOINT, west),
-            ],
-            looks: |play| {
-                let mut out = tasks(play, Hands::Rest);
-                out.extend([look("the arch", arch(), Hands::Rest), guide(play)]);
-                out
-            },
-        },
-        Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Incident,
-            stands: vec![
-                ("the start", START, 0.0),
-                ("by the arch", CHECKPOINT, east),
-                ("the concourse", Vec3::new(6.0, 0.0, 1.0), east),
-            ],
+            beat: Beat::Reveal,
+            stands: vec![("the room's middle", ROOM_MIDDLE, 0.0)],
             looks: |play| {
                 let mut out = tasks(play, Hands::Rest);
                 out.extend([
-                    look("the arch", arch(), Hands::Rest),
-                    look("the bow", prop(play, play.game.props.bow), Hands::Reach),
-                    look("the bank", HAUL_SPOT + Vec3::Y, Hands::Rest),
-                    look("Ines", SURVEYOR + SPEAKER_UP, Hands::Rest),
+                    guide(play),
+                    look(
+                        "the arch",
+                        Vec3::new(THRESHOLD_X, 1.3, 0.5 * (ARCH_Z.0 + ARCH_Z.1)),
+                        Hands::Rest,
+                    ),
+                    look(
+                        "a wall's grid",
+                        ROOM_MIDDLE + Vec3::new(0.0, 1.5, -5.0),
+                        Hands::Rest,
+                    ),
                 ]);
                 out
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::River,
+            beat: Beat::Lunch,
             stands: vec![
-                ("the bank", bank, east),
-                ("the bank, upstream", bank + Vec3::new(0.0, 0.0, -2.5), east),
-                ("the meadow", Vec3::new(13.0, 0.0, 3.0), east),
+                ("the room's middle", ROOM_MIDDLE, east),
+                ("the concourse", Vec3::new(8.5, 0.0, -3.0), south),
+                ("the atrium", Vec3::new(9.0, 0.0, -13.0), east),
             ],
             looks: |play| {
-                let mut out = tasks(play, Hands::Bow);
-                out.extend([
-                    look("the log", prop(play, play.game.props.log), Hands::Bow),
-                    look("the cut's mouth", MOUTH, Hands::Rest),
-                    look("Ines", SURVEYOR + SPEAKER_UP, Hands::Rest),
-                    look("the hut", HUT + Vec3::Y, Hands::Rest),
-                ]);
+                let mut out = tasks(play, Hands::Rest);
+                out.push(look("the watch", Vec3::ZERO, Hands::Wrist));
                 out
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Hauling,
+            beat: Beat::Serve,
             stands: vec![
-                ("the bank", bank, east),
+                ("at the counter", SERVE_SPOT, SERVE_YAW),
                 (
-                    "the bank, by the mouth",
-                    bank + Vec3::new(0.0, 0.0, 1.0),
-                    east,
+                    "at the tray's end",
+                    Vec3::new(TRAY_SPOT.x, 0.0, SERVE_SPOT.z),
+                    SERVE_YAW,
                 ),
             ],
             looks: |play| {
                 let mut out = tasks(play, Hands::Reach);
                 out.extend([
-                    look("the log", prop(play, play.game.props.log), Hands::Rest),
-                    look("the cut's mouth", MOUTH, Hands::Rest),
+                    look("the cook", COOK + SPEAKER_UP, Hands::Rest),
+                    look("the tray", TRAY_SPOT, Hands::Reach),
+                ]);
+                for f in Food::ALL {
+                    out.push(look(f.name(), pan_spot(f), Hands::Reach));
+                }
+                out
+            },
+        },
+        Step {
+            beat: Beat::Eat,
+            stands: vec![
+                ("at the counter", SERVE_SPOT, south),
+                ("the seat", seat(0), SEAT_YAW),
+            ],
+            looks: |play| {
+                let mut out = tasks(play, Hands::Reach);
+                out.extend([
+                    look("the table", TABLES[0] + Vec3::Y * TABLE_TOP, Hands::Reach),
+                    look("the cook", COOK + SPEAKER_UP, Hands::Rest),
+                    // A bite on its way up.
                     look(
-                        "the line at the hip",
-                        play.head.position + facing(play.head.yaw()) * Vec3::new(0.1, -0.62, -0.3),
+                        "a hand at the mouth",
+                        play.head.position + facing(play.head.yaw()) * Vec3::new(0.0, -0.1, -0.12),
                         Hands::Reach,
                     ),
-                    look("Ines", SURVEYOR + SPEAKER_UP, Hands::Rest),
                 ]);
                 out
             },
         },
         Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Saved,
-            stands: vec![("the bank", bank, east)],
+            beat: Beat::DayDone,
+            stands: vec![("the seat", seat(0), SEAT_YAW)],
             looks: |play| {
                 let mut out = tasks(play, Hands::Rest);
-                out.extend([
-                    look("Ines", SURVEYOR + SPEAKER_UP, Hands::Rest),
-                    look("the log in the mouth", MOUTH, Hands::Rest),
-                ]);
-                out
-            },
-        },
-        Step {
-            chapter: Chapter::Deck7,
-            beat: Beat::Lost,
-            stands: vec![("the bank", bank, east)],
-            looks: |play| {
-                let mut out = tasks(play, Hands::Rest);
-                out.push(look("the hut", HUT + Vec3::Y, Hands::Rest));
+                out.push(look("the river", Vec3::new(20.0, 0.0, -15.0), Hands::Rest));
                 out
             },
         },
@@ -588,7 +544,7 @@ fn findings(of: fn(&Step) -> bool) -> Vec<String> {
                 // What there is to look at, from the game at that beat.
                 let local = Pose::new(Vec3::Y * height, facing(0.0));
                 let fresh = || {
-                    let mut play = Play::chapter(Tuning::default(), step.chapter);
+                    let mut play = Play::new(Tuning::default());
                     play.skip_to(step.beat, local);
                     play.stand(feet, yaw, local);
                     play.update(FRAME, &Controls::default(), &Touch::default(), local);
@@ -622,8 +578,8 @@ fn findings(of: fn(&Step) -> bool) -> Vec<String> {
                         for p in hud::shown(&play) {
                             let reading = l.hands == Hands::Wrist && p.name == "wrist panel";
                             let at = format!(
-                                "{:?} {:?}, {place}, eyes {height}, looking at {} ({said}): the {}",
-                                step.chapter, step.beat, l.what, p.name
+                                "{:?}, {place}, eyes {height}, looking at {} ({said}): the {}",
+                                step.beat, l.what, p.name
                             );
                             if p.name == "wrist panel" && !reading {
                                 out.push(format!("{at} shows with the hands at work"));
@@ -661,63 +617,45 @@ fn clear(of: fn(&Step) -> bool) {
 }
 
 // One rule, "no text is in the way of what a beat has the player look at
-// or reach for", in five tests, so that each is done in well under a
+// or reach for", in four tests, so that each is done in well under a
 // minute on a busy machine.
 
 #[test]
 fn no_text_is_in_the_way_on_the_way_down_or_out_of_the_shuttle() {
-    clear(|s| s.chapter == Chapter::Arrival && s.beat <= Beat::Disembark);
+    clear(|s| s.beat <= Beat::Disembark);
 }
 
 #[test]
 fn no_text_is_in_the_way_at_the_desk_or_on_the_way_to_the_deck() {
-    clear(|s| {
-        s.chapter == Chapter::Arrival && s.beat > Beat::Disembark && s.beat <= Beat::FindDeck
-    });
+    clear(|s| s.beat > Beat::Disembark && s.beat <= Beat::FindDeck);
 }
 
 #[test]
-fn no_text_is_in_the_way_in_the_deck_on_day_one() {
-    clear(|s| s.chapter == Chapter::Arrival && s.beat > Beat::FindDeck);
+fn no_text_is_in_the_way_in_the_range() {
+    clear(|s| s.beat > Beat::FindDeck && s.beat <= Beat::Bell);
 }
 
 #[test]
-fn no_text_is_in_the_way_in_the_deck_with_the_rule_running() {
-    clear(|s| s.chapter == Chapter::Deck7 && s.beat <= Beat::Rule);
+fn no_text_is_in_the_way_in_the_room_or_at_lunch() {
+    clear(|s| s.beat > Beat::Bell);
 }
 
 #[test]
-fn no_text_is_in_the_way_at_the_arch_or_on_the_bank() {
-    clear(|s| s.chapter == Chapter::Deck7 && s.beat > Beat::Rule);
-}
-
-#[test]
-fn every_beat_of_both_chapters_is_looked_at_and_most_have_a_line_showing() {
+fn every_beat_of_the_day_is_looked_at_and_most_have_a_line_showing() {
     let steps = steps();
     use Beat::*;
-    let arrival = [
-        Descent, Disembark, SignIn, Watch, FindDeck, Arrive, Balloons, DayDone,
-    ];
-    let deck7 = [
-        Arrive, Balloons, Haul, Rule, Return, Incident, River, Hauling, Saved, Lost,
-    ];
-    for (chapter, beats) in [
-        (Chapter::Arrival, &arrival[..]),
-        (Chapter::Deck7, &deck7[..]),
+    for b in [
+        Descent, Disembark, SignIn, Watch, FindDeck, Arrive, Balloons, Drift, Ledge, Birds, Bell,
+        Reveal, Lunch, Serve, Eat, DayDone,
     ] {
-        for &b in beats {
-            assert!(
-                steps.iter().any(|s| s.chapter == chapter && s.beat == b),
-                "{chapter:?} {b:?} has no step"
-            );
-        }
+        assert!(steps.iter().any(|s| s.beat == b), "{b:?} has no step");
     }
     // The subtitle really is up while the looks are checked: a test that
     // sees no panel finds nothing.
     let mut showing = 0;
     for step in &steps {
         let local = Pose::new(Vec3::Y * 1.6, facing(0.0));
-        let mut play = Play::chapter(Tuning::default(), step.chapter);
+        let mut play = Play::new(Tuning::default());
         play.skip_to(step.beat, local);
         let (_, feet, yaw) = step.stands[0];
         play.stand(feet, yaw, local);

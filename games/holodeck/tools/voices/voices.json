@@ -1,28 +1,13 @@
 {
- "about": "Voices for Holodeck's characters: guide (Tamsin, an orientation projection of a real human employee\u2014never robotic) and surveyor (Ines, the field surveyor at the hut: a woman in her fifties). Each character has mood references designed with Qwen3-TTS VoiceDesign (design.py), matched to the character's anchor mood via speaker embeddings, then cloned with timbre 'anchor' in render.py so every mood stays one person. Keeps VR Playground's Qwen3-TTS lessons: register anchored in instruct/delivery rather than exclamation-mark spam, tail-energy matching on each mood's ref_text, tightened internal pauses, and explicit register anchoring on non-anchor moods. Level 1 adds two placeholder voices until the owner settles the story: pilot (the shuttle's pilot, heard over the cabin intercom) and clerk (the sign-in desk), both men so that neither is taken for Tamsin or Ines.",
+ "about": "Voices for Holodeck's characters: guide (Tamsin, an orientation projection of a real human employee\u2014never robotic) and surveyor (Ines, the field surveyor at the hut: a woman in her fifties). Each character has mood references designed with Qwen3-TTS VoiceDesign (design.py), matched to the character's anchor mood via speaker embeddings, then cloned with timbre 'anchor' in render.py so every mood stays one person. Keeps VR Playground's Qwen3-TTS lessons: register anchored in instruct/delivery rather than exclamation-mark spam, tail-energy matching on each mood's ref_text, tightened internal pauses, and explicit register anchoring on non-anchor moods. Level 1 adds placeholder voices until the owner settles the story: pilot (the shuttle's pilot, heard over the cabin intercom) and clerk (the sign-in desk), both men so that neither is taken for Tamsin, and cook (the cafeteria's, a woman in her fifties).",
  "clip_seeds": {
   "pop.2": 21,
   "pop.3": 41,
   "rope.attached": 21,
-  "rule.2": 21,
-  "rule.gone": 21,
-  "arrive.out": 41,
   "guide.hey": 21,
   "hint.closer": 21,
   "rope.plain": 31,
-  "incident.2": 31,
-  "incident.5": 21,
-  "river.swing": 21,
-  "river.lodged": 21,
-  "ines.hello": 31,
-  "ines.water": 31,
-  "ines.roof": 31,
-  "saved.2": 11,
-  "lost.1": 21,
-  "again.1": 11,
-  "hint.balloons": 21,
-  "hint.leave": 21,
-  "hint.river": 21
+  "hint.balloons": 21
  },
  "characters": {
   "guide": {
@@ -63,51 +48,6 @@
        "max_pause_s": 0.22
       },
       "urgent": {
-       "tries": 6,
-       "max_pause_s": 0.14
-      }
-     }
-    }
-   }
-  },
-  "surveyor": {
-   "chosen": "surveyor-field",
-   "anchor": "warm",
-   "timbre": "anchor",
-   "moods": {
-    "warm": {
-     "delivery": "Right now she is warm, friendly, and unhurried, talking easily with a colleague at camp after a day on the ridge, genuine and relaxed.",
-     "ref_text": "Pull up a crate and grab a mug before it goes cold. We spent all morning mapping the basalt ridge above the creek, and the whole valley clears right out once the mist lifts."
-    },
-    "relieved": {
-     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register\u2014never high-pitched or thin\u2014calling out across open valley air with genuine relief, warmth, and heartfelt gratitude.",
-     "ref_text": "Over here by the creek, up on the ridge. I thought the whole bank was coming through the door, and then that timber swung right into the mouth. Whoever pulled that log across, thank you!"
-    },
-    "weary": {
-     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register\u2014never bright or rushed\u2014tired and bone-weary after a long wet shift outdoors, quiet, steady, and grounded.",
-     "ref_text": "Fourteen miles on wet shale, boots soaked through since noon, and the rain gauge finally tipped over at dusk. I'm leaving the core samples on the bench until morning and turning in early."
-    },
-    "calling": {
-     "delivery": "Right now she speaks in her same low, weathered mid-fifties American Pacific-Northwest alto register\u2014never shrill, never thin\u2014calling up a hillside over the sound of rushing water, loud, urgent, and alarmed but capable, someone who has seen floods before and wants help now.",
-     "ref_text": "Hey! Up on the ridge! The creek is over the bank and it's coming straight through the camp. Get the gear to high ground and bring every rope you've got, right now!"
-    }
-   },
-   "candidates": {
-    "surveyor-field": {
-     "instruct": "A woman in her mid fifties with a warm, weathered, open-air American Pacific-Northwest low alto voice, slightly sun-rough and genuine, a grounded field surveyor who speaks naturally and unhurriedly; never theatrical, never bright or girlish.",
-     "seed": 11,
-     "tries": 5,
-     "max_pause_s": 0.25,
-     "moods": {
-      "relieved": {
-       "tries": 6,
-       "max_pause_s": 0.16
-      },
-      "weary": {
-       "tries": 6,
-       "max_pause_s": 0.25
-      },
-      "calling": {
        "tries": 6,
        "max_pause_s": 0.14
       }
@@ -166,6 +106,35 @@
      "max_pause_s": 0.22,
      "moods": {
       "dry": {
+       "tries": 6,
+       "max_pause_s": 0.22
+      }
+     }
+    }
+   }
+  },
+  "cook": {
+   "chosen": "cook-canteen",
+   "anchor": "gruff",
+   "timbre": "anchor",
+   "moods": {
+    "gruff": {
+     "delivery": "Right now she is brisk, loud and busy in her natural warm alto, a canteen cook calling down a lunch queue over the clatter: blunt, quick, a little put-upon, kind underneath, never shrill, never theatrical.",
+     "ref_text": "Next! Come on, keep it moving. Plates are hot, trays are at the end, and the spoons go back in the pan, not in your pocket. I've got forty more of you before one o'clock."
+    },
+    "pleased": {
+     "delivery": "Right now she speaks in her same warm, strong mid-fifties northern-English alto, never higher, never breathy: pleased and approving, a busy cook who is quietly proud of a full tray, warm and quick.",
+     "ref_text": "Now that's a proper plate. Go on, sit yourself down by the window and eat it while it's hot. You've earned it, and I'll not have it going cold on my watch."
+    }
+   },
+   "candidates": {
+    "cook-canteen": {
+     "instruct": "A woman in her mid-fifties with a strong, warm northern-English alto voice, a busy school-canteen cook: loud enough to carry down a queue, blunt and quick, put-upon but kind; natural and grounded, never theatrical, never high-pitched or shrill.",
+     "seed": 13,
+     "tries": 5,
+     "max_pause_s": 0.22,
+     "moods": {
+      "pleased": {
        "tries": 6,
        "max_pause_s": 0.22
       }

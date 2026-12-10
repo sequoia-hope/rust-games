@@ -1,5 +1,5 @@
 //! Offline scripted playthrough & isolated SFX/loop audio renderer:
-//! `holodeck-quest-audio <out.wav> [scene=deck|incident|river|saved|lost] [sound=<name>] [loop=<name>] [secs=<f32>] [reps=<n>] [assets=<dir>]`
+//! `holodeck-quest-audio <out.wav> [scene=range|bell|lunch] [sound=<name>] [loop=<name>] [secs=<f32>] [reps=<n>] [assets=<dir>]`
 //!
 //! Runs `hd_sim::Game` headless at 72 Hz through [`vp_audio::OfflineMixer`],
 //! forwarding `vp_quest::play::event_sfx`, `hd_quest::sound::story_sounds`,
@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 use glam::Vec3;
 use hd_quest::sound;
+use hd_sim::level::Food;
 use hd_sim::lines::{LINES, Speaker};
-use hd_sim::{Beat, Chapter, Game, GameEvent, level};
+use hd_sim::{Beat, Game, GameEvent, level};
 use vp_audio::clips::read_from;
 use vp_audio::{
     AreaMusic, AudioCommand, CharacterVoice, ClipBank, LoopKind, Mixer, MusicMood, OfflineMixer,
@@ -29,11 +30,9 @@ const MAX_PEAK_DBFS: f32 = -1.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Scene {
-    Deck,
-    Incident,
-    River,
-    Saved,
-    Lost,
+    Range,
+    Bell,
+    Lunch,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,17 +51,16 @@ struct CliArgs {
 }
 
 fn usage() -> &'static str {
-    "usage: holodeck-quest-audio <out.wav> [scene=deck|incident|river|saved|lost | sound=<name> | loop=<name>] [secs=N] [reps=N] [assets=DIR]"
+    "usage: holodeck-quest-audio <out.wav> [scene=range|bell|lunch | sound=<name> | loop=<name>] [secs=N] [reps=N] [assets=DIR]"
 }
 
 fn parse_sound(name: &str) -> Result<SoundId, String> {
     Ok(match name {
         "dissolve" => SoundId::DeckDissolve,
         "make" => SoundId::DeckMake,
-        "power_lost" => SoundId::PowerLost,
-        "lodged" => SoundId::LogLodged,
-        "reconstituted" => SoundId::Reconstituted,
-        "saved" => SoundId::SavedRelief,
+        "program_end" => SoundId::ProgramEnd,
+        "door" => SoundId::DeckDoor,
+        "splat" => SoundId::Crush,
         "form_stamp" => SoundId::FormStamp,
         _ => return Err(format!("unknown sound='{name}'; {}", usage())),
     })
@@ -71,20 +69,17 @@ fn parse_sound(name: &str) -> Result<SoundId, String> {
 fn parse_loop(name: &str) -> Result<LoopKind, String> {
     Ok(match name {
         "river" => LoopKind::JungleRiver,
-        "rain" => LoopKind::Rain,
-        "threshold" => LoopKind::ThresholdHum,
-        "pour" => LoopKind::WaterPour,
+        "wind" => LoopKind::MountainWind,
+        "crowd" => LoopKind::CrowdMurmur,
         _ => return Err(format!("unknown loop='{name}'; {}", usage())),
     })
 }
 
 fn parse_scene(name: &str) -> Result<Scene, String> {
     Ok(match name {
-        "deck" => Scene::Deck,
-        "incident" => Scene::Incident,
-        "river" => Scene::River,
-        "saved" => Scene::Saved,
-        "lost" => Scene::Lost,
+        "range" => Scene::Range,
+        "bell" => Scene::Bell,
+        "lunch" => Scene::Lunch,
         _ => return Err(format!("unknown scene='{name}'; {}", usage())),
     })
 }
@@ -130,7 +125,7 @@ where
 
     Ok(CliArgs {
         out_path: PathBuf::from(out),
-        target: target.unwrap_or(Target::Scene(Scene::Deck)),
+        target: target.unwrap_or(Target::Scene(Scene::Range)),
         secs,
         reps,
         assets,
@@ -279,7 +274,7 @@ fn aim_arc(from: Vec3, target: Vec3) -> Vec3 {
 fn voice_of(s: Speaker) -> CharacterVoice {
     match s {
         Speaker::Guide | Speaker::Pilot => CharacterVoice::Tinker7,
-        Speaker::Surveyor | Speaker::Clerk => CharacterVoice::Maren,
+        Speaker::Clerk | Speaker::Cook => CharacterVoice::Maren,
     }
 }
 
@@ -288,24 +283,21 @@ struct AudioDriver {
     bank: Arc<ClipBank>,
     babble: Option<(Speaker, f32, bool)>,
     music: Option<(AreaMusic, MusicMood)>,
-    storm: f32,
     pending_lines: std::collections::VecDeque<(&'static hd_sim::lines::Line, Vec3)>,
 }
 
 impl AudioDriver {
-    fn new(bank: Arc<ClipBank>, storm: f32) -> Self {
+    fn new(bank: Arc<ClipBank>) -> Self {
         Self {
             mixer: OfflineMixer::with_clips(Arc::clone(&bank)),
             bank,
             babble: None,
             music: None,
-            storm,
             pending_lines: std::collections::VecDeque::new(),
         }
     }
 
-    fn step(&mut self, game: &Game, head: Pose, storm_target: f32, extra_cmds: &[AudioCommand]) {
-        self.storm += (storm_target - self.storm).clamp(-0.18 * DT, 0.18 * DT);
+    fn step(&mut self, game: &Game, head: Pose, extra_cmds: &[AudioCommand]) {
         self.mixer.push(AudioCommand::SetListener(head));
 
         for cmd in event_sfx(&game.sim) {
@@ -314,7 +306,7 @@ impl AudioDriver {
         for cmd in sound::story_sounds(game, head) {
             self.mixer.push(cmd);
         }
-        for cmd in sound::ambience(game, self.storm, head) {
+        for cmd in sound::ambience(game, head) {
             self.mixer.push(cmd);
         }
         for &cmd in extra_cmds {
@@ -322,8 +314,10 @@ impl AudioDriver {
         }
 
         let music = match game.beat() {
-            Beat::River | Beat::Hauling => (AreaMusic::Bow, MusicMood::Gameplay),
-            Beat::Saved => (AreaMusic::Bow, MusicMood::Victory),
+            _ if game.program() && game.program_fade() > 0.0 => {
+                (AreaMusic::Bow, MusicMood::Victory)
+            }
+            b if b.in_program() && b > Beat::Arrive => (AreaMusic::Bow, MusicMood::Gameplay),
             _ => (AreaMusic::Hub, MusicMood::Intro),
         };
         if self.music != Some(music) {
@@ -401,16 +395,18 @@ where
         let t = tick as f32 * DT;
         extra.clear();
         on_tick(tick, t, game, rig, &mut extra);
-        let head = rig.head();
         game.advance(DT, &rig.input());
-        let storm_target = if game.power() {
-            0.0
-        } else if game.lodged() {
-            0.25 + 0.4 * game.flood()
-        } else {
-            0.65 + 0.35 * game.flood()
-        };
-        driver.step(game, head, storm_target, &extra);
+        // The game may move the player (into the program, out of it):
+        // the rig goes with them.
+        for e in &game.events {
+            if let GameEvent::Moved { by } = *e {
+                rig.feet += by;
+                for p in &mut rig.pose {
+                    p.position += by;
+                }
+            }
+        }
+        driver.step(game, rig.head(), &extra);
 
         let target = ((tick + 1) * total_frames) / total_ticks;
         let step_frames = target - rendered;
@@ -420,238 +416,99 @@ where
     samples
 }
 
-fn render_deck(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
-    let mut rig = Rig::at(level::START, 0.0);
-    let mut driver = AudioDriver::new(bank, 0.0);
-    let mut phase = 0u8;
-    let mut phase_t = 0.0f32;
-    let mut bow_pos_set = false;
-    let mut canister_taken = false;
-
+/// The range from the start: the guide's welcome, the bow from the
+/// bench, an arrow into each balloon.
+fn render_range(bank: Arc<ClipBank>) -> Vec<f32> {
+    let mut game = Game::new(Tuning::default());
+    game.skip_to(Beat::Arrive);
+    let (at, yaw) = Beat::Arrive.spot();
+    let mut rig = Rig::at(at, yaw);
+    rig.stand(&mut game, at, yaw);
+    let mut driver = AudioDriver::new(bank);
+    let mut next = 0usize;
+    let mut last = 0.0f32;
     step_scene(
         &mut game,
         &mut rig,
         &mut driver,
-        34.0,
+        40.0,
         |_tick, t, g, r, _extra| {
-            // Gentle head turn toward bench/balloons/arch
-            r.yaw = (t * 0.35).sin() * 0.22;
-            if phase == 0 && t > 18.5 && g.saying().is_none() {
-                phase = 1;
-                phase_t = t;
+            if !g.has_bow() {
+                if t > 4.0 {
+                    let bow_at = g.sim.prop_pose(g.props.bow).position;
+                    r.pose[RIGHT] = r.grabbing(bow_at);
+                    r.grip[RIGHT] = 1.0;
+                }
+                return;
             }
-            match phase {
-                1 => {
-                    // Reach right hand to bow on bench and grab it
-                    if !bow_pos_set {
-                        let bow_at = g.sim.prop_pose(g.props.bow).position;
-                        r.pose[RIGHT] = r.grabbing(bow_at);
-                        r.grip[RIGHT] = 1.0;
-                        bow_pos_set = true;
-                    }
-                    if g.has_bow() && t - phase_t > 6.5 {
-                        // Shoot first balloon once bow.1 finishes
-                        let target = g.sim.prop_pose(g.props.balloons[0]).position;
-                        let from = r.head().position + Vec3::new(0.0, -0.05, -0.4);
-                        g.sim.shoot(HitKind::Arrow, from, aim_arc(from, target));
-                        phase = 2;
-                        phase_t = t;
-                    }
-                }
-                2 => {
-                    // After pop.1 settles, jump to Rule and carry the canister through the arch
-                    if t - phase_t > 3.2 {
-                        g.skip_to(Beat::Rule);
-                        let stand_at = level::STAND + Vec3::new(-0.4, 0.0, -0.3);
-                        r.stand(g, stand_at, std::f32::consts::FRAC_PI_2);
-                        phase = 3;
-                        phase_t = t;
-                    }
-                }
-                3 => {
-                    if !canister_taken {
-                        let can_at = g.sim.prop_pose(g.props.canister).position;
-                        r.pose[RIGHT] = r.grabbing(can_at);
-                        r.grip[RIGHT] = 1.0;
-                        if g.sim.holding(RIGHT) == Some(g.props.canister) {
-                            canister_taken = true;
-                        }
-                    } else if g.beat() == Beat::Rule && t - phase_t > 0.6 {
-                        // Carry canister east across THRESHOLD_X to trigger Dissolved
-                        let step_x = (r.feet.x + 1.8 * DT).min(4.4);
-                        r.stand(g, Vec3::new(step_x, 0.0, 1.0), std::f32::consts::FRAC_PI_2);
-                    }
-                }
-                _ => {}
+            if g.beat() == Beat::Balloons
+                && next < g.props.balloons.len()
+                && t - last > 4.0
+                && g.saying().is_none()
+            {
+                let target = g.sim.prop_pose(g.props.balloons[next]).position;
+                let from = r.head().position + Vec3::new(0.0, -0.05, -0.4);
+                g.sim.shoot(HitKind::Arrow, from, aim_arc(from, target));
+                next += 1;
+                last = t;
             }
         },
     )
 }
 
-fn render_incident(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
-    game.skip_to(Beat::Return);
-    let mut rig = Rig::at(level::START, std::f32::consts::FRAC_PI_2);
-    let mut driver = AudioDriver::new(bank, 0.0);
-    let mut armed_bow = false;
-    let mut walked_out = false;
-
-    step_scene(
-        &mut game,
-        &mut rig,
-        &mut driver,
-        33.0,
-        |_tick, t, g, r, _extra| {
-            if !armed_bow && t > 1.8 {
-                // Take the bow while inside Deck 7 right as power goes out
-                let bow_at = g.sim.prop_pose(g.props.bow).position;
-                r.pose[LEFT] = r.grabbing(bow_at);
-                r.grip[LEFT] = 1.0;
-                armed_bow = true;
-            }
-            // Once incident lines finish around t = 25 s, walk through the arch with the bow
-            if !walked_out && !g.power() && t > 25.0 && g.saying().is_none() {
-                let x = (r.feet.x + 2.2 * DT).min(5.2);
-                r.stand(g, Vec3::new(x, 0.0, 1.0), std::f32::consts::FRAC_PI_2);
-                if x >= 5.0 {
-                    walked_out = true;
-                }
-            }
-        },
-    )
-}
-
-fn render_river(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
-    game.skip_to(Beat::River);
-    let mut rig = Rig::at(level::HAUL_SPOT, std::f32::consts::FRAC_PI_2);
-    let mut driver = AudioDriver::new(bank, 0.65);
-    let mut shot_rope = false;
-    let mut haul_phase = 0usize;
-    let mut phase_t = 0.0f32;
-    let mut repeated = false;
-
+/// The ridge: an arrow into the bell, the program going out round the
+/// player, the room after.
+fn render_bell(bank: Arc<ClipBank>) -> Vec<f32> {
+    let mut game = Game::new(Tuning::default());
+    game.skip_to(Beat::Bell);
+    let (at, yaw) = Beat::Bell.spot();
+    let mut rig = Rig::at(at, yaw);
+    rig.stand(&mut game, at, yaw);
+    let mut driver = AudioDriver::new(bank);
+    let mut shot = false;
     step_scene(
         &mut game,
         &mut rig,
         &mut driver,
         24.0,
         |_tick, t, g, r, _extra| {
-            if !shot_rope && t >= 2.2 {
-                let from = r.head().position + Vec3::new(0.5, -0.1, 0.0);
-                let target = g.sim.prop_pose(g.props.log).position + Vec3::Y * 0.1;
-                g.sim.shoot(HitKind::RopeArrow, from, aim_arc(from, target));
-                shot_rope = true;
-                phase_t = t;
-            }
-            if shot_rope && haul_phase < 4 && t - phase_t > 4.5 {
-                let local_t = t - (phase_t + 4.5 + haul_phase as f32 * 0.9);
-                if let Some(tail) = g.sim.rope_views().into_iter().find_map(|rv| rv.tail) {
-                    let at_log = g.sim.prop_pose(g.props.log).position;
-                    let back = (r.head().position - at_log).normalize() * 0.45;
-                    if (0.0..0.2).contains(&local_t) {
-                        r.grip[RIGHT] = 0.0;
-                        r.pose[RIGHT] = r.grabbing(tail);
-                    } else if (0.2..0.65).contains(&local_t) {
-                        r.grip[RIGHT] = 1.0;
-                        let u = (local_t - 0.2) / 0.45;
-                        r.pose[RIGHT] = r.grabbing(tail + back * u);
-                    } else if local_t >= 0.65 {
-                        r.grip[RIGHT] = 0.0;
-                        haul_phase += 1;
-                    }
-                }
-            }
-            if !repeated && t >= 15.8 && g.saying().is_none() {
-                g.repeat();
-                repeated = true;
+            if !shot && t > 3.0 && g.saying().is_none() {
+                let from = r.head().position + Vec3::new(0.0, -0.05, -0.4);
+                g.sim
+                    .shoot(HitKind::Arrow, from, aim_arc(from, level::BELL));
+                shot = true;
             }
         },
     )
 }
 
-fn render_saved(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
-    game.skip_to(Beat::River);
-    let mut rig = Rig::at(level::HAUL_SPOT, std::f32::consts::FRAC_PI_2);
-    let mut driver = AudioDriver::new(bank, 0.65);
-    let mut shot_rope = false;
-    let mut haul_timer = 0.0f32;
-    let mut hauling = false;
-
+/// The cafeteria: the cook's welcome, a handful dropped, another flung.
+fn render_lunch(bank: Arc<ClipBank>) -> Vec<f32> {
+    let mut game = Game::new(Tuning::default());
+    game.skip_to(Beat::Serve);
+    let (at, yaw) = Beat::Serve.spot();
+    let mut rig = Rig::at(at, yaw);
+    rig.stand(&mut game, at, yaw);
+    let mut driver = AudioDriver::new(bank);
+    let mut dropped = 0;
     step_scene(
         &mut game,
         &mut rig,
         &mut driver,
-        28.0,
-        |_tick, t, g, r, _extra| {
-            if !shot_rope && t >= 0.6 {
-                let from = r.head().position + Vec3::new(0.5, -0.1, 0.0);
-                let target = g.sim.prop_pose(g.props.log).position + Vec3::Y * 0.1;
-                g.sim.shoot(HitKind::RopeArrow, from, aim_arc(from, target));
-                shot_rope = true;
-                haul_timer = 0.0;
-                hauling = true;
-            }
-            if hauling && !g.lodged() {
-                if let Some(tail) = g.sim.rope_views().into_iter().find_map(|rv| rv.tail) {
-                    haul_timer += DT;
-                    let cycle = haul_timer % 0.55;
-                    let at_log = g.sim.prop_pose(g.props.log).position;
-                    let back = (r.head().position - at_log).normalize() * 0.50;
-                    if cycle < 0.12 {
-                        r.grip[RIGHT] = 0.0;
-                        r.pose[RIGHT] = r.grabbing(tail);
-                    } else if cycle < 0.45 {
-                        r.grip[RIGHT] = 1.0;
-                        let u = (cycle - 0.12) / 0.33;
-                        r.pose[RIGHT] = r.grabbing(tail + back * u);
-                    } else {
-                        r.grip[RIGHT] = 0.0;
-                    }
+        20.0,
+        |_tick, t, g, _r, _extra| {
+            let due = [6.0, 11.0];
+            if dropped < due.len() && t > due[dropped] {
+                let f = Food::ALL[dropped];
+                let clump = g.props.clumps[f.index()][0];
+                let over = level::pan_spot(f) + Vec3::new(0.0, 0.6, 0.6);
+                let throw = if dropped == 0 {
+                    Vec3::ZERO
                 } else {
-                    r.grip[RIGHT] = 0.0;
-                }
-            }
-            if g.lodged() {
-                r.grip[RIGHT] = 0.0;
-                // Turn subtly south-east toward the hut when the surveyor calls out
-                if t > 18.0 {
-                    r.yaw = std::f32::consts::FRAC_PI_2 + 0.55;
-                }
-            }
-        },
-    )
-}
-
-fn render_lost(bank: Arc<ClipBank>) -> Vec<f32> {
-    let mut game = Game::chapter(Tuning::default(), Chapter::Deck7);
-    game.skip_to(Beat::Incident);
-    let mut rig = Rig::at(level::CHECKPOINT, level::CHECKPOINT_YAW);
-    // Advance silently until just before the hollow hits 1.0
-    while game.flood() < 0.985 {
-        game.advance(DT, &rig.input());
-    }
-    let mut driver = AudioDriver::new(bank, 0.95);
-    let mut stamped = false;
-    let mut reconstituted = false;
-
-    step_scene(
-        &mut game,
-        &mut rig,
-        &mut driver,
-        25.0,
-        |_tick, t, g, r, extra| {
-            if !stamped && g.beat() == Beat::Lost && t > 16.5 && g.saying().is_none() {
-                let stamp_pos = r.head().position + r.head().rotation * Vec3::new(0.0, -0.1, -0.45);
-                extra.push(sound::form_signed(Some(stamp_pos)));
-                stamped = true;
-            }
-            if stamped && !reconstituted && t > 17.2 {
-                g.reconstitute();
-                r.stand(g, level::CHECKPOINT, level::CHECKPOINT_YAW);
-                reconstituted = true;
+                    Vec3::new(1.5, 2.0, 2.5)
+                };
+                g.sim.place_prop(clump, Pose::at(over), throw);
+                dropped += 1;
             }
         },
     )
@@ -664,11 +521,9 @@ fn run(cli: CliArgs) -> Result<(), String> {
         Target::Scene(scene) => {
             let bank = load_bank(cli.assets.as_deref());
             match scene {
-                Scene::Deck => render_deck(bank),
-                Scene::Incident => render_incident(bank),
-                Scene::River => render_river(bank),
-                Scene::Saved => render_saved(bank),
-                Scene::Lost => render_lost(bank),
+                Scene::Range => render_range(bank),
+                Scene::Bell => render_bell(bank),
+                Scene::Lunch => render_lunch(bank),
             }
         }
     };
@@ -706,25 +561,25 @@ mod tests {
 
     #[test]
     fn parse_args_covers_scenes_sounds_loops_and_rejects_bad_input() {
-        let s = parse_args(["out.wav".into(), "scene=river".into()]).unwrap();
-        assert_eq!(s.target, Target::Scene(Scene::River));
+        let s = parse_args(["out.wav".into(), "scene=lunch".into()]).unwrap();
+        assert_eq!(s.target, Target::Scene(Scene::Lunch));
 
-        let fx = parse_args(["fx.wav".into(), "sound=power_lost".into()]).unwrap();
-        assert_eq!(fx.target, Target::Sound(SoundId::PowerLost));
+        let fx = parse_args(["fx.wav".into(), "sound=program_end".into()]).unwrap();
+        assert_eq!(fx.target, Target::Sound(SoundId::ProgramEnd));
 
         let lp = parse_args([
             "lp.wav".into(),
-            "loop=rain".into(),
+            "loop=wind".into(),
             "secs=60".into(),
             "reps=3".into(),
         ])
         .unwrap();
-        assert_eq!(lp.target, Target::Loop(LoopKind::Rain));
+        assert_eq!(lp.target, Target::Loop(LoopKind::MountainWind));
         assert_eq!(lp.secs, Some(60.0));
         assert_eq!(lp.reps, Some(3));
 
         assert!(parse_args([]).is_err());
-        assert!(parse_args(["scene=deck".into()]).is_err());
+        assert!(parse_args(["scene=range".into()]).is_err());
         assert!(parse_args(["out.wav".into(), "scene=mars".into()]).is_err());
         assert!(parse_args(["out.wav".into(), "foo=bar".into()]).is_err());
     }

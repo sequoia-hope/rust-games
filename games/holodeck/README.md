@@ -2,12 +2,12 @@
 
 A VR adventure for a Quest 1 with Touch controllers. Day one: a shuttle
 brings you down to the Institute's glass pavilion; you sign in with an X,
-are issued a watch whose arrow leads you to Deck 7, and shoot three
-balloons on a range the deck makes for you. An earlier chapter, picked
-from the menu, is what comes later in the story: a rope arrow, the Rule
-(what the deck makes, the deck unmakes at its door), then main power
-goes, the Rule goes with it, and there is a river outside with a hut in
-its way.
+are issued a watch whose arrow leads you to Deck 7, and walk through its
+arch into open country: a trail of ranges (balloons, drifting balloons,
+a case on a ledge to rope and haul down, paper birds, a bell on the
+ridge). Then the program ends, and you are standing in the middle of a
+bare room. Lunch is in the cafeteria: a tray, four pans, a cook, and
+three bites at a table by the window.
 
 The game is built a level at a time (`docs/PLAN.md`); the design is
 `docs/DESIGN.md`. The hands, the bow and the rope are the
@@ -33,22 +33,19 @@ adb logcat -s Holodeck          # every line said, beat, teleport; frame times w
   watch goes on when it is held against the other wrist.
 - **The watch**: raise that wrist and look at it for the objective, and
   an arrow floating over it that points the way, with the metres to go.
-  (In the earlier chapter there is no watch: raise an empty wrist for the
-  objective, and the water's clock once it is rising.)
+- **At lunch**: take a tray in one hand, a handful from each pan with the
+  other and put it on the tray; at a table, pick food up and bring it to
+  your mouth.
 - **B or Y** hides the words for the line being said (again, and they
   are back; the next line shows). They do nothing else.
 - **The menu button** opens the menu: say that again, back to where this
-  part began, start over, and which chapter to play ("Day one: arrival",
-  "Deck 7: the river (earlier chapter)").
+  part began, start over.
 
 `dev.txt` in `/sdcard/Android/data/games.holodeck.quest/files/` sets
-options for a run, one `key=value` a line: `chapter=arrival` (the
-default) or `chapter=deck7`; `beat=` to start at one (`descent`,
-`disembark`, `signin`, `watch`, `finddeck`, `arrive`, `balloons`,
-`daydone` on day one; `arrive`, `balloons`, `haul`, `rule`, `return`,
-`incident`, `river`, `hauling`, `saved` or `lost` in the earlier
-chapter; `arrive` and `balloons` are in both, and without `chapter=`
-mean the earlier one's); `stats=1`,
+options for a run, one `key=value` a line: `beat=` to start at one
+(`descent`, `disembark`, `signin`, `watch`, `finddeck`, `arrive`,
+`balloons`, `drift`, `ledge`, `birds`, `bell`, `reveal`, `lunch`,
+`serve`, `eat`, `daydone`); `stats=1`,
 `scale=`, `msaa=`, `ffr=`, and any of the playground's `Tuning`
 numbers.
 
@@ -59,9 +56,9 @@ draw calls and triangles:
 
 ```sh
 S=target/debug/holodeck-quest-shot            # cargo build -p hd_quest --bin holodeck-quest-shot
-$S shots/x.png beat=river
+$S shots/x.png beat=ledge
 $S shots/x.png beat=descent t=8               # eight seconds into the way down
-$S shots/x.png chapter=arrival beat=balloons  # the deck as a place
+$S shots/x.png beat=balloons                  # the deck as a place
 $S shots/x.png beat=finddeck scene=wrist      # the watch raised, its arrow
 $S shots/x.png beat=signin do="grab right pen; stroke 23,23 77,77; look sheet"
 ```
@@ -77,9 +74,8 @@ time, and says what a player would have seen, heard and felt.
 P=target/debug/holodeck-quest-play            # cargo build -p hd_quest --bin holodeck-quest-play
 $P help                                       # what the body can do
 $P /tmp/run new skill=2                       # put the headset on, in the shuttle (skill: aim error, degrees)
-$P /tmp/run new chapter=deck7                 # or the earlier chapter, in Deck 7
 $P /tmp/run do look bench                     # one verb; prints what happened and a picture's path
-$P /tmp/run run playtests/expert.txt          # or a file of verbs
+$P /tmp/run run playtests/arrival.txt         # or a file of verbs
 $P /tmp/run film                              # the whole run as film.mp4 with subtitles (needs ffmpeg)
 $P /tmp/run report                            # times in each beat, arrows, hauls, lines heard
 ```
@@ -89,12 +85,13 @@ start, so a session can be picked up at any time and two people can branch
 one by copying the folder. The body knows nothing of the objective: it
 draws a line on the sheet between two points it is given (`stroke`),
 brings a hand to a place on itself (`bring right left-wrist`), takes one
-teleport the way its watch points (`follow`). `playtests/*.txt` are
-whole runs the tests play (`cargo nextest run -p hd_quest --test
-playthrough`): `arrival` and `arrival-fumbler` are day one from the
-shuttle, `expert`, `fumbler` and `idle` the earlier chapter
-(`chapter=deck7`). `tests/sightlines.rs` stands a player at every beat
-of both and checks that no text is in the way of what they look at or
+teleport the way its watch points (`follow`), walks a step on its own
+feet (`step ahead 1.5`, `step to pan-of-tofu`: through the arch, along
+a counter with a loaded tray), puts what it holds onto something (`put
+left tray`). `playtests/*.txt` are whole runs the tests play (`cargo
+nextest run -p hd_quest --test playthrough`): `arrival` and
+`arrival-fumbler` are day one from the shuttle to lunch eaten.
+`tests/sightlines.rs` stands a player at every beat and checks that no text is in the way of what they look at or
 reach for. `docs/PLAYTESTS.md`
 has what blind players made of the game, and how to run them again.
 
@@ -104,4 +101,5 @@ Day one has not been worn. What only a headset can say: whether the
 descent is comfortable (the world moves, the cabin does not), whether
 the pen writes where the hand thinks it is, whether the watch goes on
 without thought, whether the crowd reads as people and the range as a
-place, and how loud everything is. See `docs/PLAN.md`.
+place, whether the room's reveal lands, whether food can be picked off
+a tray by a real hand, and how loud everything is. See `docs/PLAN.md`.

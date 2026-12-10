@@ -32,6 +32,39 @@
   "who": "clerk",
   "words_per_sec": 4.37
  },
+ "cook-canteen--gruff": {
+  "candidate": "cook-canteen",
+  "like_anchor": 1.0,
+  "median_f0_hz": 358.9,
+  "mood": "gruff",
+  "ref_text": "Next! Come on, keep it moving. Plates are hot, trays are at the end, and the spoons go back in the pan, not in your pocket. I've got forty more of you before one o'clock.",
+  "secs": 9.03,
+  "seed": 13,
+  "tried": [
+   13
+  ],
+  "who": "cook",
+  "words_per_sec": 3.88
+ },
+ "cook-canteen--pleased": {
+  "candidate": "cook-canteen",
+  "like_anchor": 0.9885,
+  "median_f0_hz": 293.2,
+  "mood": "pleased",
+  "ref_text": "Now that's a proper plate. Go on, sit yourself down by the window and eat it while it's hot. You've earned it, and I'll not have it going cold on my watch.",
+  "secs": 8.12,
+  "seed": 16,
+  "tried": [
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "who": "cook",
+  "words_per_sec": 3.94
+ },
  "pilot-easy--easy": {
   "candidate": "pilot-easy",
   "like_anchor": 1.0,

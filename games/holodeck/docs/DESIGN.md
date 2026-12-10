@@ -122,58 +122,44 @@ level is just training." So:
   names (the company, the institute, the clerk, the pilot) are
   placeholders, and nothing here should be hard to rename.
 
-## Level 1: arrival (built from the 2026-12-09 direction)
+## Level 1: arrival (the owner, 2026-12-09, two sessions)
 
-In the owner's order:
+The first direction (arrival, signing in, the watch, a short archery
+lesson) was built and worn. The owner kept the institute, signing in and
+the archery deck's open country ("I really like the way the surrounding
+opens up around you"), and changed the rest:
 
-1. **The shuttle.** "You arrive by spaceship. The spaceship brought you
-   from somewhere else, but you're now on a planet. You have a little bit
-   of landing in the spaceship, and then the spaceship opens." You stand
-   in a small cabin with windows; it comes down through the haze onto a
-   pad in front of the pavilion; the hatch opens.
-2. **The pavilion.** "Then you walk into the pavilion." A path from the
-   pad to glass doors, an atrium with glass walls and a high roof, people
-   crossing it, a sign-in desk straight ahead.
-3. **Signing in.** "You have a sign-in where you grab a pen and put a big
-   X on a sheet, and that's your sign-in. Right off the bat we're using
-   some of our novel interactions." The pen is the playground's marker,
-   the sheet a board on the desk; two strokes that cross are an X, and
-   the clerk is easy about what counts.
-4. **The watch.** "When you go into training, they give you some
-   equipment that stays with you. Maybe later in the game we upgrade this
-   equipment. I like the idea of a watch: a little watch that has a
-   little rectangular screen on it, and it'll be useful for something."
-   The clerk puts it on the desk; you press it to your other wrist and it
-   stays. It replaces the bare-wrist objective panel: from here on what
-   there is to do is read off the watch.
-5. **The arrow.** "It gives you an arrow, and you hold up the arrow, and
-   the arrow points for where you need to go, and it points you to your
-   next training." Raised, the watch shows an arrow that lies level and
-   points along the way to where you are due, with the place's name and
-   how far.
-6. **Archery.** "You do the archery training": Deck 7, Tamsin, the bow
-   from the bench by the gloves, three balloons. The door shuts while the
-   program runs, and the deck shows a place, not a grid: sky and land
-   beyond its walls, which show as a grid only near a hand, a head or an
-   arrow that finds them.
-7. **The day ends.** Tamsin says so, the program ends and takes the bow
-   with it, the door opens, and a card says what is next.
+- **The river, the power cut and the flood are cut.** "The malfunction is
+  too early." The land, the river and the hut stay as scenery; nothing
+  happens there.
+- **A deck is bigger on the inside.** You walk through the arch and it
+  "just looks like you're in this really big place". There are no
+  effects or hints that it is a deck until the end of the first
+  mission. The arch closes behind you, as before.
+- **The invisible treadmill.** Inside, you walk about a 3D world as in any
+  game. When the program ends, wherever you are, you are standing in the
+  middle of the room. A treadmill floor is implied and never said.
+- **The room is bigger** ("it feels small, and real estate is free").
+- **More time in the deck, and it is rich and deep**, its character very
+  different from the outside world, "rather than it being a little box".
+  After the first three balloons, a trail of ranges (the owner's picks):
+  drifting balloons, the rope arrow (a case up on a ledge, hauled down),
+  moving targets crossing the sky, and a finale target far off. Then the
+  program ends and the room shows.
+- **Lunch.** "I actually really like the idea of getting lunch." A
+  cafeteria, and lunch as a joke simulation of a job, as coarse as a
+  simulation of the past by someone who never saw it. Grab a pile of
+  chickpeas, some tofu, roasted vegetables and salad, throw them on a
+  tray, and make a big mess. Then you are told to go and sit down and
+  enjoy your lunch, and you eat it by the handful: grab some, push it in
+  your face, three times. The food is all vegan, and nothing says so.
+- **Next, another deck: tentacles.** The hands are replaced by tentacles
+  from the forearm: drawn from a little before the elbow, past the
+  wrist, then floppy, with suction cups, wet and sticky. Its training
+  minigame is to be designed together. A third training deck may follow.
 
-The old first chapter (the rope lesson, the Rule, the incident, the
-river) is kept whole as a chapter of its own, picked from the menu, until
-the story reaches it again: `Chapter::Deck7`. Its tests are its contract.
-
-## The Deck 7 chapter (M1, built; now `Chapter::Deck7`, for later in the story)
-
-Deck 7, orientation: the bow (three balloons), the rope arrow (a case
-hauled off a gantry onto a pad), the Rule (carry a canister out through
-the arch and watch it go). Then main power is lost. The spill gates "fail
-open, which was a design decision", the river is coming up, there is a
-survey hut in a hollow behind a cut in the bank, and across eight metres
-of water nobody can cross lies a log long enough to block the cut. The bow
-comes out through the arch whole. One rope arrow, a long haul, the log
-goes into the mouth, the hollow drains, the surveyor says thank you. Or
-the water reaches the hut's floor in four minutes, and there is a form.
+So day one is: the shuttle, the pavilion, the X, the watch, Deck 7 (the
+trail, the finale, the reveal), the cafeteria, lunch, the day's card.
 
 ## Later, from the notes
 

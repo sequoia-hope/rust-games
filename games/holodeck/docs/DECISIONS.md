@@ -411,6 +411,9 @@ spots in the deck); each was a thing the beat's points had not named.
 
 ## H29. A running program is a place, and its walls show only where they are touched (2026-12-09)
 
+*Superseded by H34 (2026-12-10): the program is now a world apart, with
+no walls to touch.*
+
 In Level 1, from the bow being taken to `ProgramEnded`, Deck 7 is not
 drawn: neither its floor, walls and ceiling nor the world outside them.
 What is drawn is an archery range on a knoll (`meshes::range`, 3,900
@@ -526,3 +529,85 @@ not explain:
 - **A shut door says why.** Deck 7's door reads "INTAKE FIRST", unlit,
   until the watch is on; lit and shut it is a program running (H18).
 
+
+## H34. Day one rebuilt: the river cut, a deck bigger on the inside (2026-12-10)
+
+The owner's second direction (DESIGN.md, *Level 1*). The Deck 7
+chapter (M1: the Rule, the incident, the river, the hut, the surveyor,
+the storm, the form) is cut from the game, not kept on the menu: its
+code is in the history (`cf49859` and before) for when the story wants
+a river. `Chapter` is gone; `Play::new` is day one and `beat=` starts
+anywhere in it.
+
+**The program is a world apart.** Deck 7's program is built at
+`level::PROGRAM`, a kilometre north (`PZ`), as ordinary `vp_sim::room`
+pieces: the room's collision there is the range's ground, its ledge and
+its ridge, with the deck's own walls nowhere near. Stepping through the
+arch (`Game::through_arch`, the head past its plane) starts the program
+and moves the player by `PROGRAM` (`GameEvent::Moved`): the client adds
+the move to its rig, the way a teleport does, and the eye sees the same
+arch behind it, now standing in a meadow. When the program ends the
+player is moved back to the middle of the room (`ROOM_MIDDLE`),
+wherever on the range they were: the treadmill is implied by that and
+never said. A teleport into the deck from outside is refused (the arch
+must be walked), as is one out of the range's bounds (`RANGE`); props
+that leave it are put back (`keep_in`). Not chosen: drawing the range
+over the room and fading the walls (H29: two worlds' triangles, and
+every collider of the room still in the way of a 70 m walk); a portal
+camera (the renderer has one view).
+
+**No hint until the end.** While the program runs nothing is drawn of
+the deck: no grid where a wall is touched (H29's patches are gone, as
+there are no walls to touch), no curtain, no flicker. The arch's
+curtain of light (H36) is all there is, from the atrium side. The end
+is the reveal: the world dims over 1.6 s (`ProgramEnding`), there is a
+blink, and the grid room comes up round the player over 0.6 s with its
+lines flared (`Play::revealed`), and Tamsin says what it was.
+
+## H35. The trail of ranges (2026-12-10)
+
+Five stops on a mown trail with a pennant at each, the watch's arrow
+leading from one to the next: three balloons at the start (as before);
+four drifting balloons crossing the meadow at 1.3 m/s, three wanted;
+a case on a ledge, roped and hauled down to the feet; five paper birds
+out of the case, flapping on curving paths, three wanted; a bell 30 m
+off on the ridge. Each moving target is a game balloon steered once a
+frame (P34), so the playground's pop, the aim assist and the arrow
+code are all as they were. The assist grows with misses as before
+(H12: 1.5 degrees a miss, to 7.5) and leads a moving target (P34); the
+bell has its own 1.5 degrees so that a long shot is possible at all.
+Not wanted: a score, or a timer. A player who ropes the case from down
+the trail is not then shown it (the ledge's lines are dropped once it
+is roped).
+
+## H36. The arch's curtain is opaque while the program runs (2026-12-10)
+
+From the atrium, Deck 7's open arch shows a sheet of pale light at
+0.92 alpha, not the room behind it, from the door opening until the
+reveal: the room behind is a bare grid and would give the deck away
+(H34). After the reveal the arch is an arch into the room. In the
+harness, standing in it is "in the open arch of Deck 7: the doorway is
+filled with a sheet of pale blue light".
+
+## H37. Lunch (2026-12-10)
+
+A cafeteria off the atrium (`level::CAFE`): a counter with four pans
+(chickpeas, tofu, roast veg, salad), a cook behind it (a voice of her own,
+`cook-canteen` in `tools/voices`), a stack of trays at the counter's end, two tables by the
+window. Each pan holds whole handfuls; a handful put down (let go of
+over anything) comes apart into four bits (`place_prop`, P34),
+and a bit falls where it falls. The cook asks for a tray first, says
+"put, not throw" to food that lands on the floor, and sends the player
+to sit once every food is on the tray. Sitting is being within
+`SEATED` (0.9 m) of a seat; a bite is a bit brought within
+`MOUTH_REACH` (14 cm) of the mouth, three of them. The day's card
+counts bites and bits on the floor. Nothing says the food is vegan.
+
+The scripted body got what lunch needed, as a player has it: `put
+<hand> <thing>` (lower what is held onto it and let go), `step to
+<thing>` and `step <dir> <m>` (walk without turning, as along a counter
+with a tray: a teleport and a snap turn swing a held tray hard enough
+to throw its food), the arc thrown from the free hand when the other
+holds the tray, slow turns with a tray, the nearest of a numbered
+kind, and a grab that comes up with what was on top (a bit of salad
+over the tofu) and says so.

@@ -1,16 +1,17 @@
 //! What this game draws beyond the playground's props and hands: the
 //! level with its jungle, the deck's grid of light, the threshold, the
-//! water, the guide's projection, the surveyor; and Level 1's: the
-//! pavilion's glass, the shuttle and its hatch, the crowd, the desk's
-//! sheet, the watch and its arrow, and the country Deck 7 shows while its
-//! program runs.
+//! water, the guide's projection; and Level 1's: the pavilion's glass,
+//! the shuttle and its hatch, the crowd, the clerk and the cook, the
+//! desk's sheet, the watch and its arrow, the cafeteria's signs, and the
+//! range Deck 7's program is, with its bell and its paper birds.
 //!
-//! The level's fixed pieces are three meshes, so that Deck 7 can stop
-//! being a room: [`statics`] (everything but the deck's own shell and
-//! what stands in it), [`deck_shell`] and [`deck_furniture`].
+//! The level's fixed pieces are three meshes: [`statics`] (the world),
+//! [`deck_shell`] (Deck 7's room) and [`range`] (the program, a
+//! kilometre south of it all: `level::PROGRAM`).
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use hd_sim::ClerkView;
+use hd_sim::level::Food;
 use hd_sim::level::{self, *};
 use hd_sim::people::{Person, PersonKind};
 use vp_quest::mesh::{Look, Mesh, Vertex, pieces_mesh};
@@ -23,7 +24,10 @@ const FERN: [u8; 3] = [66, 128, 64];
 const ROCK: [u8; 3] = [104, 106, 100];
 const GRASS: [u8; 3] = [74, 112, 62];
 const BED: [u8; 3] = [58, 62, 52];
-/// The hut's lantern: warm against the storm's grey.
+/// The bank across the meadow from the concourse, where the river is
+/// first seen close: the trees about it have boughs.
+const BANK: Vec2 = Vec2::new(16.8, 2.5);
+/// The hut's lantern.
 const LAMP: [u8; 3] = [255, 190, 96];
 /// The deck's light: its grid, its threshold, its guide.
 pub const DECK_LIGHT: [u8; 3] = [90, 225, 235];
@@ -158,11 +162,6 @@ fn weather(count: i32, w: f32, h: f32, color: [u8; 3], look: Look, seed: u32) ->
     m
 }
 
-/// Rain, as hard as it gets (the stage draws it thinner by its opacity).
-pub fn rain() -> Mesh {
-    weather(420, 0.012, 0.55, [210, 225, 235], Look::Rain, 21)
-}
-
 /// Motes adrift in the air: pollen outdoors in fair weather, the deck's
 /// own sparks inside it (the stage colours them).
 pub fn motes() -> Mesh {
@@ -182,21 +181,21 @@ fn wooded(x: f32, z: f32) -> bool {
     // The meadow from the concourse to the bank, and the cut's country.
     let meadow = x > 9.0 && x < RIVER_X.0 + 0.2 && z > -5.0 && z < 16.5;
     let river = x > RIVER_X.0 - 1.2 && x < RIVER_X.1 + 1.0;
-    let pavilion = within(ATRIUM.0 - Vec2::X * OTHER_DECK_DEPTH, ATRIUM.1, 2.6);
+    let pavilion =
+        within(ATRIUM.0 - Vec2::X * OTHER_DECK_DEPTH, ATRIUM.1, 2.6) || within(CAFE.0, CAFE.1, 2.6);
     let pad = within(LANDING.0, LANDING.1, 3.2) || within(PATH.0, PATH.1, 2.6);
     // The glide slope comes in from the north over the pad's middle.
     let approach = z < LANDING.1.y && (x - CABIN.x).abs() < 10.0;
     !(deck || concourse || meadow || river || pavilion || pad || approach)
 }
 
-/// What a fixed piece is to the eye: Deck 7's own shell (its floor, walls
-/// and ceiling, which a running program hides), what stands in the deck
-/// (which it does not), or the rest of the world.
+/// What a fixed piece is to the eye: Deck 7's own room (its floor, walls
+/// and ceiling: an empty room, the program being a kilometre away), or
+/// the rest of the world.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Of {
     World,
     Shell,
-    Furniture,
 }
 
 fn deck_part(p: &Piece) -> Of {
@@ -207,16 +206,7 @@ fn deck_part(p: &Piece) -> Of {
         && p.center.y < DECK_HEIGHT + 0.2
         && p.half.x <= h.x + out
         && p.half.z <= h.y + out;
-    if !about {
-        return Of::World;
-    }
-    let sill = p.center.x > c.x + h.x;
-    let floor = p.surface == Surface::Floor && (p.half.x > 3.0 || sill);
-    if p.surface == Surface::Wall || floor {
-        Of::Shell
-    } else {
-        Of::Furniture
-    }
+    if about { Of::Shell } else { Of::World }
 }
 
 /// The level's plain pieces (not glass, not the shuttle) that are `of`.
@@ -358,6 +348,7 @@ pub fn statics() -> Mesh {
     }
     m.append(&mullions());
     m.append(&sheet_print());
+    m.append(&cafe_signs());
     // The glass doors' frame, and a mat before them.
     let (dx0, dx1) = DOORS_X;
     let north = ATRIUM.0.y;
@@ -503,8 +494,7 @@ pub fn statics() -> Mesh {
             let height = 4.5 + 4.5 * hash(cx, cz, 4);
             let crown = 1.5 + 1.3 * hash(cx, cz, 5);
             // Boughs on the trees you stand among; a crown on the rest.
-            let limbs = if near || (x - HAUL_SPOT.x).abs() < 13.0 && (z - HAUL_SPOT.z).abs() < 12.0
-            {
+            let limbs = if near || (x - BANK.x).abs() < 13.0 && (z - BANK.y).abs() < 12.0 {
                 3
             } else {
                 1
@@ -548,7 +538,7 @@ pub fn statics() -> Mesh {
     for i in 0..46 {
         let far = i % 2 == 1;
         let z = -11.0 + 27.0 * hash(i, 12, 9);
-        if !far && z > HAUL_SPOT.z - 2.0 && z < CUT_A.1.y + 0.6 {
+        if !far && z > BANK.y - 2.0 && z < CUT_A.1.y + 0.6 {
             continue;
         }
         let (x, y) = if far {
@@ -571,7 +561,7 @@ pub fn statics() -> Mesh {
         let side = i % 3;
         let z = -11.0 + 27.0 * hash(i, 5, 8);
         // Not where the hauling is done, nor in the cut's mouth.
-        if side == 0 && z > HAUL_SPOT.z - 2.5 && z < CUT_A.1.y + 0.6 {
+        if side == 0 && z > BANK.y - 2.5 && z < CUT_A.1.y + 0.6 {
             continue;
         }
         let (x, y) = match side {
@@ -608,39 +598,13 @@ pub fn statics() -> Mesh {
 }
 
 /// Deck 7's own shell: its floor, walls and ceiling, and the word on the
-/// wall the player first faces. Not drawn while a program shows a place.
+/// wall the player first faces: the room the program was, when it ends.
 pub fn deck_shell() -> Mesh {
     let mut m = pieces_mesh(&plain(Of::Shell), &[]);
     let north = DECK_CENTER.y - DECK_HALF.y;
     let words = build_text_mesh("ORIENTATION", 0.16, 4.0, DECK_LIGHT);
     m.append(&words.transformed(Mat4::from_translation(Vec3::new(0.0, 2.9, north + 0.01))));
-    // The gantry hangs off the west wall: two struts from the wall up to
-    // its outer edge, so that against dark panels it does not read as a
-    // shelf floating in the air (three blind players said so). They are
-    // the room's, and go when the room shows a place: there the gantry
-    // stands on legs.
-    let wall = -DECK_HALF.x;
-    for sz in [-1.0f32, 1.0] {
-        let z = GANTRY.z + sz * (GANTRY_HALF.z - 0.08);
-        let foot = Vec3::new(wall, GANTRY.y - 1.0, z);
-        let head = Vec3::new(GANTRY.x + GANTRY_HALF.x - 0.1, GANTRY.y - GANTRY_HALF.y, z);
-        let run = head - foot;
-        m.append(
-            &Mesh::cuboid(Vec3::new(0.03, 0.5 * run.length(), 0.03))
-                .transformed(Mat4::from_rotation_translation(
-                    Quat::from_rotation_arc(Vec3::Y, run.normalize()),
-                    0.5 * (foot + head),
-                ))
-                .painted([120, 128, 140], Look::Metal),
-        );
-    }
     m
-}
-
-/// What stands in Deck 7: the bench, the gantry, the stand. They stay
-/// when the room does not.
-pub fn deck_furniture() -> Mesh {
-    pieces_mesh(&plain(Of::Furniture), &[])
 }
 
 const PANE_TINT: [u8; 3] = [150, 196, 204];
@@ -1043,13 +1007,6 @@ pub fn curtain() -> Mesh {
     .painted(DECK_LIGHT, Look::Glow)
 }
 
-/// The pad the case is hauled onto: a ring of light on the floor.
-pub fn pad() -> Mesh {
-    Mesh::annulus(PAD_RADIUS - 0.07, PAD_RADIUS, 0.006, false, 40)
-        .transformed(Mat4::from_translation(PAD))
-        .painted(DECK_LIGHT, Look::Glow)
-}
-
 /// A sheet of water a metre square about the origin, its top at y = 0:
 /// scaled to the water it is.
 pub fn water() -> Mesh {
@@ -1082,35 +1039,6 @@ pub fn guide() -> Mesh {
     }
     let mut m = m.painted(DECK_LIGHT, Look::Ghost);
     m.append(&Mesh::annulus(0.26, 0.31, 0.008, false, 24).painted(DECK_LIGHT, Look::Glow));
-    m
-}
-
-/// The surveyor on the hut's porch, feet at the origin, facing -Z: khaki,
-/// a wide hat.
-pub fn surveyor() -> Mesh {
-    let mut m = Mesh::default();
-    let khaki = [168, 150, 104];
-    m.append(&at(Mesh::cylinder(0.11, 0.8, 8), Vec3::Y * 0.4).painted([70, 78, 60], Look::Plain));
-    m.append(
-        &shaped(
-            Mesh::sphere(1.0, 5, 8),
-            Vec3::new(0.19, 0.3, 0.13),
-            Vec3::Y * 1.08,
-        )
-        .painted(khaki, Look::Plain),
-    );
-    m.append(&at(Mesh::sphere(0.1, 5, 8), Vec3::Y * 1.5).painted([196, 150, 118], Look::Plain));
-    m.append(&at(Mesh::cylinder(0.2, 0.02, 12), Vec3::Y * 1.58).painted(khaki, Look::Plain));
-    m.append(&at(Mesh::cylinder(0.1, 0.09, 10), Vec3::Y * 1.63).painted(khaki, Look::Plain));
-    for side in [-1.0f32, 1.0] {
-        m.append(
-            &at(
-                Mesh::cuboid(Vec3::new(0.04, 0.22, 0.04)),
-                Vec3::new(side * 0.23, 1.08, 0.0),
-            )
-            .painted(khaki, Look::Plain),
-        );
-    }
     m
 }
 
@@ -1235,6 +1163,29 @@ const LEGS: [[u8; 3]; 4] = [[44, 50, 66], [84, 78, 70], [36, 38, 42], [110, 100,
 /// One of the dozen looks the crowd has (`Person::look`); the clerk is a
 /// thirteenth (`CLERK_LOOK`): the desk's dark jacket and cap.
 fn wear(look: u8) -> Wear {
+    // The cook: kitchen whites, a cap.
+    if look == COOK_LOOK {
+        return Wear {
+            top: [240, 240, 234],
+            legs: [44, 44, 48],
+            skin: SKIN[2],
+            hair: HAIR[1],
+            tall: 1.02,
+            broad: 1.1,
+            extra: Extra::Cap,
+        };
+    }
+    if look == GUIDE_LOOK {
+        return Wear {
+            top: [62, 104, 70],
+            legs: [110, 100, 82],
+            skin: SKIN[3],
+            hair: HAIR[3],
+            tall: 0.98,
+            broad: 0.96,
+            extra: Extra::None,
+        };
+    }
     if look == CLERK_LOOK {
         return Wear {
             top: [34, 72, 86],
@@ -1263,8 +1214,11 @@ fn wear(look: u8) -> Wear {
     }
 }
 
-/// The look the clerk has.
+/// The look the clerk has, and the cook.
 pub const CLERK_LOOK: u8 = 12;
+pub const COOK_LOOK: u8 = 13;
+/// Tamsin as the range has her (H34): a warden's green jacket.
+pub const GUIDE_LOOK: u8 = 14;
 
 /// How someone holds themselves this frame: the legs' swing (`stride`,
 /// 0 to 1; `None` standing), each arm's angle forward from hanging
@@ -1462,10 +1416,11 @@ fn figure(m: &mut Mesh, unit: &Mesh, at: Vec3, yaw: f32, w: Wear, s: Stance) {
 /// How far off the crowd is still drawn, m.
 const PEOPLE_FAR: f32 = 70.0;
 
-/// The crowd and the clerk this frame, as one mesh: each a figure of a
-/// dozen boxes and a head, posed by where they are in their stride.
-/// Rebuilt every frame and drawn in one call (`stage`; DECISIONS H27).
-pub fn people(people: &[Person], clerk: Option<ClerkView>, time: f32, eye: Vec3) -> Mesh {
+/// The crowd and the staff (the clerk, the cook: each with their look)
+/// this frame, as one mesh: each a figure of a dozen boxes and a head,
+/// posed by where they are in their stride. Rebuilt every frame and drawn
+/// in one call (`stage`; DECISIONS H27).
+pub fn people(people: &[Person], staff: &[(ClerkView, u8)], time: f32, eye: Vec3) -> Mesh {
     let unit = Mesh::sphere(1.0, 3, 6);
     let mut m = Mesh::default();
     for (k, p) in people.iter().enumerate() {
@@ -1496,7 +1451,10 @@ pub fn people(people: &[Person], clerk: Option<ClerkView>, time: f32, eye: Vec3)
         };
         figure(&mut m, &unit, p.at, p.yaw, wear(p.look), stance);
     }
-    if let Some(c) = clerk {
+    for &(c, look) in staff {
+        if (c.at - eye).length() > PEOPLE_FAR {
+            continue;
+        }
         let mut stance = Stance {
             sway: 0.012 * (time * 0.8).sin(),
             ..Stance::default()
@@ -1511,7 +1469,7 @@ pub fn people(people: &[Person], clerk: Option<ClerkView>, time: f32, eye: Vec3)
         } else if c.speaking {
             stance.arms[1] = Some(0.55 + 0.2 * (time * 3.3).sin());
         }
-        figure(&mut m, &unit, c.at, c.yaw, wear(CLERK_LOOK), stance);
+        figure(&mut m, &unit, c.at, c.yaw, wear(look), stance);
     }
     m
 }
@@ -1520,31 +1478,30 @@ pub fn people(people: &[Person], clerk: Option<ClerkView>, time: f32, eye: Vec3)
 // The place Deck 7 shows while its program runs.
 // ---------------------------------------------------------------------
 
-/// The range's land, about the deck's middle: level where the deck's
-/// floor is, falling away to a valley on every side, and rising again far
-/// off: low to the north (the balloons hang against sky there), hills to
-/// the sides and behind.
+/// How far outside the range's flat ground (`level::RANGE`) a point is,
+/// m (0 inside it).
+fn outside_range(x: f32, z: f32) -> f32 {
+    let (lo, hi) = RANGE;
+    let dx = (lo.x - x).max(x - hi.x).max(0.0);
+    let dz = (lo.y - z).max(z - hi.y).max(0.0);
+    dx.hypot(dz)
+}
+
+/// The range's land: level wherever the program's floor is (the
+/// simulation's ground there is flat), rising steeply at its edge over
+/// the rim of rock that holds a teleport in, to hills, and low to the
+/// north, where the trail goes.
 fn range_height(x: f32, z: f32) -> f32 {
-    let (dx, dz) = (x - DECK_CENTER.x, z - DECK_CENTER.y);
-    let r = dx.hypot(dz);
-    // Which way: 1 to the north (-Z), 0 east and west, -1 south.
-    let north = if r > 1e-3 { -dz / r } else { 0.0 };
-    let knoll = if r < 7.0 {
-        0.0
-    } else if r < 30.0 {
-        -5.2 * ((r - 7.0) / 23.0).powf(0.85)
-    } else {
-        -5.2 - 0.9 * ((r - 30.0) / 35.0).min(1.0)
-    };
-    let rise = ((r - 62.0) / 110.0).clamp(0.0, 1.4);
-    let hills = rise.powf(1.4) * (26.0 - 24.0 * north.max(0.0) + 12.0 * (-north).max(0.0));
+    let d = outside_range(x, z);
+    if d <= 0.0 {
+        return 0.0;
+    }
+    let north = if z < RANGE.0.y { 0.55 } else { 1.0 };
     let cell = |k: f32| hash((x / k).floor() as i32, (z / k).floor() as i32, 31) - 0.5;
-    let rough = if r > 9.0 {
-        ((r - 9.0) / 30.0).min(1.0) * (1.6 * cell(13.0) + 0.5 * cell(5.0))
-    } else {
-        0.0
-    };
-    knoll + hills * (1.0 + 0.5 * cell(41.0)) + rough
+    let bank = 7.5 * (d / 4.0).min(1.0).powf(0.7);
+    let hills = 46.0 * north * ((d - 6.0) / 160.0).clamp(0.0, 1.0).powf(1.2);
+    let rough = (d / 20.0).min(1.0) * (2.4 * cell(17.0) + 0.8 * cell(6.0));
+    bank + hills * (1.0 + 0.5 * cell(53.0)) + rough
 }
 
 const STRAW: [u8; 3] = [196, 176, 104];
@@ -1613,64 +1570,86 @@ fn at_y(m: Mesh, p: Vec3) -> Mesh {
     at(m, p)
 }
 
-/// The country Deck 7 shows for the archery lesson: an open range on a
-/// knoll, the ground falling away to butts at three distances, flags,
-/// a marquee, trees on the slopes, hills and far peaks. About 3,000
-/// triangles; drawn instead of the world, not over it.
+/// The stops of the trail through the range, start to end.
+fn trail() -> [Vec3; 4] {
+    [START, DRIFT_SPOT, LEDGE_SPOT, BELL_SPOT]
+}
+
+/// How far `p` is from the trail (in plan), m.
+fn off_trail(x: f32, z: f32) -> f32 {
+    let p = Vec2::new(x, z);
+    trail()
+        .windows(2)
+        .map(|w| {
+            let (a, b) = (Vec2::new(w[0].x, w[0].z), Vec2::new(w[1].x, w[1].z));
+            let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+            (p - (a + (b - a) * t)).length()
+        })
+        .fold(f32::MAX, f32::min)
+}
+
+/// Deck 7's program: open country, the range. A meadow as wide as a
+/// valley, a mown trail across it from the gate to the meadow's stop,
+/// the rock and the ridge, a pennant at each stop; the gate's frame
+/// standing alone in the grass behind; hills all round (they hide the
+/// rim of rock that ends it), trees, far peaks. Drawn only while the
+/// player is in it, about `level::PROGRAM`.
 pub fn range() -> Mesh {
     let mut m = Mesh::default();
-    // The land: rings about the deck's middle, wider as they go.
-    let radii = [
-        0.0f32, 3.5, 7.0, 9.5, 13.0, 18.0, 25.0, 34.0, 46.0, 62.0, 84.0, 115.0, 160.0, 230.0,
-    ];
-    let around = 32usize;
-    let (cx, cz) = (DECK_CENTER.x, DECK_CENTER.y);
-    let point = |ring: usize, k: usize| {
-        let a = (k % around) as f32 / around as f32 * std::f32::consts::TAU
-            + 0.5 * (ring % 2) as f32 * std::f32::consts::TAU / around as f32;
-        let r = radii[ring];
-        let (x, z) = (cx + r * a.cos(), cz + r * a.sin());
-        Vec3::new(x, range_height(x, z), z)
-    };
+    let (lo, hi) = RANGE;
+    // The land: a grid, fine at the range's edge and coarse far off;
+    // flat (and on the simulation's ground) within it.
+    let mut xs: Vec<f32> = [-320.0, -210.0, -150.0, -115.0, -97.0, -88.0, -83.0]
+        .map(|d| lo.x + 80.0 + d)
+        .to_vec();
+    let mut x = lo.x;
+    while x < hi.x {
+        xs.push(x);
+        x += 10.0;
+    }
+    xs.extend([0.0, 3.0, 8.0, 17.0, 35.0, 65.0, 120.0, 230.0].map(|d| hi.x + d));
+    let mut zs: Vec<f32> = [-320.0, -210.0, -150.0, -115.0, -97.0, -88.0, -83.0]
+        .map(|d| lo.y + 80.0 + d)
+        .to_vec();
+    let mut z = lo.y;
+    while z < hi.y {
+        zs.push(z);
+        z += 10.0;
+    }
+    zs.extend([0.0, 3.0, 8.0, 17.0, 35.0, 65.0, 120.0, 230.0].map(|d| hi.y + d));
     let land = Look::Wall as u8;
-    for ring in 0..radii.len() - 1 {
-        for k in 0..around {
-            let quad = [
-                point(ring, k),
-                point(ring + 1, k),
-                point(ring + 1, k + 1),
-                point(ring, k + 1),
-            ];
-            for tri in [[0usize, 1, 2], [0, 2, 3]] {
-                let [a, b, c] = tri.map(|i| quad[i]);
-                let n = (c - a).cross(b - a).normalize_or(Vec3::Y);
-                let n = if n.y < 0.0 { -n } else { n };
-                let mid = (a + b + c) / 3.0;
-                let far = radii[ring];
-                // Mown and even underfoot; in patches farther out.
-                let tone = if ring < 3 {
-                    MEADOW[1]
+    let mid = 0.5 * (lo + hi);
+    for (i, w) in xs.windows(2).enumerate() {
+        for (j, v) in zs.windows(2).enumerate() {
+            let p = |x: f32, z: f32| Vec3::new(x, range_height(x, z), z);
+            let quad = [p(w[0], v[0]), p(w[1], v[0]), p(w[1], v[1]), p(w[0], v[1])];
+            for tri in [[0usize, 2, 1], [0, 3, 2]] {
+                let [a, b, c] = tri.map(|k| quad[k]);
+                let n = (b - a).cross(c - a).normalize_or(Vec3::Y);
+                let (n, order) = if n.y < 0.0 {
+                    (-n, [a, c, b])
                 } else {
-                    MEADOW[(hash(ring as i32, (k / 2) as i32, 33) * 2.99) as usize]
+                    (n, [a, b, c])
                 };
-                // Straw in the valley's floor; blue with distance.
-                let dry =
-                    ((-mid.y - 3.5) / 2.5).clamp(0.0, 1.0) * if far < 70.0 { 0.55 } else { 0.0 };
-                let haze = ((far - 60.0) / 170.0).clamp(0.0, 0.7);
+                let centre = (a + b + c) / 3.0;
+                let d = outside_range(centre.x, centre.z);
+                let tone = MEADOW[(hash(i as i32, j as i32, 33) * 2.99) as usize];
+                // Dry grass up the banks; rock showing where it is
+                // steep; blue with distance.
+                let dry = (d / 30.0).clamp(0.0, 0.45);
+                let rocky = ((0.75 - n.y) / 0.3).clamp(0.0, 0.6);
+                let far = (Vec2::new(centre.x, centre.z) - mid).length();
+                let haze = ((far - 120.0) / 220.0).clamp(0.0, 0.7);
                 let mix = |k: usize| {
                     let c = tone[k] as f32 * (1.0 - dry) + STRAW[k] as f32 * dry;
+                    let c = c * (1.0 - rocky) + ROCK[k] as f32 * rocky;
                     (c * (1.0 - haze) + [150.0, 172.0, 190.0][k] * haze) as u8
                 };
                 let color = [mix(0), mix(1), mix(2), land];
                 let base = m.vertices.len() as u32;
-                let order = if (c - a).cross(b - a).y < 0.0 {
-                    [a, b, c]
-                } else {
-                    [a, c, b]
-                };
-                for p in order {
+                for q in order {
                     m.vertices.push(Vertex {
-                        pos: p.to_array(),
+                        pos: q.to_array(),
                         normal: n.to_array(),
                         color,
                     });
@@ -1679,60 +1658,49 @@ pub fn range() -> Mesh {
             }
         }
     }
-    let ground = |x: f32, z: f32| Vec3::new(x, range_height(x, z), z);
-    // The gantry is the room's, and stays (an arrow can strike it): here
-    // it is a lookout on four legs.
-    for (sx, sz) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
-        let foot = Vec3::new(
-            GANTRY.x + sx * (GANTRY_HALF.x - 0.06),
-            0.0,
-            GANTRY.z + sz * (GANTRY_HALF.z - 0.06),
-        );
-        m.append(&slab(
-            foot - Vec3::new(0.04, 0.05, 0.04),
-            foot + Vec3::new(0.04, GANTRY.y - GANTRY_HALF.y, 0.04),
-            BARK,
-            Look::Wood,
-        ));
+    // The trail: a mown strip, stop to stop, a little lighter.
+    let stops = trail();
+    for w in stops.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let along = (b - a).normalize();
+        let side = Vec3::new(-along.z, 0.0, along.x) * 0.8;
+        let (a, b) = (a - along * 0.8, b + along * 0.8);
+        let base = m.vertices.len() as u32;
+        for q in [a - side, b - side, b + side, a + side] {
+            m.vertices.push(Vertex {
+                pos: (q + Vec3::Y * 0.012).to_array(),
+                normal: Vec3::Y.to_array(),
+                color: [150, 168, 96, Look::Wall as u8],
+            });
+        }
+        m.indices.extend([0, 2, 1, 0, 3, 2].map(|k| base + k));
     }
-    // The shooting line: a rail on posts just past where the room's north
-    // wall is, and a rack of pennants either end of it.
-    let line_z = cz - DECK_HALF.y - 1.3;
-    for k in 0..7 {
-        let x = -6.0 + 2.0 * k as f32;
-        m.append(&slab(
-            Vec3::new(x - 0.05, -0.1, line_z - 0.05),
-            Vec3::new(x + 0.05, 0.95, line_z + 0.05),
-            BARK,
-            Look::Wood,
-        ));
+    // A pennant beside each stop, to make for across the grass.
+    for (k, at) in stops.iter().enumerate().skip(1) {
+        let color = [[212, 70, 56], [240, 200, 70], [96, 176, 240]][(k - 1) % 3];
+        m.append(&pennant(*at + Vec3::new(1.3, 0.0, -0.6), 2.8, color));
     }
-    m.append(&slab(
-        Vec3::new(-6.0, 0.78, line_z - 0.03),
-        Vec3::new(6.0, 0.86, line_z + 0.03),
-        [150, 118, 82],
-        Look::Wood,
-    ));
-    // Butts down the slope, near to far, and flags that show the wind.
-    for (x, z, size) in [
-        (-2.6, -15.0, 1.0),
-        (3.4, -26.0, 1.15),
-        (-0.8, -42.0, 1.5),
-        (6.5, -60.0, 2.0),
-    ] {
-        m.append(&butt(ground(x, z), size));
+    // The program's own fixed pieces, but its ground and its rim (the
+    // land above is those): the gate's frame, the bench, the ledge's
+    // rock, the bell's rock and frame.
+    let pieces: Vec<Piece> = level::parts()
+        .into_iter()
+        .filter(|(p, part)| {
+            *part == Part::Range
+                && p.surface != Surface::Floor
+                && p.half.x < 20.0
+                && p.half.z < 20.0
+        })
+        .map(|(p, _)| p)
+        .collect();
+    m.append(&pieces_mesh(&pieces, &[]));
+    // Old butts off to the sides of the meadow, from some other day's
+    // shooting; nothing of today's.
+    for (x, z, size) in [(-14.0, -6.0, 1.0), (13.0, -9.0, 1.2), (-34.0, -20.0, 1.5)] {
+        m.append(&butt(Vec3::new(x, 0.0, z + PROGRAM.z), size));
     }
-    for (x, z, tall, color) in [
-        (-7.5, line_z, 3.6, [212, 70, 56]),
-        (7.5, line_z, 3.6, [240, 200, 70]),
-        (-9.0, -24.0, 4.2, [240, 200, 70]),
-        (10.0, -36.0, 4.6, [212, 70, 56]),
-    ] {
-        m.append(&pennant(ground(x, z), tall, color));
-    }
-    // A marquee off to the west, down the slope: something built, at a
-    // middle distance.
-    let tent = ground(-17.0, -9.0);
+    // A marquee off to the east: something built, at a middle distance.
+    let tent = Vec3::new(19.0, 0.0, -14.0 + PROGRAM.z);
     m.append(&slab(
         tent + Vec3::new(-2.6, -0.4, -1.8),
         tent + Vec3::new(2.6, 2.1, 1.8),
@@ -1744,42 +1712,177 @@ pub fn range() -> Mesh {
             .transformed(Mat4::from_translation(tent + Vec3::Y * 2.9))
             .painted([196, 78, 62], Look::Wall),
     );
-    // Trees: a few near on the slopes, copses farther, a wood on the far
-    // side of the valley.
+    // Trees: copses along the edges of the meadow and up the banks, none
+    // on the trail or where the arrows fly.
     let mut k = 0usize;
-    for i in 0..26 {
-        let a = hash(i, 0, 35) * std::f32::consts::TAU;
-        let r = 14.0 + 58.0 * hash(i, 1, 35).powf(1.4);
-        let (x, z) = (cx + r * a.cos(), cz + r * a.sin());
-        // The lane the arrows fly down is kept open, and the marquee.
-        let tented = (x - tent.x).abs() < 5.5 && (z - tent.z).abs() < 4.5;
-        if tented || (z < cz && (x - cx).abs() < 0.32 * (cz - z) + 5.0) {
+    for i in 0..60 {
+        let x = lo.x - 30.0 + (hi.x - lo.x + 60.0) * hash(i, 0, 35);
+        let z = lo.y - 30.0 + (hi.y - lo.y + 60.0) * hash(i, 1, 35);
+        let d = outside_range(x, z);
+        let edge = (x - lo.x).min(hi.x - x).min(z - lo.y).min(hi.y - z);
+        // Inside, only near the edge; outside, up the bank's foot.
+        if !(d > 3.0 || edge < 9.0) || d > 30.0 || off_trail(x, z) < 12.0 {
             continue;
         }
-        let height = 4.5 + 4.0 * hash(i, 2, 35);
+        let shot = (x - START.x).abs() < 35.0 && z < START.z && z > DRIFT_Z - 10.0;
+        let birds = (Vec2::new(x, z) - Vec2::new(BIRDS_AROUND.x, BIRDS_AROUND.z)).length()
+            < BIRDS_RADIUS + 6.0;
+        let tented = (x - tent.x).abs() < 5.5 && (z - tent.z).abs() < 4.5;
+        if shot || birds || tented {
+            continue;
+        }
+        let ground = Vec3::new(x, range_height(x, z), z);
         m.append(&tree(
-            ground(x, z),
-            height,
-            1.6 + 1.2 * hash(i, 3, 35),
+            ground,
+            5.0 + 4.5 * hash(i, 2, 35),
+            1.7 + 1.3 * hash(i, 3, 35),
             k,
             1,
         ));
         k += 1;
     }
-    // Far peaks, pale: behind and to the sides, not where the arrows go.
-    for i in 0..9 {
-        let a = (0.12 + 0.76 * i as f32 / 8.0) * std::f32::consts::TAU;
-        // From the north-east round through the south to the north-west.
-        let a = a - std::f32::consts::FRAC_PI_2;
-        let r = 210.0 + 30.0 * hash(i, 4, 35);
-        let (x, z) = (cx + r * a.cos(), cz + r * a.sin());
-        let tall = 34.0 + 30.0 * hash(i, 5, 35);
+    // Far peaks, pale, all round but to the north-west, where the ridge
+    // is against the sky.
+    let c = Vec3::new(mid.x, 0.0, mid.y);
+    for i in 0..10 {
+        let a = (0.05 + 0.75 * i as f32 / 9.0) * std::f32::consts::TAU;
+        let r = 330.0 + 40.0 * hash(i, 4, 35);
+        let tall = 50.0 + 40.0 * hash(i, 5, 35);
+        let at = c + Vec3::new(r * a.cos(), 0.5 * tall - 2.0, r * a.sin());
         m.append(
-            &tapered(Vec3::new(48.0, 0.5 * tall, 48.0), 0.06)
-                .transformed(Mat4::from_translation(Vec3::new(x, 0.5 * tall - 2.0, z)))
+            &tapered(Vec3::new(60.0, 0.5 * tall, 60.0), 0.06)
+                .transformed(Mat4::from_translation(at))
                 .painted([138, 158, 182], Look::Plain),
         );
     }
+    m
+}
+
+/// The bell on the ridge, its middle at the origin: bronze, its mouth
+/// down, on a yoke.
+pub fn bell() -> Mesh {
+    let mut m = Mesh::default();
+    let h = BELL_HALF;
+    let bronze = [176, 132, 62];
+    // A flared cup in bands, narrow at the crown.
+    let bands = [
+        (1.0, -1.0),
+        (0.92, -0.75),
+        (0.74, -0.35),
+        (0.62, 0.1),
+        (0.58, 0.55),
+    ];
+    for w in bands.windows(2) {
+        let (r0, y0) = w[0];
+        let (r1, y1) = w[1];
+        let mut band = Mesh::tube(1.0, y0 * h.y, y1 * h.y, 14);
+        for v in &mut band.vertices {
+            let t = ((v.pos[1] / h.y) - y0) / (y1 - y0);
+            let r = h.x * (r0 + (r1 - r0) * t);
+            let flat = Vec2::new(v.pos[0], v.pos[2]).normalize_or_zero();
+            v.pos[0] = flat.x * r;
+            v.pos[2] = flat.y * r;
+        }
+        m.append(&band);
+    }
+    m.append(&Mesh::disc(0.58 * h.x, 0.55 * h.y, false, 14));
+    m.append(&Mesh::annulus(0.0, h.x, -h.y, true, 14));
+    let mut m = m.painted(bronze, Look::Metal);
+    // The yoke, and the clapper's ball in the mouth.
+    m.append(&slab(
+        Vec3::new(-0.18, 0.55 * h.y, -0.06),
+        Vec3::new(0.18, h.y, 0.06),
+        [70, 52, 36],
+        Look::Wood,
+    ));
+    m.append(
+        &at(Mesh::sphere(0.07, 4, 6), Vec3::Y * (-0.8 * h.y)).painted([60, 54, 46], Look::Metal),
+    );
+    m
+}
+
+/// A paper bird's body, its middle at the origin, flying -Z: a folded
+/// dart of white paper. Its wings are [`bird_wing`], beaten by the stage.
+pub fn bird_body() -> Mesh {
+    let mut m = Mesh::default();
+    let paper = [244, 242, 232, Look::Plain as u8];
+    // A keel (two faces, both ways), nose to tail, and a tail fin up.
+    let tris = [
+        [
+            Vec3::new(0.0, 0.0, -0.22),
+            Vec3::new(0.0, -0.06, 0.05),
+            Vec3::new(0.0, 0.0, 0.2),
+        ],
+        [
+            Vec3::new(0.0, 0.0, 0.12),
+            Vec3::new(0.0, 0.0, 0.24),
+            Vec3::new(0.0, 0.11, 0.26),
+        ],
+    ];
+    for t in tris {
+        for (n, order) in [(Vec3::X, [0, 1, 2]), (Vec3::NEG_X, [0, 2, 1])] {
+            let base = m.vertices.len() as u32;
+            for k in order {
+                m.vertices.push(Vertex {
+                    pos: t[k].to_array(),
+                    normal: n.to_array(),
+                    color: paper,
+                });
+            }
+            m.indices.extend([base, base + 1, base + 2]);
+        }
+    }
+    m
+}
+
+/// A paper bird's right wing, its root along the body at the origin,
+/// reaching +X: a triangle seen from both sides (mirrored for the left).
+pub fn bird_wing() -> Mesh {
+    let mut m = Mesh::default();
+    let paper = [232, 230, 220, Look::Plain as u8];
+    let t = [
+        Vec3::new(0.0, 0.0, -0.12),
+        Vec3::new(0.0, 0.0, 0.14),
+        Vec3::new(0.3, 0.0, 0.1),
+    ];
+    for (n, order) in [(Vec3::Y, [0, 1, 2]), (Vec3::NEG_Y, [0, 2, 1])] {
+        let base = m.vertices.len() as u32;
+        for k in order {
+            m.vertices.push(Vertex {
+                pos: t[k].to_array(),
+                normal: n.to_array(),
+                color: paper,
+            });
+        }
+        m.indices.extend([base, base + 1, base + 2]);
+    }
+    m
+}
+
+/// The cafeteria's signs: its name over the doorway from the atrium, and
+/// the day's board on the wall behind the counter.
+fn cafe_signs() -> Mesh {
+    let mut m = Mesh::default();
+    let (c0, _) = CAFE;
+    let door_z = 0.5 * (CAFE_DOOR_Z.0 + CAFE_DOOR_Z.1);
+    let name = build_text_mesh("CAFETERIA", 0.16, 3.0, [238, 232, 214]);
+    m.append(&name.transformed(Mat4::from_rotation_translation(
+        Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        Vec3::new(c0.x - GLASS_THICK - 0.02, CAFE_DOOR_TOP + 0.3, door_z),
+    )));
+    let north = CAFE.0.y + 0.005;
+    let board = Vec3::new(COUNTER.x, 2.25, north);
+    m.append(&slab(
+        board + Vec3::new(-1.3, -0.5, 0.0),
+        board + Vec3::new(1.3, 0.5, 0.02),
+        [36, 40, 38],
+        Look::Plain,
+    ));
+    let today = build_text_mesh("TODAY", 0.11, 2.0, [238, 232, 214]);
+    m.append(&today.transformed(Mat4::from_translation(board + Vec3::new(0.0, 0.3, 0.03))));
+    let foods: Vec<String> = Food::ALL.iter().map(|f| f.name().to_uppercase()).collect();
+    let list = build_text_mesh(&foods.join("  "), 0.075, 2.4, [214, 226, 196]);
+    m.append(&list.transformed(Mat4::from_translation(board + Vec3::new(0.0, -0.05, 0.03))));
     m
 }
 
@@ -1866,7 +1969,7 @@ mod tests {
     fn the_level_is_light_enough_for_a_quest_1() {
         let s = statics();
         assert!(
-            triangles(&s) < 30_000,
+            triangles(&s) < 32_000,
             "the statics are {} triangles",
             triangles(&s)
         );
@@ -1874,26 +1977,21 @@ mod tests {
         assert!(triangles(&grid()) < 2_500);
         assert!(triangles(&guide()) < 1_200);
         // Level 1's own: small beside the land.
-        let fixed = [
-            deck_shell(),
-            deck_furniture(),
-            glass(),
-            shuttle(),
-            shuttle_glass(),
-            hatch(),
-        ];
+        let fixed = [deck_shell(), glass(), shuttle(), shuttle_glass(), hatch()];
         let fixed: usize = fixed.iter().map(triangles).sum();
         assert!(
             fixed < 1_500,
             "{fixed} triangles of deck, glass and shuttle"
         );
-        assert!(triangles(&range()) < 4_500, "{}", triangles(&range()));
+        assert!(triangles(&range()) < 9_000, "{}", triangles(&range()));
+        let bird = triangles(&bird_body()) + 2 * triangles(&bird_wing());
+        assert!(bird < 20 && triangles(&bell()) < 300);
     }
 
     #[test]
     fn a_full_crowd_is_one_light_mesh() {
         let g = hd_sim::Game::new(vp_sim::Tuning::default());
-        let crowd = people(g.people(), g.clerk(), 1.0, Vec3::ZERO);
+        let crowd = people(g.people(), &[(g.clerk(), CLERK_LOOK)], 1.0, Vec3::ZERO);
         let each = triangles(&crowd) / (g.people().len() + 1);
         assert!(g.people().len() >= 12, "{} people", g.people().len());
         assert!((150..=290).contains(&each), "{each} triangles a person");
@@ -1901,39 +1999,46 @@ mod tests {
     }
 
     #[test]
-    fn the_deck_is_split_into_its_shell_and_what_stands_in_it() {
-        let shell = plain(Of::Shell);
-        let furniture = plain(Of::Furniture);
+    fn the_deck_is_an_empty_room_and_the_range_is_drawn_apart() {
         // Floor, ceiling, three whole walls, the east wall in three, the
-        // arch's sill; the bench, the gantry and its bracket, the stand.
+        // arch's sill: nothing stands in it.
+        let shell = plain(Of::Shell);
         assert_eq!(shell.len(), 9, "{shell:#?}");
-        assert_eq!(furniture.len(), 4, "{furniture:#?}");
-        assert!(furniture.iter().any(|p| p.center == BENCH));
-        // Nothing of the pavilion or the land is the deck's.
+        // Nothing of the pavilion, the land or the range is the deck's.
         let all = level::parts().len();
         let glass = level::glass().len();
-        let hull = level::parts()
-            .iter()
-            .filter(|(_, k)| *k == Part::Shuttle)
-            .count();
-        assert_eq!(plain(Of::World).len() + 13 + glass + hull, all);
+        let count = |part: Part| level::parts().iter().filter(|(_, k)| *k == part).count();
+        assert_eq!(
+            plain(Of::World).len() + 9 + glass + count(Part::Shuttle) + count(Part::Range),
+            all
+        );
     }
 
     #[test]
-    fn the_range_is_level_underfoot_falls_away_and_is_low_to_the_north() {
-        // The deck's floor is the ground.
-        for (x, z) in [(0.0, 2.2), (3.4, -4.4), (-3.4, 3.4)] {
-            assert_eq!(range_height(x, z), 0.0);
+    fn the_range_is_flat_where_it_is_walked_and_hides_its_rim() {
+        // Where the simulation's ground is, the drawn ground is too.
+        for at in [START, DRIFT_SPOT, LEDGE_SPOT, BELL_SPOT, ARRIVAL] {
+            assert_eq!(range_height(at.x, at.z), 0.0, "{at}");
         }
-        // Down to the butts: the ground is below the feet out there.
-        assert!(range_height(0.0, -30.0) < -3.0);
-        // The horizon to the north is under the eye; the hills behind are
-        // over it.
-        let eye = 1.6;
-        let north = range_height(0.0, -220.0);
-        let south = range_height(0.0, 220.0);
-        assert!(north < eye, "{north}");
-        assert!(south > eye + 15.0, "{south}");
+        // A few metres past the edge the land is over the rim's rock (six
+        // metres), and far off it is hills.
+        let (lo, hi) = RANGE;
+        for (x, z) in [
+            (lo.x - 4.0, 0.5 * (lo.y + hi.y)),
+            (hi.x + 4.0, 0.5 * (lo.y + hi.y)),
+            (0.0, hi.y + 4.0),
+            (-20.0, lo.y - 4.0),
+        ] {
+            assert!(
+                range_height(x, z) > 6.0,
+                "({x}, {z}): {}",
+                range_height(x, z)
+            );
+        }
+        assert!(range_height(0.0, hi.y + 150.0) > 25.0);
+        // The trail goes stop to stop, and no tree stands on it.
+        assert!(off_trail(START.x, START.z) < 0.01);
+        assert!(off_trail(BELL_SPOT.x, BELL_SPOT.z) < 0.01);
     }
 
     #[test]
@@ -1957,18 +2062,17 @@ mod tests {
     }
 
     #[test]
-    fn no_tree_stands_where_the_player_walks_or_the_log_floats() {
-        assert!(!wooded(START.x, START.z));
-        assert!(!wooded(HAUL_SPOT.x, HAUL_SPOT.z));
-        assert!(!wooded(LOG_START.x, LOG_START.z));
+    fn no_tree_stands_where_the_player_walks() {
+        assert!(!wooded(ROOM_MIDDLE.x, ROOM_MIDDLE.z));
+        assert!(!wooded(BANK.x - 1.5, BANK.y));
         assert!(!wooded(HUT.x, HUT.z));
-        assert!(!wooded(MOUTH.x, MOUTH.z));
+        assert!(!wooded(COUNTER.x, COUNTER.z));
         // Halfway from the arch to the bank.
         assert!(!wooded(13.0, 2.0));
         // Behind the deck, and over the river, there is. (This looked
         // at (-5, -10) before the pavilion was built: Deck 6 stands
         // there now.)
-        assert!(wooded(-5.5, 0.0));
+        assert!(wooded(-10.0, 0.0));
         assert!(wooded(30.0, 0.0));
         // Nothing grows in the pavilion, in the decks beside it, on the
         // pad, on the path, in the shuttle or under its way down.

@@ -12,6 +12,18 @@
    "score": 1.0,
    "want": "Hello there, come on over! First day, is it? Lovely. Pop your bag down by the counter, and I'll find your name on the list. It won't take a minute, and then we'll get you on your way."
   },
+  "cook-canteen--gruff": {
+   "got": "Next, come on, keep it moving. Plates are hot, trays are at the end, and the spoons go back in the pan, not in your pocket. I've got 40 more of you before one o'clock.",
+   "ok": true,
+   "score": 0.971,
+   "want": "Next! Come on, keep it moving. Plates are hot, trays are at the end, and the spoons go back in the pan, not in your pocket. I've got forty more of you before one o'clock."
+  },
+  "cook-canteen--pleased": {
+   "got": "Now that's a proper plate. Go on, sit yourself down by the window and eat it while it's hot. You've earned it, and I'll not have it going cold on my watch.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Now that's a proper plate. Go on, sit yourself down by the window and eat it while it's hot. You've earned it, and I'll not have it going cold on my watch."
+  },
   "pilot-easy--easy": {
    "got": "Morning, everybody. We're about ten minutes out. The air is smooth all the way down, and there's a fine view of the valley off to the left. Sit back, and I'll have you on the ground shortly.",
    "ok": true,
@@ -23,30 +35,6 @@
    "ok": true,
    "score": 1.0,
    "want": "When the doors open, keep to the marked path and follow it straight up to the main building. Take your bag with you, watch the step on the way out, and somebody will meet you inside."
-  },
-  "surveyor-field--calling": {
-   "got": "Hey! Up on the ridge. The creek is over the bank, and it's coming straight through the camp. Get the gear to high ground and bring every rope you've got right now.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Hey! Up on the ridge! The creek is over the bank and it's coming straight through the camp. Get the gear to high ground and bring every rope you've got, right now!"
-  },
-  "surveyor-field--relieved": {
-   "got": "Over here by the creek, up on the ridge. I thought the whole bank was coming through the door, and then that timber swung right into the mouth. Whoever pulled that log across, thank you.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Over here by the creek, up on the ridge. I thought the whole bank was coming through the door, and then that timber swung right into the mouth. Whoever pulled that log across, thank you!"
-  },
-  "surveyor-field--warm": {
-   "got": "Pull up a crate and grab a mug before it goes cold. We spent all morning mapping the basalt ridge above the creek, and the whole valley clears right out once the mist lifts.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Pull up a crate and grab a mug before it goes cold. We spent all morning mapping the basalt ridge above the creek, and the whole valley clears right out once the mist lifts."
-  },
-  "surveyor-field--weary": {
-   "got": "14 miles on wet shale, boots soaked through since noon, and the rain gauge finally tipped over at dusk. I'm leaving the core samples on the bench until morning and turning in early.",
-   "ok": true,
-   "score": 0.97,
-   "want": "Fourteen miles on wet shale, boots soaked through since noon, and the rain gauge finally tipped over at dusk. I'm leaving the core samples on the bench until morning and turning in early."
   },
   "tamsin-crisp--breezy": {
    "got": "Morning and welcome to orientation. Everything in here is solid, dependable, and built on a very careful budget. Take your time looking round, and let's get you started.",

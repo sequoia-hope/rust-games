@@ -25,7 +25,7 @@ mod play {
     use std::rc::Rc;
 
     use hd_quest::body::{Body, HELP};
-    use hd_quest::play::{Play, chapter_for};
+    use hd_quest::play::Play;
     use hd_quest::stage::{self, Stage};
     use hd_sim::{Beat, GameEvent};
     use pk_xr::headless::{Headless, Picture, save_png};
@@ -70,10 +70,9 @@ mod play {
                 Some(name) => Some(Beat::named(name).ok_or(format!("no beat \"{name}\""))?),
                 None => None,
             };
-            let chapter = chapter_for(self.opts.get("chapter").map(String::as_str), beat)?;
-            let mut play = Play::chapter(Tuning::default(), chapter);
+            let mut play = Play::new(Tuning::default());
             let head = Pose::new(Vec3::Y * 1.6, facing(0.0));
-            play.skip_to(beat.unwrap_or(chapter.first()), head);
+            play.skip_to(beat.unwrap_or(Beat::Descent), head);
             let mut b = Body::new(play, self.num("skill", 1.5), self.num("seed", 1.0) as u32);
             b.run(0.5);
             Ok(b)
@@ -145,15 +144,15 @@ mod play {
             .map(|(beat, t)| format!("    {{\"beat\": \"{beat:?}\", \"secs\": {t:.1}}}"))
             .collect();
         format!(
-            "{{\n  \"time\": {:.1},\n  \"beat\": \"{:?}\",\n  \"saved\": {},\n  \"lost\": {},\n  \
-             \"flood\": {:.2},\n  \"hops\": {},\n  \"hops_refused\": {},\n  \"arrows\": {},\n  \
+            "{{\n  \"time\": {:.1},\n  \"beat\": \"{:?}\",\n  \"day_done\": {},\n  \
+             \"targets\": {},\n  \"bites\": {},\n  \"hops\": {},\n  \"hops_refused\": {},\n  \"arrows\": {},\n  \
              \"hits\": {},\n  \"ropes\": {},\n  \"hauls\": {},\n  \"lines_heard\": {},\n  \
              \"words_heard\": {},\n  \"verbs_refused\": {},\n  \"beats\": [\n{}\n  ]\n}}",
             b.play.time,
             g.beat(),
-            g.beat() == Beat::Saved,
-            g.beat() == Beat::Lost,
-            g.flood(),
+            g.beat() == Beat::DayDone,
+            g.targets(),
+            g.bites(),
             c.hops,
             c.hops_refused,
             c.arrows,

@@ -1,11 +1,5 @@
 {
  "clips": {
-  "again.1": {
-   "got": "There you are again. The river's back where it was. Don't think about it. Go.",
-   "ok": true,
-   "score": 1.0,
-   "want": "There you are. Again. The river's back where it was; don't think about it. Go!"
-  },
   "arrive.1": {
    "got": "Oh, good, a person. Welcome to Deck Seven. I'm Tamsin. I do orientation.",
    "ok": true,
@@ -24,11 +18,41 @@
    "score": 1.0,
    "want": "There's a bow on the bench, under the marker. Point at it, close your hand and flick your wrist back. Your gloves fetch small things."
   },
-  "arrive.out": {
-   "got": "Oh, you've found the outdoors. That part's real. Orientation's in here when you're ready.",
+  "bell.1": {
+   "got": "Last one, and it's a long one. See the bell up on the ridge? Ring it.",
    "ok": true,
    "score": 1.0,
-   "want": "Oh, you've found the outdoors! That part's real. Orientation's in here, when you're ready."
+   "want": "Last one, and it's a long one. See the bell up on the ridge? Ring it."
+  },
+  "bell.rung": {
+   "got": "Listen to that. That's the range. Done.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Listen to that! That's the range, done."
+  },
+  "bird.1": {
+   "got": "One.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One!"
+  },
+  "bird.2": {
+   "got": "Two, they're folded by hand, you know, not by mine.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Two. They're folded by hand, you know. Not by mine."
+  },
+  "bird.3": {
+   "got": "Three. The rest can fly home.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Three. The rest can fly home."
+  },
+  "birds.1": {
+   "got": "Oh, that case was full of birds, paper ones. Three of them, if you'd be so kind.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Oh! That case was full of birds. Paper ones. Three of them, if you'd be so kind."
   },
   "bow.1": {
    "got": "Lovely. It stays in your hand, so relax your grip. Squeeze and hold if you ever want rid of it.",
@@ -47,6 +71,42 @@
    "ok": true,
    "score": 1.0,
    "want": "Pop all three. Nobody is timing you. I'm timing you a little."
+  },
+  "cook.done": {
+   "got": "That's a lunch. Go and sit at a table by the window and enjoy it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's a lunch! Go and sit at a table by the window, and enjoy it."
+  },
+  "cook.early": {
+   "got": "Sit down first. Tables are by the window. Nobody eats at my counter.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Sit down first! Tables are by the window. Nobody eats at my counter."
+  },
+  "cook.hail": {
+   "got": "Next, tray first. Trays are at the end of the counter.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Next! Tray first. Trays are at the end of the counter."
+  },
+  "cook.notray": {
+   "got": "Tray first, then food. That's the order. I didn't make the order.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Tray first! Then food. That's the order. I didn't make the order."
+  },
+  "cook.splat": {
+   "got": "Put, I said, not throw. Everyone throws.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Put, I said. Not throw. Everyone throws."
+  },
+  "cook.tray": {
+   "got": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray."
   },
   "desk.ask": {
    "got": "Sign in, please. Close your hand on the pen by the sheet and put a big X on the sheet in front of you.",
@@ -103,22 +163,52 @@
    "want": "Pick it up off the desk and press it to your other wrist. It holds on by itself."
   },
   "done.1": {
-   "got": "And that's day one. You signed in. You found the room, and you popped three balloons. Model employee.",
+   "got": "That's lunch, and that's day one. Well done, you.",
    "ok": true,
    "score": 1.0,
-   "want": "And that's day one. You signed in, you found the room and you popped three balloons. Model employee."
+   "want": "That's lunch, and that's day one. Well done, you."
   },
   "done.2": {
-   "got": "The program's ending, so the bow goes back to the deck, and the doors open. That's you finished for today. Rope work tomorrow.",
+   "got": "Tomorrow it's deck five. Wear something you don't mind getting a little wet.",
    "ok": true,
-   "score": 0.957,
-   "want": "The program's ending, so the bow goes back to the deck, and the door's open. That's you finished for today. Rope work tomorrow."
+   "score": 1.0,
+   "want": "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet."
   },
   "door.shut": {
    "got": "That's just the door. It does that while a program is running.",
    "ok": true,
    "score": 1.0,
    "want": "That's just the door. It does that while a program is running."
+  },
+  "drift.1": {
+   "got": "These ones won't hold still. The wind brings them across, so aim a little ahead of them. Three, please.",
+   "ok": true,
+   "score": 1.0,
+   "want": "These ones won't hold still. The wind brings them across, so aim a little ahead of them. Three, please."
+  },
+  "drift.done": {
+   "got": "Three. You led them. Nobody teaches that. I just did.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Three! You led them. Nobody teaches that; I just did."
+  },
+  "drift.next": {
+   "got": "Next up, the big rock. Follow the flags.",
+   "ok": true,
+   "score": 0.875,
+   "want": "Next stop, the big rock. Follow the flags."
+  },
+  "eat.1": {
+   "got": "How is it? Don't answer. Chew.",
+   "ok": true,
+   "score": 1.0,
+   "want": "How is it? Don't answer. Chew."
+  },
+  "eat.2": {
+   "got": "Everything on that tray was grown here, mostly here, near here.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Everything on that tray was grown here. Mostly here. Near here."
   },
   "gloves.heavy": {
    "got": "The gloves only fetch what one hand can carry. Anything bigger wants a rope.",
@@ -138,11 +228,23 @@
    "score": 1.0,
    "want": "Reach over your shoulder for an arrow, put its end on the string, draw back and open your hand."
   },
-  "hint.bow": {
-   "got": "The bow's on the bench in the deck. Under the marker, pick it up or point at it. Close your hand and flick.",
+  "hint.bell": {
+   "got": "The bell's up on the ridge, past the rock. Aim high. It's further than it looks.",
    "ok": true,
    "score": 1.0,
-   "want": "The bow's on the bench in the deck, under the marker. Pick it up, or point at it, close your hand and flick."
+   "want": "The bell's up on the ridge, past the rock. Aim high; it's further than it looks."
+  },
+  "hint.birds": {
+   "got": "The paper birds are circling over the rock. Lead them, like the balloons.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The paper birds are circling over the rock. Lead them, like the balloons."
+  },
+  "hint.bow": {
+   "got": "The bow is on the bench under the marker. Pick it up, or point at it. Close your hand and flick.",
+   "ok": true,
+   "score": 0.95,
+   "want": "The bow's on the bench, under the marker. Pick it up, or point at it, close your hand and flick."
   },
   "hint.closer": {
    "got": "A bit far? Push a thumbstick forward, aim at the floor, and let go. Closer counts.",
@@ -162,6 +264,18 @@
    "score": 1.0,
    "want": "Out of the hatch and down the path: thumbstick forward, aim at the ground, let go. The glass doors are straight ahead."
   },
+  "hint.drift": {
+   "got": "Aim a little ahead of a balloon where it's going to be, not where it is.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Aim a little ahead of a balloon, where it's going to be, not where it is."
+  },
+  "hint.eat": {
+   "got": "Sit at a table. Pick something up off your tray and bring it to your mouth.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Sit at a table, pick something up off your tray, and bring it to your mouth."
+  },
   "hint.finddeck": {
    "got": "Raise your wrist and look at the watch. Its arrow points the way to deck seven. Thumbstick forward to move.",
    "ok": true,
@@ -174,23 +288,11 @@
    "score": 1.0,
    "want": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go."
   },
-  "hint.leave": {
-   "got": "Take the bow and go out through the arch.",
+  "hint.lunch": {
+   "got": "Lunch is in the cafeteria through the atrium on the riverside. Follow your watch.",
    "ok": true,
-   "score": 1.0,
-   "want": "Take the bow and go out through the arch."
-  },
-  "hint.return": {
-   "got": "Come back inside the deck.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Come back inside the deck."
-  },
-  "hint.river": {
-   "got": "Go to the bank by the mouth of the cut, and put a rope arrow in the log across the water.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Go to the bank by the mouth of the cut, and put a rope arrow in the log across the water."
+   "score": 0.867,
+   "want": "Lunch is in the cafeteria, through the atrium on the river side. Follow your watch."
   },
   "hint.rope": {
    "got": "Hold the lower of the two buttons under your bow thumb while you reach back. That's a rope arrow. Then haul on the line.",
@@ -198,11 +300,11 @@
    "score": 1.0,
    "want": "Hold the lower of the two buttons under your bow thumb while you reach back: that's a rope arrow. Then haul on the line."
   },
-  "hint.rule": {
-   "got": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about.",
+  "hint.serve": {
+   "got": "A handful from each pan onto your tray. Four things. It's a balanced lunch.",
    "ok": true,
    "score": 1.0,
-   "want": "Take the canister from the stand and carry it out through the arch. A thumbstick forward gets you about."
+   "want": "A handful from each pan, onto your tray. Four things. It's a balanced lunch."
   },
   "hint.signin": {
    "got": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
@@ -210,113 +312,23 @@
    "score": 1.0,
    "want": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet."
   },
+  "hint.trail": {
+   "got": "Follow the flags down the trail. Raise your watch; its arrow points the way.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Follow the flags down the trail. Raise your watch: its arrow points the way."
+  },
   "hint.watch": {
    "got": "The watch is on the desk. Close your hand on it, then press it against your other wrist.",
    "ok": true,
    "score": 1.0,
    "want": "The watch is on the desk. Close your hand on it, then press it against your other wrist."
   },
-  "incident.1": {
-   "got": "So the next module is about ladders, and oh.",
+  "ledge.1": {
+   "got": "See the case up on that rock? There are no stairs. Stairs were last year's budget.",
    "ok": true,
    "score": 1.0,
-   "want": "So, the next module is about ladders, and... oh."
-  },
-  "incident.2": {
-   "got": "That was main power. That's fine. Decks have their own. That's not fine, is it?",
-   "ok": true,
-   "score": 1.0,
-   "want": "That was main power. That's fine. Decks have their own... that's not fine, is it."
-  },
-  "incident.3": {
-   "got": "The spill gates fail open when the power drops, which was a design decision.",
-   "ok": true,
-   "score": 1.0,
-   "want": "The spill gates fail open when the power drops. Which was a design decision."
-  },
-  "incident.4": {
-   "got": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on.",
-   "ok": true,
-   "score": 1.0,
-   "want": "The river is coming down the old cut into the hollow. There's a survey hut in the hollow, and its light is on."
-  },
-  "incident.5": {
-   "got": "Go, take the bow. I know. Just try it.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Go. Take the bow. I know. Just try it."
-  },
-  "ines.hello": {
-   "got": "Morning. You must be the new one. I'm Inez. Mind the cut. It's deeper than it looks.",
-   "ok": true,
-   "score": 0.941,
-   "want": "Morning! You must be the new one. I'm Ines. Mind the cut; it's deeper than it looks."
-  },
-  "ines.hey": {
-   "got": "Hey, mind where you point that thing.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Hey! Mind where you point that thing!"
-  },
-  "ines.near": {
-   "got": "You're from the deck. It's the cut. Block the mouth of the cut, or all this goes under.",
-   "ok": true,
-   "score": 1.0,
-   "want": "You're from the deck? It's the cut! Block the mouth of the cut, or all this goes under!"
-  },
-  "ines.roof": {
-   "got": "I'm on the roof now. Whatever you're doing up there, do it faster.",
-   "ok": true,
-   "score": 1.0,
-   "want": "I'm on the roof now. Whatever you're doing up there, do it faster!"
-  },
-  "ines.step": {
-   "got": "It's over the step. I'm taking the instruments up on the roof.",
-   "ok": true,
-   "score": 1.0,
-   "want": "It's over the step! I'm taking the instruments up on the roof."
-  },
-  "ines.thanks": {
-   "got": "That was you. Thank you. Properly, I owe you a lunch, and the deck owes me an explanation.",
-   "ok": true,
-   "score": 1.0,
-   "want": "That was you? Thank you. Properly. I owe you a lunch, and the deck owes me an explanation."
-  },
-  "ines.water": {
-   "got": "Deck seven, hello. There's water coming down the cut. A lot of water.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Deck Seven? Hello? There's water coming down the cut. A lot of water!"
-  },
-  "lost.1": {
-   "got": "The hut's gone under. I'm going to log that as weather.",
-   "ok": true,
-   "score": 1.0,
-   "want": "The hut's gone under. I'm going to log that as weather."
-  },
-  "lost.2": {
-   "got": "Good news! The deck kept a copy of you from a few minutes ago when the hut was dry. Legal says that's still you. There's a form.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Good news: the deck kept a copy of you from a few minutes ago, when the hut was dry. Legal says that's still you. There's a form."
-  },
-  "module.bow": {
-   "got": "Ready for the next one? The bow is back on the bench. Take it as you did before.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Ready for the next one? The bow is back on the bench. Take it as you did before."
-  },
-  "persist.1": {
-   "got": "You're still holding it. You should not still be holding it. Nobody tell compliance.",
-   "ok": true,
-   "score": 1.0,
-   "want": "You're still holding it. You should not still be holding it. Nobody tell Compliance."
-  },
-  "persist.2": {
-   "got": "I can't seem to follow you out there. Odd. I've never tried. I'm on your wrist, apparently.",
-   "ok": true,
-   "score": 1.0,
-   "want": "I can't seem to follow you out there. Odd; I've never tried. I'm on your wrist, apparently."
+   "want": "See the case up on that rock? There are no stairs. Stairs were last year's budget."
   },
   "pilot.1": {
    "got": "Morning. That's the institute coming up through the haze. The big glass pavilion by the river.",
@@ -360,53 +372,23 @@
    "score": 1.0,
    "want": "Three! Wonderful."
   },
-  "river.1": {
-   "got": "See the log across the water? It used to block the cut. Put a rope arrow in it and haul it back into the mouth.",
+  "reveal.1": {
+   "got": "And that's the program finished.",
    "ok": true,
    "score": 1.0,
-   "want": "See the log across the water? It used to block the cut. Put a rope arrow in it and haul it back into the mouth."
+   "want": "And that's the program finished."
   },
-  "river.attached": {
-   "got": "You've got it. Now haul. It's wedged in the gravel, so keep at it.",
+  "reveal.2": {
+   "got": "Same room you walked into. It just does a lot with it.",
    "ok": true,
    "score": 1.0,
-   "want": "You've got it! Now haul. It's wedged in the gravel, so keep at it."
+   "want": "Same room you walked into. It just does a lot with it."
   },
-  "river.free": {
-   "got": "It's off the gravel. Keep a hand on that line, or the river takes it back.",
+  "reveal.3": {
+   "got": "That's your morning. Lunch is in the cafeteria off the atrium. Your watch knows the way.",
    "ok": true,
    "score": 1.0,
-   "want": "It's off the gravel! Keep a hand on that line, or the river takes it back."
-  },
-  "river.lodged": {
-   "got": "It's in. The cut's blocked. Look at the hollow. Look, it's going down.",
-   "ok": true,
-   "score": 1.0,
-   "want": "It's in. The cut's blocked. Look at the hollow. Look! It's going down."
-  },
-  "river.loose": {
-   "got": "The line's off. Put another rope arrow in it.",
-   "ok": true,
-   "score": 1.0,
-   "want": "The line's off. Put another rope arrow in it."
-  },
-  "river.slip": {
-   "got": "It's getting away. Hand over hand. Take it with the other hand before you let go.",
-   "ok": true,
-   "score": 1.0,
-   "want": "It's getting away! Hand over hand: take it with the other hand before you let go."
-  },
-  "river.swing": {
-   "got": "That's it. The current has it now. Let it swing in.",
-   "ok": true,
-   "score": 1.0,
-   "want": "That's it! The current has it now. Let it swing in!"
-  },
-  "rope.1": {
-   "got": "Now the fun one. There's a supply case up on the gantry, and no stairs. Stairs were last year's budget.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Now the fun one. There's a supply case up on the gantry and no stairs. Stairs were last year's budget."
+   "want": "That's your morning. Lunch is in the cafeteria, off the atrium. Your watch knows the way."
   },
   "rope.2": {
    "got": "Your bow hand has two buttons under its thumb. Hold the lower one as you reach back for an arrow. That makes it a rope arrow.",
@@ -444,59 +426,17 @@
    "score": 1.0,
    "want": "It's down! Now bring it in. Keep hauling till it's at your feet."
   },
-  "rule.1": {
-   "got": "Last thing, and it's the important one. There's a sample canister on the stand by the arch.",
+  "trail.1": {
+   "got": "There's a lot more range than this. Follow the flags down the trail. I'll meet you at the meadow.",
    "ok": true,
    "score": 1.0,
-   "want": "Last thing, and it's the important one. There's a sample canister on the stand by the arch."
+   "want": "There's a lot more range than this. Follow the flags down the trail; I'll meet you at the meadow."
   },
-  "rule.2": {
-   "got": "Take it out through the arch. To get about, push a thumbstick forward. Aim at the floor, and let go.",
+  "trail.2": {
+   "got": "Thumbstick forward, aim at the ground. Let go. Your watch points the way too.",
    "ok": true,
    "score": 1.0,
-   "want": "Take it out through the arch. To get about, push a thumbstick forward, aim at the floor and let go."
-  },
-  "rule.3": {
-   "got": "Completely painless for canisters. We did have a few misfires with people. Real personnel issues.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Completely painless! For canisters. We did have a few misfires with people. Real personnel issues."
-  },
-  "rule.4": {
-   "got": "Anyway, pop back inside. One more module, and then it's lunch.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Anyway! Pop back inside. One more module and then it's lunch."
-  },
-  "rule.early": {
-   "got": "That's gone. It'll be back where the deck keeps it. What the deck makes, the deck keeps. We'll get to that.",
-   "ok": true,
-   "score": 1.0,
-   "want": "That's gone. It'll be back where the deck keeps it. What the deck makes, the deck keeps; we'll get to that."
-  },
-  "rule.gone": {
-   "got": "And it's gone. That's the rule. What the deck makes, the deck keeps. Anything of ours that crosses the threshold is unmade.",
-   "ok": true,
-   "score": 1.0,
-   "want": "And it's gone. That's the Rule: what the deck makes, the deck keeps. Anything of ours that crosses the threshold is unmade."
-  },
-  "saved.1": {
-   "got": "Hey, up there! That was you. Thank you. Come over to the edge where I can see you.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Hey! Up there! That was you? Thank you! Come over to the edge where I can see you!"
-  },
-  "saved.2": {
-   "got": "You saved somebody on your first day. That's eleven loyalty points. Ten after the bow.",
-   "ok": true,
-   "score": 1.0,
-   "want": "You saved somebody on your first day. That's eleven loyalty points. Ten, after the bow."
-  },
-  "saved.3": {
-   "got": "Main power's still out though, which means the other decks are one thing at a time. Lunch.",
-   "ok": true,
-   "score": 1.0,
-   "want": "Main power's still out, though. Which means the other decks are... one thing at a time. Lunch."
+   "want": "Thumbstick forward, aim at the ground, let go. Your watch points the way too."
   }
  },
  "min": 0.8

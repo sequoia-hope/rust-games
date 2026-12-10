@@ -581,3 +581,31 @@ the size of a page tipped like a lectern. A level without one takes no
 ink. The cross a shot leaves on the whiteboard (`mark_board`) still
 reads `room::BOARD` directly: it is the playground's own.
 
+
+## P34. Steered balloons, things that ride on a held tray, a prop put anywhere (2026-12-10)
+
+Holodeck's range and lunch (H34, H35, H37) asked three things of the
+simulation, all added, none changing what the playground does:
+
+- **A game steers its balloons** (`Sim::steer_balloon(i, at, v)`): a
+  balloon's home is where the game says, moving on at `v` until it is
+  steered again, so a balloon steered once a second goes smoothly between.
+  `None` floats it where it started, as before. The playground's own
+  balloons keep `balloon_at`. **The aim assist leads** a thing on the
+  move: the cone is round where it will be when the arrow arrives, three
+  passes of distance over speed, not where it is now. A still target is
+  as it was.
+- **What rests on a held thing goes with it.** A loose dynamic prop in
+  contact with a held one and over its footprint (or over one of those,
+  three deep: a pile) is moved with the hand that frame, as the held
+  thing is. Without it a tray of food slid out from under its food at
+  every teleport and snap turn, which move the hands in one frame. Only
+  for a held thing: a thing on a table is the table's business.
+- **`Sim::place_prop(i, pose, v)`** brings a stashed prop into the world
+  anywhere, moving (a handful of food coming apart into bits as it is
+  put down). It is `show_prop` and then a pose and a velocity.
+
+Not chosen: making the food's bits children of the tray (a joint each,
+broken when tipped: a tray tipped would never spill, or would spill all
+at once); steering balloons by force (wobbles, and the assist could not
+lead what it could not predict).

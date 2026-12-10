@@ -1,9 +1,9 @@
-//! Holodeck's own sounds: what the story sounds like (the deck making and
-//! unmaking things, the power going, the log going home, the form; the
-//! shuttle touching down, its hatch, the stamp at the desk, the watch's
-//! strap, Deck 7's door), the land's loops (the river, the rain, the wind,
-//! the threshold's hum, the shuttle's engines, the atrium's air), and the
-//! recorded lines. The hands' and props' sounds are the playground's
+//! Holodeck's own sounds: what the story sounds like (the shuttle
+//! touching down, its hatch, the stamp at the desk, the watch's strap,
+//! Deck 7's door and the range's gate, the bell, the program going out,
+//! lunch landing everywhere), the land's loops (the river, the range's
+//! wind, the shuttle's engines, the atrium's air), and the recorded
+//! lines. The hands' and props' sounds are the playground's
 //! (`vp_quest::play::event_sfx`).
 //!
 //! Level 1's sounds are stand-ins from what `vp_audio` already has
@@ -15,7 +15,7 @@
 
 use glam::Vec3;
 use hd_sim::lines::{LINES, Speaker};
-use hd_sim::{Beat, Game, GameEvent, level};
+use hd_sim::{Game, GameEvent, level};
 use vp_audio::{AudioCommand, ClipBank, LoopKind, SoundId, load_clips_for};
 use vp_sim::Pose;
 
@@ -50,32 +50,24 @@ pub fn load_voice_clips(bank: &ClipBank, read: &dyn Fn(&str) -> Option<Vec<u8>>)
     load_clips_for(bank, &script, read)
 }
 
-/// Where a line's speaker is heard from: Tamsin stands at her projection
-/// spot while inside an active deck, or speaks from the player's wrist
-/// outside it; the surveyor calls from where she is, the hut's porch or
-/// its roof; the pilot from the intercom over the cabin's hatch; the
-/// clerk from behind the desk.
+/// Where a line's speaker is heard from: Tamsin from where she stands
+/// when she is there to see (in the range, in the room after), else from
+/// the player's wrist; the pilot from the intercom over the cabin's
+/// hatch; the clerk from behind the desk; the cook from behind the
+/// counter.
 pub fn speaker_pos(game: &Game, speaker: Speaker, head: Pose) -> Vec3 {
     match speaker {
         Speaker::Guide => {
-            if level::in_deck(head.position) && game.guide().presence > 0.1 {
-                level::GUIDE_SPOT + Vec3::Y * 1.55
+            let g = game.guide();
+            if g.presence > 0.1 && (g.at - head.position).length() < 25.0 {
+                g.at + Vec3::Y * 1.55
             } else {
                 head.position + head.rotation * Vec3::new(-0.22, -0.28, -0.32)
             }
         }
-        Speaker::Surveyor => game.surveyor().at + Vec3::Y * 1.6,
         Speaker::Pilot => level::CABIN + INTERCOM,
         Speaker::Clerk => level::CLERK + Vec3::Y * 1.5,
-    }
-}
-
-/// The sound of signing the Dissolution Incident Form: a rubber stamp on paper.
-pub fn form_signed(pos: Option<Vec3>) -> AudioCommand {
-    AudioCommand::TriggerSfx {
-        id: SoundId::FormStamp,
-        pos,
-        gain: 0.9,
+        Speaker::Cook => level::COOK + Vec3::Y * 1.5,
     }
 }
 
@@ -83,127 +75,84 @@ pub fn form_signed(pos: Option<Vec3>) -> AudioCommand {
 /// the ears at `head`.
 pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
     let mut cmds = Vec::new();
+    let mut sfx =
+        |id, pos: Option<Vec3>, gain| cmds.push(AudioCommand::TriggerSfx { id, pos, gain });
     for &ev in &game.events {
         match ev {
-            // In Level 1 a thing is only ever taken back when its program
-            // ends, and that has its own sound, all round: the unmaking's
-            // is the Rule's, glassy and a little wrong, and is kept for it.
-            GameEvent::Dissolved { .. } if !game.rule_runs() => {}
-            GameEvent::Dissolved { at, .. } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::DeckDissolve,
-                pos: Some(at),
-                gain: 0.85,
-            }),
-            GameEvent::Made { at, .. } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::DeckMake,
-                pos: Some(at),
-                gain: 0.75,
-            }),
-            GameEvent::PowerLost => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::PowerLost,
-                pos: None,
-                gain: 0.95,
-            }),
-            GameEvent::Lodged => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::LogLodged,
-                pos: Some(level::MOUTH),
-                gain: 1.0,
-            }),
-            GameEvent::Reconstituted => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::Reconstituted,
-                pos: Some(head.position),
-                gain: 0.85,
-            }),
-            GameEvent::Beat(Beat::Saved) => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::SavedRelief,
-                pos: None,
-                gain: 0.80,
-            }),
-            GameEvent::Freed => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::LogFreed,
-                pos: Some(game.sim.prop_pose(game.props.log).position),
-                gain: 1.0,
-            }),
-            // Level 1 (DECISIONS H30): its own sounds, each where it happens.
+            // What goes with the program has the program's own sound, all
+            // round (below); and nothing is made with a sound: the range
+            // is a place, not a trick, until it ends.
+            GameEvent::Dissolved { .. } | GameEvent::Made { .. } => {}
+            // DECISIONS H30: stand-ins, each where it happens.
             // The pad comes up under the cabin's floor.
-            GameEvent::Touchdown => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::ShuttleTouchdown,
-                pos: Some(Vec3::new(head.position.x, level::CABIN.y, head.position.z)),
-                gain: 1.0,
-            }),
+            GameEvent::Touchdown => sfx(
+                SoundId::ShuttleTouchdown,
+                Some(Vec3::new(head.position.x, level::CABIN.y, head.position.z)),
+                1.0,
+            ),
             // The hatch: its seal, then the slab swinging up and out.
-            GameEvent::HatchOpened => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::HatchOpen,
-                pos: Some(level::hatch_pose(0.0).position),
-                gain: 0.9,
-            }),
+            GameEvent::HatchOpened => sfx(
+                SoundId::HatchOpen,
+                Some(level::hatch_pose(0.0).position),
+                0.9,
+            ),
             // The clerk's stamp on the sheet, and the desk taking it.
             GameEvent::Signed { .. } => {
-                for (id, gain) in [(SoundId::FormStamp, 0.7), (SoundId::SignedChime, 0.8)] {
-                    cmds.push(AudioCommand::TriggerSfx {
-                        id,
-                        pos: Some(level::SHEET.center),
-                        gain,
-                    });
-                }
+                sfx(SoundId::FormStamp, Some(level::SHEET.center), 0.7);
+                sfx(SoundId::SignedChime, Some(level::SHEET.center), 0.8);
             }
             // The watch set down on the desk.
-            GameEvent::WatchOut { at } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::Seat,
-                pos: Some(at),
-                gain: 0.7,
-            }),
+            GameEvent::WatchOut { at } => sfx(SoundId::Seat, Some(at), 0.7),
             // Its strap closing on the wrist, and the watch waking.
-            GameEvent::WatchOn { hand } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::WatchOn,
-                pos: game.sim.hand_views()[hand]
+            GameEvent::WatchOn { hand } => sfx(
+                SoundId::WatchOn,
+                game.sim.hand_views()[hand]
                     .pose
                     .map(|p| p.apply(level::WRIST)),
-                gain: 0.9,
-            }),
-            // Deck 7's door, sliding into the wall or out of it.
-            GameEvent::Door { .. } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::DeckDoor,
-                pos: Some(level::door_pose(0.5).position),
-                gain: 0.8,
-            }),
-            // The program begins when the bow is in hand, and the room
-            // opens into a place; and ends, and is a room again. Both are
-            // the deck's, all round.
-            GameEvent::Beat(Beat::Balloons) if !game.rule_runs() => {
-                cmds.push(AudioCommand::TriggerSfx {
-                    id: SoundId::ProgramStart,
-                    pos: None,
-                    gain: 0.8,
-                })
+                0.9,
+            ),
+            // Deck 7's door, sliding into the wall or out of it; the
+            // range's gate, as like it as one door is to another.
+            GameEvent::Door { .. } => {
+                sfx(SoundId::DeckDoor, Some(level::door_pose(0.5).position), 0.8)
             }
-            GameEvent::ProgramEnded => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::ProgramEnd,
-                pos: None,
-                gain: 0.8,
-            }),
+            GameEvent::Gate { .. } => {
+                sfx(SoundId::DeckDoor, Some(level::gate_pose(0.5).position), 0.8)
+            }
+            // The bell: a clang and its ring, from the ridge.
+            GameEvent::BellRung { at } => {
+                sfx(SoundId::ArrowHit, Some(at), 1.0);
+                sfx(SoundId::SignedChime, Some(at), 1.0);
+            }
+            // The case bursting open at the feet.
+            GameEvent::BirdsOut { at } => sfx(SoundId::Unstash, Some(at), 0.9),
+            // The program going out, all round: the one sound of the deck
+            // the day has.
+            GameEvent::ProgramEnding => sfx(SoundId::ProgramEnd, None, 0.85),
+            // Lunch: a handful landing, harder when thrown; a mouthful.
+            GameEvent::Splat { at, hard, .. } => {
+                sfx(SoundId::Crush, Some(at), if hard { 0.8 } else { 0.5 })
+            }
+            GameEvent::Bite { at, .. } => sfx(SoundId::Crush, Some(at), 0.3),
             // A thing set back where it belongs, quietly.
-            GameEvent::PutBack { at, .. } => cmds.push(AudioCommand::TriggerSfx {
-                id: SoundId::Stash,
-                pos: Some(at),
-                gain: 0.5,
-            }),
-            GameEvent::Beat(_) | GameEvent::Said(_) => {}
+            GameEvent::PutBack { at, .. } => sfx(SoundId::Stash, Some(at), 0.5),
+            GameEvent::Beat(_)
+            | GameEvent::Said(_)
+            | GameEvent::Moved { .. }
+            | GameEvent::ProgramStarted
+            | GameEvent::ProgramEnded => {}
         }
     }
     cmds
 }
 
 /// The loops as they should be now: the river from the water, where it
-/// can be heard (not in the shuttle, faintly through the pavilion's glass,
-/// not from far off); rain and wind with the storm (`storm` 0..1,
-/// `play::Play::storm`); the threshold's hum while the Rule runs and the
-/// deck has power; water pouring down the cut into the hollow until the
-/// log lodges; the shuttle's engines on the way down; the atrium's air.
+/// can be heard (not in the shuttle, faintly through the pavilion's
+/// glass, not from far off); the wind over the range while the player is
+/// in it; the shuttle's engines on the way down; the atrium's air.
 /// `head` is the head in the simulation: on the way down the land's
 /// sounds are placed from where the cabin is shown ([`Game::descent`]).
-pub fn ambience(game: &Game, storm: f32, head: Pose) -> Vec<AudioCommand> {
-    let storm = storm.clamp(0.0, 1.0);
+pub fn ambience(game: &Game, head: Pose) -> Vec<AudioCommand> {
     let at = head.position;
     let inside = level::in_deck(at);
     // How much of the outdoors is heard: nothing in the shuttle until its
@@ -213,14 +162,13 @@ pub fn ambience(game: &Game, storm: f32, head: Pose) -> Vec<AudioCommand> {
         0.0
     } else if cabin {
         game.hatch()
-    } else if level::in_atrium(at) {
+    } else if level::in_atrium(at) || level::in_cafe(at) {
         0.3
     } else if inside {
         0.45
     } else {
         1.0
     };
-    let indoor_muffle = open_air;
 
     let river_pos = Vec3::new(
         at.x.clamp(level::RIVER_X.0, level::RIVER_X.1),
@@ -229,7 +177,7 @@ pub fn ambience(game: &Game, storm: f32, head: Pose) -> Vec<AudioCommand> {
     );
     let away = (river_pos - at).length();
     let near = 1.0 - ((away - RIVER_NEAR) / (RIVER_FAR - RIVER_NEAR)).clamp(0.0, 1.0);
-    let river = 0.50 * indoor_muffle * near;
+    let river = 0.50 * open_air * near;
     let mut cmds = Vec::new();
     if river > 0.005 {
         cmds.push(AudioCommand::SetLoop {
@@ -260,9 +208,9 @@ pub fn ambience(game: &Game, storm: f32, head: Pose) -> Vec<AudioCommand> {
     } else {
         cmds.push(AudioCommand::ClearLoop { slot: SLOT_ENGINE });
     }
-    // The atrium: the murmur of the people in it, from the middle of the
-    // hall overhead.
-    if level::in_atrium(at) {
+    // The atrium and the cafeteria: the murmur of the people in it, from
+    // the middle of the hall overhead.
+    if level::in_atrium(at) || level::in_cafe(at) {
         let (lo, hi) = level::ATRIUM;
         cmds.push(AudioCommand::SetLoop {
             slot: SLOT_ROOM,
@@ -273,68 +221,27 @@ pub fn ambience(game: &Game, storm: f32, head: Pose) -> Vec<AudioCommand> {
                 0.5 * (lo.y + hi.y),
             ),
             vel: Vec3::ZERO,
-            gain: 0.35,
+            gain: if level::in_cafe(at) { 0.2 } else { 0.35 },
         });
     } else {
         cmds.push(AudioCommand::ClearLoop { slot: SLOT_ROOM });
     }
-
-    if storm > 0.02 {
-        cmds.push(AudioCommand::SetLoop {
-            slot: SLOT_RAIN,
-            kind: LoopKind::Rain,
-            pos: at + Vec3::Y * 2.5,
-            vel: Vec3::ZERO,
-            gain: (0.07 + 0.21 * storm) * indoor_muffle,
-        });
+    // The range: wind across open country, from upwind, going quiet as
+    // the program goes out.
+    if level::in_program(at) {
         cmds.push(AudioCommand::SetLoop {
             slot: SLOT_WIND,
             kind: LoopKind::MountainWind,
-            pos: at + Vec3::new(6.0, 4.0, 0.0),
+            pos: at + Vec3::new(-8.0, 5.0, -6.0),
             vel: Vec3::ZERO,
-            gain: (0.14 + 0.50 * storm) * indoor_muffle,
+            gain: 0.22 * (1.0 - game.program_fade()),
         });
     } else {
-        cmds.push(AudioCommand::ClearLoop { slot: SLOT_RAIN });
         cmds.push(AudioCommand::ClearLoop { slot: SLOT_WIND });
     }
-
-    if game.rule_runs() && game.power() {
-        let threshold_pos = Vec3::new(
-            level::THRESHOLD_X,
-            1.1,
-            0.5 * (level::ARCH_Z.0 + level::ARCH_Z.1),
-        );
-        cmds.push(AudioCommand::SetLoop {
-            slot: SLOT_THRESHOLD,
-            kind: LoopKind::ThresholdHum,
-            pos: threshold_pos,
-            vel: Vec3::ZERO,
-            gain: 0.48,
-        });
-    } else {
-        cmds.push(AudioCommand::ClearLoop {
-            slot: SLOT_THRESHOLD,
-        });
+    for slot in [SLOT_RAIN, SLOT_THRESHOLD, SLOT_POUR] {
+        cmds.push(AudioCommand::ClearLoop { slot });
     }
-
-    if !game.power() && !game.lodged() {
-        let pour_pos = Vec3::new(
-            0.5 * (level::CUT_A.0.x + level::CUT_A.1.x),
-            level::BED_Y,
-            at.z.clamp(level::CUT_A.0.y, level::CUT_B.1.y),
-        );
-        cmds.push(AudioCommand::SetLoop {
-            slot: SLOT_POUR,
-            kind: LoopKind::WaterPour,
-            pos: pour_pos,
-            vel: Vec3::ZERO,
-            gain: 0.38 * indoor_muffle,
-        });
-    } else {
-        cmds.push(AudioCommand::ClearLoop { slot: SLOT_POUR });
-    }
-
     cmds
 }
 
@@ -343,7 +250,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::Arc;
 
-    use hd_sim::Chapter;
+    use hd_sim::Beat;
     use vp_audio::{OfflineMixer, SAMPLE_RATE, measure_dbfs};
     use vp_sim::Tuning;
 
@@ -355,106 +262,6 @@ mod tests {
             assert_eq!(line_index(l.id), Some(idx as u16));
         }
         assert_eq!(line_index("no.such.line"), None);
-    }
-
-    #[test]
-    fn story_sounds_maps_all_story_events() {
-        let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
-        let head = Pose::at(level::START + Vec3::Y * 1.6);
-        g.events = vec![
-            GameEvent::Dissolved {
-                prop: 0,
-                at: Vec3::new(3.6, 1.0, 1.0),
-            },
-            GameEvent::Made {
-                prop: 1,
-                at: Vec3::new(0.0, 1.5, -1.0),
-            },
-            GameEvent::PowerLost,
-            GameEvent::Freed,
-            GameEvent::Lodged,
-            GameEvent::Reconstituted,
-            GameEvent::Beat(Beat::Saved),
-        ];
-        let expected_log_pos = g.sim.prop_pose(g.props.log).position;
-        let cmds = story_sounds(&g, head);
-        let freed_cmd = cmds.iter().find(|c| {
-            matches!(
-                c,
-                AudioCommand::TriggerSfx {
-                    id: SoundId::LogFreed,
-                    ..
-                }
-            )
-        });
-        assert!(
-            matches!(
-                freed_cmd,
-                Some(AudioCommand::TriggerSfx {
-                    id: SoundId::LogFreed,
-                    pos: Some(p),
-                    gain,
-                }) if (*p - expected_log_pos).length() < 1e-4 && *gain <= 1.0
-            ),
-            "expected GameEvent::Freed to emit LogFreed at log position with gain <= 1.0, got {cmds:?}"
-        );
-        let ids: Vec<SoundId> = cmds
-            .into_iter()
-            .filter_map(|c| match c {
-                AudioCommand::TriggerSfx { id, .. } => Some(id),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(
-            ids,
-            vec![
-                SoundId::DeckDissolve,
-                SoundId::DeckMake,
-                SoundId::PowerLost,
-                SoundId::LogFreed,
-                SoundId::LogLodged,
-                SoundId::Reconstituted,
-                SoundId::SavedRelief,
-            ]
-        );
-    }
-
-    #[test]
-    fn ambience_tracks_power_storm_and_lodged() {
-        let mut g = Game::chapter(Tuning::default(), Chapter::Deck7);
-        let head = Pose::at(level::HAUL_SPOT + Vec3::Y * 1.6);
-        let has_loop = |cmds: &[AudioCommand], slot: u8, kind: LoopKind| {
-            cmds.iter().any(
-                |c| matches!(*c, AudioCommand::SetLoop { slot: s, kind: k, .. } if s == slot && k == kind),
-            )
-        };
-        let cleared = |cmds: &[AudioCommand], slot: u8| {
-            cmds.iter()
-                .any(|c| matches!(*c, AudioCommand::ClearLoop { slot: s } if s == slot))
-        };
-
-        // Power on, no storm: river + threshold active; rain, wind, pour cleared.
-        let c1 = ambience(&g, 0.0, head);
-        assert!(has_loop(&c1, SLOT_RIVER, LoopKind::JungleRiver));
-        assert!(has_loop(&c1, SLOT_THRESHOLD, LoopKind::ThresholdHum));
-        assert!(cleared(&c1, SLOT_RAIN));
-        assert!(cleared(&c1, SLOT_WIND));
-        assert!(cleared(&c1, SLOT_POUR));
-
-        // Incident: power off, storm 0.8 -> threshold cleared; rain, wind, pour active.
-        g.skip_to(Beat::River);
-        let c2 = ambience(&g, 0.8, head);
-        assert!(has_loop(&c2, SLOT_RIVER, LoopKind::JungleRiver));
-        assert!(has_loop(&c2, SLOT_RAIN, LoopKind::Rain));
-        assert!(has_loop(&c2, SLOT_WIND, LoopKind::MountainWind));
-        assert!(has_loop(&c2, SLOT_POUR, LoopKind::WaterPour));
-        assert!(cleared(&c2, SLOT_THRESHOLD));
-
-        // Saved: lodged -> pour cleared.
-        g.skip_to(Beat::Saved);
-        let c3 = ambience(&g, 0.4, head);
-        assert!(has_loop(&c3, SLOT_RIVER, LoopKind::JungleRiver));
-        assert!(cleared(&c3, SLOT_POUR));
     }
 
     #[test]
@@ -470,12 +277,26 @@ mod tests {
                 },
                 GameEvent::WatchOn { hand: vp_sim::LEFT },
                 GameEvent::Door { open: true },
-                GameEvent::Door { open: false },
-                GameEvent::Beat(Beat::Balloons),
+                GameEvent::Gate { open: false },
+                GameEvent::ProgramStarted,
+                GameEvent::BirdsOut {
+                    at: level::CASE_SPOT,
+                },
+                GameEvent::BellRung { at: level::BELL },
+                GameEvent::ProgramEnding,
                 GameEvent::ProgramEnded,
                 GameEvent::Dissolved {
                     prop: 0,
                     at: level::START,
+                },
+                GameEvent::Splat {
+                    food: hd_sim::level::Food::Tofu,
+                    at: level::pan_spot(hd_sim::level::Food::Tofu),
+                    hard: true,
+                },
+                GameEvent::Bite {
+                    food: hd_sim::level::Food::Salad,
+                    at: level::seat(0) + Vec3::Y * 1.5,
                 },
                 GameEvent::PutBack {
                     prop: 0,
@@ -507,10 +328,15 @@ mod tests {
                 SoundId::WatchOn,
                 SoundId::DeckDoor,
                 SoundId::DeckDoor,
-                SoundId::ProgramStart,
+                // Nothing as the program starts: the range is a place.
+                SoundId::Unstash,
+                SoundId::ArrowHit,
+                SoundId::SignedChime,
                 // The things the deck takes back make no sound of their
-                // own on a day when nothing is unmade.
+                // own: the program going out is the one sound.
                 SoundId::ProgramEnd,
+                SoundId::Crush,
+                SoundId::Crush,
                 SoundId::Stash,
             ]
         );
@@ -526,12 +352,12 @@ mod tests {
         assert_eq!(at(SoundId::Stash), Some(level::PEN_SPOT));
         let door = at(SoundId::DeckDoor).expect("placed");
         assert!((door.x - level::THRESHOLD_X).abs() < 0.1);
+        assert_eq!(at(SoundId::ArrowHit), Some(level::BELL));
         assert_eq!(at(SoundId::ProgramEnd), None, "the deck, all round");
-        assert_eq!(at(SoundId::ProgramStart), None);
     }
 
     #[test]
-    fn the_pilot_speaks_from_the_intercom_and_the_clerk_from_the_desk() {
+    fn the_pilot_speaks_from_the_intercom_the_clerk_from_the_desk_the_cook_from_the_counter() {
         let g = Game::new(Tuning::default());
         let head = Pose::at(level::CABIN_START + Vec3::Y * 1.6);
         let pilot = speaker_pos(&g, Speaker::Pilot, head);
@@ -540,10 +366,12 @@ mod tests {
         assert!((pilot - head.position).length() > 1.0, "not in the head");
         let clerk = speaker_pos(&g, Speaker::Clerk, head);
         assert!((clerk - (level::CLERK + Vec3::Y * 1.5)).length() < 1e-4);
+        let cook = speaker_pos(&g, Speaker::Cook, head);
+        assert!(level::in_cafe(cook));
     }
 
     #[test]
-    fn the_river_and_the_threshold_are_heard_only_where_they_make_sense() {
+    fn the_river_and_the_wind_are_heard_only_where_they_make_sense() {
         let gain = |cmds: &[AudioCommand], slot: u8| {
             cmds.iter()
                 .find_map(|c| match *c {
@@ -556,7 +384,7 @@ mod tests {
         let up = |at: Vec3| Pose::at(at + Vec3::Y * 1.6);
         // On the way down: the engines, and nothing of the land.
         let mut g = Game::new(Tuning::default());
-        let air = ambience(&g, 0.0, up(level::CABIN_START));
+        let air = ambience(&g, up(level::CABIN_START));
         assert_eq!(gain(&air, SLOT_RIVER), 0.0);
         assert_eq!(gain(&air, SLOT_THRESHOLD), 0.0);
         assert_eq!(gain(&air, SLOT_ROOM), 0.0);
@@ -564,12 +392,12 @@ mod tests {
         // Landed, the hatch open: the engines are off, the river is
         // there (the pad is fourteen metres from the bank).
         g.skip_to(Beat::Disembark);
-        let landed = ambience(&g, 0.0, up(level::CABIN_START));
+        let landed = ambience(&g, up(level::CABIN_START));
         assert_eq!(gain(&landed, SLOT_ENGINE), 0.0);
         assert!(gain(&landed, SLOT_RIVER) > 0.3);
         // Behind the atrium's glass it is faint, under the room's own air.
         g.skip_to(Beat::SignIn);
-        let desk = ambience(&g, 0.0, up(level::SIGN_SPOT));
+        let desk = ambience(&g, up(level::SIGN_SPOT));
         let (outside, inside) = (gain(&landed, SLOT_RIVER), gain(&desk, SLOT_RIVER));
         assert!(
             inside > 0.0 && inside < 0.5 * outside,
@@ -577,19 +405,20 @@ mod tests {
         );
         assert!(gain(&desk, SLOT_ROOM) > 0.0);
         // Far from the water there is none.
-        let west = ambience(&g, 0.0, up(Vec3::new(-30.0, 0.0, -30.0)));
+        let west = ambience(&g, up(Vec3::new(-30.0, 0.0, -30.0)));
         assert_eq!(gain(&west, SLOT_RIVER), 0.0);
         assert_eq!(gain(&west, SLOT_ROOM), 0.0);
-        // The threshold hums only once the Rule runs: not on day one, in
-        // the deck with its power on.
-        g.skip_to(Beat::Balloons);
-        assert!(g.power() && !g.rule_runs());
-        let day_one = ambience(&g, 0.0, up(level::START));
-        assert_eq!(gain(&day_one, SLOT_THRESHOLD), 0.0);
-        g.skip_to(Beat::DayDone);
-        assert!(g.next_module());
-        let rope = ambience(&g, 0.0, up(level::START));
-        assert!(gain(&rope, SLOT_THRESHOLD) > 0.0);
+        // In the range: its wind, and no river (it is the program's
+        // country, not the land's).
+        g.skip_to(Beat::Drift);
+        let range = ambience(&g, up(level::DRIFT_SPOT));
+        assert_eq!(gain(&range, SLOT_RIVER), 0.0);
+        assert!(gain(&range, SLOT_WIND) > 0.0);
+        assert_eq!(gain(&air, SLOT_WIND), 0.0);
+        // Nothing hums at the threshold: nothing gives the deck away.
+        for c in [&air, &landed, &desk, &range] {
+            assert_eq!(gain(c, SLOT_THRESHOLD), 0.0);
+        }
     }
 
     #[test]
@@ -664,46 +493,5 @@ mod tests {
             std::fs::write(&out_path, json).expect("write sound hashes json");
         }
         assert_eq!(entries.len(), vp_audio::ALL_SOUNDS.len());
-    }
-
-    #[test]
-    fn log_freed_renders_cleanly() {
-        let track_bank = Arc::new(vp_audio::TrackBank::new());
-        let mixer_inner = vp_audio::Mixer::with_track_bank(SAMPLE_RATE, track_bank);
-        let mut mixer = OfflineMixer::with_mixer(mixer_inner);
-        let head = Pose::at(Vec3::Y * 1.6);
-        mixer.push(AudioCommand::SetListener(head));
-
-        let lead_frames = (SAMPLE_RATE as f32 * 0.08) as usize;
-        let body_frames = (SAMPLE_RATE as f32 * 2.32) as usize;
-        let mut buf = mixer.render_frames(lead_frames);
-        mixer.push(AudioCommand::TriggerSfx {
-            id: SoundId::LogFreed,
-            pos: None,
-            gain: 1.0,
-        });
-        buf.extend_from_slice(&mixer.render_frames(body_frames));
-
-        let total_frames = buf.len() / 2;
-        let last_active_frame = (lead_frames..total_frames)
-            .rev()
-            .find(|&f| buf[f * 2].abs().max(buf[f * 2 + 1].abs()) > 1e-4)
-            .unwrap_or(lead_frames);
-        let active_dur = (last_active_frame - lead_frames) as f32 / SAMPLE_RATE as f32;
-        assert!(
-            (1.2..=2.2).contains(&active_dur),
-            "LogFreed active duration {active_dur:.2} s must be in 1.2..=2.2 s"
-        );
-
-        let (rms, peak) = measure_dbfs(&buf);
-        let max_abs = buf.iter().fold(0.0f32, |m, &s| m.max(s.abs()));
-        assert!(rms > -40.0, "LogFreed too quiet: {rms:.2} dBFS");
-        assert!(peak <= -1.0, "LogFreed peak too hot: {peak:.2} dBFS");
-        assert!(max_abs < 0.99, "LogFreed clipped: max_abs={max_abs:.4}");
-
-        if let Ok(out_path) = std::env::var("HOLODECK_DUMP_LOG_FREED") {
-            vp_audio::write_wav(&PathBuf::from(out_path), SAMPLE_RATE, &buf)
-                .expect("write LogFreed wav");
-        }
     }
 }

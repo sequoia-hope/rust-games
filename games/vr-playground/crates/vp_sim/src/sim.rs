@@ -695,6 +695,12 @@ struct Prop {
     /// An arrow loosed within this many degrees of it flies to it
     /// (`set_aim_assist`).
     assist: f32,
+    /// Where a game's balloon floats instead of where it started
+    /// (`steer_balloon`).
+    float_home: Option<Vec3>,
+    /// How fast its home moves from `float_home` on, since `float_t`.
+    float_v: Vec3,
+    float_t: f32,
 }
 
 struct Button {
@@ -947,6 +953,9 @@ impl Sim {
                 uncallable: false,
                 rope_target: false,
                 assist: 0.0,
+                float_home: None,
+                float_v: Vec3::ZERO,
+                float_t: 0.0,
             });
         }
         let mut buttons = Vec::new();
@@ -1287,10 +1296,20 @@ impl Sim {
                 self.release(h, false);
             }
         }
+        // What rests on a held thing (lunch on a tray) goes with it.
+        let riders = self.riders();
         for h in 0..2 {
             let mut bodies = vec![self.hands[h].body];
             if let Some(held) = &self.hands[h].held {
                 bodies.push(self.props[held.prop].body);
+                if h == 0 || self.hands[0].held.as_ref().map(|o| o.prop) != Some(held.prop) {
+                    bodies.extend(
+                        riders
+                            .iter()
+                            .filter(|&&(on, _)| on == held.prop)
+                            .map(|&(_, r)| self.props[r].body),
+                    );
+                }
             }
             for b in bodies {
                 let p = delta.then(to_g(self.world.bodies[b].position()));
@@ -1318,6 +1337,60 @@ impl Sim {
             last.head = delta.then(last.head);
         }
         self.prev = self.poses();
+    }
+
+    /// The loose props resting on a held one, or on one of those (a pile):
+    /// (the held prop, the one on it).
+    fn riders(&self) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = Vec::new();
+        let mut under: Vec<(usize, usize)> = self
+            .hands
+            .iter()
+            .filter_map(|h| h.held.as_ref().map(|held| (held.prop, held.prop)))
+            .collect();
+        for _ in 0..3 {
+            let mut next = Vec::new();
+            for &(root, p) in &under {
+                let c = self.props[p].collider;
+                let base = gv(self.world.bodies[self.props[p].body].translation());
+                // Over it, not beside it.
+                let aabb = self.world.colliders[c].compute_aabb();
+                let over = |at: Vec3| {
+                    at.x > aabb.mins.x
+                        && at.x < aabb.maxs.x
+                        && at.z > aabb.mins.z
+                        && at.z < aabb.maxs.z
+                };
+                for pair in self.world.narrow_phase.contact_pairs_with(c) {
+                    if !pair.has_any_active_contact() {
+                        continue;
+                    }
+                    let other = if pair.collider1 == c {
+                        pair.collider2
+                    } else {
+                        pair.collider1
+                    };
+                    let Some(r) = self.props.iter().position(|q| q.collider == other) else {
+                        continue;
+                    };
+                    let q = &self.props[r];
+                    let body = &self.world.bodies[q.body];
+                    let at = gv(body.translation());
+                    let above = at.y > base.y && over(at);
+                    let taken =
+                        out.iter().any(|&(_, o)| o == r) || under.iter().any(|&(_, o)| o == r);
+                    if q.held_by.is_none() && body.is_dynamic() && above && !taken {
+                        out.push((root, r));
+                        next.push((root, r));
+                    }
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            under = next;
+        }
+        out
     }
 
     /// Puts prop `i` back where it started, as it started (out of any hand,
@@ -1389,10 +1462,48 @@ impl Sim {
         self.popped.retain(|&(b, _)| b != i);
         self.reset_prop(i);
         if self.is(i, Model::Balloon) {
-            let at = self.props[i].spawn.at;
+            let at = self.float_home(i, self.time());
             self.float_balloon(i, at);
         }
         self.prev = self.poses();
+    }
+
+    /// Brings prop `i` into the world at `pose`, moving at `v`: a thing a
+    /// game makes appear somewhere of its own choosing (food falling out
+    /// of a hand). Out of any hand and off any rope, as `show_prop` leaves
+    /// it.
+    pub fn place_prop(&mut self, i: usize, pose: Pose, v: Vec3) {
+        self.show_prop(i);
+        let b = &mut self.world.bodies[self.props[i].body];
+        b.set_position(to_r(pose), true);
+        if b.is_dynamic() {
+            b.set_linvel(rv(v), true);
+        }
+        self.prev = self.poses();
+    }
+
+    /// Floats a game's balloon `i` about `at` (bobbing, as at its start),
+    /// its home moving on at `v` from now until it is steered again: a game
+    /// steers its balloons a frame at a time, and they go smoothly between
+    /// (and an arrow's aim assist leads them). `None` floats it, still,
+    /// where it started.
+    pub fn steer_balloon(&mut self, i: usize, at: Option<Vec3>, v: Vec3) {
+        // The present: the last step's time and what has built up since,
+        // as the caller's clock has it.
+        let now = self.time() + self.acc;
+        let p = &mut self.props[i];
+        p.float_home = at;
+        p.float_v = if at.is_some() { v } else { Vec3::ZERO };
+        p.float_t = now;
+    }
+
+    /// Where game balloon `i`'s home is at time `t`.
+    pub(crate) fn float_home(&self, i: usize, t: f32) -> Vec3 {
+        let p = &self.props[i];
+        match p.float_home {
+            Some(at) => at + p.float_v * (t - p.float_t),
+            None => p.spawn.at,
+        }
     }
 
     /// Takes prop `i` out of the world: out of any hand, off any rope, out

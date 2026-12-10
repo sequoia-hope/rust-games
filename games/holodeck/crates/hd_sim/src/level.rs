@@ -47,50 +47,185 @@ pub const WILD: usize = 1;
 pub const PAVILION: usize = 2;
 
 /// Deck 7's inside: its middle, and half its width (x) and length (z).
-pub const DECK_CENTER: Vec2 = Vec2::new(0.0, -0.5);
-pub const DECK_HALF: Vec2 = Vec2::new(3.5, 4.0);
-pub const DECK_HEIGHT: f32 = 3.4;
+/// Seen only once its program has ended: a bare room of grid, bigger
+/// than a room need be ("real estate is free").
+pub const DECK_CENTER: Vec2 = Vec2::new(-1.5, 1.0);
+pub const DECK_HALF: Vec2 = Vec2::new(5.0, 5.5);
+pub const DECK_HEIGHT: f32 = 3.6;
 /// How thick its walls are.
 pub const WALL: f32 = 0.15;
-/// Where a trainee arrives, facing -Z (yaw 0).
-pub const START: Vec3 = Vec3::new(0.0, 0.0, 2.2);
 /// The arch in the east wall: from z to z, and how high.
 pub const ARCH_Z: (f32, f32) = (0.4, 1.6);
 pub const ARCH_TOP: f32 = 2.2;
 /// The threshold: the middle of the east wall. East of it is outside.
-pub const THRESHOLD_X: f32 = DECK_HALF.x + 0.5 * WALL;
-/// Where a copy is put back together: just inside the arch, facing out.
-pub const CHECKPOINT: Vec3 = Vec3::new(2.4, 0.0, 1.0);
-pub const CHECKPOINT_YAW: f32 = FRAC_PI_2;
-/// Where the guide's projection stands, and where it can't go.
-pub const GUIDE_SPOT: Vec3 = Vec3::new(-2.3, 0.0, -0.6);
+pub const THRESHOLD_X: f32 = DECK_CENTER.x + DECK_HALF.x + 0.5 * WALL;
+/// The middle of the room's floor: where whoever was in the program
+/// stands when it ends, wherever they had walked to in it.
+pub const ROOM_MIDDLE: Vec3 = Vec3::new(DECK_CENTER.x, 0.0, DECK_CENTER.y);
+
+// ---------------------------------------------------------------------
+// Deck 7's program: the range. A place far bigger than the room, held
+// a kilometre south of everything else, out of sight of it: stepping
+// through the arch moves the player there (`Game` shifts them by
+// [`PROGRAM`]), and when the program ends it puts them back in the
+// room's middle. Every position below is in the world, south by
+// [`PROGRAM`]; their x and y are as if the room had no walls.
+// ---------------------------------------------------------------------
+
+const PZ: f32 = 1000.0;
+/// Where the program is held: a point in the room is this far from the
+/// same point in the program.
+pub const PROGRAM: Vec3 = Vec3::new(0.0, 0.0, PZ);
+
+/// The gate: the arch as it stands in the program, a frame in the open
+/// with a door of its own that shuts behind the player.
+pub const GATE_X: f32 = THRESHOLD_X;
+/// Where a trainee arrives, facing west, and where the lesson begins:
+/// the bench, facing north (yaw 0).
+pub const ARRIVAL: Vec3 = Vec3::new(GATE_X - 0.6, 0.0, 1.0 + PZ);
+pub const START: Vec3 = Vec3::new(0.0, 0.0, 2.2 + PZ);
+/// Where the guide's projection first stands.
+pub const GUIDE_SPOT: Vec3 = Vec3::new(-2.3, 0.0, -0.6 + PZ);
 
 /// The bench beside the start, and its top.
-pub const BENCH: Vec3 = Vec3::new(1.0, 0.44, 2.35);
+pub const BENCH: Vec3 = Vec3::new(1.0, 0.44, 2.35 + PZ);
 pub const BENCH_HALF: Vec3 = Vec3::new(0.25, 0.44, 0.45);
 pub const BENCH_TOP: f32 = 0.88;
 
 /// The three balloons of the first lesson: near, then far.
 pub const BALLOONS: [Vec3; 3] = [
-    Vec3::new(-0.8, 1.5, -0.6),
-    Vec3::new(0.9, 1.7, -1.8),
-    Vec3::new(0.0, 1.95, -3.0),
+    Vec3::new(-0.8, 1.5, -0.6 + PZ),
+    Vec3::new(0.9, 1.7, -1.8 + PZ),
+    Vec3::new(0.0, 1.95, -3.0 + PZ),
 ];
 
-/// The gantry the supply case stands on, out of reach, and the pad it is
-/// hauled to.
-pub const GANTRY: Vec3 = Vec3::new(-2.6, 2.2, -3.6);
-pub const GANTRY_HALF: Vec3 = Vec3::new(0.75, 0.04, 0.75);
-pub const CASE_HALF: f32 = 0.3;
-/// Where on the gantry it stands: at the corner nearest the room, where
-/// the gantry's own edge hides none of it.
-pub const CASE_ON_GANTRY: Vec3 = Vec3::new(0.42, 0.0, 0.42);
-pub const PAD: Vec3 = Vec3::new(-0.6, 0.0, 0.9);
-pub const PAD_RADIUS: f32 = 1.1;
+/// The range's ground: corner to corner (x, z). Rock rims it; nothing
+/// beyond is walked on.
+pub const RANGE: (Vec2, Vec2) = (Vec2::new(-80.0, -120.0 + PZ), Vec2::new(30.0, 30.0 + PZ));
 
-/// The stand by the arch that the sample canister appears on.
-pub const STAND: Vec3 = Vec3::new(2.7, 0.45, 2.7);
-pub const STAND_HALF: Vec3 = Vec3::new(0.16, 0.45, 0.16);
+/// The trail's stops: where the player is sent to stand for each part
+/// of the range, and the way they face there (positive right from -Z).
+/// The meadow where balloons drift across on the wind.
+pub const DRIFT_SPOT: Vec3 = Vec3::new(-5.0, 0.0, -16.0 + PZ);
+pub const DRIFT_YAW: f32 = 0.0;
+/// The drifting balloons cross from west to east this far north of the
+/// meadow's stop, between these heights, at this speed (m/s).
+pub const DRIFT_Z: f32 = -29.0 + PZ;
+pub const DRIFT_X: (f32, f32) = (-24.0, 14.0);
+pub const DRIFT_Y: (f32, f32) = (2.4, 5.0);
+pub const DRIFT_SPEED: f32 = 1.3;
+/// How many drift at once, and how many are wanted.
+pub const DRIFTERS: usize = 4;
+pub const DRIFT_WANTED: usize = 3;
+
+/// The ledge: a rock with a supply case on top, out of reach, and the
+/// stop below it.
+pub const LEDGE_SPOT: Vec3 = Vec3::new(-15.0, 0.0, -34.0 + PZ);
+pub const LEDGE_YAW: f32 = -0.45;
+pub const LEDGE: Vec3 = Vec3::new(-20.0, 2.0, -44.0 + PZ);
+pub const LEDGE_HALF: Vec3 = Vec3::new(3.0, 2.0, 2.4);
+pub const CASE_HALF: f32 = 0.3;
+/// Where the case stands on it: near the edge facing the stop.
+pub const CASE_SPOT: Vec3 = Vec3::new(
+    LEDGE.x + 1.6,
+    LEDGE.y + LEDGE_HALF.y + CASE_HALF + 0.002,
+    LEDGE.z + LEDGE_HALF.z - 0.7,
+);
+
+/// The paper birds that fly out of the case: they circle this point at
+/// this radius, between these heights.
+pub const BIRDS_AROUND: Vec3 = Vec3::new(-14.0, 0.0, -44.0 + PZ);
+pub const BIRDS_RADIUS: f32 = 7.0;
+pub const BIRDS_Y: (f32, f32) = (4.0, 7.0);
+pub const BIRDS: usize = 5;
+pub const BIRDS_WANTED: usize = 3;
+
+/// The bell on the ridge, the last target: the stop it is shot from, the
+/// rock it stands on, and the bell (hung in a frame on top).
+pub const BELL_SPOT: Vec3 = Vec3::new(-10.0, 0.0, -54.0 + PZ);
+pub const BELL_YAW: f32 = -0.59;
+pub const BELL_ROCK: Vec3 = Vec3::new(-26.0, 4.5, -78.0 + PZ);
+pub const BELL_ROCK_HALF: Vec3 = Vec3::new(1.6, 4.5, 1.6);
+pub const BELL: Vec3 = Vec3::new(-26.0, 10.1, -78.0 + PZ);
+pub const BELL_HALF: Vec3 = Vec3::new(0.5, 0.6, 0.5);
+
+/// Whether `p` is in the program's world (anywhere south of the land).
+pub fn in_program(p: Vec3) -> bool {
+    p.z > RANGE.0.y - 50.0
+}
+
+/// The range's own pieces: its ground and the rock about it, the gate's
+/// frame, the bench, the ledge and the bell's rock.
+fn range(out: &mut Vec<Piece>) {
+    let (lo, hi) = RANGE;
+    out.push(slab(
+        Vec3::new(lo.x, -0.4, lo.y),
+        Vec3::new(hi.x, 0.0, hi.y),
+        Surface::Floor,
+        MEADOW,
+    ));
+    // The rim: rock the trail never needs, all round.
+    let rim = 6.0;
+    for (a, b) in [
+        (
+            Vec2::new(lo.x - 2.0, lo.y - 2.0),
+            Vec2::new(hi.x + 2.0, lo.y),
+        ),
+        (
+            Vec2::new(lo.x - 2.0, hi.y),
+            Vec2::new(hi.x + 2.0, hi.y + 2.0),
+        ),
+        (Vec2::new(lo.x - 2.0, lo.y), Vec2::new(lo.x, hi.y)),
+        (Vec2::new(hi.x, lo.y), Vec2::new(hi.x + 2.0, hi.y)),
+    ] {
+        out.push(slab(
+            Vec3::new(a.x, -0.4, a.y),
+            Vec3::new(b.x, rim, b.y),
+            Surface::Wall,
+            CRAG,
+        ));
+    }
+    // The gate: two posts and a lintel round the arch's opening.
+    let (z0, z1) = (ARCH_Z.0 + PZ, ARCH_Z.1 + PZ);
+    let post = 0.16;
+    for (a, b) in [(z0 - post, z0), (z1, z1 + post)] {
+        out.push(slab(
+            Vec3::new(GATE_X - 0.5 * WALL, 0.0, a),
+            Vec3::new(GATE_X + 0.5 * WALL, ARCH_TOP + post, b),
+            Surface::Wall,
+            HULL,
+        ));
+    }
+    out.push(slab(
+        Vec3::new(GATE_X - 0.5 * WALL, ARCH_TOP, z0),
+        Vec3::new(GATE_X + 0.5 * WALL, ARCH_TOP + post, z1),
+        Surface::Wall,
+        HULL,
+    ));
+    out.push(block(BENCH, BENCH_HALF, Surface::Wood, TIMBER));
+    out.push(block(LEDGE, LEDGE_HALF, Surface::Wall, CRAG));
+    out.push(block(BELL_ROCK, BELL_ROCK_HALF, Surface::Wall, CRAG));
+    // The bell's frame: two posts and a beam over the rock.
+    let top = BELL_ROCK.y + BELL_ROCK_HALF.y;
+    for dx in [-0.85, 0.85] {
+        out.push(slab(
+            Vec3::new(BELL.x + dx - 0.08, top, BELL.z - 0.08),
+            Vec3::new(
+                BELL.x + dx + 0.08,
+                BELL.y + BELL_HALF.y + 0.35,
+                BELL.z + 0.08,
+            ),
+            Surface::Wood,
+            DARK_TIMBER,
+        ));
+    }
+    out.push(slab(
+        Vec3::new(BELL.x - 1.0, BELL.y + BELL_HALF.y + 0.2, BELL.z - 0.1),
+        Vec3::new(BELL.x + 1.0, BELL.y + BELL_HALF.y + 0.38, BELL.z + 0.1),
+        Surface::Wood,
+        DARK_TIMBER,
+    ));
+}
 
 /// The concourse outside the arch: a roofed concrete floor.
 pub const CONCOURSE: (Vec2, Vec2) = (Vec2::new(3.65, -5.5), Vec2::new(10.35, 6.5));
@@ -124,29 +259,9 @@ pub const PORCH: f32 = 1.0;
 /// Where the surveyor stands: out on the porch.
 pub const SURVEYOR: Vec3 = Vec3::new(HUT.x + HUT_HALF.x + 0.65, HUT.y, HUT.z + 0.3);
 
-/// The log: half its thickness and half its length, where it is stranded
-/// (across the water, lying along the river), and how it lies.
-pub const LOG_HALF: Vec3 = Vec3::new(0.3, 0.3, 1.5);
-pub const LOG_START: Vec3 = Vec3::new(24.9, BED_Y + LOG_HALF.y + 0.002, 3.6);
-pub const LOG_YAW: f32 = 0.18;
-/// The cut's mouth, and the log lodged across it: against the bank,
-/// along the river.
-pub const MOUTH: Vec3 = Vec3::new(
-    RIVER_X.0 + LOG_HALF.x + 0.02,
-    BED_Y + LOG_HALF.y,
-    0.5 * (CUT_A.0.y + CUT_A.1.y),
-);
-/// How near the mouth the log comes for the water to take it in, m (flat).
-pub const MOUTH_REACH: f32 = 2.2;
-/// The river's current, m/s downstream (+Z), and how near the mouth the
-/// water starts to draw toward it (flat), m.
-pub const CURRENT: f32 = 0.45;
-pub const DRAW_REACH: f32 = 3.6;
-/// The old boom downstream: a line of posts across the river that stops
-/// what floats down it, at this z.
+/// The old boom downstream: a line of posts across the river, at this
+/// z. Scenery now, as the river is.
 pub const BOOM_Z: f32 = 10.6;
-/// A good place to haul from: the bank just north of the mouth.
-pub const HAUL_SPOT: Vec3 = Vec3::new(17.0, GROUND_Y, 4.6);
 
 const SLATE: [u8; 3] = [38, 42, 52];
 const HULL: [u8; 3] = [30, 33, 41];
@@ -157,7 +272,8 @@ const STEEL: [u8; 3] = [118, 124, 132];
 const GRASS: [u8; 3] = [74, 112, 62];
 const BED: [u8; 3] = [58, 62, 52];
 const JUNGLE: [u8; 3] = [38, 74, 44];
-const BARK: [u8; 3] = [96, 70, 46];
+const MEADOW: [u8; 3] = [104, 146, 72];
+const CRAG: [u8; 3] = [128, 122, 112];
 
 /// A level box from its low corner to its high one.
 fn slab(lo: Vec3, hi: Vec3, surface: Surface, color: [u8; 3]) -> Piece {
@@ -181,8 +297,7 @@ fn block(center: Vec3, half: Vec3, surface: Surface, color: [u8; 3]) -> Piece {
     }
 }
 
-/// Deck 7: floor, ceiling, four walls (the east one with its arch), the
-/// bench, the gantry, the stand.
+/// Deck 7: floor, ceiling, four walls (the east one with its arch).
 fn deck(out: &mut Vec<Piece>) {
     let (c, h) = (DECK_CENTER, DECK_HALF);
     let (x0, x1, z0, z1) = (c.x - h.x, c.x + h.x, c.y - h.y, c.y + h.y);
@@ -230,16 +345,6 @@ fn deck(out: &mut Vec<Piece>) {
         Surface::Floor,
         STEEL,
     ));
-    out.push(block(BENCH, BENCH_HALF, Surface::Wood, TIMBER));
-    out.push(block(GANTRY, GANTRY_HALF, Surface::Metal, STEEL));
-    // The gantry's bracket to the corner's walls.
-    out.push(slab(
-        Vec3::new(x0, GANTRY.y - 0.5, GANTRY.z - 0.05),
-        Vec3::new(x0 + 0.08, GANTRY.y - GANTRY_HALF.y, GANTRY.z + 0.05),
-        Surface::Metal,
-        STEEL,
-    ));
-    out.push(block(STAND, STAND_HALF, Surface::Metal, STEEL));
 }
 
 /// The concourse: its floor, its posts and its roof.
@@ -420,12 +525,15 @@ pub enum Part {
     ShuttleGlass,
     /// The shut door of another deck (its number), for later levels.
     DeckDoor(u8),
+    /// Deck 7's program, the range: drawn only while it runs, by the
+    /// client's own meshes.
+    Range,
 }
 
 /// Every fixed piece of the level and what it is: the complete collision
-/// set, tagged for drawing. Deck 7's own door and the shuttle's hatch are
-/// not here: they move, so they are props ([`Props::door`],
-/// [`Props::hatch`]).
+/// set, tagged for drawing. Deck 7's own door, the gate's and the
+/// shuttle's hatch are not here: they move, so they are props
+/// ([`Props::door`], [`Props::gate`], [`Props::hatch`]).
 pub fn parts() -> Vec<(Piece, Part)> {
     let mut old = Vec::new();
     deck(&mut old);
@@ -436,6 +544,10 @@ pub fn parts() -> Vec<(Piece, Part)> {
     north(&mut out);
     shuttle(&mut out);
     atrium(&mut out);
+    cafeteria(&mut out);
+    let mut program = Vec::new();
+    range(&mut program);
+    out.extend(program.into_iter().map(|p| (p, Part::Range)));
     out
 }
 
@@ -455,16 +567,82 @@ pub fn glass() -> Vec<Piece> {
         .collect()
 }
 
+/// Lunch: what there is, by the handful. All of it vegan, which nobody
+/// mentions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Food {
+    Chickpeas,
+    Tofu,
+    Roast,
+    Salad,
+}
+
+impl Food {
+    pub const ALL: [Food; 4] = [Food::Chickpeas, Food::Tofu, Food::Roast, Food::Salad];
+
+    /// What the cook and the day's card call it.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Food::Chickpeas => "chickpeas",
+            Food::Tofu => "tofu",
+            Food::Roast => "roast veg",
+            Food::Salad => "salad",
+        }
+    }
+
+    /// Half a bit of it: a chickpea, a cube of tofu, a chunk of roast
+    /// vegetable, a leaf. Big enough to see and to pick up in a glove.
+    pub const fn bit(self) -> Vec3 {
+        match self {
+            Food::Chickpeas => Vec3::splat(0.016),
+            Food::Tofu => Vec3::splat(0.021),
+            Food::Roast => Vec3::new(0.026, 0.017, 0.021),
+            Food::Salad => Vec3::new(0.032, 0.008, 0.026),
+        }
+    }
+
+    pub const fn color(self) -> [u8; 3] {
+        match self {
+            Food::Chickpeas => [222, 184, 108],
+            Food::Tofu => [238, 230, 200],
+            Food::Roast => [188, 92, 46],
+            Food::Salad => [96, 170, 70],
+        }
+    }
+
+    pub fn index(self) -> usize {
+        Food::ALL.iter().position(|&f| f == self).unwrap_or(0)
+    }
+}
+
+/// How many handfuls of each food can be about at once, and how many
+/// bits.
+pub const CLUMPS: usize = 3;
+pub const BITS: usize = 12;
+/// What a handful falls apart into.
+pub const BITS_PER_CLUMP: usize = 4;
+/// Half a handful.
+pub const CLUMP_HALF: Vec3 = Vec3::new(0.045, 0.028, 0.04);
+
 /// Which of the level's props is which, by its index in the simulation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Props {
     pub bow: usize,
     pub arrows: Vec<usize>,
     pub rope_arrows: Vec<usize>,
+    /// The first lesson's three.
     pub balloons: [usize; 3],
+    /// The meadow's, on the wind.
+    pub drifters: [usize; DRIFTERS],
+    /// The supply case on the ledge.
     pub case: usize,
-    pub canister: usize,
-    pub log: usize,
+    /// The paper birds the case lets out (balloons to the simulation:
+    /// one arrow pops them).
+    pub birds: [usize; BIRDS],
+    /// The bell on the ridge.
+    pub bell: usize,
+    /// The gate's door in the program: shut behind the player.
+    pub gate: usize,
     /// The pen on the sign-in desk: a marker with dark ink.
     pub pen: usize,
     /// The watch: out of sight until the clerk puts it on the desk, and
@@ -476,6 +654,33 @@ pub struct Props {
     /// The shuttle's hatch: a slab the game swings up ([`hatch_pose`],
     /// `Game::hatch`).
     pub hatch: usize,
+    /// The cafeteria's tray, on the rail at the counter's end.
+    pub tray: usize,
+    /// Each food's handfuls ([`Food::ALL`]'s order), one of each in its
+    /// pan, and its bits, out of sight until a handful falls apart.
+    pub clumps: [[usize; CLUMPS]; 4],
+    pub bits: [[usize; BITS]; 4],
+}
+
+impl Props {
+    /// Which food prop `i` is, and whether it is a whole handful.
+    pub fn food(&self, i: usize) -> Option<(Food, bool)> {
+        for f in Food::ALL {
+            let k = f.index();
+            if self.clumps[k].contains(&i) {
+                return Some((f, true));
+            }
+            if self.bits[k].contains(&i) {
+                return Some((f, false));
+            }
+        }
+        None
+    }
+
+    /// Whether prop `i` is a paper bird.
+    pub fn bird(&self, i: usize) -> bool {
+        self.birds.contains(&i)
+    }
 }
 
 /// How many arrows and rope arrows the quiver holds.
@@ -483,7 +688,7 @@ pub const ARROWS: usize = 10;
 pub const ROPE_ARROWS: usize = 6;
 
 /// The level's props where they start, and which is which. What the deck
-/// makes later (the balloons, the case, the canister) starts out of sight.
+/// makes later (the balloons, the case, the birds) starts out of sight.
 pub fn props() -> (Vec<PropSpawn>, Props) {
     let mut out = Vec::new();
     let mut put = |kind: PropKind, at: Vec3, turn: Quat, stashed: bool, station, color| {
@@ -551,32 +756,57 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
             colors[k],
         )
     });
+    let drift_colors = [
+        [240, 120, 160],
+        [120, 210, 140],
+        [250, 150, 60],
+        [150, 130, 240],
+    ];
+    let drifters = std::array::from_fn(|k| {
+        put(
+            PropKind::Model(Model::Balloon),
+            Vec3::new(DRIFT_X.0, DRIFT_Y.0, DRIFT_Z),
+            Quat::IDENTITY,
+            true,
+            DECK,
+            drift_colors[k % drift_colors.len()],
+        )
+    });
     let case = put(
         PropKind::Block(Vec3::splat(CASE_HALF)),
-        GANTRY + CASE_ON_GANTRY + Vec3::Y * (GANTRY_HALF.y + CASE_HALF + 0.002),
+        CASE_SPOT,
         Quat::IDENTITY,
         true,
         DECK,
         [222, 150, 60],
     );
-    let canister = put(
-        PropKind::Can,
-        STAND + Vec3::Y * (STAND_HALF.y + PropKind::Can.rest_height() + 0.002),
+    let birds = std::array::from_fn(|_| {
+        put(
+            PropKind::Model(Model::Balloon),
+            BIRDS_AROUND + Vec3::Y * BIRDS_Y.0,
+            Quat::IDENTITY,
+            true,
+            DECK,
+            [244, 242, 232],
+        )
+    });
+    let bell = put(
+        PropKind::Block(BELL_HALF),
+        BELL,
         Quat::IDENTITY,
         true,
         DECK,
-        [120, 220, 210],
+        [196, 152, 64],
     );
-    let log = put(
-        PropKind::Block(LOG_HALF),
-        LOG_START,
-        Quat::from_rotation_y(LOG_YAW),
+    let gate_open = gate_pose(1.0);
+    let gate = put(
+        PropKind::Block(DOOR_HALF),
+        gate_open.position,
+        gate_open.rotation,
         false,
-        WILD,
-        BARK,
+        DECK,
+        [58, 66, 82],
     );
-    // Level 1's, after everything the first chapter had, so that its
-    // numbers are as they were.
     let pen = put(
         PropKind::Marker,
         PEN_SPOT,
@@ -611,6 +841,38 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
         PAVILION,
         SHUTTLE_HULL,
     );
+    let tray = put(
+        PropKind::Block(TRAY_HALF),
+        TRAY_SPOT,
+        Quat::IDENTITY,
+        false,
+        PAVILION,
+        [92, 132, 148],
+    );
+    let clumps = Food::ALL.map(|f| {
+        std::array::from_fn(|_| {
+            put(
+                PropKind::Block(CLUMP_HALF),
+                pan_spot(f),
+                Quat::IDENTITY,
+                true,
+                PAVILION,
+                f.color(),
+            )
+        })
+    });
+    let bits = Food::ALL.map(|f| {
+        std::array::from_fn(|_| {
+            put(
+                PropKind::Block(f.bit()),
+                pan_spot(f),
+                Quat::IDENTITY,
+                true,
+                PAVILION,
+                f.color(),
+            )
+        })
+    });
     (
         out,
         Props {
@@ -618,13 +880,18 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
             arrows,
             rope_arrows,
             balloons,
+            drifters,
             case,
-            canister,
-            log,
+            birds,
+            bell,
+            gate,
             pen,
             watch,
             door,
             hatch,
+            tray,
+            clumps,
+            bits,
         },
     )
 }
@@ -643,7 +910,7 @@ pub fn level() -> (Level, Props) {
     )
 }
 
-/// Whether `p` is inside Deck 7: within its walls and west of the
+/// Whether `p` is inside Deck 7's room: within its walls and west of the
 /// threshold.
 pub fn in_deck(p: Vec3) -> bool {
     let (c, h) = (DECK_CENTER, DECK_HALF);
@@ -654,64 +921,23 @@ pub fn in_deck(p: Vec3) -> bool {
         && p.y < DECK_HEIGHT + 0.2
 }
 
+/// Whether `p` has just come through the room's arch, from the
+/// concourse: inside the threshold, within the arch.
+pub fn through_arch(p: Vec3) -> bool {
+    in_deck(p) && p.x > THRESHOLD_X - 1.0 && p.z > ARCH_Z.0 - 0.2 && p.z < ARCH_Z.1 + 0.2
+}
+
 /// Whether `p` is under the concourse's roof.
 pub fn under_roof(p: Vec3) -> bool {
     let (lo, hi) = CONCOURSE;
     p.y < ROOF_Y && p.x > lo.x && p.x < hi.x + 0.6 && p.z > lo.y - 0.4 && p.z < hi.y + 0.4
 }
 
-/// Whether a thing the deck made is still the deck's at `p`: in the deck,
-/// or no further through a wall than a hand at the wall can push it. Only
-/// through the arch is the threshold a plane.
-pub fn deck_keeps(p: Vec3) -> bool {
-    const THROUGH: f32 = 0.6;
-    let (c, h) = (DECK_CENTER, DECK_HALF);
-    let arch = p.z > ARCH_Z.0 - 0.1 && p.z < ARCH_Z.1 + 0.1 && p.y < ARCH_TOP + 0.1;
-    let east = if arch {
-        THRESHOLD_X
-    } else {
-        THRESHOLD_X + THROUGH
-    };
-    p.x < east
-        && p.x > c.x - h.x - WALL - THROUGH
-        && (p.z - c.y).abs() < h.y + WALL + THROUGH
-        && p.y > -0.5
-        && p.y < DECK_HEIGHT + 0.2 + THROUGH
-}
-
-/// Whether `p` is in the river's water: between the banks, down by the
-/// water's level.
-pub fn in_river(p: Vec3) -> bool {
-    p.x > RIVER_X.0 && p.x < RIVER_X.1 && p.y < WATER_Y + 0.5
-}
-
-/// Which way the water carries what floats at `p`, m/s: downstream, and
-/// near the open mouth of the cut, into it.
-pub fn current(p: Vec3) -> Vec3 {
-    let down = Vec3::Z * CURRENT;
-    let to = Vec3::new(MOUTH.x - p.x, 0.0, MOUTH.z - p.z);
-    let d = to.length();
-    if d < DRAW_REACH && d > 1e-3 {
-        let pull = 1.0 - d / DRAW_REACH;
-        down * (1.0 - pull) + to / d * (CURRENT + 0.5 * pull)
-    } else {
-        down
-    }
-}
-
-/// How far `p` is from the cut's mouth, flat.
-pub fn mouth_distance(p: Vec3) -> f32 {
-    Vec2::new(p.x - MOUTH.x, p.z - MOUTH.z).length()
-}
-
-/// The log lodged across the mouth.
-pub fn lodged() -> vp_sim::Pose {
-    vp_sim::Pose::at(MOUTH)
-}
-
-/// The hollow's water level at `flood` (0 dry, 1 at the hut's floor).
-pub fn hollow_water(flood: f32) -> f32 {
-    HOLLOW_Y + (HUT.y - HOLLOW_Y) * flood.clamp(0.0, 1.2)
+/// The gate's door in the program at `open` (0 shut, 1 open): as Deck
+/// 7's own door, held where the program is.
+pub fn gate_pose(open: f32) -> Pose {
+    let d = door_pose(open);
+    Pose::new(d.position + PROGRAM, d.rotation)
 }
 
 // ---------------------------------------------------------------------
@@ -1051,14 +1277,21 @@ fn atrium(out: &mut Vec<(Piece, Part)>) {
             Part::Glass,
         );
     }
-    // East: glass, floor to roof.
-    put(
-        Vec3::new(a1.x, 0.0, a0.y - g),
-        Vec3::new(a1.x + g, top, a1.y + g),
-        Surface::Wall,
-        PANE,
-        Part::Glass,
-    );
+    // East: glass, floor to roof, but for the cafeteria's doorway.
+    let (d0, d1) = CAFE_DOOR_Z;
+    for (z0, z1, y0) in [
+        (a0.y - g, d0, 0.0),
+        (d1, a1.y + g, 0.0),
+        (d0, d1, CAFE_DOOR_TOP),
+    ] {
+        put(
+            Vec3::new(a1.x, y0, z0),
+            Vec3::new(a1.x + g, top, z1),
+            Surface::Wall,
+            PANE,
+            Part::Glass,
+        );
+    }
     // West: the hulls of Decks 5 and 6, a shut door in each, and glass
     // above them.
     let mid = 0.5 * (a0.y + a1.y);
@@ -1149,6 +1382,171 @@ fn atrium(out: &mut Vec<(Piece, Part)>) {
     ));
 }
 
+// ---------------------------------------------------------------------
+// The cafeteria: a wing off the atrium's east side, glass onto the river.
+// A counter along its north wall with four pans of food and a rail for
+// the tray before it, the cook behind; tables by the window.
+// ---------------------------------------------------------------------
+
+/// The cafeteria (x, z) and how high its roof is. Its west side is the
+/// atrium's glass, with a doorway in it.
+pub const CAFE: (Vec2, Vec2) = (Vec2::new(12.12, -21.5), Vec2::new(16.95, -8.0));
+pub const CAFE_HEIGHT: f32 = 3.6;
+pub const CAFE_DOOR_Z: (f32, f32) = (-16.2, -13.8);
+pub const CAFE_DOOR_TOP: f32 = 2.6;
+
+/// The serving counter: its middle, half its size, its top.
+pub const COUNTER: Vec3 = Vec3::new(14.7, 0.45, -19.9);
+pub const COUNTER_HALF: Vec3 = Vec3::new(2.1, 0.45, 0.3);
+pub const COUNTER_TOP: f32 = 0.9;
+/// The rail the tray slides along, in front of the counter: corner to
+/// corner.
+pub const RAIL: (Vec3, Vec3) = (Vec3::new(12.6, 0.78, -19.6), Vec3::new(16.8, 0.82, -19.25));
+/// The tray: half its size, and where it waits, at the rail's west end.
+pub const TRAY_HALF: Vec3 = Vec3::new(0.23, 0.012, 0.16);
+pub const TRAY_SPOT: Vec3 = Vec3::new(12.95, 0.82 + 0.012 + 0.002, -19.42);
+/// The pans along the counter, a food each ([`Food::ALL`]'s order):
+/// their middles on the counter's top, and half their size inside.
+pub const PANS_X: [f32; 4] = [13.2, 14.24, 15.28, 16.32];
+pub const PAN_Z: f32 = -19.92;
+pub const PAN_HALF: Vec2 = Vec2::new(0.22, 0.17);
+pub const PAN_RIM: f32 = 0.05;
+/// The cook, behind the counter, facing the room (south).
+pub const COOK: Vec3 = Vec3::new(14.7, 0.0, -20.85);
+pub const COOK_YAW: f32 = PI;
+/// Where to stand to fill a tray, facing the counter.
+pub const SERVE_SPOT: Vec3 = Vec3::new(14.7, 0.0, -18.6);
+pub const SERVE_YAW: f32 = 0.0;
+/// The tables by the window: the middle of each one's foot, half its
+/// size, its top; and the seat before each (a stool on its west side,
+/// facing the window).
+pub const TABLES: [Vec3; 2] = [Vec3::new(15.95, 0.0, -15.2), Vec3::new(15.95, 0.0, -11.2)];
+pub const TABLE_HALF: Vec3 = Vec3::new(0.45, 0.37, 0.75);
+pub const TABLE_TOP: f32 = 0.74;
+pub const SEAT_OUT: f32 = 0.95;
+pub const SEAT_YAW: f32 = FRAC_PI_2;
+
+/// Where a food's handful waits in its pan.
+pub fn pan_spot(f: Food) -> Vec3 {
+    Vec3::new(PANS_X[f.index()], COUNTER_TOP + CLUMP_HALF.y + 0.004, PAN_Z)
+}
+
+/// The seat at table `k`: where to stand (or sit) to eat at it.
+pub fn seat(k: usize) -> Vec3 {
+    let t = TABLES[k];
+    Vec3::new(t.x - SEAT_OUT, 0.0, t.z)
+}
+
+/// Whether `p` is in the cafeteria.
+pub fn in_cafe(p: Vec3) -> bool {
+    let (lo, hi) = CAFE;
+    p.x > lo.x && p.x < hi.x && p.z > lo.y && p.z < hi.y && p.y > -0.5 && p.y < CAFE_HEIGHT
+}
+
+const COUNTER_STEEL: [u8; 3] = [168, 172, 176];
+const TILE: [u8; 3] = [214, 206, 188];
+const TABLE_WOOD: [u8; 3] = [176, 132, 86];
+
+/// The cafeteria: floor, roof, its north and south walls, the glass on
+/// the river side, the counter and its pans and rail, the tables.
+fn cafeteria(out: &mut Vec<(Piece, Part)>) {
+    let (c0, c1) = CAFE;
+    let (top, g) = (CAFE_HEIGHT, GLASS_THICK);
+    let mut put = |lo: Vec3, hi: Vec3, surface: Surface, color: [u8; 3], part: Part| {
+        out.push((slab(lo, hi, surface, color), part));
+    };
+    put(
+        Vec3::new(c0.x, -0.1, c0.y),
+        Vec3::new(c1.x, 0.0, c1.y),
+        Surface::Floor,
+        TILE,
+        Part::Plain,
+    );
+    put(
+        Vec3::new(c0.x, top, c0.y - g),
+        Vec3::new(c1.x + g, top + 0.2, c1.y + g),
+        Surface::Wall,
+        CONCRETE,
+        Part::Plain,
+    );
+    for (z0, z1) in [(c0.y - 0.15, c0.y), (c1.y, c1.y + 0.15)] {
+        put(
+            Vec3::new(c0.x, 0.0, z0),
+            Vec3::new(c1.x + g, top, z1),
+            Surface::Wall,
+            PLASTER,
+            Part::Plain,
+        );
+    }
+    put(
+        Vec3::new(c1.x, 0.0, c0.y),
+        Vec3::new(c1.x + g, top, c1.y),
+        Surface::Wall,
+        PANE,
+        Part::Glass,
+    );
+    // The counter's two ends, closed to the walls: behind it is the
+    // cook's.
+    put(
+        Vec3::new(c0.x, 0.0, COUNTER.z - COUNTER_HALF.z),
+        Vec3::new(
+            COUNTER.x - COUNTER_HALF.x,
+            COUNTER_TOP,
+            COUNTER.z + COUNTER_HALF.z,
+        ),
+        Surface::Metal,
+        COUNTER_STEEL,
+        Part::Plain,
+    );
+    put(
+        Vec3::new(COUNTER.x + COUNTER_HALF.x, 0.0, COUNTER.z - COUNTER_HALF.z),
+        Vec3::new(c1.x, COUNTER_TOP, COUNTER.z + COUNTER_HALF.z),
+        Surface::Metal,
+        COUNTER_STEEL,
+        Part::Plain,
+    );
+    put(
+        COUNTER - COUNTER_HALF,
+        COUNTER + COUNTER_HALF,
+        Surface::Metal,
+        COUNTER_STEEL,
+        Part::Plain,
+    );
+    put(RAIL.0, RAIL.1, Surface::Metal, COUNTER_STEEL, Part::Plain);
+    // The pans' rims, so that a handful stays in its pan.
+    let rim = 0.008;
+    for x in PANS_X {
+        let (lo, hi) = (
+            Vec3::new(x - PAN_HALF.x, COUNTER_TOP, PAN_Z - PAN_HALF.y),
+            Vec3::new(x + PAN_HALF.x, COUNTER_TOP + PAN_RIM, PAN_Z + PAN_HALF.y),
+        );
+        for (a, b) in [
+            (lo, Vec3::new(hi.x, hi.y, lo.z + rim)),
+            (Vec3::new(lo.x, lo.y, hi.z - rim), hi),
+            (lo, Vec3::new(lo.x + rim, hi.y, hi.z)),
+            (Vec3::new(hi.x - rim, lo.y, lo.z), hi),
+        ] {
+            put(a, b, Surface::Metal, COUNTER_STEEL, Part::Plain);
+        }
+    }
+    for t in TABLES {
+        put(
+            Vec3::new(t.x - TABLE_HALF.x, TABLE_TOP - 0.04, t.z - TABLE_HALF.z),
+            Vec3::new(t.x + TABLE_HALF.x, TABLE_TOP, t.z + TABLE_HALF.z),
+            Surface::Wood,
+            TABLE_WOOD,
+            Part::Plain,
+        );
+        put(
+            Vec3::new(t.x - 0.06, 0.0, t.z - 0.06),
+            Vec3::new(t.x + 0.06, TABLE_TOP - 0.04, t.z + 0.06),
+            Surface::Metal,
+            COUNTER_STEEL,
+            Part::Plain,
+        );
+    }
+}
+
 /// Whether `p` is inside the atrium.
 pub fn in_atrium(p: Vec3) -> bool {
     let (a0, a1) = ATRIUM;
@@ -1179,7 +1577,13 @@ pub fn floor_y(x: f32, z: f32) -> f32 {
     );
     if within(cabin) {
         CABIN.y
-    } else if within(LANDING) || within(PATH) || within(ATRIUM) || within(CONCOURSE) || within(deck)
+    } else if within(LANDING)
+        || within(PATH)
+        || within(ATRIUM)
+        || within(CONCOURSE)
+        || within(CAFE)
+        || within(deck)
+        || within(RANGE)
     {
         0.0
     } else {
