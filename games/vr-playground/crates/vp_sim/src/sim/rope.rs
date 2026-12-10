@@ -8,8 +8,28 @@ const ROPE_CURVE_POINTS: usize = 12;
 const ZIPLINE_HIT_RADIUS: f32 = 0.85;
 /// Maximum distance from `start_post` when loosing a rope arrow to rig a zipline, m.
 const ZIPLINE_LOOSE_RADIUS: f32 = 6.0;
-/// Reach radius for grabbing a rope tail end with a closed empty hand, m.
+/// How near the line a closed empty hand takes it, m.
 const ROPE_GRAB_RADIUS: f32 = 0.30;
+/// The reel on the belt that a hauling line runs to: how far out from the
+/// body's axis it rides (round toward the load), and how high, as a share
+/// of the head's height, between a crouch's least and a tall player's most,
+/// m.
+const BELT_OUT: f32 = 0.17;
+const BELT_HEIGHT: f32 = 0.62;
+const BELT_LOW: f32 = 0.45;
+const BELT_HIGH: f32 = 1.15;
+/// Where along the line from the reel its grip mark rides, m: the easy
+/// place to take it, a forearm ahead of the hip.
+const GRIP_OUT: f32 = 0.45;
+/// The stretch of line a free hand may take, from just clear of the reel
+/// to this far out along it, m.
+const BELT_TAKE_FROM: f32 = 0.1;
+const BELT_TAKE_REACH: f32 = 0.9;
+/// How far out along a held line the other hand may take it, m.
+const ROPE_TAKE_REACH: f32 = 0.8;
+/// How near a hauling line a squeeze of the bow hand is taken for a reach
+/// at the line (and so never drops the bow), m.
+const ROPE_NEAR: f32 = 0.5;
 /// Pull distance accumulated per `Event::RopePull` stroke, m.
 const ROPE_PULL_STROKE: f32 = 0.12;
 /// Minimum allowed rope length after pulling, m.
@@ -44,7 +64,12 @@ fn sling_pose() -> Pose {
 pub struct RopeView {
     pub points: Vec<Vec3>,
     pub taut: bool,
+    /// Where a hand takes a hauling line: the grip mark a forearm out from
+    /// the reel, or the hand that has it.
     pub tail: Option<Vec3>,
+    /// The reel on the player's belt that a hauling line (or a rope arrow
+    /// in flight) runs to.
+    pub reel: Option<Vec3>,
     pub is_zipline: bool,
 }
 
@@ -72,9 +97,16 @@ struct RopeGrab {
 struct PullRope {
     arrow: usize,
     anchor: RopeAnchor,
+    /// Where a hand takes the line: its grip mark, or the palm that has
+    /// it.
     tail_pos: Vec3,
-    home_tail: Vec3,
+    /// The reel on the belt, where the line ends: what the load hangs on.
+    reel: Vec3,
+    /// How much line is out from the reel, m.
     rope_len: f32,
+    /// How much of `rope_len` the reel has let out (or taken in, negative)
+    /// because the player moved, m: none of it is hauling.
+    moved: f32,
     grabber: Option<RopeGrab>,
     joint: Option<ImpulseJointHandle>,
     station: usize,
@@ -240,6 +272,12 @@ impl Sim {
             shot_at: 0,
             locked: false,
             last_world_pos: None,
+            uncallable: false,
+            rope_target: false,
+            assist: 0.0,
+            float_home: None,
+            float_v: Vec3::ZERO,
+            float_t: 0.0,
         });
         if spawn.stashed {
             self.hide(idx);
@@ -255,7 +293,12 @@ impl Sim {
         }
     }
 
-    fn default_tail_pos(&self, target_pos: Vec3) -> Vec3 {
+    /// The reel on the player's belt for a line to `target_pos`: at the
+    /// hip under the head, round on the side the line runs out to. A line
+    /// ends here, on the player, never at a point in the air: it comes
+    /// along when the player walks or teleports, and what hangs on it
+    /// hangs from the belt.
+    fn belt_pos(&self, target_pos: Vec3) -> Vec3 {
         let head = self.head.position;
         let mut to_target = target_pos - head;
         to_target.y = 0.0;
@@ -264,11 +307,70 @@ impl Sim {
         } else {
             crate::facing(self.head.yaw()) * Vec3::NEG_Z
         };
+        let floor = self.floor_under_head();
+        let up = ((head.y - floor) * BELT_HEIGHT).clamp(BELT_LOW, BELT_HIGH);
         Vec3::new(
-            head.x + dir.x * 0.55,
-            (head.y - 0.35).max(0.6),
-            head.z + dir.z * 0.55,
+            head.x + dir.x * BELT_OUT,
+            floor + up,
+            head.z + dir.z * BELT_OUT,
         )
+    }
+
+    /// How high the floor is under the head: the first fixed thing a ray
+    /// straight down from the eyes meets, within a tall player's height;
+    /// none there (in the air, on a ride), a standing height below them.
+    fn floor_under_head(&self) -> f32 {
+        const TALLEST: f32 = 2.4;
+        const STANDING: f32 = 1.6;
+        let head = self.head.position;
+        let ray = Ray::new(rv(head), rv(Vec3::NEG_Y));
+        match self
+            .world
+            .cast_ray(&ray, TALLEST, true, QueryFilter::only_fixed())
+        {
+            Some((_, toi)) => head.y - toi,
+            None => head.y - STANDING,
+        }
+    }
+
+    /// Where the line from `reel` to `anchor` is taken when no hand has
+    /// it: its grip mark, on the line as it is drawn.
+    fn grip_mark(reel: Vec3, anchor: Vec3, sag: f32) -> Vec3 {
+        let dist = (anchor - reel).length();
+        if dist < 1e-3 {
+            return reel;
+        }
+        let t = (GRIP_OUT / dist).min(0.5);
+        reel.lerp(anchor, t) - Vec3::Y * (4.0 * t * (1.0 - t) * sag)
+    }
+
+    /// How much a line `dist` long with `slack` to spare hangs, m, held
+    /// taut by a hand or not.
+    fn line_sag(dist: f32, slack: f32, held: bool) -> f32 {
+        if held || slack < 0.08 {
+            (0.015 * dist).min(0.15)
+        } else {
+            (0.04 * dist + 0.35 * slack).min(1.5)
+        }
+    }
+
+    /// How far `palm` is from where a free hand takes line `r` at the
+    /// belt: its grip mark, or the first stretch of it out from the reel.
+    fn to_belt_line(&self, palm: Vec3, r: &PullRope) -> f32 {
+        let anchor = self.rope_anchor_pos(r.anchor);
+        let out = anchor - r.reel;
+        let len = out.length();
+        if len < 1e-3 {
+            return (palm - r.reel).length();
+        }
+        let dir = out / len;
+        let from = BELT_TAKE_FROM.min(len);
+        let along = (palm - r.reel)
+            .dot(dir)
+            .clamp(from, len.min(BELT_TAKE_REACH).max(from));
+        let straight = (palm - (r.reel + dir * along)).length();
+        let sag = Self::line_sag(len, (r.rope_len - len).max(0.0), false);
+        straight.min((palm - Self::grip_mark(r.reel, anchor, sag)).length())
     }
 
     pub(super) fn remove_pull_rope_for_arrow(&mut self, arrow: usize) {
@@ -281,6 +383,15 @@ impl Sim {
                 }
             } else {
                 idx += 1;
+            }
+        }
+    }
+
+    /// Casts off every hauling line, with its joint.
+    fn cast_off_all(&mut self) {
+        for r in std::mem::take(&mut self.rope.pull_ropes) {
+            if let Some(jh) = r.joint {
+                self.world.remove_impulse_joint(jh);
             }
         }
     }
@@ -325,6 +436,94 @@ impl Sim {
                     || (!z.one_way && (head - z.end_post).length() <= ZIPLINE_HEAD_REACH))
                 && point_segment_dist(palm, z.start_post, z.end_post) <= ZIPLINE_GRAB_RADIUS
         })
+    }
+
+    /// Whether hand `h`'s palm is on the tail of a rope to haul on.
+    pub(super) fn palm_on_rope_tail(&self, h: usize) -> bool {
+        let palm = self.palm(h);
+        self.rope.pull_ropes.iter().any(|r| {
+            let d = match r.grabber {
+                Some(g) if g.hand == h => 0.0,
+                Some(_) => self.to_held_line(palm, r).min(self.to_belt_line(palm, r)),
+                None => self.to_belt_line(palm, r),
+            };
+            d <= ROPE_GRAB_RADIUS
+        })
+    }
+
+    /// Whether hand `h`'s palm is beside a hauling line, anywhere along
+    /// it: nearer than `ROPE_NEAR`, further than a grab reaches.
+    pub(super) fn palm_by_a_rope(&self, h: usize) -> bool {
+        let palm = self.palm(h);
+        self.rope.pull_ropes.iter().any(|r| {
+            let anchor = self.rope_anchor_pos(r.anchor);
+            point_segment_dist(palm, r.tail_pos, anchor) <= ROPE_NEAR
+                || point_segment_dist(palm, r.reel, anchor) <= ROPE_NEAR
+        })
+    }
+
+    /// How far `palm` is from the first stretch of a line a hand has hold
+    /// of: from that hand out toward what the line is on, `ROPE_TAKE_REACH`
+    /// of it. Where the other hand reaches to take the line next.
+    fn to_held_line(&self, palm: Vec3, r: &PullRope) -> f32 {
+        let out = self.rope_anchor_pos(r.anchor) - r.tail_pos;
+        let len = out.length();
+        if len < 1e-3 {
+            return (palm - r.tail_pos).length();
+        }
+        let dir = out / len;
+        let along = (palm - r.tail_pos)
+            .dot(dir)
+            .clamp(0.0, len.min(ROPE_TAKE_REACH));
+        (palm - (r.tail_pos + dir * along)).length()
+    }
+
+    /// The line a rope arrow put on prop `i` (the first, if there are two).
+    fn rope_to(&self, i: usize) -> Option<usize> {
+        self.rope
+            .pull_ropes
+            .iter()
+            .position(|r| matches!(r.anchor, RopeAnchor::Prop { prop, .. } if prop == i))
+    }
+
+    /// How long the line on prop `i` is, m: what hauling shortens and
+    /// [`Sim::pay_out`] lengthens. The line the belt's reel lets out or
+    /// takes in as the player moves about is not counted: walking toward a
+    /// thing hauls none of it in.
+    pub fn rope_len(&self, i: usize) -> Option<f32> {
+        self.rope_to(i).map(|k| {
+            let r = &self.rope.pull_ropes[k];
+            r.rope_len - r.moved
+        })
+    }
+
+    /// The hand hauling on the line to prop `i`, if one has hold of it.
+    pub fn rope_hand(&self, i: usize) -> Option<usize> {
+        let k = self.rope_to(i)?;
+        self.rope.pull_ropes[k].grabber.map(|g| g.hand)
+    }
+
+    /// Lets `by` metres of the line to prop `i` back out: a load that takes
+    /// line (a current, a thing that will not come). What was hauled in is
+    /// given back; the prop is free to go that much further.
+    pub fn pay_out(&mut self, i: usize, by: f32) {
+        let Some(k) = self.rope_to(i) else { return };
+        let r = &mut self.rope.pull_ropes[k];
+        r.rope_len += by.max(0.0);
+        let len = r.rope_len;
+        if let Some(jh) = r.joint
+            && let Some(j) = self.world.impulse_joints.get_mut(jh, true)
+        {
+            j.data.set_limits(JointAxis::LinX, [0.0, len]);
+        }
+    }
+
+    /// Whether a rope to haul on is tied to prop `i`.
+    pub(super) fn rope_on(&self, i: usize) -> bool {
+        self.rope
+            .pull_ropes
+            .iter()
+            .any(|r| matches!(r.anchor, RopeAnchor::Prop { prop, .. } if prop == i))
     }
 
     /// The bow in hand `h` goes on the back: its hand closes on a line. It
@@ -388,7 +587,7 @@ impl Sim {
                 .into_iter()
                 .find(|&h| self.hands[h].target.is_some() && self.hands[h].held.is_none());
             if let Some(h) = hand {
-                self.unsling(h);
+                self.unsling_to(h);
                 return;
             }
         }
@@ -396,8 +595,15 @@ impl Sim {
         self.world.bodies[self.props[sl.bow].body].set_next_kinematic_position(to_r(at));
     }
 
+    /// Prop `i` is no longer the bow on the back, if it was.
+    pub(super) fn unsling(&mut self, i: usize) {
+        if self.rope.slung.is_some_and(|s| s.bow == i) {
+            self.rope.slung = None;
+        }
+    }
+
     /// The slung bow back into hand `h`.
-    fn unsling(&mut self, h: usize) {
+    fn unsling_to(&mut self, h: usize) {
         let Some(sl) = self.rope.slung.take() else {
             return;
         };
@@ -491,6 +697,10 @@ impl Sim {
         }
 
         self.remove_pull_rope_for_arrow(arrow);
+        // One reel, one line: a rope arrow that bites takes the reel, and
+        // the line that was on it is cast off, whatever it was tied to.
+        // (One that misses costs nothing: the old line stays.)
+        self.cast_off_all();
 
         let anchor = if let Some(t) = struck.filter(|_| is_drawbridge || is_dynamic_prop) {
             let local = self.prop_pose(t).inverse().apply(at);
@@ -499,23 +709,17 @@ impl Sim {
             RopeAnchor::World(at)
         };
         let target_pos = self.rope_anchor_pos(anchor);
-        let head = self.head.position;
-        let tail_pos = if let Some(origin) = loose_origin.filter(|&o| (o - head).length() <= 1.2) {
-            Vec3::new(
-                origin.x,
-                origin.y.clamp((head.y - 0.7).max(0.5), head.y - 0.05),
-                origin.z,
-            )
-        } else {
-            self.default_tail_pos(target_pos)
-        };
-        let rope_len = (target_pos - tail_pos).length().max(0.8);
+        // The line ends at the reel on the belt, wherever the arrow was
+        // loosed from.
+        let reel = self.belt_pos(target_pos);
+        let rope_len = (target_pos - reel).length().max(0.8);
+        let tail_pos = Self::grip_mark(reel, target_pos, Self::line_sag(rope_len, 0.0, false));
 
         let joint = if let RopeAnchor::Prop { prop, local } = anchor
             && is_dynamic_prop
         {
             let rj = RopeJointBuilder::new(rope_len)
-                .local_anchor1(rv(tail_pos))
+                .local_anchor1(rv(reel))
                 .local_anchor2(rv(local))
                 .contacts_enabled(true);
             Some(
@@ -534,8 +738,9 @@ impl Sim {
             arrow,
             anchor,
             tail_pos,
-            home_tail: tail_pos,
+            reel,
             rope_len,
+            moved: 0.0,
             grabber: None,
             joint,
             station,
@@ -576,10 +781,27 @@ impl Sim {
 
         // Hand-over-hand pulling on active PullRopes.
         let rope_count = self.rope.pull_ropes.len();
-        // First release any grabber whose hand opened, lost tracking, or picked up a prop.
+        // The reel rides the belt. As the player moves (a step, a
+        // teleport) it lets line out or takes it in to match, so moving
+        // neither drags the load nor leaves the line slack: only a hand
+        // hauls. Then any grabber whose hand opened, lost tracking, or
+        // picked up a prop lets go, and a line no hand has is taken at
+        // its grip mark.
         for rope_idx in 0..rope_count {
             let mut r = self.rope.pull_ropes[rope_idx];
             let anchor_pos = self.rope_anchor_pos(r.anchor);
+            let reel = self.belt_pos(anchor_pos);
+            let let_out = (anchor_pos - reel).length() - (anchor_pos - r.reel).length();
+            let len = (r.rope_len + let_out).max(ROPE_MIN_LEN);
+            r.moved += len - r.rope_len;
+            r.rope_len = len;
+            r.reel = reel;
+            if let Some(jh) = r.joint
+                && let Some(j) = self.world.impulse_joints.get_mut(jh, true)
+            {
+                j.data.set_local_anchor1(rv(reel));
+                j.data.set_limits(JointAxis::LinX, [0.0, len]);
+            }
             if let Some(g) = r.grabber {
                 let hand = &self.hands[g.hand];
                 let still_valid = hand.closed
@@ -588,16 +810,12 @@ impl Sim {
                     && !self.drawing(g.hand);
                 if !still_valid {
                     r.grabber = None;
-                    if (r.home_tail - self.head.position).length() > 1.0 {
-                        r.home_tail = self.default_tail_pos(anchor_pos);
-                    }
-                    r.tail_pos = r.home_tail;
-                    if let Some(jh) = r.joint
-                        && let Some(j) = self.world.impulse_joints.get_mut(jh, true)
-                    {
-                        j.data.set_local_anchor1(rv(r.home_tail));
-                    }
                 }
+            }
+            if r.grabber.is_none() {
+                let dist = (anchor_pos - reel).length();
+                let sag = Self::line_sag(dist, (r.rope_len - dist).max(0.0), false);
+                r.tail_pos = Self::grip_mark(reel, anchor_pos, sag);
             }
             self.rope.pull_ropes[rope_idx] = r;
         }
@@ -622,11 +840,12 @@ impl Sim {
             let mut best: Option<(usize, f32)> = None;
             for (rope_idx, r) in self.rope.pull_ropes.iter().enumerate() {
                 let d = if r.grabber.is_none() {
-                    (palm - r.tail_pos).length()
+                    self.to_belt_line(palm, r)
                 } else if hand.pressed {
-                    (palm - r.tail_pos)
-                        .length()
-                        .min((palm - r.home_tail).length())
+                    // Hand over hand: the other hand takes the line where
+                    // it runs out from the one that has it, or by the
+                    // belt.
+                    self.to_held_line(palm, r).min(self.to_belt_line(palm, r))
                 } else {
                     continue;
                 };
@@ -647,6 +866,7 @@ impl Sim {
         }
 
         // Apply pull strokes for every grabbed PullRope.
+        let mut done_with = Vec::new();
         for rope_idx in 0..rope_count {
             let mut r = self.rope.pull_ropes[rope_idx];
             let anchor_pos = self.rope_anchor_pos(r.anchor);
@@ -687,6 +907,9 @@ impl Sim {
                             if drawbridge_down {
                                 self.hands[g.hand].buzz = 1.0;
                                 self.events.push(Event::DrawbridgeDown { prop });
+                                // Its work done, the line comes off: none
+                                // trails after the player from here on.
+                                done_with.push(prop);
                             }
                         }
                         RopeAnchor::Prop { prop, .. }
@@ -696,10 +919,10 @@ impl Sim {
                             if let Some(jh) = r.joint
                                 && let Some(j) = self.world.impulse_joints.get_mut(jh, true)
                             {
-                                j.data.set_local_anchor1(rv(r.home_tail));
+                                j.data.set_local_anchor1(rv(r.reel));
                                 j.data.set_limits(JointAxis::LinX, [0.0, r.rope_len]);
                             }
-                            let toward = (r.home_tail - anchor_pos).normalize_or_zero();
+                            let toward = (r.reel - anchor_pos).normalize_or_zero();
                             let b = &mut self.world.bodies[self.props[prop].body];
                             let mass = b.mass().max(0.1);
                             b.wake_up(true);
@@ -722,6 +945,9 @@ impl Sim {
             }
 
             self.rope.pull_ropes[rope_idx] = r;
+        }
+        for prop in done_with {
+            self.remove_pull_ropes_for_target(prop);
         }
 
         // Zipline two-hand traversal check (launch end proximity prevents summit boomerang).
@@ -810,32 +1036,39 @@ impl Sim {
             if f.arrow >= self.props.len() || f.bow >= self.props.len() {
                 continue;
             }
-            let a = self.prop_pose(f.bow).position;
+            // The line pays out from the belt's reel after the arrow.
             let b = self.prop_pose(f.arrow).apply(Vec3::Z * model::ARROW_HALF);
+            let a = self.belt_pos(b);
             let len = (b - a).length();
             let sag = (0.04 * len).min(0.6);
             views.push(RopeView {
                 points: rope_curve(a, b, sag),
                 taut: false,
                 tail: None,
+                reel: Some(a),
                 is_zipline: false,
             });
         }
         for r in &self.rope.pull_ropes {
+            // From what it is on to the hand that has it, and on down to
+            // the reel; or straight to the reel, its grip mark on it.
             let a = self.rope_anchor_pos(r.anchor);
-            let b = r.tail_pos;
-            let dist = (b - a).length();
-            let slack = (r.rope_len - dist).max(0.0);
-            let taut = r.grabber.is_some() || slack < 0.08;
-            let sag = if taut {
-                (0.015 * dist).min(0.15)
-            } else {
-                (0.04 * dist + 0.35 * slack).min(1.5)
-            };
+            let held = r.grabber.is_some();
+            let near = if held { r.tail_pos } else { r.reel };
+            let dist = (near - a).length();
+            let slack = (r.rope_len - (r.reel - a).length()).max(0.0);
+            let taut = held || slack < 0.08;
+            let mut points = rope_curve(a, near, Self::line_sag(dist, slack, held));
+            if held {
+                // The turn of line between the hand and the reel hangs.
+                let mid = 0.5 * (near + r.reel) - Vec3::Y * 0.06;
+                points.extend([mid, r.reel]);
+            }
             views.push(RopeView {
-                points: rope_curve(a, b, sag),
+                points,
                 taut,
-                tail: Some(b),
+                tail: Some(r.tail_pos),
+                reel: Some(r.reel),
                 is_zipline: false,
             });
         }
@@ -849,6 +1082,7 @@ impl Sim {
                 points: rope_curve(z.start_post, z.end_post, sag),
                 taut: true,
                 tail: None,
+                reel: None,
                 is_zipline: true,
             });
         }

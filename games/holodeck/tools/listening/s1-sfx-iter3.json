@@ -1,0 +1,38 @@
+[
+  {
+    "file": "sfx-make.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "Clean rising shimmer coalescing into a bright crystalline chime, though it feels slightly brief and UI-like for physical object creation."
+  },
+  {
+    "file": "sfx-make.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Smooth harmonic swell and gentle chime decay with no harsh transients or ear fatigue."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "The descending hum sounds like a small, buzzy synth pitch-drop and the relay clicks are barely audible as faint, muffled ticks."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Low-mid descending buzz fades cleanly to silence without harsh highs, though the dry synth tone is slightly plain on repeat."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "It sounds like a hollow, muffled low thump followed by a dry burst of air or static hiss rather than heavy timber impacting and water surging."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The bright, dry white-noise hiss after the thump sounds raw and static-like on repeated listens."
+  }
+]

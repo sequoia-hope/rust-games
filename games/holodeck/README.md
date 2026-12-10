@@ -1,0 +1,105 @@
+# Holodeck (working title)
+
+A VR adventure for a Quest 1 with Touch controllers. Day one: a shuttle
+brings you down to the Institute's glass pavilion; you sign in with an X,
+are issued a watch whose arrow leads you to Deck 7, and walk through its
+arch into open country: a trail of ranges (balloons, drifting balloons,
+a case on a ledge to rope and haul down, paper birds, a bell on the
+ridge). Then the program ends, and you are standing in the middle of a
+bare room. Lunch is in the cafeteria: a tray, four pans, a cook, and
+three bites at a table by the window.
+
+The game is built a level at a time (`docs/PLAN.md`); the design is
+`docs/DESIGN.md`. The hands, the bow and the rope are the
+[VR Interaction Playground](../vr-playground/)'s, shared, not copied.
+
+## Play it
+
+```sh
+./quest.sh --install            # build, sign and install on the headset adb sees
+adb logcat -s Holodeck          # every line said, beat, teleport; frame times with stats=1
+```
+
+- **Hands**: grip to take things; the bow stays in the hand (squeeze and
+  hold to let it go). Reach over your shoulder and grip for an arrow; with
+  **X or A held on the bow hand** it is a rope arrow. Nock it, pull, let go.
+- **A rope arrow's line** hangs by the bow: close a hand on its end and
+  haul, hand over hand. The bow goes over your shoulder while its hand is
+  on the line, and comes back.
+- **Getting about**: push either stick forward for a teleport arc, let go
+  to go; the right stick flicks a turn. Not in the shuttle until it has
+  landed.
+- **At the desk**: close a hand on the pen and draw on the sheet. The
+  watch goes on when it is held against the other wrist.
+- **The watch**: raise that wrist and look at it for the objective, and
+  an arrow floating over it that points the way, with the metres to go.
+- **At lunch**: take a tray in one hand, a handful from each pan with the
+  other and put it on the tray; at a table, pick food up and bring it to
+  your mouth.
+- **B or Y** hides the words for the line being said (again, and they
+  are back; the next line shows). They do nothing else.
+- **The menu button** opens the menu: say that again, back to where this
+  part began, start over.
+
+`dev.txt` in `/sdcard/Android/data/games.holodeck.quest/files/` sets
+options for a run, one `key=value` a line: `beat=` to start at one
+(`descent`, `disembark`, `signin`, `watch`, `finddeck`, `arrive`,
+`balloons`, `drift`, `ledge`, `birds`, `bell`, `reveal`, `lunch`,
+`serve`, `eat`, `daydone`); `stats=1`,
+`scale=`, `msaa=`, `ffr=`, and any of the playground's `Tuning`
+numbers.
+
+## Without a headset
+
+Pictures of any beat, from where the player stands, with the frame's
+draw calls and triangles:
+
+```sh
+S=target/debug/holodeck-quest-shot            # cargo build -p hd_quest --bin holodeck-quest-shot
+$S shots/x.png beat=ledge
+$S shots/x.png beat=descent t=8               # eight seconds into the way down
+$S shots/x.png beat=balloons                  # the deck as a place
+$S shots/x.png beat=finddeck scene=wrist      # the watch raised, its arrow
+$S shots/x.png beat=signin do="grab right pen; stroke 23,23 77,77; look sheet"
+```
+
+`do=` is the scripted body below doing those verbs first: the picture is
+what its eye sees after the last.
+
+**Playing it** (`holodeck-quest-play`): a scripted body with a head and two
+controllers plays through the same inputs the headset gives, one verb at a
+time, and says what a player would have seen, heard and felt.
+
+```sh
+P=target/debug/holodeck-quest-play            # cargo build -p hd_quest --bin holodeck-quest-play
+$P help                                       # what the body can do
+$P /tmp/run new skill=2                       # put the headset on, in the shuttle (skill: aim error, degrees)
+$P /tmp/run do look bench                     # one verb; prints what happened and a picture's path
+$P /tmp/run run playtests/arrival.txt         # or a file of verbs
+$P /tmp/run film                              # the whole run as film.mp4 with subtitles (needs ffmpeg)
+$P /tmp/run report                            # times in each beat, arrows, hauls, lines heard
+```
+
+A session is a folder holding its verbs; every call replays them from the
+start, so a session can be picked up at any time and two people can branch
+one by copying the folder. The body knows nothing of the objective: it
+draws a line on the sheet between two points it is given (`stroke`),
+brings a hand to a place on itself (`bring right left-wrist`), takes one
+teleport the way its watch points (`follow`), walks a step on its own
+feet (`step ahead 1.5`, `step to pan-of-tofu`: through the arch, along
+a counter with a loaded tray), puts what it holds onto something (`put
+left tray`). `playtests/*.txt` are whole runs the tests play (`cargo
+nextest run -p hd_quest --test playthrough`): `arrival` and
+`arrival-fumbler` are day one from the shuttle to lunch eaten.
+`tests/sightlines.rs` stands a player at every beat and checks that no text is in the way of what they look at or
+reach for. `docs/PLAYTESTS.md`
+has what blind players made of the game, and how to run them again.
+
+## Not yet
+
+Day one has not been worn. What only a headset can say: whether the
+descent is comfortable (the world moves, the cabin does not), whether
+the pen writes where the hand thinks it is, whether the watch goes on
+without thought, whether the crowd reads as people and the range as a
+place, whether the room's reveal lands, whether food can be picked off
+a tray by a real hand, and how loud everything is. See `docs/PLAN.md`.

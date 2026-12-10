@@ -363,3 +363,249 @@ back. The summit, its deck, beacon and post are gone.
   each whose colour turns them on, the windsock mast and the village's
   houses in the ridge's merged statics. The heaviest ridge view measured
   103 draw calls and 54,877 triangles (E2: ≤ 150, ≤ 120,000).
+
+**P29. A level of its own: the simulation serves a second game
+(2026-12-08).** Holodeck (`games/holodeck`) is built on this game's
+crates, so that the hands, the bow and the rope arrow are tuned once, here
+(its DECISIONS, H1). What that took is all additions; `Sim::new` and
+everything the stations do are as they were:
+
+- **`room::Level`** (pieces, props, buttons) and **`Sim::with_level`**:
+  the same simulation over another level. `Level::playground()` is what
+  `Sim::new` builds. In a level of its own (`Sim::is_playground()` false)
+  the playground's own things stay off: the minigames and their areas,
+  the portals, the whiteboard's marks, the stations' special resets, the
+  balloons' paths and their coming back (there a balloon bobs where it was
+  put, and a popped one stays popped).
+- **For a game that makes and unmakes things**: `put_back`, `show_prop`,
+  `vanish`, `fix_prop`/`move_fixed` (a prop taken out of the physics and
+  moved by the game), `set_prop_velocity` (a current), `roped`.
+- **The client's parts**: `scene::sim_parts` (the props, the hands and
+  their shadows without the room), `draw::Scene::for_level` (another
+  level's statics with the same props and hands; the playground's rooms
+  and weather empty), `scene::line` and `scene::wrist_candidate` public,
+  `play::event_sfx` (the simulation's events as sounds), and the **`app`
+  feature** (default on) round `android_main`, so that a second APK can
+  link this crate as a library.
+- **Three changes of behaviour, for both games**, each found by playing
+  Holodeck's river with scripted hands: a bow hand closing on the end of
+  a rope to haul slings the bow, as it does on a rigged line (P25); a
+  free hand closing where a rope's end hangs takes the rope, not the
+  thing in the other hand (the end hangs by the bow that loosed it, and
+  the hand took the bow); a second rope arrow into a prop or the
+  drawbridge replaces the first line instead of holding the thing between
+  two.
+
+If a third game wants the hands, the interaction core should move to
+`crates/` as a library with a changelog; with two, the two games' tests
+are the contract.
+
+## P30. Wind, rain and motes in the world shader; a hand that snaps keeps its bow (2026-12-08)
+
+For Holodeck's river, usable by any level here:
+
+- **`Look::Leaf`**: lit as `Plain`, moved in the vertex shader by the
+  wind. How far a vertex goes is its normal's length beyond 1, so a mesh
+  says which parts are stiff and which are loose with no new vertex
+  attribute (the fragment shader normalises it).
+- **`Look::Rain`, `Look::Mote`**: a particle is a quad whose vertices all
+  carry its middle as their position and their own corner's offset as the
+  normal; the vertex shader makes it fall or wander and wraps it into a
+  box round the eye. A whole sky of rain is one static mesh and one draw.
+- **`Light::wind`** (0 calm, 1 a storm) rides in a spare component of the
+  frame's uniforms; `storm_light` raises it with the storm.
+- **A sticky prop jumps with a snapping hand** (`hand_snap`) instead of
+  being let go: found when Holodeck's bow caught on a hauled case.
+- `Sim::set_callable` (what a gravity glove may fetch), `Sim::unrope`,
+  and three seams on a hauled line: `rope_len`, `rope_hand` (the hand on
+  it) and `pay_out` (a load that takes line back). The playground's own
+  ropes never pay out.
+- Two tests that dropped the bow beside a rope's end now expect what P29
+  made of that squeeze: the bow slung while the hand hauls, and back in
+  the hand after (`fire_rope.rs`, `bow_minigame.rs`).
+- Fixed: `scene::impact_parts` overflowed a `u32` multiply in debug
+  builds (it wrapped, as meant, in release).
+- **Aim help, off unless a level asks** (`Tuning::rope_assist`, 0 here;
+  `Sim::set_rope_target`, `Sim::set_aim_assist`): an arrow loosed within
+  a marked prop's cone is turned onto it, with the drop over the
+  distance allowed for. Holodeck widens the cone only after misses. The
+  playground's own targets are unmarked: its ranges score the player's
+  aim, not the game's.
+- **A held line is taken anywhere along its first 0.8 m** from the hand
+  that has it (`to_held_line`), not only at its end: hand over hand works
+  without looking for the tail.
+- **`Sim::teleport_arc_seen(eye, from, dir)`**: no arc from a hand the
+  eye cannot see (pushed through a wall). `teleport_arc` is unchanged;
+  the playground's client does not use the new one yet.
+- **A squeeze of the bow hand beside a hauling line never drops the
+  bow** (`palm_by_a_rope`, within 0.5 m of the line anywhere along it):
+  it is a reach for the line that missed. Two of four blind players lost
+  their bow this way while hauling, hand over hand, with the bow hand
+  taking its turn. Away from any line the squeeze-and-hold still puts
+  the bow down.
+
+## P31. Text keeps out of the way: a computed play-test, panels moved, B or Y hides (2026-12-09)
+
+The owner, in the headset on 2026-12-08: "There were still a lot of
+instances of text popping up right in front of my field of view. Like when
+I have to shoot the rope arrow that becomes a zip line, the instructions
+were right in front of my face. I just need a button to dismiss them, but
+also they need to be a little bit farther away." And: where a player is
+expected to stand in one place and shoot at another, whether something is
+in the way can be computed.
+
+- **It is computed** (`vp_quest/tests/sightlines.rs`, on
+  `vp_quest::panels`, the panels' inventory and geometry without a GPU).
+  The test drives the real `Play` through every step of both games and
+  the hub: it takes the bow or the pistol with scripted hands, stages the
+  step, stands where the step is done from (several spots, eyes at 1.45,
+  1.6 and 1.8 m), has the character say the step, turns the head onto each
+  thing the step has the player look at, aim at or reach for, and fails
+  if a panel that is showing has any part within 12° of that line of
+  sight (measured from the panel's nearest edge, and only the part of it
+  nearer than the target), or lies between the eyes and the hands'
+  working space (0.2 to 0.8 m ahead, shoulder width, chest to eye
+  height). 12° because a head settles within about 10° of what the eyes
+  are on, a drawn bow's riser and arrow hand take about 8° round the
+  target, and the aim is held off it for drop and lead. `--no-capture`
+  prints how near each panel came.
+- **What it found in the game as it was**: 30 cases. The zip-line step in
+  all 108 of its checks: Maren stands 6.8 m off, so her line was
+  subtitled 1.2 m ahead and 20° below the eye line, and the post on the
+  landing field is 26° below it from the cliff's edge; the subtitle was
+  dead on it. The same subtitle sat on the fire pits and within 2.5° of
+  both landing beacons, and on the breaker lever and the coolant valve.
+  Relay Depot's two world panels stood either side of the way ahead at
+  eye height: on the line to every drone, the carrier and its weak
+  points, and 2.6° and 9.3° off the two padlocks. Beacon Ridge's
+  objectives were 8.8° off the top of the raised bridge. The hub was
+  clear, and nothing was between the eyes and the hands.
+- **The subtitle** (`hud::Subtitle`) is now 1.8 m away, 38° to one side of
+  the way the player faced when it was placed and 24° below the eye line:
+  beside the gaze and under it, its top edge 12° down, so nothing at eye
+  level or above is behind it. Its letters grew with the distance (5 cm
+  of cap height, 2.5 cm a metre at the 1.97 m it is read from) and it is
+  only as tall as its line needs. It stays put when turned to and follows
+  when turned from (25°). It keeps 13° clear of what the step is about
+  (`hud::task_points`: the objective marker, the fires in reach, both
+  landing beacons, the pistol, the padlocks, the lever and the valve):
+  where it would not be, it jumps to the right of the present gaze, or
+  the left. It jumps, because a slide would cross the view. A line still
+  being said in a game the player has left is no longer subtitled in the
+  hub.
+- **The world's panels** hang off the lines (`scene.rs`, named
+  constants): Relay Depot's objectives high and 62° left of the way
+  ahead, Tinker-7's line over the supply locker beside it, both turned to
+  the start; Beacon Ridge's objectives further right. The objectives
+  panels are as tall as their lists and no taller. Each still reads from
+  its start at 2.5 cm a metre (`s3_panels_unoccluded_from_start_poses`).
+- **B or Y hides the text near the player** (`play::HIDE`): the subtitle
+  for the line being said (pressed again, it is back; the next line, or
+  the same step asked for again, is shown), the wrist guide until that
+  wrist is lowered, the menu. Those two are the only face buttons with no
+  part in any station: X and A are the rope arrow and the magazine, the
+  sticks teleport and turn, the left menu button is the menu's. Either
+  hand has one, so a full hand does not matter, and a stray press costs
+  one line's subtitle and nothing else: the line is still spoken, still
+  on the wrist and still behind the menu's "Repeat instructions". Each
+  panel says so in small print ("B or Y: hide", "B or Y: close").
+  `Controls` is unchanged (Holodeck builds one); `Play::update` reads the
+  buttons from the `Touch` it is given.
+- **Pictures**: `playground-quest-shot` takes `target=` (a point, or
+  `marker`), `gaze=1`, `eye=`, `say=1`, `hide=1`, `gunstep=` and `wave=`,
+  enough to draw any step the test names from where it names it.
+- **Not done, and what only the headset says**: the subtitle is tested
+  against the fixed geometry's lines of sight, not for being seen itself.
+  Within about 1.8 m of furniture, part of it can be behind the furniture
+  (the breaker cabinet's open door hides its left edge); the line is
+  spoken and on the wrist there. A drone is checked where it flies in the
+  two seconds after its wave begins, not along its whole patrol. Whether
+  1.8 m and 5 cm letters read comfortably, whether 38° to the side is too
+  far to glance at, and whether B and Y are found without looking, are
+  for the headset.
+
+## P32. A hauling line ends at a reel on the belt (2026-12-09)
+
+The owner, after a session with the rope arrow: "the rope just sort of
+hovers in space in front of you... I got the box just kind of dangling
+off of the end of the rope, which is floating in the air, and that's not
+real. We need a plausible explanation for why the rope is doing something
+that is easy to access." The line's near end was a fixed point in the
+world, where the arrow was loosed: a load hung from nothing, and the end
+stayed behind when the player teleported.
+
+Now the line runs to a **reel on the player's belt** (`rope.rs`,
+`belt_pos`): at the hip under the head, round on the side the line runs
+out to. What follows from that:
+
+- **It is on the player.** It comes along on a step or a teleport, and a
+  load over an edge hangs from the belt.
+- **It is taken at the hip.** A free hand takes the line anywhere on its
+  first 0.9 m out from the reel (`BELT_TAKE_REACH`), where a grip mark
+  rides on it (`GRIP_OUT`, 0.45 m: a forearm ahead of the hip); the other
+  hand takes it beyond the first, hand over hand, as before. Held, the
+  line is drawn from the load to the hand and down to the reel.
+- **Only hands haul.** As the player moves the reel lets line out or
+  takes it in to match, so walking away does not drag the load and
+  walking toward it leaves no slack. `Sim::rope_len` does not count that
+  line: it is still "what hauling shortens and `pay_out` lengthens", so
+  Holodeck's river (H11) reads it as before.
+- **The reel holds against the load.** A roped thing goes no further from
+  the belt than its line unless the game pays line out.
+- **One reel, one line.** A rope arrow that bites casts off whatever line
+  was on the reel; one that misses costs nothing. A line whose work is
+  done (the drawbridge is down) comes off, so none trails after the
+  player.
+
+The bow hand slings the bow (P29) when it closes on the line at the belt,
+no longer where the arrow was loosed: the hand comes down to the line.
+`scene::rope_parts` draws the reel, a belt round the hips while a line is
+on it, and the grip mark, for this game and Holodeck. `tests/belt.rs`.
+
+Not chosen: a reel **on the bow** (a bowfishing rig is real, but the bow
+goes onto the back while both hands haul, and the line would go with
+it); the line's end **on the ground** where the arrow was loosed, fetched
+by the gloves (real, and fetched again after every letting go). Not
+built: the line does not pull the player, and does not bend round an
+edge it runs over. Only a headset says whether the hip is a natural
+place to reach for.
+
+## P33. A level says where its board is (2026-12-09)
+
+`room::Level` has a `board: Option<room::Board>`: the surface a marker's
+tip inks and the eraser rubs, anywhere and at any tilt, or none. The
+playground's level has `Some(room::BOARD)`, so station 6 is as it was;
+`Sim::board` says which a simulation was built with, and `Sim::strokes`
+are in that board's plane. For Holodeck's sign-in sheet (H20), a board
+the size of a page tipped like a lectern. A level without one takes no
+ink. The cross a shot leaves on the whiteboard (`mark_board`) still
+reads `room::BOARD` directly: it is the playground's own.
+
+
+## P34. Steered balloons, things that ride on a held tray, a prop put anywhere (2026-12-10)
+
+Holodeck's range and lunch (H34, H35, H37) asked three things of the
+simulation, all added, none changing what the playground does:
+
+- **A game steers its balloons** (`Sim::steer_balloon(i, at, v)`): a
+  balloon's home is where the game says, moving on at `v` until it is
+  steered again, so a balloon steered once a second goes smoothly between.
+  `None` floats it where it started, as before. The playground's own
+  balloons keep `balloon_at`. **The aim assist leads** a thing on the
+  move: the cone is round where it will be when the arrow arrives, three
+  passes of distance over speed, not where it is now. A still target is
+  as it was.
+- **What rests on a held thing goes with it.** A loose dynamic prop in
+  contact with a held one and over its footprint (or over one of those,
+  three deep: a pile) is moved with the hand that frame, as the held
+  thing is. Without it a tray of food slid out from under its food at
+  every teleport and snap turn, which move the hands in one frame. Only
+  for a held thing: a thing on a table is the table's business.
+- **`Sim::place_prop(i, pose, v)`** brings a stashed prop into the world
+  anywhere, moving (a handful of food coming apart into bits as it is
+  put down). It is `show_prop` and then a pose and a velocity.
+
+Not chosen: making the food's bits children of the tray (a joint each,
+broken when tipped: a tray tipped would never spill, or would spill all
+at once); steering balloons by force (wobbles, and the assist could not
+lead what it could not predict).

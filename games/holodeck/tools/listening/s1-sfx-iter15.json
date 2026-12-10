@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The initial impact sounds like a light, hollow, synthetic drum knock rather than a heavy timber log, and the trailing wash sounds like a dry, static-like filtered noise hiss rather than wet water surging against wood."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The dry, static-like filtered noise hiss in the tail and the boxy, pitched synthetic thud at the start sound noticeably artificial and slightly abrasive enough to grow tiring over repeated plays."
+  }
+]

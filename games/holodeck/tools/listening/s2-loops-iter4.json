@@ -1,0 +1,32 @@
+[
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "No click or pop is audible at the 4 s or 8 s seams, only a very faint crossfade dip and repeating droplet cadence."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It sounds mostly like continuous filtered white or pink noise hiss with a few sparse, dry tick-like drops rather than lush natural jungle rain pattering on leaves."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 3,
+    "heard": "At the 4 s and 8 s seams there is a noticeable volume and brightness dip followed by an abrupt crossfade surge as the rushing water cycle resets."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It sounds like an open, noisy waterfall or heavy hose spray with a synthetic sweeping hiss rather than a focused stream pouring through a cut into a resonant hollow."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 3,
+    "heard": "Over 60 seconds the unchanging, dry static-like hiss and the mechanical 4-second repetition of the same faint ticks and subtle swell become monotonous and fatiguing."
+  }
+]

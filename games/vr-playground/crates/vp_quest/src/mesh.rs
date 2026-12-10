@@ -26,6 +26,17 @@ pub enum Look {
     /// Storm cloud: dark, billowing, lit by the sky, barely fogged, so it
     /// reads as weather even far down a hazy pass.
     Cloud = 8,
+    /// Leaves and branches that sway in the wind: lit like `Plain`. How far
+    /// a vertex sways is its normal's length beyond 1 (0: still), metres
+    /// at a full gust.
+    Leaf = 9,
+    /// Rain: a streak falling, wrapped round the eye. The vertex position
+    /// is the streak's middle (anywhere in a box) and its normal is the
+    /// corner's offset from it, metres.
+    Rain = 10,
+    /// A mote adrift (pollen, a spark, a firefly): as `Rain`, but it
+    /// wanders instead of falling, and glows.
+    Mote = 11,
 }
 
 impl Look {
@@ -490,7 +501,12 @@ const INK_PIECE: f32 = 0.004;
 
 /// The ink on the whiteboard, as flat ribbons in each stroke's colour.
 pub fn ink(strokes: &[vp_sim::Stroke]) -> Mesh {
-    let b = room::BOARD;
+    ink_on(&room::BOARD, strokes)
+}
+
+/// Ink on any board (a level's own: `vp_sim::Level::board`), as [`ink`]
+/// draws the whiteboard's.
+pub fn ink_on(b: &room::Board, strokes: &[vp_sim::Stroke]) -> Mesh {
     let w = 0.5 * room::INK_WIDTH;
     let mut m = Mesh::default();
     for s in strokes {

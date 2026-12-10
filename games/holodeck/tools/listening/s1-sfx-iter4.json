@@ -1,0 +1,26 @@
+[
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "A smooth descending electronic hum with a few soft, light clicking ticks fading cleanly to silence, reading clearly as power shutting down though slightly small and synthetic."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Smooth, warm low-mid pitch glide with soft clicks and clean fade-out, free of harsh frequencies or ear fatigue."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "I hear a dull, light bass thump followed by a short burst of dry, static-like white noise rather than heavy wood hitting solidly or wet water surging."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The bright, dry white-noise hiss after the muffled thump sounds papery and artificial in a way that gets tiresome on repeat."
+  }
+]

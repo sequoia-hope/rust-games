@@ -1,0 +1,62 @@
+[
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous rushing water across all 12 seconds with no audible click, pop, or glitch at the 4 s or 8 s seams."
+  },
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Full-bodied low-mid and mid-high continuous water rush resembling a wide river, with only a slight synthetic smoothness and subtle 4 s cyclic swell as a nit."
+  },
+  {
+    "file": "loop-river-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 4,
+    "heard": "Warm, non-harsh spectral balance that remains comfortable over 60 seconds, with only the subtle 4 s cyclic swell repeating noticeably over the minute."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous steady rainfall across all three 4-second repetitions with no audible clicks, pops, or glitches at the 4 s and 8 s boundaries."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Steady broadband rainfall with light droplet patter, slightly uniform and light on lush leaf-drip splashes."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 4,
+    "heard": "Steady, non-piercing rain wash with soft droplet texture and no clicks or harsh peaks, though the continuous broadband noise bed stays fairly uniform with subtle synthetic-sounding modulation over 60 seconds."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Completely seamless continuous hum across 4 s and 8 s with no clicks, dips, or glitches."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 5,
+    "heard": "Warm, soft low-frequency electrical drone with a gentle upper shimmer that convincingly sounds like a holodeck threshold hum."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous pouring and bubbling texture flows smoothly across both the 4 s and 8 s boundaries with no audible click, pop, or abrupt level jump."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Reads clearly as water pouring and splashing into a resonant flooded basin, though the steady high-frequency noise wash and dense resonant bubble pops sound slightly synthetic on close listening."
+  }
+]

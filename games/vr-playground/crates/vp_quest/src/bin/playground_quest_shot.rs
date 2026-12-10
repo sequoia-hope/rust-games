@@ -5,11 +5,18 @@
 //! [aim=<yaw>,<pitch>]
 //! [secs=…] [look=<yaw>,<pitch>] [grip=0..1] [passthrough=1] [w=1280]
 //! [stand=<x>,<z> face=<deg>] [bowstep=<objectives done>] [storm=0..1] [lit=<beacons>]
-//! [h=960] [fov=90]`
+//! [gunstep=<objectives done>] [wave=1..3] [eye=<m>] [target=marker|<x>,<y>,<z>]
+//! [gaze=1] [say=1] [hide=1] [rope=1] [h=960] [fov=90]`
 //!
-//! The head stands 1.6 m up at the station's spot, looking `look=` degrees
-//! right and up from the way it faces; the game runs at 72 frames a second
-//! with the scene's scripted controllers. Where the picture is clear (a
+//! The head stands 1.6 m up (`eye=`) at the station's spot, looking `look=`
+//! degrees right and up from the way it faces, or at `target=` (a point of
+//! the world, or the game's objective marker); the game runs at 72 frames a
+//! second with the scene's scripted controllers. With `gaze=1` the game's
+//! head looks where the picture does, so the panels that follow the gaze
+//! are where a player looking there has them; `say=1` has the area's
+//! character say the next step as the frames begin, and `hide=1` presses
+//! the button that hides the panel near the player. `gunstep=` and `wave=`
+//! stage Relay Depot as `bowstep=` does Beacon Ridge. Where the picture is clear (a
 //! hole onto the real room, or the room faded away round the orb) a grey
 //! stand-in for the headset's cameras is painted, with `passthrough=1`; a
 //! headset without passthrough is drawn otherwise.
@@ -97,7 +104,7 @@ mod shot {
         let measure = num("measure", 0.0) != 0.0;
 
         let mut play = Play::new(Tuning::default());
-        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        let head = head_pose(Vec3::new(0.0, num("eye", 1.6), 0.0), 0.0);
         play.go_to(s, head);
         let grip = num("grip", 0.0);
         let rest_l = hand(s, at(s, -0.22, 1.05, 0.38), 0.15, -0.2);
@@ -184,6 +191,41 @@ mod shot {
         }
         if let Some(n) = o.get("lit") {
             play.sim.stage_bow_lit(n.parse().unwrap_or(0));
+        }
+        // `gunstep=N` starts Relay Depot with N objectives done, `wave=N`
+        // puts that wave of drones in the air.
+        if let Some(n) = o.get("gunstep") {
+            play.sim.stage_gun_run(n.parse().unwrap_or(0));
+        }
+        if let Some(n) = o.get("wave") {
+            play.sim.stage_gun_wave(n.parse().unwrap_or(1));
+        }
+        // `rope=1`: a rope arrow from the head into Beacon Ridge's raised
+        // drawbridge, so that the line and the belt's reel it runs to can
+        // be looked at.
+        if num("rope", 0.0) != 0.0 {
+            let bridge = play
+                .sim
+                .props_of(BOW_STATION)
+                .into_iter()
+                .find(|&i| play.sim.prop_kind(i) == PropKind::Model(Model::Drawbridge))
+                .expect("the ridge's drawbridge");
+            let from = play.rig.then(head).apply(Vec3::new(0.0, -0.1, -0.5));
+            let to = play.sim.prop_pose(bridge).position;
+            assert!(
+                play.sim.shoot(vp_sim::HitKind::RopeArrow, from, to - from),
+                "a rope arrow to shoot"
+            );
+        }
+        // `say=1`: the area's character says the next step now.
+        if num("say", 0.0) != 0.0 {
+            use vp_sim::area::{AreaId, area_of};
+            use vp_sim::minigame::MinigameId;
+            match area_of(play.rig.then(head).position) {
+                AreaId::BeaconRidge => play.sim.repeat_guide(MinigameId::Bow),
+                AreaId::RelayDepot => play.sim.repeat_guide(MinigameId::Gun),
+                AreaId::Hub => {}
+            }
         }
         let [aim_yaw, aim_pitch] = pair(o.get("aim"), [0.0, 15.0]);
         let teleport_hand = play.rig.then(Pose::new(
@@ -517,16 +559,40 @@ mod shot {
                 _ => [0.0, -20.0],
             },
         );
-        let look =
+        let mut look =
             Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians());
-        // The wrist guide shows only where the head looks, so that scene's
-        // head looks where the camera does.
-        let sim_head = if scene_name == "wrist" {
-            Pose::new(head.position, head.rotation * look)
-        } else {
-            head
+        // `target=`: the picture looks at a point of the world, or at the
+        // game's objective marker, from wherever the frames have put the
+        // head.
+        let target = o.get("target").cloned();
+        let look_at = |play: &Play| -> Option<Quat> {
+            let at = match target.as_deref()? {
+                "marker" => play.sim.objective_marker()?,
+                v => {
+                    let mut p = v.split(',').filter_map(|x| x.trim().parse::<f32>().ok());
+                    Vec3::new(p.next()?, p.next()?, p.next()?)
+                }
+            };
+            let eye = play.rig.then(head);
+            let d = eye.rotation.inverse() * (at - eye.position).normalize_or(Vec3::NEG_Z);
+            Some(
+                Quat::from_rotation_y(-d.x.atan2(-d.z))
+                    * Quat::from_rotation_x(d.y.clamp(-1.0, 1.0).asin()),
+            )
         };
+        // The wrist guide shows only where the head looks, so that scene's
+        // head looks where the camera does; `gaze=1` does it for any scene.
+        let gaze = scene_name == "wrist" || num("gaze", 0.0) != 0.0;
+        let hide = num("hide", 0.0) != 0.0;
         for k in 0..frames {
+            if let Some(q) = look_at(&play) {
+                look = q;
+            }
+            let sim_head = if gaze {
+                Pose::new(head.position, head.rotation * look)
+            } else {
+                head
+            };
             if scene_name == "ridge-zipline" && k == 92 {
                 play.stand(BOW_ORIGIN + RIDGE_ZIP_STAND, 0.0, head);
             }
@@ -627,6 +693,10 @@ mod shot {
                         pk_xr::touch::button::A
                     };
                 }
+            }
+            // `hide=1`: B is pressed once, two frames from the end.
+            if hide && k + 2 == frames.max(2) {
+                t.buttons |= pk_xr::touch::button::B;
             }
             let mut c = Controls {
                 menu: scene_name == "menu" && k == 0,

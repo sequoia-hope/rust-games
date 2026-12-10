@@ -98,26 +98,39 @@ fn draw_and_nock(
     arrow
 }
 
-/// Drops the sticky bow from the LEFT hand so both hands are free.
+/// The bow hand comes down to the line where it leaves the belt's reel
+/// (its grip mark) and closes: the bow goes onto the back for as long as
+/// that hand is on the line (P29), so both hands can haul without the bow
+/// being put down.
 fn drop_bow(hands: &mut Hands, s: &mut Sim) {
-    if s.holding(LEFT).is_some() {
-        hands.grip[LEFT] = 0.0;
-        hands.run(s, 0.05);
-        hands.grip[LEFT] = 1.0;
-        hands.run(s, 0.5);
-        hands.grip[LEFT] = 0.0;
-        hands.run(s, 0.1);
-    }
-    assert!(s.holding(LEFT).is_none(), "bow dropped");
-}
-
-/// Performs one pull stroke with hand `h` on the first rope tail found in `rope_views()`.
-fn pull_rope_stroke(hands: &mut Hands, s: &mut Sim, h: usize, pull_back: Vec3) {
-    let tail = s
+    let bow = s.holding(LEFT).expect("the bow is in the left hand");
+    hands.grip[LEFT] = 0.0;
+    let mark = s
         .rope_views()
         .into_iter()
         .find_map(|rv| rv.tail)
-        .expect("active pull rope tail");
+        .expect("a line to haul");
+    let r = hand(ARCHERY, Vec3::ZERO, 0.0, 0.0).rotation;
+    hands.glide(s, LEFT, Pose::new(mark - r * vp_sim::GRAB_POINT, r), 0.3);
+    hands.run(s, 0.05);
+    hands.grip[LEFT] = 1.0;
+    hands.run(s, 0.5);
+    assert_eq!(s.slung_bow(), Some(bow), "the bow is slung while it hauls");
+    assert!(
+        s.holding(LEFT).is_none(),
+        "the bow hand is free for the line"
+    );
+    hands.grip[LEFT] = 0.0;
+    hands.run(s, 0.1);
+}
+
+/// Performs one pull stroke with hand `h` on the first rope tail found in
+/// `rope_views()`. A line whose work is done has come off (the bridge is
+/// down): then there is nothing to pull.
+fn pull_rope_stroke(hands: &mut Hands, s: &mut Sim, h: usize, pull_back: Vec3) {
+    let Some(tail) = s.rope_views().into_iter().find_map(|rv| rv.tail) else {
+        return;
+    };
     let r = hand(ARCHERY, Vec3::ZERO, 0.0, 0.0).rotation;
     let pose_at = |palm: Vec3| Pose::new(palm - r * vp_sim::GRAB_POINT, r);
     hands.grip[h] = 0.0;
@@ -472,8 +485,9 @@ fn b2_rope_arrow_quiver_button_and_drawbridge_pull() {
     );
 
     // Now shoot a second rope arrow at the loose dynamic crate and pull it closer via RopeJoint.
-    hands.take(&mut s, LEFT, bow);
-    hands.grip[LEFT] = 0.0;
+    // The bow came back off the back to the hand that slung it.
+    hands.run(&mut s, 0.5);
+    assert_eq!(s.holding(LEFT), Some(bow), "the slung bow is back in hand");
     let crate_before = s.prop_pose(crate_prop).position;
     let dist_before = (crate_before - head_at(ARCHERY).position).length();
     let rope_arrow2 = draw_and_nock(

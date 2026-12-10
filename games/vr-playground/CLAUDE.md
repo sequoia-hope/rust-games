@@ -35,7 +35,7 @@ kit's `pk_xr`; the Index comes later.
 | Where | What |
 |---|---|
 | `crates/vp_sim` | `room.rs` (the level), `sim.rs` (Rapier world: physics hands, grabbing, throwing, gloves, crushing, the bucket, buttons, the orb), `tuning.rs`, `script.rs` (scripted hands for tests and pictures) |
-| `crates/vp_quest` | the headset client: `play.rs` (controllers to hands, stations, the rig, passthrough wanted), `scene.rs` (what a frame draws), `mesh.rs`, `render.rs` + `glsl/` (multiview GLES), `draw.rs`, `app.rs` (Android loop); `playground-quest-shot` draws frames headless on Linux |
+| `crates/vp_quest` | the headset client: `play.rs` (controllers to hands, stations, the rig, passthrough wanted), `scene.rs` (what a frame draws), `hud.rs` (the menu, the subtitle, the wrist guide's dwell), `panels.rs` (every text panel's words, size and place, without a GPU; `tests/sightlines.rs` plays each step of the games on it and fails if a panel is in the way), `mesh.rs`, `render.rs` + `glsl/` (multiview GLES), `draw.rs`, `app.rs` (Android loop); `playground-quest-shot` draws frames headless on Linux |
 | `quest.sh` | builds `dist/quest/vr-playground.apk` (`--install` puts it on the headset) |
 
 ## Checks

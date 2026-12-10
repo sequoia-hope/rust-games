@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The initial impact sounds like a small, dull, hollow thump rather than heavy timber, and the trailing wash sounds like dry filtered static or steam hiss rather than surging river water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The flat, sibilant white-noise hiss in the tail and boxy low-mid thud sound noticeably synthetic and repetitive, making the hissy wash mildly fatiguing across repeated plays."
+  }
+]

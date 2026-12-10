@@ -135,18 +135,22 @@ impl Rig {
         self.glide(s, h, over(0.24), 0.25);
     }
 
-    /// Drops a sticky prop (like the bow) from hand `h`.
+    /// Hand `h` lets go of the bow with a squeeze held a moment. Away
+    /// from a rope that drops it; brought down to a line where it leaves
+    /// the belt's reel, the bow goes onto the back while that hand is on
+    /// the line (P29).
     fn drop_sticky(&mut self, s: &mut Sim, h: usize) {
-        if s.holding(h).is_some() {
-            self.grip[h] = 0.0;
-            self.run(s, 0.05);
-            // Squeezed and held a moment: a brief squeeze keeps it.
-            self.grip[h] = 1.0;
-            self.run(s, 0.5);
-            self.grip[h] = 0.0;
-            self.run(s, 0.1);
+        self.grip[h] = 0.0;
+        if let Some(mark) = s.rope_views().into_iter().find_map(|rv| rv.tail) {
+            let r = self.hand_rot();
+            self.glide(s, h, palm_pose(mark, r), 0.3);
         }
+        self.run(s, 0.05);
+        self.grip[h] = 1.0;
+        self.run(s, 0.5);
         assert!(s.holding(h).is_none(), "hand {h} should be empty");
+        self.grip[h] = 0.0;
+        self.run(s, 0.1);
     }
 
     /// Presses a push button whose base top is at `button_at` with hand `h`.
@@ -252,13 +256,13 @@ impl Rig {
         self.run(s, 0.05);
     }
 
-    /// Pulls the active pull-rope tail with hand `h` along `pull_vec`.
+    /// Pulls the active pull-rope tail with hand `h` along `pull_vec`. A
+    /// line whose work is done has come off (the bridge is down): then
+    /// there is nothing to pull.
     fn pull_rope_stroke(&mut self, s: &mut Sim, h: usize, pull_vec: Vec3) {
-        let tail = s
-            .rope_views()
-            .into_iter()
-            .find_map(|rv| rv.tail)
-            .expect("active pull rope tail");
+        let Some(tail) = s.rope_views().into_iter().find_map(|rv| rv.tail) else {
+            return;
+        };
         let r = self.hand_rot();
         self.grip[h] = 0.0;
         self.glide(s, h, palm_pose(tail, r), 0.2);

@@ -3,7 +3,9 @@
 //! the wrist guide's dwell.
 //!
 //! No face button leaves a game or changes station: those are menu items,
-//! picked by pointing a hand at them and pulling its trigger.
+//! picked by pointing a hand at them and pulling its trigger. The upper
+//! face buttons (B, Y) hide whichever of these panels is up
+//! ([`HIDE_HINT`]); each says so in its footer.
 
 use glam::{Mat4, Quat, Vec2, Vec3};
 use vp_sim::area::PORTAL_STATION;
@@ -31,18 +33,54 @@ pub const RAY_LENGTH: f32 = 1.2;
 /// m: their own panel reads well from the start spot (3.2 m from Maren),
 /// not from 5 m.
 pub const SUBTITLE_FAR: f32 = 4.2;
-/// The subtitle sits this far ahead, this far below the eye line.
-const SUBTITLE_AHEAD: f32 = 1.2;
-const SUBTITLE_DOWN: f32 = 20.0;
-/// It follows the gaze only once the gaze is this far off it, until it is
-/// this near again; how fast it eases, 1/s.
+/// The subtitle sits this far from the player, level, m: beyond anything
+/// the hands hold or reach for (`panels::HANDS_FAR`), and farther than the
+/// 1.2 m it began at (the owner, 2026-12-08: "a little bit farther away").
+pub const SUBTITLE_AHEAD: f32 = 1.8;
+/// It sits this far to one side of the way the player faced when it was
+/// placed, degrees (the right, unless what the step is about is there):
+/// beside the gaze, never under it. Its near edge is then 17° of turn or
+/// more from the middle of the view.
+pub const SUBTITLE_SIDE: f32 = 38.0;
+/// Its middle is this far below the eye line, degrees. With its height
+/// that puts its top edge 12° under the eye line, so nothing at eye
+/// level or above it (a beacon, a drone, the far end of a bridge) is ever
+/// behind it, whichever way the player turns; what a step has the player
+/// look down at, it moves clear of ([`SUBTITLE_CLEAR`]).
+pub const SUBTITLE_DOWN: f32 = 24.0;
+/// It follows the gaze only once the gaze has turned this far away from it
+/// (or this far past it), until it is this near again; how fast it eases,
+/// 1/s. Turning to read it does not move it.
 const SUBTITLE_DRIFT: f32 = 25.0;
 const SUBTITLE_SETTLED: f32 = 4.0;
 const SUBTITLE_EASE: f32 = 4.0;
-/// The subtitle's size and cap height, m: 2.5 cm per metre at 1.28 m, room
-/// for six lines (the longest spoken line is five).
-pub const SUBTITLE_SIZE: (f32, f32) = (1.10, 0.42);
-pub const SUBTITLE_CAP: f32 = 0.032;
+/// How far its nearest edge keeps from the line of sight to anything the
+/// step is about ([`task_points`]), degrees: a degree more than the 12 the
+/// play-test asks (`tests/sightlines.rs`), so a panel that has just moved
+/// clear is not on the limit.
+pub const SUBTITLE_CLEAR: f32 = 13.0;
+/// Where neither side of the gaze is that clear, it moves only to a place
+/// this much clearer than where it is, degrees: it does not hop from side
+/// to side, or ride the head, over a degree.
+const SUBTITLE_BETTER: f32 = 3.0;
+/// The subtitle's size at its tallest and its cap height, m: 2.5 cm of
+/// cap height per metre at the 1.97 m it is read from, room for seven
+/// lines of 31 letters (the longest spoken line takes seven) over the
+/// footer that says how to hide it. A shorter line has a shorter panel
+/// ([`subtitle_height`]), no less than [`SUBTITLE_MIN_HEIGHT`] (two
+/// lines).
+pub const SUBTITLE_SIZE: (f32, f32) = (1.20, 0.80);
+pub const SUBTITLE_CAP: f32 = 0.05;
+pub const SUBTITLE_MIN_HEIGHT: f32 = 0.40;
+/// What the panels near the player say in their footers: the upper face
+/// button of either hand hides the subtitle and the wrist guide, and
+/// closes the menu. Those two buttons do nothing else in any station (X
+/// and A are the game's: a rope arrow, a magazine out).
+pub const HIDE_HINT: &str = "B or Y: hide";
+pub const CLOSE_HINT: &str = "B or Y: close";
+/// Fires within this of the head are something an arrow is being lit at,
+/// m ([`task_points`]).
+const TASK_REACH: f32 = 3.0;
 
 /// How long the wrist must be held in view before the guide shows, s.
 pub const WRIST_DWELL: f32 = 0.4;
@@ -97,7 +135,7 @@ pub fn menu_spec(body: &str) -> PanelSpec<'_> {
     PanelSpec {
         title: "MENU",
         body,
-        footer: "",
+        footer: CLOSE_HINT,
         width: MENU_SIZE.0,
         height: MENU_SIZE.1,
         cap_height: MENU_CAP,
@@ -249,16 +287,24 @@ pub fn item_station(item: MenuItem, station: usize, n: usize) -> Option<usize> {
     }
 }
 
-/// The subtitle: a distant speaker's line, near the player, lazily
-/// following the gaze.
+/// The subtitle: a distant speaker's line, near the player, down beside
+/// the gaze, lazily following it and keeping clear of what the step is
+/// about.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Subtitle {
-    /// The panel's place, while shown.
+    /// The panel's place, while there is a line for it (shown or hidden).
     pub pose: Option<Pose>,
-    /// The way it sits from the head (yaw), and whether it is easing
-    /// toward the gaze.
+    /// The way the player faced when it was placed (yaw), whether it is
+    /// easing toward the gaze, and whether it sits to the left of that way
+    /// rather than the right.
     yaw: Option<f32>,
     moving: bool,
+    left: bool,
+    /// The line being said, as the voice keys it (the address of its
+    /// text), and the line the player has hidden
+    /// ([`Subtitle::toggle_hidden`]): hidden while they are the same.
+    line: Option<usize>,
+    hidden: Option<usize>,
 }
 
 /// The angle between two yaws, in degrees, -180..180.
@@ -287,21 +333,145 @@ pub fn speaker_distance(sim: &Sim, head: Vec3) -> Option<(vp_sim::minigame::Char
     ))
 }
 
+/// Whether the current line wants a subtitle near a head at `head`: its
+/// speaker is in the same area, and more than [`SUBTITLE_FAR`] away. (A
+/// line still being said in a game the player has just left is not
+/// subtitled in the hub.)
+pub fn wants_subtitle(sim: &Sim, head: Vec3) -> bool {
+    let Some((who, d)) = speaker_distance(sim, head) else {
+        return false;
+    };
+    let here = vp_sim::area::area_of(head);
+    let theirs = sim
+        .character_views()
+        .into_iter()
+        .find(|c| c.id == who)
+        .map(|c| vp_sim::area::area_of(c.pose.position));
+    d > SUBTITLE_FAR && theirs == Some(here)
+}
+
+/// What the step in hand has the player look at, aim at or reach for,
+/// from a head at `head`: the game's objective marker; the fires within
+/// reach that arrows are lit in; both landing beacons, when they are what
+/// is left; in the depot, the pistol on its bench
+/// before it is taken, the padlocks while they are to be shot, the breaker
+/// lever and the coolant valve while the power is to be restored. The
+/// subtitle keeps off the lines of sight to these.
+///
+/// The drones are not listed: they fly above the eye line, where the
+/// subtitle never is ([`SUBTITLE_DOWN`]).
+pub fn task_points(sim: &Sim, head: Vec3) -> Vec<Vec3> {
+    use vp_sim::area::{AreaId, GUN_STATION};
+    use vp_sim::bow_area::{
+        BEACON_POSITIONS, BRAZIER_FIRE_POS, FIELD_FIRE_POS, LANDING_BEACONS, MID_FIRE_POS,
+    };
+    use vp_sim::gun_area::{COOLANT_VALVE_AT, POWER_LEVER_AT};
+    use vp_sim::minigame::{MinigameId, MinigameState};
+    use vp_sim::model::Model;
+    use vp_sim::room::PropKind;
+    let mut out: Vec<Vec3> = sim.objective_marker().into_iter().collect();
+    match vp_sim::area::area_of(head) {
+        AreaId::Hub => {}
+        AreaId::BeaconRidge => {
+            out.extend(
+                [BRAZIER_FIRE_POS, MID_FIRE_POS, FIELD_FIRE_POS]
+                    .into_iter()
+                    .filter(|f| (*f - head).length() < TASK_REACH),
+            );
+            // The last step has two targets, and the marker is over one.
+            let view = sim.minigame_view(MinigameId::Bow);
+            let next = view.objectives.iter().find(|o| !o.done).map(|o| o.id);
+            if view.state == MinigameState::Playing && next == Some("beacon3") {
+                out.extend(LANDING_BEACONS.map(|k| BEACON_POSITIONS[k] + Vec3::Y * 0.6));
+            }
+        }
+        AreaId::RelayDepot => {
+            let view = sim.minigame_view(MinigameId::Gun);
+            let next = view.objectives.iter().find(|o| !o.done).map(|o| o.id);
+            // Those of the depot's props that are `m`, still to be seen and
+            // in no hand.
+            let lying = |m: Model| {
+                let props = sim.prop_views();
+                sim.props_of(GUN_STATION)
+                    .into_iter()
+                    .filter(|&i| {
+                        let p = &props[i];
+                        p.kind == PropKind::Model(m) && !p.hidden && p.held.is_none()
+                    })
+                    .map(|i| props[i].pose.position)
+                    .collect::<Vec<_>>()
+            };
+            match (view.state, next) {
+                (MinigameState::Idle | MinigameState::Intro, _) => {
+                    out.extend(lying(Model::Pistol));
+                }
+                (MinigameState::Playing, Some("lockers")) => out.extend(lying(Model::Padlock)),
+                (MinigameState::Playing, Some("power")) => {
+                    out.extend([POWER_LEVER_AT, COOLANT_VALVE_AT]);
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 impl Subtitle {
-    /// Follows the head `head` (in the world) for `dt` s: shown while the
-    /// line's speaker is more than [`SUBTITLE_FAR`] away.
+    /// Where the panel goes for a head at `head`, placed when the player
+    /// faced `yaw`, to the left of that way or the right.
+    fn place(head: Vec3, yaw: f32, left: bool) -> Pose {
+        let side = if left { -1.0 } else { 1.0 };
+        let to = yaw + side * SUBTITLE_SIDE.to_radians();
+        let ahead = Vec3::new(to.sin(), 0.0, -to.cos());
+        let at = head + ahead * SUBTITLE_AHEAD
+            - Vec3::Y * SUBTITLE_AHEAD * SUBTITLE_DOWN.to_radians().tan();
+        Pose::new(at, facing_eye(at, head))
+    }
+
+    /// How far a panel at `pose` is off the nearest line of sight from
+    /// `eye` to one of `points`, degrees.
+    fn clearance(pose: Pose, eye: Vec3, points: &[Vec3]) -> f32 {
+        let quad = crate::panels::Quad::of(
+            Mat4::from_rotation_translation(pose.rotation, pose.position),
+            SUBTITLE_SIZE,
+        );
+        points
+            .iter()
+            .filter_map(|&p| (p - eye).try_normalize())
+            .map(|dir| quad.angle_off(eye, dir))
+            .fold(f32::INFINITY, f32::min)
+    }
+
+    /// Follows the head `head` (in the world) for `dt` s: there while the
+    /// line's speaker is in this area and more than [`SUBTITLE_FAR`] away.
     pub fn step(&mut self, sim: &Sim, head: Pose, dt: f32) {
-        let far = speaker_distance(sim, head.position).is_some_and(|(_, d)| d > SUBTITLE_FAR);
-        if !far {
-            *self = Subtitle::default();
+        // A hidden line stays hidden while it is the line being said,
+        // near its speaker or far; a new line (or the same one said again)
+        // is shown.
+        let line = sim.dialogue_line().map(|l| l.text.as_ptr() as usize);
+        let again = sim
+            .events
+            .iter()
+            .any(|e| matches!(e, vp_sim::Event::DialogueNext { .. }));
+        if again || self.hidden != line {
+            self.hidden = None;
+        }
+        if !wants_subtitle(sim, head.position) {
+            *self = Subtitle {
+                hidden: self.hidden,
+                ..Subtitle::default()
+            };
             return;
         }
+        self.line = line;
         let gaze = head.yaw();
-        let yaw = match self.yaw {
+        let mut yaw = match self.yaw {
             None => gaze,
             Some(y) => {
+                // How far the gaze has turned toward the panel's side.
                 let gap = yaw_gap(gaze, y);
-                if gap.abs() > SUBTITLE_DRIFT {
+                let toward = if self.left { -gap } else { gap };
+                if toward < -SUBTITLE_DRIFT || toward > SUBTITLE_SIDE + SUBTITLE_DRIFT {
                     self.moving = true;
                 }
                 if self.moving {
@@ -316,18 +486,81 @@ impl Subtitle {
                 }
             }
         };
+        // Off the lines of sight to what the step is about: where it is
+        // would be on one, so it goes beside where the player faces now,
+        // to the right if that is clear, else the left, else a side that
+        // is clearly clearer ([`SUBTITLE_BETTER`]). It jumps rather than
+        // slides: a slide would cross the view.
+        let eye = head.position;
+        let points = task_points(sim, eye);
+        let here = Self::clearance(Self::place(eye, yaw, self.left), eye, &points);
+        if here < SUBTITLE_CLEAR {
+            let mut best = (here, yaw, self.left);
+            for left in [false, true] {
+                let c = Self::clearance(Self::place(eye, gaze, left), eye, &points);
+                if c >= SUBTITLE_CLEAR {
+                    best = (c, gaze, left);
+                    break;
+                }
+                if c > best.0 + SUBTITLE_BETTER {
+                    best = (c, gaze, left);
+                }
+            }
+            if best.0 > here {
+                (yaw, self.left) = (best.1, best.2);
+                self.moving = false;
+            }
+        }
         self.yaw = Some(yaw);
-        let ahead = Vec3::new(yaw.sin(), 0.0, -yaw.cos());
-        let at = head.position + ahead * SUBTITLE_AHEAD
-            - Vec3::Y * SUBTITLE_AHEAD * SUBTITLE_DOWN.to_radians().tan();
-        self.pose = Some(Pose::new(at, facing_eye(at, head.position)));
+        self.pose = Some(Self::place(eye, yaw, self.left));
+    }
+
+    /// Hides the panel for the line being said, or shows it again: the
+    /// line is still spoken, and the next one is shown.
+    pub fn toggle_hidden(&mut self) {
+        if self.pose.is_some() {
+            self.hidden = match self.hidden {
+                Some(_) => None,
+                None => self.line,
+            };
+        }
+    }
+
+    /// Whether the panel is drawn: there is a line for it and the player
+    /// has not hidden it.
+    pub fn showing(&self) -> bool {
+        self.pose.is_some() && self.hidden.is_none()
     }
 
     /// The panel's model matrix, while shown.
     pub fn model(&self) -> Option<Mat4> {
         self.pose
+            .filter(|_| self.hidden.is_none())
             .map(|p| Mat4::from_rotation_translation(p.rotation, p.position))
     }
+}
+
+/// How tall the subtitle is for a line `body` said by `title`, m: as tall
+/// as its lines need, in steps of a line, so a short line is a small
+/// panel.
+pub fn subtitle_height(title: &str, body: &str) -> f32 {
+    let step = SUBTITLE_CAP * text::LINE_HEIGHT;
+    let mut height = SUBTITLE_MIN_HEIGHT;
+    while height < SUBTITLE_SIZE.1
+        && !text::fits(&PanelSpec {
+            title,
+            body,
+            footer: HIDE_HINT,
+            width: SUBTITLE_SIZE.0,
+            height,
+            cap_height: SUBTITLE_CAP,
+            accent: [255; 3],
+            bg: [0; 3],
+        })
+    {
+        height += step;
+    }
+    height.min(SUBTITLE_SIZE.1)
 }
 
 /// The subtitle's title and text, while a line is spoken.
@@ -342,6 +575,9 @@ pub fn subtitle_text(sim: &Sim) -> Option<(String, &'static str)> {
 pub struct WristDwell {
     hand: Option<usize>,
     held: f32,
+    /// Hidden by the player ([`WristDwell::dismiss`]) until this wrist is
+    /// lowered.
+    dismissed: bool,
     /// The guide's place, once shown.
     pub shown: Option<Mat4>,
 }
@@ -355,10 +591,19 @@ impl WristDwell {
                 } else {
                     self.hand = Some(h);
                     self.held = 0.0;
+                    self.dismissed = false;
                 }
-                self.shown = (self.held >= WRIST_DWELL).then_some(m);
+                self.shown = (self.held >= WRIST_DWELL && !self.dismissed).then_some(m);
             }
             None => *self = WristDwell::default(),
+        }
+    }
+
+    /// Hides the guide while this wrist stays up: lowering it and raising
+    /// it again asks for the guide again.
+    pub fn dismiss(&mut self) {
+        if self.shown.take().is_some() {
+            self.dismissed = true;
         }
     }
 }
@@ -382,39 +627,131 @@ mod tests {
         (sim, head)
     }
 
+    /// The yaw and the elevation of `p` from `eye`, degrees (right of -Z,
+    /// up).
+    fn bearing(eye: Vec3, p: Vec3) -> (f32, f32) {
+        let d = p - eye;
+        (
+            d.x.atan2(-d.z).to_degrees(),
+            d.y.atan2(Vec2::new(d.x, d.z).length()).to_degrees(),
+        )
+    }
+
     #[test]
-    fn a_distant_speakers_line_is_subtitled_near_the_player() {
+    fn a_distant_speakers_line_is_subtitled_beside_the_gaze_and_below_it() {
         let eye = MAREN_POS + Vec3::new(4.0, 1.6, 2.0);
         let (sim, head) = speaking(eye, 0.0);
         let mut sub = Subtitle::default();
         sub.step(&sim, head, DT);
         let p = sub.pose.expect("shown: Maren is 4.5 m away");
+        assert!(sub.showing());
         let d = p.position - eye;
-        assert!((1.2..1.4).contains(&d.length()), "{d}");
-        assert!(d.y < -0.3, "below the eye line: {d}");
-        assert!(d.z < -1.0, "ahead: {d}");
+        // Farther than the hands reach, and than the 1.2 m it was at (the
+        // owner, 2026-12-08: "a little bit farther away").
+        let flat = Vec2::new(d.x, d.z).length();
+        assert!((flat - SUBTITLE_AHEAD).abs() < 1e-3 && flat > 1.5, "{d}");
+        // Beside the gaze (to the right) and below the eye line, not under
+        // the middle of the view.
+        let (yaw, down) = bearing(eye, p.position);
+        assert!((yaw - SUBTITLE_SIDE).abs() < 0.1, "{yaw}");
+        assert!((down + SUBTITLE_DOWN).abs() < 0.1, "{down}");
+        // All of it is off the middle of the view and under the eye line:
+        // its near edge at least 17° of turn to the side, its top edge 12°
+        // down, so nothing at eye level or above is behind it or near it.
+        let quad = crate::panels::Quad::of(sub.model().unwrap(), SUBTITLE_SIZE);
+        for (u, v) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let (yaw, up) = bearing(eye, quad.point(u, v));
+            assert!(yaw > 17.0, "corner ({u}, {v}) is {yaw} deg to the side");
+            assert!(up < -11.5, "corner ({u}, {v}) is {up} deg up");
+        }
+        assert!(
+            quad.angle_off(eye, Vec3::NEG_Z) > 20.0,
+            "off straight ahead"
+        );
+        // It still reads: 2.5 cm of cap height a metre.
+        let far = (quad.point(0.0, -1.0) - eye).length().max(d.length());
+        assert!(
+            text::cap_height_per_meter(SUBTITLE_CAP, d.length()) >= 0.025,
+            "{} m",
+            d.length()
+        );
+        assert!(far < 2.2, "its far edge is {far} m away");
         let (title, text) = subtitle_text(&sim).unwrap();
         assert_eq!(title, "MAREN");
         assert_eq!(text, sim.guide(MinigameId::Bow).how);
-        // Fits its panel.
-        let spec = PanelSpec {
-            title: &title,
-            body: text,
-            footer: "",
-            width: SUBTITLE_SIZE.0,
-            height: SUBTITLE_SIZE.1,
-            cap_height: SUBTITLE_CAP,
-            accent: [255; 3],
-            bg: [0; 3],
-        };
-        assert!(text::fits(&spec), "the line fits the subtitle");
-        for g in vp_sim::guide::all_guides(&sim) {
-            let longest = "W".repeat(170);
-            for body in [g.how, longest.as_str()] {
-                let spec = PanelSpec { body, ..spec };
-                assert!(text::fits(&spec), "{body} fits the subtitle");
-            }
+    }
+
+    #[test]
+    fn every_line_of_the_script_fits_the_subtitle_over_its_hint() {
+        let longest = "W".repeat(170);
+        let all = vp_sim::lines::ALL.iter().map(|l| (l.who.name(), l.text));
+        for (who, body) in all.chain([("Maren", longest.as_str())]) {
+            let title = who.to_uppercase();
+            let height = subtitle_height(&title, body);
+            assert!((SUBTITLE_MIN_HEIGHT..=SUBTITLE_SIZE.1).contains(&height));
+            let spec = PanelSpec {
+                title: &title,
+                body,
+                footer: HIDE_HINT,
+                width: SUBTITLE_SIZE.0,
+                height,
+                cap_height: SUBTITLE_CAP,
+                accent: [255; 3],
+                bg: [0; 3],
+            };
+            assert!(text::fits(&spec), "{body} fits the subtitle");
         }
+    }
+
+    #[test]
+    fn the_subtitle_moves_off_the_line_of_sight_to_the_steps_target() {
+        use vp_sim::bow_area::ZIPLINE_END_POST;
+        // The step the owner hit: on the cliff's edge, the rope arrow's
+        // target down on the landing field, Maren 6.8 m behind.
+        let eye = BOW_START_SPOT + Vec3::new(1.0, 1.6, -19.6);
+        let mut sim = Sim::new(Tuning::default());
+        sim.advance(DT, &input(Pose::new(eye, facing(0.0)), None, None));
+        sim.stage_bow_run(3);
+        let target = sim.objective_marker().expect("the post is marked");
+        assert!((target - ZIPLINE_END_POST).length() < 0.5);
+        let (to_yaw, to_down) = bearing(eye, target);
+        assert!(to_down < -20.0, "the post is well below the eye line");
+        // The line began while the player faced where the panel would
+        // cover the post from here: 38° to the left of it.
+        let before = facing((to_yaw - SUBTITLE_SIDE).to_radians());
+        sim.repeat_guide(MinigameId::Bow);
+        let mut sub = Subtitle::default();
+        sub.step(&sim, Pose::new(eye, before), DT);
+        let quad = |s: &Subtitle| crate::panels::Quad::of(s.model().unwrap(), SUBTITLE_SIZE);
+        let dir = (target - eye).normalize();
+        assert!(
+            quad(&sub).angle_off(eye, dir) >= SUBTITLE_CLEAR,
+            "placed clear of it at once: {}",
+            quad(&sub).angle_off(eye, dir)
+        );
+        // And it stays clear as the head turns onto the post.
+        let onto = facing(to_yaw.to_radians()) * Quat::from_rotation_x(to_down.to_radians());
+        for _ in 0..90 {
+            sub.step(&sim, Pose::new(eye, onto), DT);
+            let off = quad(&sub).angle_off(eye, dir);
+            assert!(off >= SUBTITLE_CLEAR, "{off} deg off the post");
+        }
+        assert!(task_points(&sim, eye).contains(&target));
+    }
+
+    #[test]
+    fn a_line_left_behind_in_a_game_is_not_subtitled_in_the_hub() {
+        let eye = MAREN_POS + Vec3::new(4.0, 1.6, 2.0);
+        let (mut sim, _) = speaking(eye, 0.0);
+        // Back in the hub, the line still running.
+        let hub = Pose::new(Vec3::new(0.0, 1.6, 0.0), facing(0.0));
+        sim.advance(DT, &input(hub, None, None));
+        assert!(sim.dialogue_line().is_some(), "Maren is still speaking");
+        let mut sub = Subtitle::default();
+        sub.step(&sim, hub, DT);
+        assert!(sub.pose.is_none(), "not 120 m from her");
+        assert!(!wants_subtitle(&sim, hub.position));
+        assert!(wants_subtitle(&sim, eye));
     }
 
     #[test]
@@ -457,25 +794,41 @@ mod tests {
     }
 
     #[test]
-    fn the_subtitle_follows_the_gaze_only_once_it_drifts_far() {
-        let eye = MAREN_POS + Vec3::new(4.0, 1.6, 2.0);
+    fn the_subtitle_stays_put_when_turned_to_and_follows_when_turned_from() {
+        // Out on the mid-ridge, 7 m from Maren's perch there, nothing the
+        // step is about anywhere near (the bow is back on its bench).
+        let eye = BOW_START_SPOT + Vec3::new(-3.0, 1.6, -17.0);
         let (sim, head) = speaking(eye, 0.0);
+        assert!(
+            task_points(&sim, eye)
+                .iter()
+                .all(|p| (*p - eye).length() > 10.0)
+        );
         let mut sub = Subtitle::default();
         sub.step(&sim, head, DT);
         let first = sub.pose.unwrap().position;
-        // A small look aside: it stays.
-        for _ in 0..72 {
-            sub.step(&sim, Pose::new(eye, facing(15f32.to_radians())), DT);
+        // Turning to read it (it is 38° to the right), and a little past
+        // it: it stays.
+        for look in [15f32, 38.0, 55.0] {
+            for _ in 0..72 {
+                sub.step(&sim, Pose::new(eye, facing(look.to_radians())), DT);
+            }
+            assert!(
+                (sub.pose.unwrap().position - first).length() < 1e-4,
+                "looking {look} deg right"
+            );
         }
-        assert!((sub.pose.unwrap().position - first).length() < 1e-4);
-        // A big one: it comes round to the new gaze.
-        let turned = Pose::new(eye, facing(60f32.to_radians()));
+        // Turning away from it: it comes round, to the right of the new
+        // gaze.
+        let turned = Pose::new(eye, facing((-60f32).to_radians()));
         for _ in 0..144 {
             sub.step(&sim, turned, DT);
         }
-        let to = sub.pose.unwrap().position - eye;
-        let yaw = to.x.atan2(-to.z).to_degrees();
-        assert!((yaw - 60.0).abs() < SUBTITLE_SETTLED + 1.0, "{yaw}");
+        let (yaw, _) = bearing(eye, sub.pose.unwrap().position);
+        assert!(
+            (yaw - (-60.0 + SUBTITLE_SIDE)).abs() < SUBTITLE_SETTLED + 1.0,
+            "{yaw}"
+        );
     }
 
     /// A left hand with the back of its wrist turned up toward the eyes,

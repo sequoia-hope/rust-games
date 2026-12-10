@@ -1,0 +1,38 @@
+[package]
+name = "hd_quest"
+description = "Holodeck in the headset: hd_sim drawn in both eyes on a standalone Quest through pk_xr, with the VR Interaction Playground's renderer, meshes and sounds; and the same frames as pictures on a desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The headset's app is the cdylib (`apk.sh`); the picture tool is the binary.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "holodeck-quest-shot"
+path = "src/bin/holodeck_quest_shot.rs"
+
+[[bin]]
+name = "holodeck-quest-play"
+path = "src/bin/holodeck_quest_play.rs"
+
+[[bin]]
+name = "holodeck-quest-audio"
+path = "src/bin/holodeck_quest_audio.rs"
+
+[dependencies]
+hd_sim.workspace = true
+vp_sim.workspace = true
+vp_audio.workspace = true
+vp_quest.workspace = true
+pk_xr.workspace = true
+pk_math.workspace = true
+glam.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+glow = "0.17"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.21"

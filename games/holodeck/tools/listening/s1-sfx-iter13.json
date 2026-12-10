@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The opening impact sounds like a soft, muffled hollow thud instead of heavy wood, and the trailing swell sounds like dry, hissy filtered noise rather than surging water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Soft, smoothly enveloped thump and gentle noise fade with no harsh transients or clipping, though the noise tail has a slightly dry static texture."
+  }
+]

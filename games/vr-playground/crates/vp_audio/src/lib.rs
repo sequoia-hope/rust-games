@@ -13,7 +13,7 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::Path;
 
-pub use clips::{Clip, ClipBank, decode_ima_wav};
+pub use clips::{Clip, ClipBank, decode_ima_wav, load_clips_for};
 pub use mixer::{
     AudioCommand, BLOCK_FRAMES, MAX_LOOP_SLOTS, MAX_SFX_VOICES, Mixer, OfflineMixer, SAMPLE_RATE,
 };
@@ -1101,5 +1101,50 @@ mod tests {
         assert_eq!(deallocs, 0, "no clip freed on the audio thread");
         assert!(energy > 1e-3);
         assert_eq!(clips.ready(), 3);
+    }
+
+    #[test]
+    fn holodeck_loops_render_audibly_with_zero_allocs() {
+        let mut mixer = Mixer::with_track_bank(SAMPLE_RATE, Arc::new(TrackBank::new()));
+        let mut block = [0.0f32; BLOCK_FRAMES * 2];
+        let kinds = [
+            LoopKind::JungleRiver,
+            LoopKind::Rain,
+            LoopKind::ThresholdHum,
+            LoopKind::WaterPour,
+            LoopKind::ShuttleCabin,
+            LoopKind::CrowdMurmur,
+        ];
+        let mut levels = [0.0f32; 6];
+        let (allocs, deallocs) = count_allocs_and_deallocs(|| {
+            for (idx, &kind) in kinds.iter().enumerate() {
+                mixer.apply_command(AudioCommand::SetLoop {
+                    slot: 0,
+                    kind,
+                    pos: Vec3::new(0.0, 0.0, -2.0),
+                    vel: Vec3::ZERO,
+                    gain: 1.0,
+                });
+                let mut sum_sq = 0.0f32;
+                let mut count = 0usize;
+                for _ in 0..40 {
+                    mixer.mix_block(&mut block);
+                    for &s in &block {
+                        sum_sq += s * s;
+                        count += 1;
+                    }
+                }
+                levels[idx] = (sum_sq / count as f32).sqrt();
+            }
+        });
+        assert_eq!(allocs, 0, "new loops must not allocate");
+        assert_eq!(deallocs, 0, "new loops must not deallocate");
+        for (idx, kind) in kinds.iter().enumerate() {
+            assert!(
+                levels[idx] > 1e-3,
+                "loop {kind:?} too quiet: rms={}",
+                levels[idx]
+            );
+        }
     }
 }

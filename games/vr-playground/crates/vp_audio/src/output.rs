@@ -72,9 +72,18 @@ impl AudioEngine {
     /// desktop) and spawning a single low-priority background music render thread.
     /// Falls back to a null sink if no output device is available.
     pub fn new() -> Self {
+        Self::with_clip_slots(vp_sim::lines::ALL.len())
+    }
+
+    /// Creates the audio engine with a [`ClipBank`] sized for `lines` script entries.
+    pub fn with_clip_slots(lines: usize) -> Self {
+        Self::with_clips(Arc::new(ClipBank::new(lines)))
+    }
+
+    /// Creates the audio engine using an existing [`ClipBank`].
+    pub fn with_clips(clips: Arc<ClipBank>) -> Self {
         let (producer, consumer) = ring_buffer::<AudioCommand, 256>();
         let bank = Arc::new(TrackBank::new());
-        let clips = Arc::new(ClipBank::new(vp_sim::lines::ALL.len()));
 
         #[cfg(not(target_arch = "wasm32"))]
         let (_stream, _worker) =

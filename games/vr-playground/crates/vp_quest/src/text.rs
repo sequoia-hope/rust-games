@@ -24,7 +24,7 @@ const CHAR_ADVANCE: f32 = 0.68;
 const GLYPH_WIDTH: f32 = 0.54;
 
 /// Line-to-line vertical spacing as a multiple of `cap_height`.
-const LINE_HEIGHT: f32 = 1.45;
+pub const LINE_HEIGHT: f32 = 1.45;
 
 /// Stroke thickness as a multiple of `cap_height`.
 const STROKE_THICKNESS: f32 = 0.13;

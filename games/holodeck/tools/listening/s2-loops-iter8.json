@@ -1,0 +1,14 @@
+[
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous pouring and bubbling texture flows smoothly across both the 4 s and 8 s boundaries with no audible click, pop, or abrupt level jump."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Reads clearly as water pouring and splashing into a resonant flooded basin, though the steady high-frequency noise wash and dense resonant bubble pops sound slightly synthetic on close listening."
+  }
+]

@@ -10,6 +10,7 @@
 pub mod char_mesh;
 pub mod hud;
 pub mod mesh;
+pub mod panels;
 pub mod play;
 pub mod scene;
 pub mod text;
@@ -21,5 +22,5 @@ pub mod env_mesh;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod render;
 
-#[cfg(target_os = "android")]
+#[cfg(all(target_os = "android", feature = "app"))]
 mod app;

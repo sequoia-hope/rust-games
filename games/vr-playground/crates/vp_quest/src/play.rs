@@ -9,8 +9,9 @@
 //! right stick flicks a 30° turn. The menu button opens a small menu (`hud`)
 //! for everything else: the hub, the next or previous station, putting props
 //! back, restarting a game. No face button leaves a game or changes
-//! station. The hands and what they hold come along on a teleport, a jump or
-//! a turn.
+//! station. The upper face buttons (B, Y) hide the text near the player:
+//! the subtitle for the line being said, the wrist guide, the menu. The
+//! hands and what they hold come along on a teleport, a jump or a turn.
 
 use glam::Vec3;
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
@@ -94,8 +95,9 @@ pub struct Aim {
 }
 
 /// The menu button opens the menu; the right stick flicks a turn. The
-/// face buttons are the game's alone (a rope arrow, a magazine out): none
-/// of them leaves a game or changes station.
+/// lower face buttons (X, A) are the game's alone (a rope arrow, a magazine
+/// out), and the upper ones hide the text near the player ([`HIDE`], read
+/// in `Play::update`): none of them leaves a game or changes station.
 pub fn controls(now: &Touch, before: &Touch) -> Controls {
     Controls {
         menu: now.pressed(before, button::MENU),
@@ -108,6 +110,15 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
         sticks: [now.hands[LEFT].stick, now.hands[RIGHT].stick],
     }
 }
+
+/// The buttons that hide the panel near the player (the subtitle, the
+/// wrist guide, the menu): the upper face button of either hand. They are
+/// the only face buttons with no part in any station: X and A (the lower
+/// ones) draw a rope arrow and drop a magazine, the sticks teleport and
+/// turn, the left menu button is the menu's, the right one the system's.
+/// A stray press costs one line's subtitle (press again and it is back;
+/// the line is still spoken, and is on the wrist and in the menu).
+pub const HIDE: u32 = button::B | button::Y;
 
 /// How long a line's babble lasts: a short burst for its first words,
 /// never more than [`MAX_BABBLE`] s.
@@ -163,6 +174,8 @@ pub struct Play {
     pub subtitle: Subtitle,
     /// The wrist guide, once a wrist is held in view.
     pub wrist: WristDwell,
+    /// Whether a [`HIDE`] button was down last frame, so a press hides once.
+    hide_down: bool,
     /// The line being voiced (its text's address) and when it began: the
     /// babble plays once at its start, then the subtitle carries it.
     voiced: Option<(usize, f32)>,
@@ -191,6 +204,7 @@ impl Play {
             menu: None,
             subtitle: Subtitle::default(),
             wrist: WristDwell::default(),
+            hide_down: false,
             voiced: None,
             clips: None,
             recorded: false,
@@ -417,6 +431,21 @@ impl Play {
                     Some(Menu::open(self.head, in_game))
                 }
             };
+        }
+        // A press of B or Y hides the text nearest to hand: the menu if it
+        // is open, else the wrist guide if it is up, else the subtitle
+        // (pressed again, the subtitle comes back).
+        let hide = touch.buttons & HIDE != 0;
+        let hide_pressed = hide && !self.hide_down;
+        self.hide_down = hide;
+        if hide_pressed {
+            if self.menu.is_some() {
+                self.menu = None;
+            } else if self.wrist.shown.is_some() {
+                self.wrist.dismiss();
+            } else {
+                self.subtitle.toggle_hidden();
+            }
         }
         // A menu left behind (a teleport, a jump) closes.
         if self
@@ -699,22 +728,40 @@ impl Play {
         }
 
         // One-shot SFX for every Event emitted this frame.
-        for e in &self.sim.events {
-            // An arrow's hit has its own thwack (`ArrowHit`); the tick is
-            // the bullet's.
-            if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
-                continue;
-            }
-            let pos = self.event_pos(*e);
-            cmds.push(AudioCommand::TriggerSfx {
-                id: event_to_sound(e),
-                pos,
-                gain: 1.0,
-            });
-        }
+        cmds.extend(event_sfx(&self.sim));
         cmds
     }
+}
 
+/// The one-shot sound of every event of `sim`'s last frame, each from where
+/// it happened: the playground's, and any game's on its simulation.
+pub fn event_sfx(sim: &Sim) -> Vec<AudioCommand> {
+    let mut cmds = Vec::new();
+    for e in &sim.events {
+        // An arrow's hit has its own thwack (`ArrowHit`); the tick is
+        // the bullet's.
+        if matches!(e, Event::Impact { kind, .. } if *kind != vp_sim::HitKind::Bullet) {
+            continue;
+        }
+        cmds.push(AudioCommand::TriggerSfx {
+            id: event_to_sound(e),
+            pos: event_pos(sim, *e),
+            gain: 1.0,
+        });
+    }
+    cmds
+}
+
+/// Where event `e` of `sim` happened, if it has a place.
+pub fn event_pos(sim: &Sim, e: Event) -> Option<Vec3> {
+    EventPlace { sim }.event_pos(e)
+}
+
+struct EventPlace<'a> {
+    sim: &'a Sim,
+}
+
+impl EventPlace<'_> {
     fn event_pos(&self, e: Event) -> Option<Vec3> {
         match e {
             Event::Grab { prop, .. }
@@ -765,7 +812,9 @@ impl Play {
             _ => None,
         }
     }
+}
 
+impl Play {
     /// Pushes this frame's audio commands onto the live [`vp_audio::AudioEngine`].
     #[cfg(not(target_arch = "wasm32"))]
     /// Plays the characters' recorded lines from `clips` where they have
@@ -1031,6 +1080,158 @@ mod tests {
                 assert!(p.menu.is_none());
             }
         }
+    }
+
+    /// One frame with `buttons` down, the head at `world` (in the world).
+    fn frame(p: &mut Play, buttons: u32, world: Pose) {
+        let t = Touch {
+            buttons,
+            ..Touch::default()
+        };
+        let head = p.rig.inverse().then(world);
+        p.update(1.0 / 72.0, &Controls::default(), &t, head);
+    }
+
+    /// Whether the subtitle is among the panels drawn.
+    fn subtitled(p: &Play) -> bool {
+        crate::panels::shown(p)
+            .iter()
+            .any(|s| s.index == crate::hud::SUBTITLE_PANEL)
+    }
+
+    #[test]
+    fn b_or_y_hides_the_subtitle_for_this_line_and_the_next_line_shows() {
+        use vp_sim::area::{BOW_STATION, MAREN_POS};
+        use vp_sim::minigame::MinigameId;
+        for hide in [button::B, button::Y] {
+            let mut p = Play::new(Tuning::default());
+            p.go_to(BOW_STATION, head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0));
+            // 4.5 m from Maren: her line is subtitled.
+            let at = Pose::new(MAREN_POS + Vec3::new(4.0, 1.6, 2.0), Quat::IDENTITY);
+            frame(&mut p, 0, at);
+            p.sim.repeat_guide(MinigameId::Bow);
+            frame(&mut p, 0, at);
+            assert!(subtitled(&p), "the line is subtitled");
+            let line = p.sim.dialogue_line().copied().expect("said").text;
+            // One press hides it, held or let go, and it stays hidden.
+            for buttons in [hide, hide, hide, 0, 0, 0] {
+                frame(&mut p, buttons, at);
+                assert!(!subtitled(&p) && !p.subtitle.showing());
+            }
+            // The line is still being said, and is still on the wrist guide
+            // and behind the menu's "Repeat instructions".
+            assert_eq!(p.sim.dialogue_line().map(|l| l.text), Some(line));
+            let texts = crate::panels::panel_texts(&p);
+            assert!(
+                texts[crate::scene::WRIST_GUIDE_PANEL]
+                    .body
+                    .starts_with(line)
+            );
+            assert_eq!(p.station, BOW_STATION);
+            // The lower face buttons are the game's: they do not bring it
+            // back, and (pressed first) would not have hidden it.
+            for buttons in [button::A, 0, button::X, 0] {
+                frame(&mut p, buttons, at);
+                assert!(!subtitled(&p));
+            }
+            // A second press shows it again; a third hides it.
+            frame(&mut p, hide, at);
+            assert!(subtitled(&p), "pressed again, it is back");
+            frame(&mut p, 0, at);
+            frame(&mut p, hide, at);
+            frame(&mut p, 0, at);
+            assert!(!subtitled(&p));
+            // Walking up to her and away again does not bring it back.
+            let near = Pose::new(MAREN_POS + Vec3::new(1.5, 1.6, 1.0), Quat::IDENTITY);
+            frame(&mut p, 0, near);
+            assert!(p.subtitle.pose.is_none(), "her own panel reads from here");
+            frame(&mut p, 0, at);
+            assert!(!subtitled(&p), "still hidden for this line");
+            // The next thing said is shown: here, the same step asked for
+            // again with the menu's "Repeat instructions".
+            let head = p.rig.inverse().then(at);
+            open_menu(&mut p, head);
+            pick(&mut p, MenuItem::Repeat, head);
+            assert!(p.menu.is_none());
+            assert!(subtitled(&p), "the next line is shown");
+            frame(&mut p, 0, at);
+            assert!(subtitled(&p));
+        }
+    }
+
+    #[test]
+    fn x_and_a_do_not_hide_the_subtitle() {
+        use vp_sim::area::{BOW_STATION, MAREN_POS};
+        let mut p = Play::new(Tuning::default());
+        p.go_to(BOW_STATION, head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0));
+        let at = Pose::new(MAREN_POS + Vec3::new(4.0, 1.6, 2.0), Quat::IDENTITY);
+        frame(&mut p, 0, at);
+        p.sim.repeat_guide(vp_sim::minigame::MinigameId::Bow);
+        for buttons in [0, button::A, 0, button::X, 0, button::RIGHT_STICK, 0] {
+            frame(&mut p, buttons, at);
+            assert!(subtitled(&p), "buttons {buttons:#x}");
+        }
+        assert_eq!(HIDE & (button::A | button::X | button::MENU), 0);
+    }
+
+    #[test]
+    fn b_closes_the_menu_and_hides_the_wrist_guide_until_the_wrist_is_raised_again() {
+        use vp_sim::area::BOW_STATION;
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        p.go_to(BOW_STATION, head);
+        // The menu: B closes it, and picks nothing.
+        open_menu(&mut p, head);
+        let b = Touch {
+            buttons: button::B,
+            ..Touch::default()
+        };
+        p.update(1.0 / 72.0, &Controls::default(), &b, head);
+        assert!(p.menu.is_none(), "B closes the menu");
+        assert_eq!(p.station, BOW_STATION);
+        p.update(1.0 / 72.0, &Controls::default(), &Touch::default(), head);
+        // The wrist guide: raised and read, then hidden with Y, and it
+        // stays hidden while the wrist stays up.
+        // (the left wrist 0.35 m under the eyes and 0.3 m ahead, its back
+        // turned up to them, the head looking down at it).
+        let eye = p.head.position;
+        let down = Pose::new(eye, Quat::from_rotation_x(-(0.35f32 / 0.3).atan()));
+        let head = p.rig.inverse().then(down);
+        let raised = |p: &Play, buttons: u32| {
+            let mut t = Touch {
+                buttons,
+                ..Touch::default()
+            };
+            let wrist = Pose::new(
+                eye + Vec3::new(-0.05, -0.35, -0.3),
+                Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+            );
+            let grip = HandInput::from_hand(LEFT, wrist, 0.0).pose.unwrap();
+            t.hands[LEFT].pose = Some(to_xr(p.rig.inverse().then(grip)));
+            t
+        };
+        for _ in 0..72 {
+            let t = raised(&p, 0);
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        }
+        assert!(p.wrist.shown.is_some(), "the wrist guide is up");
+        let t = raised(&p, button::Y);
+        p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        assert!(p.wrist.shown.is_none(), "Y hides it");
+        for _ in 0..72 {
+            let t = raised(&p, 0);
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+            assert!(p.wrist.shown.is_none(), "hidden while the wrist stays up");
+        }
+        // Lowered and raised again, it is asked for again.
+        for _ in 0..10 {
+            p.update(1.0 / 72.0, &Controls::default(), &Touch::default(), head);
+        }
+        for _ in 0..72 {
+            let t = raised(&p, 0);
+            p.update(1.0 / 72.0, &Controls::default(), &t, head);
+        }
+        assert!(p.wrist.shown.is_some(), "raised again, it shows again");
     }
 
     /// The right hand at `from` (in the world), pointing at `to`, as the

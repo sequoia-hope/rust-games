@@ -1,0 +1,32 @@
+[
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "Smooth across the 4 s and 8 s seams with no click or glitch, though a subtle 4-second cyclic cadence and slight crossfade dip is faintly perceptible."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It reads as rain, but the continuous bed sounds like flat, unvarying synthetic noise hiss topped with sparse dry clicks rather than rich, wet jungle rain on foliage."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 3,
+    "heard": "There is no sharp digital click at 4 s and 8 s, but an audible volume dip and brief stutter occur at both seams as the resonant bubble pattern abruptly resets."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 2,
+    "heard": "Prominent, overly resonant pitch-gliding chirps sound like electronic sci-fi or cartoon synth bloops over flat rushing noise rather than natural water pouring into a hollow."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 3,
+    "heard": "Over 60 seconds, the unvarying upper-mid static hiss and fifteen exact repetitions of the short 4-second pattern of droplet ticks and faint level dips become noticeably monotonous and fatiguing."
+  }
+]

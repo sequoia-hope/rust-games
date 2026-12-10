@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "The initial impact sounds like a small, hollow woody knock rather than a massive log wedging in place, and the following water surge comes across as a brief, hissy noise burst instead of heavy water churning against a barrier."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The bright, dry white-noise hiss in the splash tail and the boxy low-mid knock sound noticeably synthetic and slightly fatiguing over repeated plays."
+  }
+]

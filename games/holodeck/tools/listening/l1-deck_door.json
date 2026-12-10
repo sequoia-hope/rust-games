@@ -1,0 +1,75 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 1.15,
+    "rms_dbfs": -19.79,
+    "peak_dbfs": -7.33,
+    "clipped": false,
+    "blind_heard": "1. The clip is a brief, isolated one-shot sound in a dry acoustic space with no background noise, resembling a low hollow blown pipe/horn or a short wordless \"ooh\" vocalization. 2. It begins with a soft, muffled onset and sweeps smoothly upward in pitch and resonance before fading cleanly to silence, featuring a warm, rounded, slightly synthetic or hollow timbre with a calm, neutral-to-playful mood rather than harsh or alarming. 3. It has a slight soft thump right at the attack and a standout single voice-like \"oo\" tonal quality, with no harsh clicks, pops, clipping, loop seams, intelligible words, or laughter.",
+    "blind_pass": false,
+    "described_score": 2,
+    "described_heard": "The clip has a tidy, non-aggressive rise-and-fall volume contour that avoids a harsh slam or pure sci-fi \"pshht\" hiss, ending with a faint muted low bump. However, the sliding phase is dominated by a hollow, synthetic-sounding \"ooo\"-like resonant pitch sweep (rising and dipping like a swept bandpass filter or wind whistle) rather than a grounded mechanical servo and track. It feels too lightweight and brief for a heavy door travelling a full metre, lacking solid panel inertia, subtle roller/rail texture, and a distinct soft gasketed seal at the stop.",
+    "dsp_notes": "Initial pass: swept SVF resonances (Q=1.2..1.45 tracking vel) sounded like a hollow vocal 'ooh' pipe rather than heavy sliding door mass/rail/servo + sealed stop."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 1.24,
+    "rms_dbfs": -19.89,
+    "peak_dbfs": -6.3,
+    "clipped": false,
+    "blind_heard": "This short one-shot clip sounds like a rapid burst of pressurized air or coarse friction building into a dull, hollow mechanical thud or heavy latch impact. Acoustically, it opens with a swift, rising noisy swoosh and low rumble that peaks sharply in a punchy low-mid thump before decaying cleanly to silence. Its timbre is distinctly synthetic, gritty, and slightly harsh/lo-fi rather than calm or naturally acoustic, giving it a forceful, tense feel. There are no intelligible words, standout voices, laughter, loop seams, or abrupt start/end clicks or pops, though the noisy central impact has a rough, slightly saturated crunch.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip has a clean, calm profile with a smooth servo-like rise-and-glide followed by a genuinely soft, cushioned low-end stop rather than a slam or pure \"pshht\" hiss, which fits both opening and shutting. However, the entire motion completes in under a second, making it feel too brisk and compact to convey a heavy door travelling a full metre. In addition, the slide phase relies heavily on an airy, synthetic filtered-noise whoosh with a slight tonal sweep rather than grounded mechanical roller and rail texture, leaving the overall impression lighter and more stylized than heavy engineered hardware.",
+    "dsp_notes": "Iter 2: glide completed under 1s and noisy air/friction sounded gritty and tense with a punchy impact rather than heavy smooth sliding door + soft sealed stop."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 1.28,
+    "rms_dbfs": -20.55,
+    "peak_dbfs": -8.23,
+    "clipped": false,
+    "blind_heard": "The audio sounds like a brief, forceful rush of air or wind\u2014resembling a muffled whoosh, gust, or soft thruster/flame burst\u2014accompanied by a deep low-frequency rumble. It swells quickly from a soft airy onset to a turbulent, full-bodied peak around the middle before tapering off rapidly, with a dark, somewhat synthetic filtered-noise timbre that feels weighty and energetic rather than harsh, alarming, or glitchy. There are no clicks, pops, clipping, loop seams, intelligible words, voices, or laughter, though the tail ends fairly quickly after the peak.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip delivers a brief, well-paced glide featuring a subtle initial engagement bump, a weighted low-mid rolling slide paired with a gentle, understated electric servo hum, and a soft, muted low thud for the sealed stop. It conveys substantial mass and a calm, controlled mood while avoiding both a harsh slam and a pure sci-fi pneumatic hiss, making it work smoothly for both opening and shutting. Its main shortcoming is that the mid-band slide texture leans slightly toward smooth filtered noise rather than detailed mechanical bearing-on-track friction, and the start transient is a touch soft. Overall, the mix balance is clean and natural, free of distracting buzzy or synthetic artifacts.",
+    "dsp_notes": "Iter 3: described jumped to 4/5, but filtered-noise slide masked the mechanical rail/servo and soft sealed stop so blind listener heard a gust of wind/whoosh."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 1.28,
+    "rms_dbfs": -22.8,
+    "peak_dbfs": -5.83,
+    "clipped": false,
+    "blind_heard": "This short clip sounds like a rough, vibrating mechanical rasp, sputtering motor, or distorted gritty rumble. It starts abruptly, sustains a dense, rapidly fluttering low-to-mid-frequency buzz, and tapers down in pitch and level at the end, with a harsh, synthetic, and abrasive timbre. There are no intelligible words, voices, laughter, or loop seams, and aside from the heavily saturated, grainy texture with an abrupt onset and slightly choppy decay, there are no isolated clicks or pops.",
+    "blind_pass": false,
+    "described_score": 2,
+    "described_heard": "The clip avoids a loud slam and pure sci-fi hiss, delivering a brief motorized sweep that finishes with a muted thud and tiny click. However, the slide itself is dominated by a harsh, buzzy, synthetic rasp that sounds coarse and rough\u2014closer to a cheap grinding motor or oscillator than a quiet, well-engineered servo. It lacks both the weighty, smooth rolling glide of a heavy door travelling a full metre and a smooth ramp-up at the start. The ending reads as a dry click and dull tap rather than a soft, cushioned, sealed stop.",
+    "dsp_notes": "Iter 4: 20-30 Hz roller AM + unseat/servo sounded like a sputtering/raspy motor rather than a smooth, heavy, quiet sliding door + soft sealed stop."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 1.28,
+    "rms_dbfs": -21.01,
+    "peak_dbfs": -7.09,
+    "clipped": false,
+    "blind_heard": "This very brief clip contains a single, dry percussive hit\u2014resembling a crisp mechanical snap, latch click, or hollow wooden knock\u2014in a tight, dead acoustic space with almost no room reverb. It starts immediately with a sharp, punchy transient combining a bright tap and a brief low-mid body, then decays rapidly and cleanly to silence with a neutral, tightly controlled foley-like (or slightly synthetic) timbre that is neither harsh nor alarming. There are no audible clipping, glitch pops, loop seams, intelligible words, standout voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip avoids a harsh slam or pure sci-fi hiss, offering a clear mechanical start, a mid-range motor-and-air slide, and a muted low-end thud for the stop. However, the sliding phase sounds noticeably synthetic and buzzy, with a raspy, appliance-like oscillator hum rather than a refined precision servo on heavy rails. The travel also feels too brief and abrupt to convey a heavy door moving a full metre, lacking low-frequency rolling mass and a smooth deceleration curve before the cushioned stop.",
+    "dsp_notes": "Iter 5: unseat/stop transient dominated while 112+224 Hz servo sounded like an appliance buzz and slide lacked heavy rolling door mass & smooth deceleration."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 1.28,
+    "rms_dbfs": -21.06,
+    "peak_dbfs": -8.37,
+    "clipped": false,
+    "blind_heard": "The clip is a very brief, single one-shot sound resembling a rapid air whoosh or a heavy object passing quickly by, ending with a soft, muffled low-frequency puff or dull thud. Acoustically, it sweeps quickly upward from a breathy, low-mid rush into a deeper bassy peak before dropping off rapidly, with a slightly processed/synthetic, smooth, and punchy timbre that feels mildly energetic rather than harsh or alarming. There are no audible clicks, pops, clipping, loop seams, intelligible words, voices, or laughter, just a quick decay to silence at the end.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip captures the right pacing, calm weighty mood, and overall envelope, moving smoothly from a rising servo hum into a steady glide and decelerating into a gentle, non-slamming low thud. However, the sliding phase sounds noticeably synthetic, relying on hollow, airy bandpass-filtered noise and a clean oscillator-like drone rather than crisp physical roller bearings on a precision interior track. Additionally, the final stop feels somewhat muffled and cuts off slightly abruptly, lacking subtle tactile rubber-seal compression or soft-latch detail to ground it as a real interior door rather than a muted sci-fi hatch.",
+    "dsp_notes": "Iter 6 scored 3/5 described (vs Iter 3's 4/5); restoring best Iter 3 DeckDoor into sfx.rs for final BLOCKED state.",
+    "restored_best_iteration": 3
+  }
+]

@@ -1,0 +1,1734 @@
+[
+  {
+    "id": "arrive.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Warm, lively welcome that matches the Tamsin anchor closely; clear articulation and natural beat after 'Oh good, a person!'",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Warm, lively welcome that matches the Tamsin anchor closely; clear articulation and natural beat after 'Oh good, a person!'"
+      }
+    ]
+  },
+  {
+    "id": "arrive.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the Tamsin anchor's voice and breezy, wryly upbeat cadence cleanly; crisp audio throughout.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the Tamsin anchor's voice and breezy, wryly upbeat cadence cleanly; crisp audio throughout."
+      }
+    ]
+  },
+  {
+    "id": "arrive.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words accurate including archery 'bow' (/bo\u028a/); matches Tamsin anchor cleanly with friendly, clear breezy delivery.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words accurate including archery 'bow' (/bo\u028a/); matches Tamsin anchor cleanly with friendly, clear breezy delivery."
+      }
+    ]
+  },
+  {
+    "id": "bow.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Clean audio, accurate words, and warm breezy delivery; opens slightly higher/perkier on 'Lovely.' than the anchor's median pitch, though still clearly Tamsin.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Clean audio, accurate words, and warm breezy delivery; opens slightly higher/perkier on 'Lovely.' than the anchor's median pitch, though still clearly Tamsin."
+      }
+    ]
+  },
+  {
+    "id": "bow.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Tidy, well-separated step-by-step brisk pacing with clean audio and accurate words; pitch sits a bit brighter/higher on 'See the balloons?' and 'let go' than the anchor's conversational middle.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Tidy, well-separated step-by-step brisk pacing with clean audio and accurate words; pitch sits a bit brighter/higher on 'See the balloons?' and 'let go' than the anchor's conversational middle."
+      }
+    ]
+  },
+  {
+    "id": "bow.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the Tamsin anchor cleanly in timbre and register; breezy, smiling delivery lands the playful comedic beat on 'I'm timing you a little.'",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the Tamsin anchor cleanly in timbre and register; breezy, smiling delivery lands the playful comedic beat on 'I'm timing you a little.'"
+      }
+    ]
+  },
+  {
+    "id": "pop.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Clean, crisp 'One.' matching the Tamsin anchor's register and brisk counting pace.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Clean, crisp 'One.' matching the Tamsin anchor's register and brisk counting pace."
+      }
+    ]
+  },
+  {
+    "id": "pop.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": false,
+    "clean": true,
+    "score": 3,
+    "note": "All words are clear and mostly match Tamsin's timbre, though 'Two!' spikes a bit high/thin and the delivery runs 'You're a natural statistically' together without the comedic pause/period before 'Statistically.'",
+    "best_seed": 21,
+    "blocked": true,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Swallowed sentence break between 'natural.' and 'Statistically.' \u2014 delivered continuously as 'You're a natural statistically', losing the punctuation pause and comedic beat."
+      },
+      {
+        "seed": 21,
+        "id": "pop.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words are clear and mostly match Tamsin's timbre, though 'Two!' spikes a bit high/thin and the delivery runs 'You're a natural statistically' together without the comedic pause/period before 'Statistically.'"
+      },
+      {
+        "seed": 31,
+        "id": "pop.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Matches Tamsin's voice and all words are spoken clearly, but 'You're a natural. Statistically.' is run straight together with no period drop or pause before 'Statistically.', losing the dry comedic beat."
+      },
+      {
+        "seed": 41,
+        "id": "pop.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words accurate and voice matches the Tamsin anchor (though 'Two!' spikes high/chirpy), but 'You're a natural. Statistically.' rushes straight past the period with no pause, flattening the dry comedic beat."
+      }
+    ]
+  },
+  {
+    "id": "pop.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Words clear and voice matches anchor's bright General American timbre; breezy, cheerful delivery with clean audio (minor nit that 'Wonderful.' is slightly over-exclaimed/chirpy).",
+    "best_seed": 41,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Pitch spikes into a squeaky, overly girlish/shrill register that drifts from the grounded adult anchor and feels hyper-chirpy rather than warm breezy ease."
+      },
+      {
+        "seed": 21,
+        "id": "pop.3",
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate and clean, but 'Three!' is overly shrill/squeaky and 'Wonderful' sounds cartoonishly girlish/young compared to the grounded adult anchor, missing Tamsin's poised breezy tone."
+      },
+      {
+        "seed": 31,
+        "id": "pop.3",
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "'Three!' spikes into an extreme, piercing squeaky/shrill pitch far above the Tamsin anchor before abruptly dropping on 'Wonderful.', breaking voice consistency and easy-smile breezy tone."
+      },
+      {
+        "seed": 41,
+        "id": "pop.3",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Words clear and voice matches anchor's bright General American timbre; breezy, cheerful delivery with clean audio (minor nit that 'Wonderful.' is slightly over-exclaimed/chirpy)."
+      }
+    ]
+  },
+  {
+    "id": "rope.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Strong match to the Tamsin anchor; accurate words, clean pauses at both sentence breaks, and lively breezy delivery with good timing on the budget punchline.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Strong match to the Tamsin anchor; accurate words, clean pauses at both sentence breaks, and lively breezy delivery with good timing on the budget punchline."
+      }
+    ]
+  },
+  {
+    "id": "rope.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Correct archery 'bow' (/bo\u028a/) pronunciation, every word clear, tidy brisk instructional pacing, and consistent anchor voice.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Correct archery 'bow' (/bo\u028a/) pronunciation, every word clear, tidy brisk instructional pacing, and consistent anchor voice."
+      }
+    ]
+  },
+  {
+    "id": "rope.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Matches anchor cleanly with crisp brisk pacing and clear clause breaks; slight connected-speech blending on 'in to' sounding close to 'into'.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Matches anchor cleanly with crisp brisk pacing and clear clause breaks; slight connected-speech blending on 'in to' sounding close to 'into'."
+      }
+    ]
+  },
+  {
+    "id": "rope.attached",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the anchor voice closely, crisp articulation, lively breezy energy, and great comedic beat before 'Not literally.'",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Rushed, overly hyper/shrill spike on 'It's in! Now pull!' with almost no pause after 'It's in!' and no wry comedic beat before 'Not literally.' \u2014 misses the warm, easy-smile breezy feel."
+      },
+      {
+        "seed": 21,
+        "id": "rope.attached",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the anchor voice closely, crisp articulation, lively breezy energy, and great comedic beat before 'Not literally.'"
+      }
+    ]
+  },
+  {
+    "id": "rope.done",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches Tamsin anchor cleanly; warm, smiling breezy delivery with a natural beat after 'There.' and a pleasant lift on 'outperformed the stairs.'",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches Tamsin anchor cleanly; warm, smiling breezy delivery with a natural beat after 'There.' and a pleasant lift on 'outperformed the stairs.'"
+      }
+    ]
+  },
+  {
+    "id": "rule.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches Tamsin anchor closely; clear, tidy brisk pacing with good emphasis on 'important one' and clean sentence separation.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches Tamsin anchor closely; clear, tidy brisk pacing with good emphasis on 'important one' and clean sentence separation."
+      }
+    ]
+  },
+  {
+    "id": "rule.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the anchor voice accurately, every word clear, tidy and practical step-by-step brisk pacing, clean audio.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Swallowed sentence break after 'arch.': spoken as 'Take it out through the arch to get about.' followed by a pause, shifting 'to get about' onto the first sentence and distorting the instruction."
+      },
+      {
+        "seed": 21,
+        "id": "rule.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the anchor voice accurately, every word clear, tidy and practical step-by-step brisk pacing, clean audio."
+      }
+    ]
+  },
+  {
+    "id": "rule.gone",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the anchor voice well, clear diction throughout including contractions and 'threshold is unmade', crisp brisk delivery, clean audio.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Swallowed colon break after 'Rule:': 'That's the rule what the deck makes' is run together in one clause, making 'what' sound like a relative pronoun modifying 'rule' instead of introducing the two-part maxim."
+      },
+      {
+        "seed": 21,
+        "id": "rule.gone",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the anchor voice well, clear diction throughout including contractions and 'threshold is unmade', crisp brisk delivery, clean audio."
+      }
+    ]
+  },
+  {
+    "id": "rule.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Matches anchor, clean words and audio, and lands the corporate-casual offhand-dark contrast nicely; minor nit that the beats before 'For canisters.' and 'Real personnel issues.' are slightly quick/chipper rather than dryly deadpan.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Matches anchor, clean words and audio, and lands the corporate-casual offhand-dark contrast nicely; minor nit that the beats before 'For canisters.' and 'Real personnel issues.' are slightly quick/chipper rather than dryly deadpan."
+      }
+    ]
+  },
+  {
+    "id": "rule.4",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Every word and contraction is crisp and accurate; matches the TAMSIN anchor timbre closely with a lively, warm, breezy delivery and clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Every word and contraction is crisp and accurate; matches the TAMSIN anchor timbre closely with a lively, warm, breezy delivery and clean audio."
+      }
+    ]
+  },
+  {
+    "id": "rule.early",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words and contractions ('That's', 'It'll', 'we'll') are clear and accurate; spot-on voice match to the anchor with a tidy, practical brisk pace and clean semicolon beat.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words and contractions ('That's', 'It'll', 'we'll') are clear and accurate; spot-on voice match to the anchor with a tidy, practical brisk pace and clean semicolon beat."
+      }
+    ]
+  },
+  {
+    "id": "arrive.out",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Spot-on match to the Tamsin anchor in voice, clear articulation (including 'you've'), warm breezy pacing, and comedic beat on 'That part's real.'; completely clean audio.",
+    "best_seed": 41,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Drops the 've contraction in 'you've found', sounding clearly like 'Oh, you found the outdoors!' with no /v/ before 'found'. Voice match, breezy warmth, and audio cleanliness are otherwise good."
+      },
+      {
+        "seed": 21,
+        "id": "arrive.out",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Voice matches the anchor and the breezy delivery is warm and welcoming, but 'you've found' drops the 've and sounds like 'Oh, you found the outdoors!'."
+      },
+      {
+        "seed": 31,
+        "id": "arrive.out",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Voice, breezy warmth, and audio quality match the anchor well, but the contraction is dropped: she says 'you found the outdoors' instead of 'you've found the outdoors'."
+      },
+      {
+        "seed": 41,
+        "id": "arrive.out",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Spot-on match to the Tamsin anchor in voice, clear articulation (including 'you've'), warm breezy pacing, and comedic beat on 'That part's real.'; completely clean audio."
+      }
+    ]
+  },
+  {
+    "id": "guide.hey",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words crisp and exact; matches Tamsin anchor cleanly with no audio artifacts. Pacing across all three beats lands the corporate-wry humor well, only slightly brighter than strictly deadpan.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate and voice matches TAMSIN, but delivery misses 'offhand-dark': she sounds perky, bright, and chirpy ('straight through ME!', 'it's FINE!', upward bounce on 'in your FILE!') with almost no dry deadpan comedic beat before the final line."
+      },
+      {
+        "seed": 21,
+        "id": "guide.hey",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words crisp and exact; matches Tamsin anchor cleanly with no audio artifacts. Pacing across all three beats lands the corporate-wry humor well, only slightly brighter than strictly deadpan."
+      }
+    ]
+  },
+  {
+    "id": "rope.short",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words accurate ('Keep hauling till it's at your feet'); energetic opening exclamation followed by clear, tidy step-by-step brisk instruction in Tamsin's anchor register; clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words accurate ('Keep hauling till it's at your feet'); energetic opening exclamation followed by clear, tidy step-by-step brisk instruction in Tamsin's anchor register; clean audio."
+      }
+    ]
+  },
+  {
+    "id": "hint.closer",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Exact wording and clean audio; matches the Tamsin anchor spot-on with a warm, lively, welcoming breezy delivery and crisp landing on 'Closer counts.'",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate and audio is clean, but the voice spikes into a shrill, squeaky, overly girlish register on 'A bit far?' and stays thin and hyper-chirpy throughout rather than matching the warm, grounded adult TAMSIN anchor or an easy breezy smile."
+      },
+      {
+        "seed": 21,
+        "id": "hint.closer",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Exact wording and clean audio; matches the Tamsin anchor spot-on with a warm, lively, welcoming breezy delivery and crisp landing on 'Closer counts.'"
+      }
+    ]
+  },
+  {
+    "id": "rope.plain",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Clean recording matching Tamsin's anchor; 'bow' is correctly pronounced /bo\u028a/, diction is crisp, and pacing fits the tidy, practical brisk mood.",
+    "best_seed": 31,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Swallowed sentence break after 'arrow.': runs continuously into 'That was a plain arrow for one with a line on it' before pausing, distorting the contrast between the two sentences. Voice matches Tamsin anchor, 'bow' is pronounced /bo\u028a/, brisk pace, clean audio."
+      },
+      {
+        "seed": 21,
+        "id": "rope.plain",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Swallowed sentence break after 'plain arrow.': runs straight into 'for one with a line on it' with no period drop or pause, distorting meaning ('a plain arrow for one with a line on it'). Voice, 'bow' pronunciation (/bo\u028a/), brisk tone, and audio clarity are otherwise good."
+      },
+      {
+        "seed": 31,
+        "id": "rope.plain",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Clean recording matching Tamsin's anchor; 'bow' is correctly pronounced /bo\u028a/, diction is crisp, and pacing fits the tidy, practical brisk mood."
+      }
+    ]
+  },
+  {
+    "id": "incident.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate and voice matches Tamsin anchor. Good orientation-to-realization shift ('about ladders, and... oh') with an understated downward 'oh'; minor nit that the ellipsis pause after 'and' is fairly brief (~0.25s) and 'oh' starts slightly light.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate and voice matches Tamsin anchor. Good orientation-to-realization shift ('about ladders, and... oh') with an understated downward 'oh'; minor nit that the ellipsis pause after 'and' is fairly brief (~0.25s) and 'oh' starts slightly light."
+      }
+    ]
+  },
+  {
+    "id": "incident.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Matches Tamsin cleanly, respects the ellipsis pause after 'Decks have their own...', and drops nicely into wry realization on 'that's not fine, is it.'; minor nit that 'That's fine' is slightly bright and 'is it' rises slightly instead of a flat deadpan period.",
+    "best_seed": 31,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Misses offhand-dark mood and comedic beat: barely pauses at 'own...' and delivers 'that's not fine, is it.' with a bright, perky upward question inflection ('is it?') instead of dry, deadpan sinking realization. Words accurate, voice matches anchor (just overly peppy at the end), clean audio."
+      },
+      {
+        "seed": 21,
+        "id": "incident.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are clear ('Decks' is distinct despite ASR 'Dex') and audio is clean, but delivery misses offhand-dark and punctuation beats: 'That was main power!' is exclaimed brightly/loudly, the '...' realization beat is rushed past with barely a pause, and 'that's not fine, is it.' turns into an upbeat rising question instead of wry deadpan."
+      },
+      {
+        "seed": 31,
+        "id": "incident.2",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Matches Tamsin cleanly, respects the ellipsis pause after 'Decks have their own...', and drops nicely into wry realization on 'that's not fine, is it.'; minor nit that 'That's fine' is slightly bright and 'is it' rises slightly instead of a flat deadpan period."
+      }
+    ]
+  },
+  {
+    "id": "incident.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Nails offhand-dark mood with a clean sentence break after 'drops.' and dry, deadpan matter-of-fact wry timing on 'Which was a design decision.' Voice matches Tamsin anchor cleanly, all words accurate, clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Nails offhand-dark mood with a clean sentence break after 'drops.' and dry, deadpan matter-of-fact wry timing on 'Which was a design decision.' Voice matches Tamsin anchor cleanly, all words accurate, clean audio."
+      }
+    ]
+  },
+  {
+    "id": "incident.4",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Urgent, focused, and genuinely concerned\u2014especially on 'There's a survey hut in the hollow, and its light is on.' Clean sentence break, all words accurate, matches Tamsin anchor; minor nit that 'The river is coming down' opens slightly tight/high-pitched.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Urgent, focused, and genuinely concerned\u2014especially on 'There's a survey hut in the hollow, and its light is on.' Clean sentence break, all words accurate, matches Tamsin anchor; minor nit that 'The river is coming down' opens slightly tight/high-pitched."
+      }
+    ]
+  },
+  {
+    "id": "incident.5",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": false,
+    "clean": true,
+    "score": 3,
+    "note": "Words are accurate ('bow' pronounced /bo\u028a/), voice matches Tamsin, and audio is clean, but mood misses urgent: delivered with a bubbly, cheerful, smilingly encouraging tone ('I know! Just try it!') rather than firm, focused concern.",
+    "best_seed": 21,
+    "blocked": true,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Drifts into a noticeably higher, thin, squeaky/girlish pitch relative to the Tamsin anchor, especially on 'I know. Just try it.' Delivery sounds chirpy/pleading rather than firm, focused urgency with genuine concern; also merges 'Go. Take the bow.' into 'Go take the bow' with no sentence pause ('bow' is /bo\u028a/, words intelligible, clean audio)."
+      },
+      {
+        "seed": 21,
+        "id": "incident.5",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate ('bow' pronounced /bo\u028a/), voice matches Tamsin, and audio is clean, but mood misses urgent: delivered with a bubbly, cheerful, smilingly encouraging tone ('I know! Just try it!') rather than firm, focused concern."
+      },
+      {
+        "seed": 31,
+        "id": "incident.5",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words are clear and 'bow' is pronounced /bo\u028a/, but the delivery on 'Go. Take the bow. I know.' turns into high-pitched, frantic shrill panic rather than firm, focused, determined concern."
+      },
+      {
+        "seed": 41,
+        "id": "incident.5",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 2,
+        "note": "Mispronounces 'bow' (sounds like 'bell' / front-mid /b\u025bo/ rather than archery /bo\u028a/); delivery is strained shrill panic rather than firm, focused urgent concern."
+      }
+    ]
+  },
+  {
+    "id": "persist.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words crisp and accurate; closely matches Tamsin anchor; dry matter-of-fact emphasis on 'not' and clean wry beat before 'Nobody tell Compliance.'; clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words crisp and accurate; closely matches Tamsin anchor; dry matter-of-fact emphasis on 'not' and clean wry beat before 'Nobody tell Compliance.'; clean audio."
+      }
+    ]
+  },
+  {
+    "id": "persist.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words accurate; matches Tamsin anchor; casually deadpan timing with dry pause around 'Odd' and understated wry landing on 'I'm on your wrist, apparently.'; clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words accurate; matches Tamsin anchor; casually deadpan timing with dry pause around 'Odd' and understated wry landing on 'I'm on your wrist, apparently.'; clean audio."
+      }
+    ]
+  },
+  {
+    "id": "river.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate and clean; matches Tamsin anchor; fast focused directive pacing, minor nit that opening 'See the log across the water?' sounds slightly bright/animated rather than deeply concerned.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate and clean; matches Tamsin anchor; fast focused directive pacing, minor nit that opening 'See the log across the water?' sounds slightly bright/animated rather than deeply concerned."
+      }
+    ]
+  },
+  {
+    "id": "river.attached",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words clear and accurate; matches Tamsin anchor; grounded, firm, focused urgency with steady determined delivery and zero shrillness; clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words clear and accurate; matches Tamsin anchor; grounded, firm, focused urgency with steady determined delivery and zero shrillness; clean audio."
+      }
+    ]
+  },
+  {
+    "id": "river.free",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate and clean; matches Tamsin anchor; genuine urgent warning especially on 'or the river takes it back', minor nit that 'It's off the gravel!' sits slightly high/bright in pitch.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate and clean; matches Tamsin anchor; genuine urgent warning especially on 'or the river takes it back', minor nit that 'It's off the gravel!' sits slightly high/bright in pitch."
+      }
+    ]
+  },
+  {
+    "id": "river.swing",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate, clean finish without cutoff, and matches Tamsin's voice. Fast, energetic, focused urgent coaching pace; minor nit that 'That's it!' and 'swing in!' pitch fairly bright/high, though still grounded and not shrill panic.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words accurate and recognizable as Tamsin, but 'That's it!' spikes into a piercing shrill/peaky squeal and 'The current has it now. Let it swing in!' drops into an overly bright, almost cheerful bounce instead of firm, focused concern."
+      },
+      {
+        "seed": 21,
+        "id": "river.swing",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate, clean finish without cutoff, and matches Tamsin's voice. Fast, energetic, focused urgent coaching pace; minor nit that 'That's it!' and 'swing in!' pitch fairly bright/high, though still grounded and not shrill panic."
+      }
+    ]
+  },
+  {
+    "id": "river.slip",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches tamsin-crisp anchor closely; every word clear and accurate, fast focused urgency without shrill panic, clean audio.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches tamsin-crisp anchor closely; every word clear and accurate, fast focused urgency without shrill panic, clean audio."
+      }
+    ]
+  },
+  {
+    "id": "river.loose",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Matches tamsin-crisp anchor well; all words accurate and clean. Firm, fast, focused delivery; slightly brisk/matter-of-fact rather than intense urgency, but solid and acceptable.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Matches tamsin-crisp anchor well; all words accurate and clean. Firm, fast, focused delivery; slightly brisk/matter-of-fact rather than intense urgency, but solid and acceptable."
+      }
+    ]
+  },
+  {
+    "id": "river.lodged",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Exact Tamsin anchor voice and crisp lively delivery; all words, pauses, and the exclamation on 'Look!' land cleanly.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": false,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words intelligible, but pitch spikes into shrill/squeaky/girlish distortion relative to the anchor, with breathless choppy phrasing and an awkward rising chirp on 'Look! It's going down' instead of natural breezy ease."
+      },
+      {
+        "seed": 21,
+        "id": "river.lodged",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Exact Tamsin anchor voice and crisp lively delivery; all words, pauses, and the exclamation on 'Look!' land cleanly."
+      }
+    ]
+  },
+  {
+    "id": "ines.hello",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Warm, unhurried, friendly delivery matching the surveyor-field--warm anchor closely; all words including 'Ines' (/\u026a\u02c8n\u025bz/) are clear and audio is clean.",
+    "best_seed": 31,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Mispronounces her own name 'Ines' as 'Eye-neez' instead of 'Ih-nes'/'Ee-nes'. Warm, grounded tone matches surveyor-field anchor reasonably well (with a soft breathy pause after 'Morning'), clean audio."
+      },
+      {
+        "seed": 21,
+        "id": "ines.hello",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "'Morning!' is drawn out and flat/sleepy rather than warm and welcoming, followed by choppy pauses and an abrupt higher, thinner/breathier pitch jump on 'You must be the new one' before dropping back toward the anchor on 'Mind the cut'. Also pronounces 'Ines' with first-syllable stress (/\u02c8\u026an\u026as/) rather than /\u026a\u02c8n\u025bs/."
+      },
+      {
+        "seed": 31,
+        "id": "ines.hello",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Warm, unhurried, friendly delivery matching the surveyor-field--warm anchor closely; all words including 'Ines' (/\u026a\u02c8n\u025bz/) are clear and audio is clean."
+      }
+    ]
+  },
+  {
+    "id": "ines.water",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Strong open-air calling projection on 'Deck Seven? Hello?' and urgent raised warning on the floodwater lines; retains Ines's grounded voice with clean audio and no clipping.",
+    "best_seed": 31,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words accurate and timbre matches surveyor-field anchor, clean audio, but fails 'calling' mood completely: spoken softly at calm indoor conversational volume with zero urgency or open-air projection."
+      },
+      {
+        "seed": 21,
+        "id": "ines.water",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Matches the Ines anchor voice and reads every word cleanly, but fails the 'calling' mood: delivered at calm, conversational close-mic volume with almost no urgency or open-air projection over rushing water."
+      },
+      {
+        "seed": 31,
+        "id": "ines.water",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Strong open-air calling projection on 'Deck Seven? Hello?' and urgent raised warning on the floodwater lines; retains Ines's grounded voice with clean audio and no clipping."
+      }
+    ]
+  },
+  {
+    "id": "ines.step",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate and clean. Retains surveyor-field speaker identity while projecting urgently on 'It's over the step!'; second sentence eases slightly into a firm raised announcement but still fits 'calling'.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate and clean. Retains surveyor-field speaker identity while projecting urgently on 'It's over the step!'; second sentence eases slightly into a firm raised announcement but still fits 'calling'."
+      }
+    ]
+  },
+  {
+    "id": "ines.roof",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Loud, urgent open-air calling delivery fitting the roof scene and clean audio; minor nit that pushing high into the shout makes the voice slightly brighter/thinner than the warm anchor and 'doing' is slightly rushed ('doin'').",
+    "best_seed": 31,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words accurate, voice matches Ines anchor, and audio is clean, but delivery fails 'calling' mood: 'I'm on the roof now' is calm/conversational at indoor volume and 'do it faster' only shows mild impatience rather than loud urgent calling across open air over rushing water."
+      },
+      {
+        "seed": 21,
+        "id": "ines.roof",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate and speaker stays close to a tensed Ines anchor (with a slight pre-speech breath/air puff at the start), but fails 'calling': sounds like a flat, low-pitched, mildly irritated indoor remark that drops in pitch on 'do it faster!' instead of loud open-air calling."
+      },
+      {
+        "seed": 31,
+        "id": "ines.roof",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Loud, urgent open-air calling delivery fitting the roof scene and clean audio; minor nit that pushing high into the shout makes the voice slightly brighter/thinner than the warm anchor and 'doing' is slightly rushed ('doin'')."
+      }
+    ]
+  },
+  {
+    "id": "ines.near",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Clean, urgent open-air calling delivery matching the 'calling' mood; all words clear and accurate, and the underlying timbre matches the Ines anchor well despite loud projection.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Clean, urgent open-air calling delivery matching the 'calling' mood; all words clear and accurate, and the underlying timbre matches the Ines anchor well despite loud projection."
+      }
+    ]
+  },
+  {
+    "id": "ines.hey",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Loud, sharp warning shout fits 'calling' well and all words are accurate and clean; minor nit that the projected shout sits slightly brighter/thinner than the warm anchor, though still plausibly Ines.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Loud, sharp warning shout fits 'calling' well and all words are accurate and clean; minor nit that the projected shout sits slightly brighter/thinner than the warm anchor, though still plausibly Ines."
+      }
+    ]
+  },
+  {
+    "id": "ines.thanks",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Matches the warm Ines anchor closely; unhurried, genuine, relaxed warmth with natural reflective beats around 'Thank you. Properly.' and wry friendliness on the closing clause.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Matches the warm Ines anchor closely; unhurried, genuine, relaxed warmth with natural reflective beats around 'Thank you. Properly.' and wry friendliness on the closing clause."
+      }
+    ]
+  },
+  {
+    "id": "saved.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Warm, open-air relieved delivery with projected 'Hey! Up there!' and heartfelt gratitude; voice matches the Ines anchor cleanly, all words accurate, no audio issues.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Warm, open-air relieved delivery with projected 'Hey! Up there!' and heartfelt gratitude; voice matches the Ines anchor cleanly, all words accurate, no audio issues."
+      }
+    ]
+  },
+  {
+    "id": "saved.2",
+    "words_ok": false,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 3,
+    "note": "Mispronounces 'bow' as /ba\u028a/ (rhyming with 'now') instead of archery /bo\u028a/. Voice matches the Tamsin anchor cleanly, and breezy comedic delivery and audio quality are otherwise great.",
+    "best_seed": 11,
+    "blocked": true,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Mispronounces 'bow' as /ba\u028a/ (rhyming with 'now') instead of archery /bo\u028a/. Voice matches the Tamsin anchor cleanly, and breezy comedic delivery and audio quality are otherwise great."
+      },
+      {
+        "seed": 21,
+        "id": "saved.2",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Voice, comedic timing, and breezy Tamsin tone match the anchor well, but 'bow' at the end is mispronounced /ba\u028a/ instead of archery /bo\u028a/."
+      },
+      {
+        "seed": 31,
+        "id": "saved.2",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Fails words_ok due to homograph mispronunciation: 'bow' is pronounced /ba\u028a/ (rhyming with 'cow') instead of archery /bo\u028a/ (referring to the deck's archery bow). Voice matches tamsin-crisp--breezy cleanly; minor nit that the first sentence rises like a question."
+      },
+      {
+        "seed": 41,
+        "id": "saved.2",
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Voice, breezy pacing, and comedic timing match the anchor well, but 'bow' is clearly pronounced /ba\u028a/ (rhyming with 'cow') instead of archery /bo\u028a/."
+      }
+    ]
+  },
+  {
+    "id": "saved.3",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Clear words and ellipsis beat before 'one thing at a time', matches Tamsin anchor cleanly; minor nit that 'Lunch.' ends with a slightly bright/perky lift rather than pure deadpan.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Clear words and ellipsis beat before 'one thing at a time', matches Tamsin anchor cleanly; minor nit that 'Lunch.' ends with a slightly bright/perky lift rather than pure deadpan."
+      }
+    ]
+  },
+  {
+    "id": "lost.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words and contractions spoken cleanly; matches TAMSIN anchor voice well with crisp, dry, deadpan offhand-dark delivery and a natural beat between sentences.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words and voice match Tamsin, but 'The hut's gone under.' is pitched high and overly perky/cheerful rather than dry/deadpan offhand-dark, and rushes into 'I'm going to log that as weather.' with minimal comedic beat."
+      },
+      {
+        "seed": 21,
+        "id": "lost.1",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words and contractions spoken cleanly; matches TAMSIN anchor voice well with crisp, dry, deadpan offhand-dark delivery and a natural beat between sentences."
+      }
+    ]
+  },
+  {
+    "id": "lost.2",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Accurate words, solid Tamsin anchor match, and dry corporate drop on 'There's a form.'; minor nit that the pacing and pause before 'There's a form.' are slightly brisk.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Accurate words, solid Tamsin anchor match, and dry corporate drop on 'There's a form.'; minor nit that the pacing and pause before 'There's a form.' are slightly brisk."
+      }
+    ]
+  },
+  {
+    "id": "again.1",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": false,
+    "clean": true,
+    "score": 3,
+    "note": "All words are clear, but 'There you are. Again.' runs together almost like 'There you are, again' without a firm beat, and 'Go!' spikes sharply into a shrill, high-pitched yelp rather than firm, grounded urgency.",
+    "best_seed": 11,
+    "blocked": true,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "All words are clear, but 'There you are. Again.' runs together almost like 'There you are, again' without a firm beat, and 'Go!' spikes sharply into a shrill, high-pitched yelp rather than firm, grounded urgency."
+      },
+      {
+        "seed": 21,
+        "id": "again.1",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are spoken cleanly, but 'There you are. Again.' collapses into an upbeat/cheerful 'There you are again!', 'back where it was' rises like a question, and 'Go!' spikes shrill rather than firm, focused urgency (also a faint pre-speech breath/thump at the start)."
+      },
+      {
+        "seed": 31,
+        "id": "again.1",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Fails mood_ok: swallows the sentence break in 'There you are. Again.' into a single brisk, overly bright/cheerful phrase ('There you are again!') rather than firm, focused concern, and ends on a sharp/peppy 'Go!'. Voice matches anchor and audio is clean."
+      },
+      {
+        "seed": 41,
+        "id": "again.1",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Voice matches anchor and audio is clean, but delivery is too chipper/cheerful for 'urgent' ('Go!' sounds upbeat) and swallows the period break between 'There you are.' and 'Again.' into a rising 'There you are again?'."
+      }
+    ]
+  },
+  {
+    "id": "hint.bow",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "Correct archery /bo\u028az/ pronunciation for 'bow's', crisp Tamsin voice and tidy brisk pacing; minor phrasing nit that the slight drop/pause after 'in the deck' briefly detaches 'under the marker' before 'Pick it up'.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "Correct archery /bo\u028az/ pronunciation for 'bow's', crisp Tamsin voice and tidy brisk pacing; minor phrasing nit that the slight drop/pause after 'in the deck' briefly detaches 'under the marker' before 'Pick it up'."
+      }
+    ]
+  },
+  {
+    "id": "gloves.heavy",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Spot-on Tamsin anchor match, crisp enunciation, tidy practical brisk pacing, and clean audio throughout.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Spot-on Tamsin anchor match, crisp enunciation, tidy practical brisk pacing, and clean audio throughout."
+      }
+    ]
+  },
+  {
+    "id": "hint.balloons",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Every word clear (including 'its end' and 'draw back'); matches TAMSIN anchor cleanly with tidy, practical, brisk step-by-step instructional pacing.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Clipped vowel and stop closure make 'draw back' sound like 'drop back'; voice, brisk instructional pacing, and audio quality are clean."
+      },
+      {
+        "seed": 21,
+        "id": "hint.balloons",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Every word clear (including 'its end' and 'draw back'); matches TAMSIN anchor cleanly with tidy, practical, brisk step-by-step instructional pacing."
+      }
+    ]
+  },
+  {
+    "id": "hint.rope",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "All words accurate including archery 'bow' (/bo\u028a/); matches Tamsin anchor with tidy, step-by-step brisk clarity.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "All words accurate including archery 'bow' (/bo\u028a/); matches Tamsin anchor with tidy, step-by-step brisk clarity."
+      }
+    ]
+  },
+  {
+    "id": "hint.rule",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Clear, steady Tamsin anchor match; practical brisk pacing and clean audio throughout.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Clear, steady Tamsin anchor match; practical brisk pacing and clean audio throughout."
+      }
+    ]
+  },
+  {
+    "id": "hint.return",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Accurate words with clean final /k/ release on 'deck'; crisp, direct brisk delivery matching Tamsin anchor.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Accurate words with clean final /k/ release on 'deck'; crisp, direct brisk delivery matching Tamsin anchor."
+      }
+    ]
+  },
+  {
+    "id": "hint.leave",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 5,
+    "note": "Archery 'bow' (/bo\u028a/) and all words crisp; voice matches TAMSIN anchor with firm, focused, fast urgent delivery and clean ending.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": false,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 3,
+        "note": "Homograph mispronunciation: 'bow' is spoken as /ba\u028a/ instead of archery /bo\u028a/; urgent pace and anchor voice are otherwise clean."
+      },
+      {
+        "seed": 21,
+        "id": "hint.leave",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 5,
+        "note": "Archery 'bow' (/bo\u028a/) and all words crisp; voice matches TAMSIN anchor with firm, focused, fast urgent delivery and clean ending."
+      }
+    ]
+  },
+  {
+    "id": "hint.river",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words accurate and voice matches TAMSIN anchor; fast, focused urgent pacing, with only a minor bright/tense upward lift on the final word 'water'.",
+    "best_seed": 21,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": false,
+        "clean": true,
+        "score": 3,
+        "note": "Words are accurate and speaker matches Tamsin, but pitch spikes sharply on 'mouth of the cut' into strained/shrill panic rather than grounded urgent concern."
+      },
+      {
+        "seed": 21,
+        "id": "hint.river",
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words accurate and voice matches TAMSIN anchor; fast, focused urgent pacing, with only a minor bright/tense upward lift on the final word 'water'."
+      }
+    ]
+  },
+  {
+    "id": "hint.haul",
+    "words_ok": true,
+    "voice_ok": true,
+    "mood_ok": true,
+    "clean": true,
+    "score": 4,
+    "note": "All words clear and audio clean; firm, focused urgent pace with genuine concern, only slightly tight/bright on 'end of the line'.",
+    "best_seed": 11,
+    "blocked": false,
+    "seed_history": [
+      {
+        "seed": 11,
+        "words_ok": true,
+        "voice_ok": true,
+        "mood_ok": true,
+        "clean": true,
+        "score": 4,
+        "note": "All words clear and audio clean; firm, focused urgent pace with genuine concern, only slightly tight/bright on 'end of the line'."
+      }
+    ]
+  }
+]

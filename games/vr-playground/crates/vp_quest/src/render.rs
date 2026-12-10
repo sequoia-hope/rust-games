@@ -31,6 +31,9 @@ pub struct Light {
     pub horizon: Vec3,
     pub fog: f32,
     pub ground: Vec3,
+    /// The wind on leaves, rain and motes (`Look::Leaf`): 0 calm, 1 a
+    /// storm.
+    pub wind: f32,
 }
 
 impl Default for Light {
@@ -43,6 +46,7 @@ impl Default for Light {
             horizon: Vec3::new(0.7, 0.75, 0.82),
             fog: 0.004,
             ground: Vec3::new(0.24, 0.22, 0.2),
+            wind: 0.0,
         }
     }
 }
@@ -380,7 +384,7 @@ fn frame_data(f: &Frame) -> Vec<f32> {
         l.sun_color.extend(l.exposure),
         l.zenith.extend(0.0),
         l.horizon.extend(l.fog),
-        l.ground.extend(0.0),
+        l.ground.extend(l.wind),
         Vec4::new(
             f.fade.clamp(0.0, 1.0),
             if f.passthrough { 1.0 } else { 0.0 },

@@ -129,7 +129,7 @@ pub struct Part {
 }
 
 impl Part {
-    pub(crate) fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
+    pub fn new(shape: Shape, model: Mat4, srgb: [u8; 3]) -> Self {
         Self {
             shape,
             model,
@@ -181,6 +181,23 @@ pub fn parts(
         Part::new(Shape::Holes, Mat4::IDENTITY, [255; 3]),
         Part::new(Shape::Ink, Mat4::IDENTITY, [255; 3]),
     ];
+    let (sim, blobs) = sim_parts(props, hands, buttons, head, time);
+    out.extend(sim);
+    (out, blobs)
+}
+
+/// The parts and soft shadows of the simulation's own views (the buttons,
+/// the props, the hands and their beams), without the playground's room:
+/// what a game on this simulation with a level of its own draws, over its
+/// own statics (`draw::Scene::for_level`).
+pub fn sim_parts(
+    props: &[PropView],
+    hands: &[HandView; 2],
+    buttons: &[ButtonView],
+    head: Vec3,
+    time: f32,
+) -> (Vec<Part>, Vec<Vec4>) {
+    let mut out = Vec::new();
     for b in buttons {
         out.push(Part::new(Shape::Cap, b.cap.to_mat4(), b.color));
         let lamp = if b.on {
@@ -419,7 +436,7 @@ pub fn impact_parts(views: &[vp_sim::ImpactView]) -> Vec<Part> {
         for k in 0..n {
             let h = v
                 .seed
-                .wrapping_add(k * 0x9E37_79B9)
+                .wrapping_add((k as u32).wrapping_mul(0x9E37_79B9))
                 .wrapping_mul(0x85EB_CA6B);
             let a = (h & 0xFFFF) as f32 / 65535.0 * std::f32::consts::TAU;
             let spread = 0.5 + 0.5 * ((h >> 16) & 0xFF) as f32 / 255.0;
@@ -548,7 +565,9 @@ pub fn teleport_parts(aim: &crate::play::Aim) -> Vec<Part> {
 }
 
 /// A thin straight line from `a` to `b`.
-fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Part> {
+/// A line from `a` to `b`, `width` thick: `shape` is a unit box along -Z
+/// ([`Shape::Segment`], [`Shape::Beam`]). Kept when the room fades.
+pub fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Part> {
     let len = (b - a).length();
     if len < 1e-4 {
         return None;
@@ -561,6 +580,95 @@ fn line(a: Vec3, b: Vec3, width: f32, shape: Shape, srgb: [u8; 3]) -> Option<Par
     );
     part.keep = true;
     Some(part)
+}
+
+/// The belt a hauling line's reel rides on: how far round the body it
+/// runs, m, and its colours (webbing, the reel's drum and its cheeks, the
+/// line's grip mark).
+const BELT_RADIUS: f32 = 0.17;
+const BELT_SIDES: usize = 12;
+const BELT_WEBBING: [u8; 3] = [52, 56, 64];
+const REEL_DRUM: [u8; 3] = [196, 158, 96];
+const REEL_CHEEK: [u8; 3] = [70, 76, 88];
+const GRIP_MARK: [u8; 3] = [235, 190, 80];
+
+/// Ropes as drawn: each line's sagging run; and for a line to haul on (or
+/// a rope arrow in flight) the reel on the player's belt it ends at, the
+/// belt itself round the hips under the head at `head`, and the mark on
+/// the line where a hand takes it. A line never ends in the air: seeing
+/// the reel is what says so.
+pub fn rope_parts(ropes: &[vp_sim::RopeView], head: Vec3) -> Vec<Part> {
+    let mut out = Vec::new();
+    let mut belt_at: Option<f32> = None;
+    for r in ropes {
+        let color = if r.is_zipline {
+            [90, 210, 235]
+        } else {
+            [196, 158, 96]
+        };
+        let thick = if r.is_zipline { 0.012 } else { 0.008 };
+        for w in r.points.windows(2) {
+            out.extend(line(w[0], w[1], thick, Shape::Segment, color));
+        }
+        if let Some(mark) = r.tail {
+            let mut knot = Part::new(
+                Shape::Ball,
+                Mat4::from_translation(mark) * Mat4::from_scale(Vec3::splat(0.8)),
+                GRIP_MARK,
+            );
+            knot.keep = true;
+            out.push(knot);
+        }
+        if let Some(reel) = r.reel {
+            belt_at = Some(reel.y);
+            // A drum on its side between two cheeks, its axle across the
+            // way the line runs out.
+            let away = Vec3::new(reel.x - head.x, 0.0, reel.z - head.z).normalize_or(Vec3::NEG_Z);
+            let turn = Quat::from_rotation_arc(Vec3::NEG_Z, away);
+            let at = Mat4::from_rotation_translation(turn, reel);
+            let mut part = |half: Vec3, offset: Vec3, srgb| {
+                let mut p = Part::new(
+                    Shape::Cube,
+                    at * Mat4::from_translation(offset) * Mat4::from_scale(half),
+                    srgb,
+                );
+                p.keep = true;
+                out.push(p);
+            };
+            part(Vec3::new(0.022, 0.028, 0.028), Vec3::ZERO, REEL_DRUM);
+            for side in [-1.0, 1.0] {
+                part(
+                    Vec3::new(0.005, 0.036, 0.036),
+                    Vec3::X * side * 0.027,
+                    REEL_CHEEK,
+                );
+            }
+        }
+    }
+    // One belt, however many lines: a band round the hips.
+    if let Some(y) = belt_at {
+        let corner = |k: f32| {
+            let a = k / BELT_SIDES as f32 * std::f32::consts::TAU;
+            Vec3::new(
+                head.x + BELT_RADIUS * a.sin(),
+                y,
+                head.z + BELT_RADIUS * a.cos(),
+            )
+        };
+        // Each side runs a little past its corners, so the band has no
+        // gaps at them.
+        for k in 0..BELT_SIDES {
+            let k = k as f32;
+            out.extend(line(
+                corner(k - 0.08),
+                corner(k + 1.08),
+                0.02,
+                Shape::Segment,
+                BELT_WEBBING,
+            ));
+        }
+    }
+    out
 }
 
 /// The harpoons' hooks, in their tubes or out on their lines, and where
@@ -678,6 +786,31 @@ fn fixture_parts(m: vp_sim::model::Model, pose: vp_sim::Pose, x: Option<f32>) ->
     }
 }
 
+/// Where the world's panels hang, so that none is on a line of sight from
+/// where a step is done to what it has the player look at
+/// (`tests/sightlines.rs`; before 2026-12-09 the depot's two stood either
+/// side of the way ahead at eye height, over its cabinets and in front of
+/// its drones).
+///
+/// Maren's line: this far over her feet (over her cap), turned to the
+/// player.
+const MAREN_PANEL_UP: f32 = 2.26;
+/// Beacon Ridge's objectives: from its start spot, to the right of the
+/// way on and turned to the start (its yaw), over the supply cabinet.
+const BOW_OBJECTIVES_AT: Vec3 = Vec3::new(1.80, 2.00, -2.05);
+const BOW_OBJECTIVES_YAW: f32 = -0.72;
+/// Tinker-7's line: from Tinker-7, over the supply locker beside it and
+/// turned to the start, its foot above the locker's top.
+const TINKER_PANEL_AT: Vec3 = Vec3::new(0.79, 2.33, 0.72);
+const TINKER_PANEL_YAW: f32 = -0.94;
+/// Relay Depot's objectives: from its start spot, high over the breaker
+/// cabinet's side of the yard, 62° left of the way ahead and turned to the
+/// start: left of where the drones fly, above the cabinet and the valve.
+const GUN_OBJECTIVES_AT: Vec3 = Vec3::new(-2.21, 2.42, -1.17);
+const GUN_OBJECTIVES_YAW: f32 = 1.08;
+/// The hub's portal sign, from the portal spot: over the two arches.
+const HUB_SIGN_AT: Vec3 = Vec3::new(0.0, 3.30, -2.05);
+
 /// The first of the two exit-door signs' panels, and the wrist guide's.
 pub const EXIT_SIGN_PANEL: usize = 5;
 pub const WRIST_GUIDE_PANEL: usize = 7;
@@ -711,6 +844,12 @@ const GUIDE_CLEAR: f32 = 0.25;
 /// client shows it after [`crate::hud::WRIST_DWELL`] of this.
 pub fn wrist_guide_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     sim.minigame_here()?;
+    wrist_candidate(sim)
+}
+
+/// The wrist being read, wherever the player is: [`wrist_guide_candidate`]
+/// without its minigame, for a game with a wrist panel of its own.
+pub fn wrist_candidate(sim: &vp_sim::Sim) -> Option<(usize, Mat4)> {
     let head = sim.head();
     let eye = head.position;
     let ahead = head.rotation * Vec3::NEG_Z;
@@ -877,29 +1016,9 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         out.extend(objective_marker_parts(at, sim.head().position, time));
     }
 
-    // 5. Sagging ropes and ziplines.
-    for r in sim.rope_views() {
-        let color = if r.is_zipline {
-            [90, 210, 235]
-        } else {
-            [196, 158, 96]
-        };
-        let thick = if r.is_zipline { 0.012 } else { 0.008 };
-        for w in r.points.windows(2) {
-            if let Some(seg) = line(w[0], w[1], thick, Shape::Segment, color) {
-                out.push(seg);
-            }
-        }
-        if let Some(tail) = r.tail {
-            let mut knot = Part::new(
-                Shape::Ball,
-                Mat4::from_translation(tail) * Mat4::from_scale(Vec3::splat(1.1)),
-                [235, 190, 80],
-            );
-            knot.keep = true;
-            out.push(knot);
-        }
-    }
+    // 5. Sagging ropes and ziplines, and the belt's reel a hauling line
+    // runs to.
+    out.extend(rope_parts(&sim.rope_views(), sim.head().position));
 
     // 6. Unmanned drones, carrier weak points, and stun orbs.
     for d in sim.drone_views() {
@@ -1008,16 +1127,16 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
         Shape::Panel(0),
         Mat4::from_rotation_translation(
             Quat::from_rotation_y(to_head.x.atan2(to_head.z)),
-            maren + Vec3::new(0.0, 2.26, 0.0),
+            maren + Vec3::Y * MAREN_PANEL_UP,
         ),
         [255; 3],
     ));
-    // Panel 1: Beacon Ridge objectives & score panel (lifted cleanly above lever post & lamp).
+    // Panel 1: Beacon Ridge objectives & score panel.
     out.push(Part::new(
         Shape::Panel(1),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(-0.52),
-            BOW_START_SPOT + Vec3::new(1.55, 2.03, -2.20),
+            Quat::from_rotation_y(BOW_OBJECTIVES_YAW),
+            BOW_START_SPOT + BOW_OBJECTIVES_AT,
         ),
         [255; 3],
     ));
@@ -1025,24 +1144,24 @@ pub fn minigame_parts(sim: &vp_sim::Sim, time: f32) -> Vec<Part> {
     out.push(Part::new(
         Shape::Panel(2),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(-0.38),
-            TINKER7_POS + Vec3::new(-0.1, 2.05, 0.2),
+            Quat::from_rotation_y(TINKER_PANEL_YAW),
+            TINKER7_POS + TINKER_PANEL_AT,
         ),
         [255; 3],
     ));
-    // Panel 3: Relay Depot objectives, wave & score panel (lifted above cabinet & wrist shield).
+    // Panel 3: Relay Depot objectives, wave & score panel.
     out.push(Part::new(
         Shape::Panel(3),
         Mat4::from_rotation_translation(
-            Quat::from_rotation_y(0.52),
-            GUN_START_SPOT + Vec3::new(-1.55, 1.84, -2.20),
+            Quat::from_rotation_y(GUN_OBJECTIVES_YAW),
+            GUN_START_SPOT + GUN_OBJECTIVES_AT,
         ),
         [255; 3],
     ));
     // Panel 4: Hub portal alcove header sign.
     out.push(Part::new(
         Shape::Panel(4),
-        Mat4::from_translation(PORTAL_SPOT + Vec3::new(0.0, 3.30, -2.05)),
+        Mat4::from_translation(PORTAL_SPOT + HUB_SIGN_AT),
         [255; 3],
     ));
     // Panels 5 and 6: "back to the hub" over each minigame's exit door,
@@ -1191,9 +1310,10 @@ mod tests {
         let sim = Sim::new(Tuning::default());
         for g in vp_sim::guide::all_guides(&sim) {
             let title = g.step.to_uppercase();
+            let body = crate::panels::wrist_body(g.how);
             let spec = PanelSpec {
                 title: &title,
-                body: g.how,
+                body: &body,
                 footer: "",
                 width: WRIST_GUIDE_SIZE.0,
                 height: WRIST_GUIDE_SIZE.1,
@@ -1207,8 +1327,8 @@ mod tests {
             title: "BACK TO HUB",
             body: "Walk through this door to leave the game.",
             footer: "",
-            width: 1.30,
-            height: 0.62,
+            width: crate::panels::EXIT_SIGN_SIZE.0,
+            height: crate::panels::EXIT_SIGN_SIZE.1,
             cap_height: DEFAULT_CAP_HEIGHT,
             accent: [255; 3],
             bg: [0; 3],
@@ -1358,11 +1478,12 @@ mod tests {
         use vp_sim::area::{BOW_START_SPOT, GUN_START_SPOT};
 
         let sim = Sim::new(Tuning::default());
+        use crate::panels::{BOW_OBJECTIVES_SIZE, DIALOGUE_SIZE, GUN_OBJECTIVES_SIZE};
         let panel_dims: [(usize, f32, f32); 4] = [
-            (0, 1.95, 0.92),
-            (1, 2.05, 1.25),
-            (2, 1.95, 0.92),
-            (3, 2.25, 1.30),
+            (0, DIALOGUE_SIZE.0, DIALOGUE_SIZE.1),
+            (1, BOW_OBJECTIVES_SIZE.0, BOW_OBJECTIVES_SIZE.1),
+            (2, DIALOGUE_SIZE.0, DIALOGUE_SIZE.1),
+            (3, GUN_OBJECTIVES_SIZE.0, GUN_OBJECTIVES_SIZE.1),
         ];
 
         // Shortest distance from `pt` to the sightline frustum from `eye` to the

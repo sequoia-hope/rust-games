@@ -1,0 +1,26 @@
+[
+  {
+    "finding": "Requested author model gemini-4-argon-high was not listed by swarm{action:\"models\", all:true}; substituted gemini-4-carbon-high.",
+    "where": "swarm models roster",
+    "why_not_acted": "OUT_OF_SCOPE",
+    "severity_guess": "MINOR",
+    "evidence": "swarm{action:\"models\", all:true} returned gemini-4-carbon-*, gemini-4-hydrogen-*, gemini-4-neon-*, and gemini-pro-orchestrator* without gemini-4-argon-high.",
+    "found_by": "orchestrator"
+  },
+  {
+    "finding": "s1_audio_engine_new_fast_and_sfx_while_pending can exceed its 50 ms startup budget on a cold compile/test run under heavy host load before passing on warm re-runs.",
+    "where": "games/vr-playground/crates/vp_audio/src/lib.rs:722-734",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MINOR",
+    "evidence": "Baseline cold cargo nextest run -j 4 -p vp_audio exited 100 once, then subsequent warm runs passed 18/18 tests.",
+    "found_by": "orchestrator"
+  },
+  {
+    "finding": "T5 DeckDoor in sfx.rs holds restored Iteration 3 (described_score=4), while l1-sfx-measure.py reads log[-1] from l1-deck_door.json (Iteration 6, described_score=3).",
+    "where": "games/holodeck/tools/l1-sfx-measure.py:297 & games/holodeck/tools/listening/l1-deck_door.json:63-74",
+    "why_not_acted": "OUTSIDE_WRITE_SET",
+    "severity_guess": "MINOR",
+    "evidence": "l1-deck_door.json has restored_best_iteration: 3 (matching HEAD rms=-20.55dBFS, peak=-8.23dBFS, described_score=4), while l1-sfx-report.json T5 displays desc=3 from log[-1]; BLOCKED status is unchanged.",
+    "found_by": "verifier (gemini-4-hydrogen-high)"
+  }
+]

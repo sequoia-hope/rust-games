@@ -3694,6 +3694,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "hd_quest"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "glam 0.32.1",
+ "glow",
+ "hd_sim",
+ "jni 0.21.1",
+ "pk_math",
+ "pk_xr",
+ "vp_audio",
+ "vp_quest",
+ "vp_sim",
+]
+
+[[package]]
+name = "hd_sim"
+version = "0.1.0"
+dependencies = [
+ "glam 0.32.1",
+ "vp_sim",
+]
+
+[[package]]
 name = "heapless"
 version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

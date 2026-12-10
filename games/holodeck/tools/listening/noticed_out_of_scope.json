@@ -1,0 +1,42 @@
+[
+  {
+    "finding": "hd_sim/src/lines.rs has 58 lines (expanded from 44 during concurrent edits, including arrive.out, guide.hey, rope.plain, river.free/swing/slip/loose, gloves.heavy, and ines.hello/water/step/roof/hey/thanks) instead of the 44 lines stated in the prompt; hd_quest/src/stage.rs:167 also confirms Ines uses she/her pronouns ('bobbing as she calls').",
+    "where": "games/holodeck/crates/hd_sim/src/lines.rs:53-269; games/holodeck/crates/hd_quest/src/stage.rs:167",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MINOR",
+    "evidence": "cargo run -j 2 -q -p hd_sim --example script outputs 58 JSON line objects and stage.rs:167 reads '// Ines: turned to whoever is looking, bobbing as she calls.'; voice tools and sound.rs read the live 58-line table dynamically.",
+    "found_by": "Orchestrator & voice-author"
+  },
+  {
+    "finding": "hd_quest/src/play.rs still emits placeholder SoundId/CharacterVoice babble instead of calling sound::story_sounds, sound::ambience, and SayLine.",
+    "where": "games/holodeck/crates/hd_quest/src/play.rs:326-510",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MAJOR",
+    "evidence": "play.rs calls vp_quest::play::event_sfx and uses SoundId::Shatter/BalloonBack/PlayerStunned/DrawbridgeDown/MinigameStart/MinigameWin and LoopKind::MountainWind directly with zero calls to crate::sound.",
+    "found_by": "Orchestrator (Gemini 4 Neon)"
+  },
+  {
+    "finding": "hd_quest/src/app.rs constructs AudioEngine::new() (sized for vp_sim::lines::ALL) without calling sound::load_voice_clips or AudioEngine::with_clip_slots(LINES.len()).",
+    "where": "games/holodeck/crates/hd_quest/src/app.rs:128",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MAJOR",
+    "evidence": "app.rs line 128 calls vp_audio::AudioEngine::new(), which allocates vp_sim::lines::ALL.len() slots and never spawns a clip loader for games/holodeck/audio/.",
+    "found_by": "Orchestrator (Gemini 4 Neon)"
+  },
+  {
+    "finding": "hd_sim::GameEvent has no FormSigned variant when Game::reconstitute() is called on signing the Dissolution Incident Form.",
+    "where": "games/holodeck/crates/hd_sim/src/lib.rs:100-119,650-665",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MINOR",
+    "evidence": "Game::reconstitute() pushes GameEvent::Reconstituted only; sound::form_signed(pos) was provided for play.rs/holodeck_quest_audio.rs to trigger SoundId::FormStamp on Pick::Sign.",
+    "found_by": "Orchestrator (Gemini 4 Neon)"
+  },
+  {
+    "finding": "vr-playground/tools/voices/compare.py labels --others embeddings with f'{d.parent.name}/{p.stem}', producing 'voices/...' when given games/vr-playground/tools/voices/voices instead of distinguishing parent directories.",
+    "where": "games/vr-playground/tools/voices/compare.py:61",
+    "why_not_acted": "FROZEN",
+    "severity_guess": "MINOR",
+    "evidence": "Line 61: others = {f'{d.parent.name}/{p.stem}': embed(p) for d in args.others for p in sorted(d.glob('*.flac'))}.",
+    "found_by": "voice-author (gemini-4-carbon-high)"
+  }
+]

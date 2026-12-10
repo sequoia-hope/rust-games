@@ -1,0 +1,120 @@
+# Day one, by a player who knows it: from the shuttle's cabin to lunch
+# eaten and the day's card. `new` starts here.
+# One verb a line (holodeck-quest-play help); the playthrough test runs it.
+# The shuttle comes down; the pavilion; the desk.
+wait 12
+look left-window
+wait 14
+wait 10
+go glass-doors
+go desk
+wait 9
+grab right pen
+stroke 23,23 77,77
+stroke 23,77 77,23
+wait 12
+drop right
+grab right watch
+bring right left-wrist
+wait 9
+look watch
+follow
+follow
+follow
+follow
+follow
+follow
+# Through the arch, on foot (a teleport into the deck is refused).
+step ahead 1.5
+call left bow
+wait 12
+arrow
+shoot balloon-1
+arrow
+shoot balloon-2
+arrow
+shoot balloon-3
+wait 10
+look watch
+# The trail: balloons drifting past the first pennant.
+go first-pennant
+wait 6
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+arrow
+shoot balloon
+wait 4
+# The case on the ledge: a rope arrow, then haul it in.
+go second-pennant
+wait 8
+look case
+arrow rope
+shoot case
+pull 16
+pull 4
+# Paper birds out of the case: three of them.
+wait 5
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
+wait 3
+# The bell on the ridge; then the program ends.
+go third-pennant
+wait 6
+look bell
+arrow
+shoot bell
+wait 8
+wait 6
+look watch
+follow 6
+follow 6
+follow 6
+follow 6
+follow 6
+look watch
+# Lunch: tray in the right hand, a handful of each onto it.
+go tray
+grab right tray
+grab left chickpeas
+put left tray
+step to pan-of-tofu
+grab left tofu
+put left tray
+step to pan-of-roast-veg
+grab left roast-veg
+put left tray
+step to pan-of-salad
+grab left salad
+put left tray
+wait 3
+# Sit, tray on the table, three bites by hand.
+go seat-1
+put right table-1
+wait 2
+grab left tofu-bit
+bring left mouth
+grab left chickpeas-bit
+bring left mouth
+grab left salad-bit
+bring left mouth
+wait 10

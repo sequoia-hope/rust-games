@@ -77,6 +77,24 @@ pub(crate) unsafe extern "system" fn proc_addr(
 
 /// Finds the system's runtime, for [`proc_addr`].
 ///
+/// Where the system's active OpenXR runtime manifest may be on Android
+/// (the Khronos loader's own search, system folders only).
+const MANIFESTS: [&str; 5] = [
+    "/product/etc/openxr/1/active_runtime.json",
+    "/odm/etc/openxr/1/active_runtime.json",
+    "/oem/etc/openxr/1/active_runtime.json",
+    "/vendor/etc/openxr/1/active_runtime.json",
+    "/system/etc/openxr/1/active_runtime.json",
+];
+
+/// The runtime library the first manifest found names.
+fn active_runtime() -> Option<String> {
+    MANIFESTS.iter().find_map(|m| {
+        let json = std::fs::read_to_string(m).ok()?;
+        crate::manifest::library_path(&json, m)
+    })
+}
+
 /// # Safety
 /// `a` is the running activity.
 pub(crate) unsafe fn load(a: Activity) -> Result<(), String> {
@@ -89,18 +107,39 @@ pub(crate) unsafe fn load(a: Activity) -> Result<(), String> {
         return Ok(());
     }
     unsafe {
-        let lib = libc::dlopen(
+        let why = || {
+            let e = libc::dlerror();
+            if e.is_null() {
+                "no reason given".into()
+            } else {
+                std::ffi::CStr::from_ptr(e as *const c_char)
+                    .to_string_lossy()
+                    .into_owned()
+            }
+        };
+        // Meta's headsets: their forward loader.
+        let mut lib = libc::dlopen(
             c"libopenxr_forwardloader.oculus.so".as_ptr(),
             libc::RTLD_NOW | libc::RTLD_LOCAL,
         );
         if lib.is_null() {
-            let e = libc::dlerror();
-            let why = if e.is_null() {
-                "no reason given".into()
-            } else {
-                std::ffi::CStr::from_ptr(e as *const c_char).to_string_lossy()
+            // Any other Android headset: the runtime its system names,
+            // where the Khronos loader would look for it.
+            let meta = why();
+            let Some(path) = active_runtime() else {
+                return Err(format!(
+                    "the headset's OpenXR runtime won't load: {meta}; and no \
+                     active_runtime.json names another"
+                ));
             };
-            return Err(format!("the headset's OpenXR runtime won't load: {why}"));
+            crate::android::log(c"pk_xr", &format!("OpenXR runtime: {path}"));
+            let Ok(c) = std::ffi::CString::new(path.clone()) else {
+                return Err(format!("the runtime's path is not a C string: {path}"));
+            };
+            lib = libc::dlopen(c.as_ptr(), libc::RTLD_NOW | libc::RTLD_LOCAL);
+            if lib.is_null() {
+                return Err(format!("the OpenXR runtime {path} won't load: {}", why()));
+            }
         }
         let init = libc::dlsym(lib, c"xrInitializeLoaderKHR".as_ptr());
         if !init.is_null() {

@@ -389,6 +389,39 @@ fn legs(c: Vec3, h: Vec3, out: &mut Vec<Piece>) {
     }
 }
 
+/// A world for the simulation to be built in (`Sim::with_level`): the fixed
+/// pieces the hands and props meet, and where the props and buttons start.
+/// The playground's own is [`Level::playground`]; a game on this simulation
+/// brings its own, in the same vocabulary of surfaces and prop kinds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Level {
+    pub pieces: Vec<Piece>,
+    pub props: Vec<PropSpawn>,
+    pub buttons: Vec<ButtonSpawn>,
+    /// The surface a marker's tip inks and an eraser rubs (`Sim::board`,
+    /// `Sim::strokes`): anywhere, at any tilt. The level's pieces should
+    /// put something solid behind its face (`Surface::Board` is slick).
+    /// `None`: nothing takes ink.
+    pub board: Option<Board>,
+}
+
+impl Level {
+    /// The playground: the hub room and both story areas.
+    pub fn playground() -> Level {
+        let mut level = Level {
+            pieces: pieces(),
+            props: props(),
+            buttons: buttons(),
+            board: Some(BOARD),
+        };
+        level.pieces.extend(bow_pieces());
+        level.pieces.extend(gun_pieces());
+        level.props.extend(minigame_props());
+        level.buttons.extend(minigame_buttons());
+        level
+    }
+}
+
 /// Every fixed piece.
 pub fn pieces() -> Vec<Piece> {
     let mut out = vec![
@@ -1305,6 +1338,11 @@ pub fn buttons() -> Vec<ButtonSpawn> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_playgrounds_board_is_its_whiteboard() {
+        assert_eq!(Level::playground().board, Some(BOARD));
+    }
 
     #[test]
     fn props_start_on_something_at_their_station() {

@@ -1,0 +1,86 @@
+[
+  {
+    "file": "sfx-dissolve.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "It sounds like a harsh, shrill, vocal-like metallic whine sweeping downward rather than an object seamlessly dissolving."
+  },
+  {
+    "file": "sfx-dissolve.wav",
+    "criterion": "pleasant_20x",
+    "score": 2,
+    "heard": "The piercing upper-mid buzz and grating metallic resonance become harsh and fatiguing on repeated plays."
+  },
+  {
+    "file": "sfx-make.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "It sounds like a hollow, boxy vowel-like synth drone rather than crystalline matter gathering into solid form."
+  },
+  {
+    "file": "sfx-make.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The hollow, slightly nasal formant buzz is monotonous and mildly grating when heard repeatedly."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "Clear descending electrical hum with distinct relay clicks fading to silence, though slightly light in low-end weight for main power."
+  },
+  {
+    "file": "sfx-power_lost.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Clean spin-down sweep and well-spaced relay ticks without harshness, only slightly dry on the clicks."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "A dull hollow thump followed by dry filtered-noise hiss sounds more like an impact with steam or wind than a heavy wooden log catching surging water."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 3,
+    "heard": "The loud, bright broadband white-noise hiss in the surge tail sounds papery and fatiguing over repeated plays."
+  },
+  {
+    "file": "sfx-reconstituted.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "Bright, crisp ascending clinical chime fitting a cheerful copy-respawn cue, though purely musical without physical materialization texture."
+  },
+  {
+    "file": "sfx-reconstituted.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Clean, smooth electronic bell tones with only slight brightness on the top note when repeated."
+  },
+  {
+    "file": "sfx-saved.wav",
+    "criterion": "recognizable",
+    "score": 3,
+    "heard": "It sounds like a tiny, generic gentle UI confirmation blip rather than clearly signaling that a hut was saved."
+  },
+  {
+    "file": "sfx-saved.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Soft, warm, understated two-note chime with zero harsh frequencies."
+  },
+  {
+    "file": "sfx-form_stamp.wav",
+    "criterion": "recognizable",
+    "score": 4,
+    "heard": "Tight, dry rubbery thud and snap that reads well as a stamp on a desk, though with minimal paper texture."
+  },
+  {
+    "file": "sfx-form_stamp.wav",
+    "criterion": "pleasant_20x",
+    "score": 5,
+    "heard": "Crisp, brief, muted impact with comfortable tonal balance for repeated plays."
+  }
+]

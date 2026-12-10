@@ -1,0 +1,62 @@
+[
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous rushing water across all 12 seconds with no audible click, pop, or glitch at the 4 s or 8 s seams."
+  },
+  {
+    "file": "loop-river-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 4,
+    "heard": "Full-bodied low-mid and mid-high continuous water rush resembling a wide river, with only a slight synthetic smoothness and subtle 4 s cyclic swell as a nit."
+  },
+  {
+    "file": "loop-rain-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "Smooth transition at the 4 s and 8 s boundaries with no click or glitch, though the repeating droplet and whoosh cadence subtly resets at the seams."
+  },
+  {
+    "file": "loop-rain-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It sounds like a thin, dry static-like noise hiss with sparse crackly ticks and a cyclic swoosh rather than wet rain falling on jungle foliage."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Completely seamless continuous hum across 4 s and 8 s with no clicks, dips, or glitches."
+  },
+  {
+    "file": "loop-threshold-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 5,
+    "heard": "Warm, soft low-frequency electrical drone with a gentle upper shimmer that convincingly sounds like a holodeck threshold hum."
+  },
+  {
+    "file": "loop-pour-3x.mp3",
+    "criterion": "no_seam_click",
+    "score": 4,
+    "heard": "No sharp click or glitch at 4 s and 8 s, though a mild crossfade volume dip marks where the 4 s phrase restarts."
+  },
+  {
+    "file": "loop-pour-3x.mp3",
+    "criterion": "sounds_like_thing",
+    "score": 3,
+    "heard": "It sounds mostly like a steady, slightly hollow-resonant filtered noise rush without distinct splash impacts, glugging, or pooling water acoustics."
+  },
+  {
+    "file": "loop-river-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 4,
+    "heard": "Warm, non-harsh spectral balance that remains comfortable over 60 seconds, with only the subtle 4 s cyclic swell repeating noticeably over the minute."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 3,
+    "heard": "The bright static-like high-frequency hiss, dry crackly ticks, and obvious 4-second repeating loop cadence grow tiring and irritating over 60 seconds."
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 0.75,
+    "rms_dbfs": -20.79,
+    "peak_dbfs": -7.58,
+    "clipped": false,
+    "blind_heard": "The clip contains a very brief, dry one-shot percussive sound resembling a mechanical switch click, muted hollow knock, or soft plastic/wooden tap in a quiet, non-reverberant space. It starts with a crisp onset transient that immediately drops into a brief, dampened low-mid hollow thump and decays quickly to silence, with a clean, neutral, slightly synthetic yet mild and non-alarming timbre. There are no audible artifacts such as clipping, digital glitches, loop seams, intelligible words, standout voices, or laughter, and the ending fades cleanly.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "Two clean, short rising notes play in quick succession with a soft, rounded mallet-bell timbre and smooth, click-free decays. The tone is warm, calm, and understated, matching a polite signature acceptance without turning into a triumphant fanfare or a shrill, sparkly phone alert. There are no buzzy artifacts or harsh transients, and the dynamics sit comfortably soft. The sound is slightly plain and very dry/direct, so a touch more subtle desk-speaker body could make it feel even more physically grounded in a hardware terminal.",
+    "dsp_notes": "Initial pass: described scored 4/5, but blind listener heard only a dry percussive click/tap because felt_bp onset and fast 135 ms spacing in low E4->A4 register obscured the melodic chime."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 0.85,
+    "rms_dbfs": -21.28,
+    "peak_dbfs": -7.3,
+    "clipped": false,
+    "blind_heard": "1. The clip consists of a brief two-note ascending chime, sounding like a struck mallet bell or glossy digital chime in a clean, quiet space with subtle tail resonance and no background ambience. 2. Acoustically, a soft-attack chime note steps quickly up to a higher second note that rings out and decays smoothly into silence, carrying a bright, pleasant, lightly synthetic yet warm and calm musical timbre rather than anything harsh, alarming, or glitchy. 3. No audible artifacts are present\u2014there are no clicks, pops, clipping, loop seams, intelligible words, standout voices, or laughter, and the fade-out is completely clean.",
+    "blind_pass": true,
+    "described_score": 4,
+    "described_heard": "The clip plays a short, clean two-note rising chime with a warm, rounded bell timbre and a gentle, smooth decay. Its soft attack and muted upper harmonics give it a calm, polite, friendly character that clearly avoids both celebratory game-fanfare energy and the shrill sparkle of a typical phone alert. There are no buzzy artifacts, clicks, or abrupt cutoffs, and the pacing between the two notes feels natural and reassuring. The only slight drawback is that the tone is quite pure and neutral without subtle desk-speaker resonance, leaving it slightly close to a generic gentle UI chime.",
+    "dsp_notes": "Iter 2 PASS (blind_pass=true, described=4/5): A4->E5 warm mallet-bell chime with 9ms rounded onset and 195ms spacing read cleanly as a polite two-note rising chime."
+  }
+]

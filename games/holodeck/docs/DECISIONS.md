@@ -1,0 +1,619 @@
+# Decisions
+
+Why Holodeck is built as it is. Newest last.
+
+## H1. The game stands on the playground's crates (2026-12-08)
+
+`hd_sim` depends on `vp_sim`, and `hd_quest` on `vp_quest` and `vp_audio`:
+the VR Interaction Playground is the lab where the hands, the bow and the
+rope arrow are tuned, and this game is a consumer of what it tunes. The
+playtest notes say "fix hand-feel bugs before adding anything new": with
+one simulation a fix lands once, and the playground's interaction tests
+guard this game's hands too.
+
+What it took was a handful of additions to the playground, none of which
+changes it (its DECISIONS, *A level of its own*): `room::Level` and
+`Sim::with_level` (the same simulation over other pieces and props, with
+the playground's own stations, minigames, whiteboard and portals off),
+`put_back`/`show_prop`/`vanish`/`fix_prop`/`move_fixed`/
+`set_prop_velocity`/`roped` for a game that makes and unmakes things,
+`scene::sim_parts` and `draw::Scene::for_level` to draw another level with
+the same props and hands, `play::event_sfx` for their sounds, and an `app`
+feature on `vp_quest` so that a second APK can link it without its
+`android_main`.
+
+Not chosen: **forking** the simulation (15,000 lines that would drift
+apart the first week), making this **another area of the playground** (a
+test level's menus, stations and portals are not this game's, and its APK
+should not grow with every game), or **rewriting** the hands on something
+else (the feel is the asset). **Later**, if a third game wants the hands,
+the interaction core moves to `crates/` as a shared library with a
+changelog; until then the two games' tests are the contract.
+
+## H2. The gloves fetch what a hand can carry (2026-12-08)
+
+The gravity gloves are worn from the start and are the first thing
+taught (the bow comes to a pointed, closed, flicked hand). They fetch
+small things: the bow, an arrow, the canister. The case and the log are
+marked too heavy (`Sim::set_callable`), because a hand that could call
+them would need no rope, and the level's whole point is a problem only
+the rope solves. A hand that points and closes on one of them gets
+nothing, and the guide says why, once (`gloves.heavy`). First built with
+the gloves off altogether; the owner asked for them back with limits,
+and they also give back a bow dropped in the river.
+
+## H3. The log is taken by the mouth, not wedged (2026-12-08)
+
+The log is a dynamic box on a rope joint until it floats within
+`MOUTH_REACH` (2.2 m) of the cut's mouth; then the game takes it (fixed,
+eased into place across the mouth over 0.7 s, the line cut, a jolt in both
+hands). Leaving it to physics to wedge a 3 m box across a 1.4 m gap fails
+in ways a player reads as "I did it and nothing happened", which is the
+feeling the notes are written against. The river helps the same way: once
+the log is pulled free it drifts downstream and, within 3.6 m of the open
+cut, toward it, so a haul from anywhere on the bank ends at the mouth, and
+a log let go fetches up on the boom's posts, never lost. (5 m at first;
+narrowed when the haul was made a fight, H11.)
+
+## H4. The river cannot be crossed, by data (2026-12-08)
+
+`vp_sim` lands a teleport only on `Surface::Floor`. The river's bed, the
+cut, the hollow and the far bank are `Surface::Wall`: there is no rule to
+forget, and `tests/level.rs` throws arcs at all of them. The grass is a
+floor to the simulation and turf to the eye (`meshes::statics` draws it
+without a floor's metre lines).
+
+## H5. Failing is the form (2026-12-08)
+
+If the hut goes under, the story is not over: the Dissolution Incident
+Form comes up, signing it puts the river back and the player at the arch
+with the bow, and the guide carries on as if this were routine. It is the
+notes' respawn (holodecks are the spawn points, the game-over screen is
+the form) at its smallest. The form's checkboxes are text for now; only
+the signature is picked.
+
+## H6. Words go where they can be read (2026-12-08)
+
+Every line is spoken (a chirp until there are recordings), subtitled on a
+panel beside the gaze (32° to the right, a little below the eyes, so that
+it is over neither the target nor the hands; it follows lazily and stays
+put when turned to), and logged; the objective is
+on the wrist when an empty wrist is raised and looked at, with the water's
+clock. Nothing is pinned between the eyes and the hands, and no panel
+stands by a character 5 m away. The objective also has a marker in the
+world. All from the notes' Maren and depot sessions.
+
+## H7. One line to a thing (2026-12-08)
+
+A second rope arrow into a prop replaces the first line (in `vp_sim`,
+for both games). Two lines to the log from two places on the bank held it
+between them, and the older one could not be reached to haul.
+
+## H8. The game is played before it is worn (2026-12-08)
+
+`hd_quest::body` is a scripted body: a head, two controllers, sticks and
+buttons, handed to `Play::update` exactly as the headset hands them. It
+knows how to move (look, teleport, reach, flick a glove, draw from the
+quiver, shoot as well as its `skill` allows, haul) and nothing about what
+the game wants. `holodeck-quest-play` gives its verbs to whoever is
+deciding, a line at a time, and reports what a player would have seen,
+heard and felt, with a picture; a session is its list of verbs, replayed
+from the start each call (the game is deterministic), so nothing runs
+between calls. Three uses: `playtests/*.txt` run as tests of the whole
+chapter (`tests/playthrough.rs`); an agent that has never seen the game
+plays it blind and writes up where it was lost (`docs/PLAYTESTS.md`);
+`film` renders a run as a video with subtitles.
+
+It abstracts motor skill and nothing else: the body does not know the
+objective, the names it reports are what a person would call the things
+in view, and a verb that fails costs game time. What it cannot tell is
+anything about comfort, scale, reach on a real arm, or whether a sound is
+heard as what it is.
+
+Its first hour found: a bow that snagged on the hauled case and was
+silently dropped (H9); the lesson's rope trailing after the player for
+the rest of the game, and the nearest "loose end" being the stale one
+(the case's line is now taken off when it lands on the pad); a teleport
+beside a small stand sweeping the canister off it with the bow.
+
+## H9. A sticky thing is never dropped by accident (2026-12-08)
+
+In `vp_sim`, for both games: when a physics hand is held back more than
+`hand_snap` from its controller it jumps to it, and used to let go of
+whatever it held. A bow (or a pistol) caught on a post, a bench or a
+hauled case fell without a sound, and the player found an empty hand a
+minute later. Now a sticky thing jumps with the hand; only a plain grip
+is broken.
+
+## H10. Weather is in the shader (2026-12-08)
+
+Three looks were added to the playground's world shader (P30): leaves
+and boughs that sway by a weight carried in the normal's length, and
+rain and motes as quads wrapped round the eye in the vertex shader, so
+the weather is two draw calls and no per-frame work. The trees you stand
+among have boughs that each carry their own leaves and sway in their own
+time; reeds stand at the water's edge; the wind rises with the storm
+(`Light::wind`). Rain is drawn only when the head is outdoors: looking
+out of the dead deck through the arch shows none.
+
+## H11. The haul fights back, and cannot be lost (2026-12-08)
+
+Played by the scripted body, the chapter's climax was eight seconds: one
+arrow, ten pulls, and the river did the rest from 5 m out. Nothing in it
+asked for what the deck had taught. Now:
+
+- **The log is wedged.** The first `WEDGE_HAUL` (1.2 m, three pulls) of
+  line wins nothing: the log rocks in the gravel, the line trembles in the
+  hand, and the guide has said it is stuck and to keep at it. Then it
+  lurches free with a splash and a jolt (`GameEvent::Freed`).
+- **The river takes line back.** Afloat, a line no hand is closed on runs
+  out at `SLIP` (0.5 m/s), never past the length it bit at, and the
+  current (0.45 m/s) carries the log off on it. A hand closed on the line
+  holds it, pulling or not. So "hand over hand", taught on the case where
+  it does not matter, is what the river asks for: take the line with the
+  other hand before letting go. One-handed hauling still wins, slower; the
+  guide says what is happening the first time a metre is lost.
+- **The line pulls**: a steady tremor in the hand that has it
+  (`Game::strain`), harder against the gravel than against the water.
+
+H3 stands: nothing here can be failed except by the water's clock, a log
+let go is on the boom, and the mouth still takes the log in. What the
+fight costs a player who fumbles is time, with Ines calling up as it goes.
+The seams are in `vp_sim` (`rope_len`, `rope_hand`, `pay_out`).
+
+## H12. The game helps a player who keeps missing, and never the first shot (2026-12-08)
+
+Blind play-testers with a shaky aim (3.5° and 4° of scatter) spent a
+third of their session missing the far balloon and the supply case; one
+never left the lessons. Three changes:
+
+- the case is bigger (`CASE_HALF` 0.3) and sits on the gantry's near
+  corner, clear of the lip that ate shots from below; the balloons are
+  nearer;
+- a rope arrow has a small cone of its own onto the case and the log
+  (`ROPE_ASSIST`, 3°): a line that almost bites, bites;
+- every arrow loosed without a hit widens a cone on the marks still
+  standing by `MISS_ASSIST` (1.5°, to 7.5° at most), and a hit closes it
+  again. A first arrow is the player's own.
+
+The help is in the simulation (`vp_sim`'s aim assist, off in the
+playground), so the scripted body, the tests and the headset all get the
+same arrow.
+
+## H13. A remark never costs an instruction (2026-12-08)
+
+Lines are queued. `say_now` is for what the lesson was waiting for (it
+drops what was queued, but never Ines's calls); `react` is for what the
+player did that nobody asked for: it is said at once, once a game, and
+what it interrupted is begun again. The remarks: out of the door before
+the lesson (`arrive.out`), the bow unmade early (`rule.early`), a plain
+arrow in the thing that wants a rope (`rope.plain`), an arrow through the
+guide or by Ines (`guide.hey`, `ines.hey`), and Ines to whoever comes
+down afterwards (`ines.thanks`). A world that notices what was not asked
+of it was what every blind tester looked for first.
+
+Nothing is said to someone it does not fit: no "pop back inside" to a
+player standing in the deck, no "the bench beside you" (the bench is
+"under the marker"), and someone who runs out with the bow hears about
+the hut before the log.
+
+## H14. The day has an end (2026-12-08)
+
+Every tester who saved the hut then stood in a silent world wondering if
+it was over. Now Ines calls them down, and when the talk is done a card
+comes up: the hut, the time from lights-out to log-in, how near the water
+came, the line the river took back; "Play it again" or "Stay a while";
+and one line about the decks still dark. It is the same panel as the
+menu, so nothing new to learn.
+
+## H15. Only the arch is a way out (2026-12-08)
+
+A teleport arc is thrown only from a hand the eye can see
+(`teleport_arc_seen`): a hand pushed through the deck's wall throws
+nothing. A thing the deck made is still the deck's a hand's reach
+through a wall (`level::deck_keeps`); the threshold is a plane only in
+the arch. Found by the scripted body, which stepped up to the wall and
+reached through it; a person can do the same.
+
+## H16. The case comes to whoever hauls it (2026-12-08)
+
+The rope lesson ended only when the case lay on the pad, a condition
+three of four blind players in round 2 missed without knowing it: the
+case came off the gantry, lay short, and nobody said anything. The
+lesson now ends when the case is hauled in to the player's feet
+(`HAULED_IN`), wherever they stand, or on the pad; the pad is only the
+marker for somewhere good to stand. A case lying short for a moment is
+told so (`rope.short`).
+
+## H17. The game is levels, and the first is only arrival (2026-12-09)
+
+The owner, after the first headset session: the first level "is just
+training", and nothing goes wrong in it (`DESIGN.md`). So `Game::new`
+now plays `Chapter::Arrival`: eight beats from `Descent` to `DayDone`,
+in which the power never goes, nothing is unmade at a threshold and no
+line of the Rule's is ever said (`lines::LEVEL_ONE` is the list of what
+may be, and the tests hold every run to it). The first chapter as it was
+is `Chapter::Deck7`, whole, with its tests unchanged but for how they
+construct the game; `Game::next_module` goes from `DayDone` into its
+rope lesson, so the two are one story when the story wants them to be.
+One flag inside the game (`level_one`, read by a client as
+`Game::rule_runs`) is the whole difference: nothing in the old chapter
+was rewritten to make room.
+
+## H18. A shut door, not a rule (2026-12-09)
+
+What keeps the bow in Deck 7 in Level 1 is a door: shut from the bow in
+hand until Tamsin has said the day is done, when the program ends and
+takes its things with it (`GameEvent::ProgramEnded`), "which is only
+what a holodeck does". The door is a slab on a kinematic body, so a hand
+stops at it and an arrow sticks in it. A teleport arc knows only a
+level's fixed pieces, so the game refuses the landing instead
+(`Game::may_land`), both ways. A player can still walk through it in
+their own room: then the door opens to let them back, the deck's things
+that went with them are back where the deck keeps them
+(`GameEvent::PutBack`: no shimmer, no word), and the bow answers a glove
+only from inside. The door is also shut before the lesson, until the
+player has the watch on and comes within 4.5 m: nobody finds the bench
+before the desk. Known: like every wall here, a controller pushed more
+than `hand_snap` (40 cm) past the slab takes the hand through.
+
+## H19. The shuttle has landed all along (2026-12-09)
+
+The descent is 16 s on a straight line from 40 m up and 60 m back, ease
+out, no rotation (`level::descent`). (It was 24 s with a longer ease,
+which hung the cabin a hand's breadth over the pad for its last four
+seconds: all four blind players took it for landed and locked, H33.) It was first built by moving the
+player with `Sim::shift` each frame; the hands are bodies chased by
+their controllers, and a rig that starts 72 m from where the simulation
+put them drags and snaps them. So the simulation's shuttle is on its pad
+from the first frame, cabin walls, windows and shut hatch real to the
+hands, and `Game::descent` is only where the client *shows* it: the
+cabin and what rides in it moved by the offset (or the world by its
+opposite). `Game::landed_input` brings a moved rig's input back. Nothing
+on the ground can tell the difference, and a hand can lean on the glass
+on the way down. No teleport until the hatch opens.
+
+## H20. An X is two lines that cross; a second try is anything (2026-12-09)
+
+`sign::is_x`: somewhere two pieces of ink cross at more than 30 degrees
+with at least 1 cm of each line past the crossing on both sides and 4 cm
+of each line in all; one stroke that comes back across itself counts. It
+is taken the moment the pen lifts. Anything else is an attempt once the
+ink has been still for 2.5 s: the first gets one remark (`desk.mark`),
+and from the second on 20 cm of ink is let pass with a dry line
+(`desk.close`, `Signed { tidy: false }`). Specks never pass. The sheet
+is a `vp_sim` board tipped 30 degrees toward the signer, its middle
+92 cm up, so the pen is the playground's marker and the ink is
+`Sim::strokes` (playground P33). A pen or a watch dropped or carried off
+is back on the desk 3 s later.
+
+## H21. The watch goes on where the arm is (2026-12-09)
+
+The watch is worn when, held, it comes within 10 cm of the other hand's
+wrist: `level::WRIST` (the playground's `scene::wrist_candidate` offset)
+from that hand's *controller*, not its body, which the watch itself may
+be shoving about. Either wrist. From then `Game::watch` is that hand for
+good, and `Game::waypoint` has somewhere to point; before then the
+client marks the thing itself (`Game::marker_hint`: the doors, the pen,
+the sheet, the watch).
+
+## H22. The arrow points at what can be walked straight to (2026-12-09)
+
+`route::Net`: some forty points over the pad, the path, the atrium, the
+concourse and the lawns, joined wherever `level::line_of_walk` is clear
+of every wall footprint, each with its distance to the goal. The arrow
+points at the visible point that leaves the least way to go, so it never
+points through a wall and is right from anywhere a player can stand
+(tested from a 0.7 m grid of the whole place, followed to the deck).
+`Waypoint::left` is the distance by that way, for the watch's face. Not
+a navigation mesh: the place is boxes, and a point list is something a
+level's author can read.
+
+## H23. The crowd is seen, not met (2026-12-09)
+
+Twelve walkers on three looped ways and three pairs who stand and talk
+(`people`), with no colliders and no randomness. What they owe the
+player: a walker whose next metre would bring it within 0.9 m stops, and
+the ones behind stop 0.9 m behind it; none goes into a doorway it cannot
+get right through, and one met in a doorway backs out of it; no way
+passes the hatch, the sign-in spot or Deck 7's arch, or enters a deck;
+the ways keep clear of each other. The clerk is the game's
+(`Game::clerk`), not the crowd's. Until the shuttle is down nobody minds
+the player at all.
+
+## H24. The atrium's blank wall is two more decks (2026-12-09)
+
+Glass on the north (with the doors) and the east (the lawn and the
+river); the west wall is the fronts of Decks 5 and 6, their doors shut,
+with glass above them, and the south is the concourse's opening beside
+Deck 7's own hull. The brief asked for glass walls and two more shut
+deck doors; the doors needed a wall, and the west is where a new arrival
+looks last.
+
+
+## H25. The rope arrow's line runs to a reel on the belt (2026-12-09)
+
+The owner, on the first build: "the rope just sort of hovers in space in
+front of you... I dragged the box out of the room and at one point I got
+the box just kind of dangling off of the end of the rope, which is
+floating in the air, and that's not real." The line's near end was a
+point in the world where the arrow was loosed. It is now a reel on the
+player's belt, which the sister game's simulation provides for both
+games (its DECISIONS P32 has the mechanics and what was not chosen): the
+line comes along on a teleport, is taken at the hip, and a case over the
+bank hangs from the player. Nothing here changed for it: the river's
+hauling reads `Sim::rope_len`, which still counts only what hands haul
+and what the river takes back (H11), not the line the reel lets out as
+the player moves.
+
+The belt is drawn only while a line is on the reel. The owner floated a
+belt as issued equipment ("the belt is where the arrow will clip to
+later"): when the story reaches the rope lesson, the Institute issues it
+as it issues the watch, and the reel has its reason for being there.
+
+
+## H26. The descent is the world drawn lower, not the player moved (2026-12-09)
+
+H19 made the shuttle's way down a number the simulation shows and does
+not live through. The client draws it the same way round: the cabin, the
+hatch, the hands, what they hold and every panel are drawn where the
+simulation has them, and everything else (the land, the pavilion, the
+river, the crowd, the marker) is drawn moved by minus `Game::descent()`,
+with the haze thicker the higher the cabin is. The eyes are never moved,
+so nothing in the headset's own tracking is touched and a hand on the
+window ledge stays on it. `Sim::shift` is not used for it. The props on
+the ground are not drawn at all until the pad is under the floor (the
+nearest is forty metres off, indoors). The land's fixed mesh goes on past
+`level::LAND` to 420 m, where the haze has it, so that from forty metres
+up nothing of the world ends in view; no tree stands within ten metres
+of the glide slope's line, so the cabin passes through none.
+
+## H27. The crowd is one mesh, built again every frame (2026-12-09)
+
+A figure is seventeen boxes and a head: about 250 triangles, posed by
+`Person::stride` (thighs, shins that bend, arms against the legs; a pair
+talking sways and one of them moves a hand). The eighteen of the crowd
+and the clerk as parts would be over 300 draw calls, four times what the
+whole of the old chapter drew. So `meshes::people` writes all of them
+into one mesh each frame (4,700 triangles, about 260 kB of vertices
+uploaded) and the stage draws it in one call. The same is done for the
+deck's wall grid (H29). Instancing was the other way: the renderer has
+none, and a figure's parts each need their own matrix anyway.
+Twelve looks come from four tables indexed by `Person::look` (a top, legs,
+skin, hair; a height and a breadth; a coat, a skirt, a bag or none); the
+clerk is a thirteenth, in the desk's dark jacket and cap. Everyone has
+two dark eyes, which is what says which way a figure faces from across
+the atrium.
+
+## H28. Words keep out of the way, and can be sent away (2026-12-09)
+
+The owner, from the headset (the sister game's P31): the subtitle was
+"too close to my face", and in the way of the work. The subtitle now
+sits where the playground's does (1.8 m off, 38 degrees to the side, 24
+down, 5 cm capitals) and B or Y hides it for the line being said; the
+line is still spoken, the next line shows, and the objective is on the
+watch. B and Y do nothing else; X and A are still the rope arrow.
+
+Three things are this game's own. It keeps 13 degrees off the lines of
+sight to what the beat is about (`Play::task_points`: the marker, the
+things to take, the windows on the way down, whoever is speaking), and
+jumps rather than slides when it must move. It stays in front of walls:
+in the shuttle (2.4 m wide) it comes nearer, drawn smaller by as much,
+so the words subtend what they did; and where there is no room beside
+the gaze at all (a face at a window) it goes farther round, to 64 or 88
+degrees, and comes back when there is room. And `tests/sightlines.rs`
+holds it to the playground's two rules at every beat of both chapters,
+from three head heights: nothing within 12 degrees of what is looked
+at, nothing between the eyes and the hands' working space. Its first run
+found seven places (the land through the shuttle's window, the foot of
+the glass doors from the pad's edge, the guide and the arch from two
+spots in the deck); each was a thing the beat's points had not named.
+
+## H29. A running program is a place, and its walls show only where they are touched (2026-12-09)
+
+*Superseded by H34 (2026-12-10): the program is now a world apart, with
+no walls to touch.*
+
+In Level 1, from the bow being taken to `ProgramEnded`, Deck 7 is not
+drawn: neither its floor, walls and ceiling nor the world outside them.
+What is drawn is an archery range on a knoll (`meshes::range`, 3,900
+triangles): mown ground level with the deck's floor out to seven metres,
+then falling five metres to a valley with butts at 15, 26, 42 and 60 m,
+pennants, a marquee, trees on the slopes, hills behind and to the sides
+and a low horizon to the north, so that the balloons hang against sky.
+The bench, the stand and the gantry are the room's and stay, since an
+arrow can strike them; the gantry stands on four legs there, a lookout.
+
+The room's real walls are still walls. They are shown as the deck's
+metre grid in a round patch (1.45 m across at the wall) wherever a hand,
+the head or a loosed arrow is within 70 cm of one, and nowhere else:
+enough to stop a reach or explain an arrow hanging in the air. Going
+over and back, the grid flares, the place is there, and the lines die
+away over it in a second.
+
+Only a player inside the deck sees the place: from outside its door
+there is the door. In `Chapter::Deck7`, and before the program and after
+it, the deck is the grid room it was. Not chosen: drawing the range over
+the room with the walls faded (two worlds' worth of triangles, and the
+far jungle showing through the hills); a skybox picture (no parallax,
+and the renderer has no textures).
+
+## H30. Level 1's sounds (2026-12-09)
+
+First built with stand-ins from the playground's set; then given its own
+in `vp_audio` (procedural, each judged by listeners that can hear:
+`tools/listening/l1-*.json`), every one calm: nothing on this day may
+sound like a warning. Each plays where the thing happens
+(`sound::story_sounds`):
+
+| Event | Sound | Where | In the hands |
+|---|---|---|---|
+| `Touchdown` | `ShuttleTouchdown` | the cabin's floor under the head | a jolt in both |
+| `HatchOpened` | `HatchOpen` | the hatch | a tick in both |
+| `Signed` | `FormStamp` and `SignedChime` | the sheet | a tick in the pen's hand |
+| `WatchOut` | `Seat` | where the clerk sets it down | |
+| `WatchOn` | `WatchOn` | that wrist | a jolt there, a tick in the other |
+| `Door` | `DeckDoor` | Deck 7's door | |
+| the bow taken (`Beat::Balloons`) | `ProgramStart` | all round | |
+| `ProgramEnded` | `ProgramEnd` | all round | |
+| `PutBack` | `Stash` | where it is put | |
+
+What the deck takes back when its program ends makes no sound of its
+own in Level 1: `DeckDissolve` is the Rule's, glassy and a little wrong,
+and is kept for the chapter where things are unmade.
+
+The shuttle's cabin is `ShuttleCabin` from the tail, louder the higher
+it is, running down after touchdown and gone when the hatch is open; the
+atrium is `CrowdMurmur`, overhead in the middle of the hall. The pilot's
+voice comes from the intercom over the hatch and the clerk's from the
+clerk (recorded: `tools/voices`, placeholder voices until the story is
+settled).
+
+The loops know where they are. The river is heard within 16 m of its
+bank and fades to nothing at 34 m; nothing of the land is heard in the
+shuttle until its hatch opens, and little behind the atrium's glass. The
+threshold hums only while `rule_runs()`.
+
+## H31. The scripted body signs with strokes, and wears by bringing (2026-12-09)
+
+H8: the body has motor skill and no knowledge of the objective. So it
+has no verb that signs and none that wears a watch. `stroke <a> <b>`
+draws one line on a sheet in reach between two points given in the
+sheet's own terms (hundredths across and up from its near left corner),
+with a wobble that grows with `skill`; a player has to decide to make
+two that cross, and the fumbler's first is a scribble along the top.
+`bring <hand> <place>` takes a hand and what it holds to a named place
+on the body (either wrist, the chest, the face, a shoulder, a hip); the
+watch goes on because the game sees it at the other wrist (H21).
+`follow` takes one teleport the way the watch's arrow points, which the
+body reads as a person would: "to your left", "ahead and a little to
+your right". On the way down `go` shows no arc, as the stick shows none.
+
+## H32. The watch has the way; a marker is only for what can be seen (2026-12-09)
+
+Before the watch exists there is no wrist panel in Level 1, and the
+thing the player has been told about is marked in the world
+(`Game::marker_hint`): the glass doors from the pad, the pen, the watch
+on the desk. The doors' mark goes out within 3.5 m (it was in the face
+of whoever walked through them) and the sheet's within arm's reach (the
+box printed on it is the mark).
+
+Once the watch is on, it is drawn on that wrist always, and raising it
+shows the objective, the place's name and the metres to go, and a needle
+lying level over the watch that points along `Game::waypoint`, like a
+compass. A beam then stands only on a place that is in line of sight
+from the eyes (`Play::blocked`: the level's boxes, Deck 7's door until
+it is open, the hatch until it is up): never through a wall at a door
+the arrow is already leading round to.
+
+## H33. What the first blind round of day one changed (2026-12-09)
+
+`docs/PLAYTESTS.md` has the round. The choices in it that the code does
+not explain:
+
+- **The day's card stays with the player.** The menu is left behind by
+  a teleport on purpose (walk away from it and it is gone). The card is
+  the only thing that says the day is over, so it is brought in front of
+  the player again instead (`Panel::stays`), until they pick from it;
+  "Stay a while" puts it away and the menu's "How the day went" brings
+  it back. While it is up the triggers point, as with any panel.
+- **Nothing in Level 1 may sound like a warning.** Two players read "for
+  as long as you're ours" as a threat. The clerk and the guide can be
+  dry; they cannot be sinister until the story says so.
+- **The descent is 16 s and never hovers** (H19). The pilot's two lines
+  fit in it; the windows show land from the first second.
+- **Signs before arrows.** The watch's arrow is right (H22) and was
+  still fought, because it pointed at a way out nobody had noticed. The
+  board over the walk says what the opening is; the arrow then agrees
+  with something seen.
+- **A shut door says why.** Deck 7's door reads "INTAKE FIRST", unlit,
+  until the watch is on; lit and shut it is a program running (H18).
+
+
+## H34. Day one rebuilt: the river cut, a deck bigger on the inside (2026-12-10)
+
+The owner's second direction (DESIGN.md, *Level 1*). The Deck 7
+chapter (M1: the Rule, the incident, the river, the hut, the surveyor,
+the storm, the form) is cut from the game, not kept on the menu: its
+code is in the history (`cf49859` and before) for when the story wants
+a river. `Chapter` is gone; `Play::new` is day one and `beat=` starts
+anywhere in it.
+
+**The program is a world apart.** Deck 7's program is built at
+`level::PROGRAM`, a kilometre north (`PZ`), as ordinary `vp_sim::room`
+pieces: the room's collision there is the range's ground, its ledge and
+its ridge, with the deck's own walls nowhere near. Stepping through the
+arch (`Game::through_arch`, the head past its plane) starts the program
+and moves the player by `PROGRAM` (`GameEvent::Moved`): the client adds
+the move to its rig, the way a teleport does, and the eye sees the same
+arch behind it, now standing in a meadow. When the program ends the
+player is moved back to the middle of the room (`ROOM_MIDDLE`),
+wherever on the range they were: the treadmill is implied by that and
+never said. A teleport into the deck from outside is refused (the arch
+must be walked), as is one out of the range's bounds (`RANGE`); props
+that leave it are put back (`keep_in`). Not chosen: drawing the range
+over the room and fading the walls (H29: two worlds' triangles, and
+every collider of the room still in the way of a 70 m walk); a portal
+camera (the renderer has one view).
+
+**No hint until the end.** While the program runs nothing is drawn of
+the deck: no grid where a wall is touched (H29's patches are gone, as
+there are no walls to touch), no curtain, no flicker. The arch's
+curtain of light (H36) is all there is, from the atrium side. The end
+is the reveal: the world dims over 1.6 s (`ProgramEnding`), there is a
+blink, and the grid room comes up round the player over 0.6 s with its
+lines flared (`Play::revealed`), and Tamsin says what it was.
+
+## H35. The trail of ranges (2026-12-10)
+
+Five stops on a mown trail with a pennant at each, the watch's arrow
+leading from one to the next: three balloons at the start (as before);
+four drifting balloons crossing the meadow at 1.3 m/s, three wanted;
+a case on a ledge, roped and hauled down to the feet; five paper birds
+out of the case, flapping on curving paths, three wanted; a bell 30 m
+off on the ridge. Each moving target is a game balloon steered once a
+frame (P34), so the playground's pop, the aim assist and the arrow
+code are all as they were. The assist grows with misses as before
+(H12: 1.5 degrees a miss, to 7.5) and leads a moving target (P34); the
+bell has its own 1.5 degrees so that a long shot is possible at all.
+Not wanted: a score, or a timer. A player who ropes the case from down
+the trail is not then shown it (the ledge's lines are dropped once it
+is roped).
+
+## H36. The arch's curtain is opaque while the program runs (2026-12-10)
+
+From the atrium, Deck 7's open arch shows pale light at 0.92 alpha,
+not the room behind it, from the door opening until the reveal: the
+room behind is a bare grid and would give the deck away (H34). The
+light is a block, not a sheet: 2.5 m deep into the room, 1.5 m wider
+than the arch each side and as tall as the room, because a head in the
+arch is inside the wall's thickness and looked past a sheet to the
+floor (a blind player did, round 2). The grid is not drawn at all
+before the reveal. After the reveal the arch is an arch into the room.
+Still seen from the threshold looking straight down: a strip of plain
+dark floor. In the
+harness, standing in it is "in the open arch of Deck 7: the doorway is
+filled with a sheet of pale blue light".
+
+## H37. Lunch (2026-12-10)
+
+A cafeteria off the atrium (`level::CAFE`): a counter with four pans
+(chickpeas, tofu, roast veg, salad), a cook behind it (a voice of her own,
+`cook-canteen` in `tools/voices`), a stack of trays at the counter's end, two tables by the
+window. Each pan holds whole handfuls; a handful put down (let go of
+over anything) comes apart into four bits (`place_prop`, P34),
+and a bit falls where it falls. The cook asks for a tray first, says
+"put, not throw" to food that lands on the floor, and sends the player
+to sit once every food is on the tray. Sitting is being within
+`SEATED` (0.9 m) of a seat; a bite is a bit brought within
+`MOUTH_REACH` (14 cm) of the mouth, three of them. The day's card
+counts bites and bits on the floor. Nothing says the food is vegan.
+
+The scripted body got what lunch needed, as a player has it: `put
+<hand> <thing>` (lower what is held onto it and let go), `step to
+<thing>` and `step <dir> <m>` (walk without turning, as along a counter
+with a tray: a teleport and a snap turn swing a held tray hard enough
+to throw its food), the arc thrown from the free hand when the other
+holds the tray, slow turns with a tray, the nearest of a numbered
+kind, and a grab that comes up with what was on top (a bit of salad
+over the tofu) and says so.

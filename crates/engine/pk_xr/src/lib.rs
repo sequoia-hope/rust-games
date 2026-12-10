@@ -31,6 +31,8 @@ pub mod view;
 pub mod android;
 #[cfg(target_os = "android")]
 pub mod headset;
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+mod manifest;
 #[cfg(target_os = "android")]
 mod runtime;
 

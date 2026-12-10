@@ -1,0 +1,52 @@
+{
+ "clerk": {
+  "median_f0_hz": {
+   "dry": 186.9,
+   "welcoming": 185.8
+  },
+  "min_mood_pair": 0.86,
+  "mood_pairs": {
+   "welcoming~dry": 0.86
+  }
+ },
+ "guide": {
+  "median_f0_hz": {
+   "breezy": 312.5,
+   "brisk": 350.7,
+   "offhand-dark": 298.8,
+   "urgent": 345.9
+  },
+  "min_mood_pair": 0.706,
+  "mood_pairs": {
+   "breezy~brisk": 0.812,
+   "breezy~offhand-dark": 0.759,
+   "breezy~urgent": 0.738,
+   "brisk~offhand-dark": 0.773,
+   "brisk~urgent": 0.803,
+   "offhand-dark~urgent": 0.706
+  }
+ },
+ "pilot": {
+  "median_f0_hz": {
+   "easy": 89.0,
+   "plain": 98.1
+  },
+  "min_mood_pair": 0.914,
+  "mood_pairs": {
+   "easy~plain": 0.914
+  }
+ },
+ "surveyor": {
+  "median_f0_hz": {
+   "calling": 264.3,
+   "relieved": 264.3,
+   "warm": 267.3
+  },
+  "min_mood_pair": 0.404,
+  "mood_pairs": {
+   "calling~relieved": 0.448,
+   "warm~calling": 0.677,
+   "warm~relieved": 0.404
+  }
+ }
+}

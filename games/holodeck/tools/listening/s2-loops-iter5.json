@@ -1,0 +1,32 @@
+[
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 3,
+    "heard": "An audible glitch and sharp jump occur at both the 4 s and 8 s seams where the noisy crackling pattern abruptly resets."
+  },
+  {
+    "file": "loop-rain-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 2,
+    "heard": "It sounds like harsh bright static noise overlaid with loud, dry, crackling clicks like electrical interference or frying rather than wet raindrops on jungle foliage."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "no_seam_click",
+    "score": 5,
+    "heard": "Continuous smooth rushing noise across the 4 s and 8 s boundaries with no audible click or glitch."
+  },
+  {
+    "file": "loop-pour-3x.wav",
+    "criterion": "sounds_like_thing",
+    "score": 2,
+    "heard": "It sounds like steady, muffled wind or filtered air rushing through a tube, lacking any liquid splashes, gurgles, or droplets that would identify it as water pouring into a hollow."
+  },
+  {
+    "file": "loop-rain-60s.mp3",
+    "criterion": "not_fatiguing_60s",
+    "score": 2,
+    "heard": "The full 60 seconds plays as an unyielding wall of bright, sibilant static hiss and sharp, dry crackling ticks over a faintly hollow resonant hum, giving it a brittle, frying-pan/radio-static harshness that becomes genuinely grating and fatiguing to listen to."
+  }
+]

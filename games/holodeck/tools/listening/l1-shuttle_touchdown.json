@@ -1,0 +1,74 @@
+[
+  {
+    "iteration": 1,
+    "duration_s": 2.5,
+    "rms_dbfs": -25.12,
+    "peak_dbfs": -9.52,
+    "clipped": false,
+    "blind_heard": "The audio features a brief, fast pass-by sound resembling a revving engine or motorized vehicle rushing past with a burst of roaring air. It rises rapidly in loudness and pitch to a resonant mid-frequency peak, then glides smoothly downward in pitch and fades out, carrying a slightly synthetic, hollow-filtered timbre that feels energetic rather than harsh or glitchy. No clicks, pops, clipping, loop seams, intelligible words, single voices, or laughter are audible.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The clip captures a gentle, non-crashy cabin perspective with muffled high frequencies, two distinct soft low-end landing gear thumps near the start, and a smooth fade to quiet at the end. However, the engine hum and downward spool-down have a noticeably synthetic, slightly buzzy oscillator-glide quality rather than sounding like natural turbine or mechanical inertia. Additionally, the brief hull settle stage between the double thump and engine shutdown is barely perceptible, leaving the touchdown feeling somewhat dry and lacking subtle strut compression or cabin structural resonance.",
+    "dsp_notes": "Initial pass: ground_cushion + turbine_air_bp sweep read as a fast vehicle pass-by; oscillator spool-down sounded synthetic/buzzy and hull settle was too quiet."
+  },
+  {
+    "iteration": 2,
+    "duration_s": 2.65,
+    "rms_dbfs": -22.33,
+    "peak_dbfs": -5.21,
+    "clipped": false,
+    "blind_heard": "The clip sounds like a heavy explosive blast, distant cannon shot, or sudden thunderous impact in a wide, open acoustic space. It opens with a sharp transient crack that immediately blooms into a deep, bass-heavy boom and rushing broadband air noise before decaying smoothly into a soft low rumble; its timbre is dark, punchy, and cinematic/natural rather than synthetic or glitchy, carrying an intense, forceful mood. No digital clicks, pops, harsh clipping, loop seams, intelligible words, voices, or laughter are audible, and the decay fades cleanly into silence.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The muffled cabin perspective works well, opening with a brief soft thruster hum followed by two distinct, cushioned low-frequency landing-gear thumps that feel gentle and weighty rather than crash-like. Right after the second thump there is a subtle, brief suspension settle, and the engines spool down smoothly in pitch and level to a clean quiet end with a calm, competent mood. Minor weaknesses are that the pre-touchdown hover lead-in is very short, the hull settle is quite understated, and the descending engine whine sounds slightly synth-filtered rather than mechanically detailed.",
+    "dsp_notes": "Iter 2: described jumped to 4/5, but blind heard an explosion/boom because the 0.18s thump had a sharp transient crack right after a very short quiet hover lead-in."
+  },
+  {
+    "iteration": 3,
+    "duration_s": 2.8,
+    "rms_dbfs": -20.22,
+    "peak_dbfs": -6.2,
+    "clipped": false,
+    "blind_heard": "The audio consists of a brief, muffled airy whoosh with a light dry rustling texture and a subtle low hollow rumble, resembling escaping air, a gentle gust of wind, or a soft sliding/brushing motion. It starts with a soft muted onset, swells smoothly through its mid-frequency breathy noise and quiet low-end resonance, and fades naturally into silence; its timbre is subdued, natural, and calm rather than synthetic, harsh, alarming, or glitchy. There are no audible clicks, pops, clipping, or loop seams, and no intelligible words, standout single voice, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "From the start, the clip establishes a muffled cabin-interior perspective with a gentle shuttle hum and two distinct, softly cushioned low-end landing gear thumps that feel controlled rather than crash-like. Immediately after touchdown, the engines and turbine whine spool smoothly downward in pitch and volume to a clean, quiet finish, strongly matching the calm, competent mood. However, the engine rumble retains a slightly synthetic, grainy pulsing texture, and the hull settle is very subtle\u2014blending into the post-touchdown dampening rather than giving a distinct structural or pneumatic settle cue.",
+    "dsp_notes": "Iter 3: described=4/5, no cannon blast anymore, but unprimed blind listener missed the soft gear thumps and engine spool-down inside the muffled airflow whoosh."
+  },
+  {
+    "iteration": 4,
+    "duration_s": 2.8,
+    "rms_dbfs": -23.4,
+    "peak_dbfs": -5.91,
+    "clipped": false,
+    "blind_heard": "1. The audio sounds like a motorized or pneumatic mechanical actuator powering up and engaging\u2014resembling a gritty electric motor or heavy mechanism whirring upward and ending in a muffled, hollow thud. 2. Acoustically, it begins with a low, buzzy rumble that sweeps smoothly upward in pitch and brightness to a brief, punchy mid-low peak, then drops off quickly into a short, resonant decay; its timbre is synthetic and mechanical, carrying a slightly tense, industrial character rather than a calm or natural one, without being piercingly harsh. 3. Aside from a subtle transient thump at the peak of the sweep, there are no audible clicks, pops, digital clipping, loop seams, intelligible words, single voices, or laughter, and the one-shot tail fades cleanly to silence.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "From an interior, low-passed cabin perspective, the clip opens with a subdued engine hum followed by a distinct, soft, cushioned double thump of landing gear that feels gentle and competent rather than like a crash. After the gear touches down, the engine pitch and low-end rumble spool down smoothly and tidily to quiet with clean mix balance and no harsh artifacts. However, the engine drone sounds slightly synthetic/tonal rather than richly mechanical, and the brief hull settle is quite subtle, blending mostly into the low-end damping after the second thump instead of offering a clear pneumatic or structural settle detail.",
+    "dsp_notes": "Iter 4: described=4/5, but blind listener heard an industrial actuator sweeping UPWARD into a thud rather than cabin landing gear double-thump + hull settle + engine spooling DOWN."
+  },
+  {
+    "iteration": 5,
+    "duration_s": 2.8,
+    "rms_dbfs": -20.84,
+    "peak_dbfs": -7.93,
+    "clipped": false,
+    "blind_heard": "The clip sounds like a motorized engine, electric rotor, or synthesized turbine revving up and immediately winding back down in a dry space with no audible room ambience. It begins with a low rumbling buzz, sweeps smoothly upward in pitch and intensity to a resonant, buzzing mid-range peak, and then glides steadily downward in pitch while fading out; the timbre is synthetic and mechanical\u2014energetic and slightly gritty rather than calm, harsh, alarming, or glitchy. No clicks, pops, clipping, loop seams, intelligible words, voices, or laughter are present, and the sound decays cleanly into silence at the end.",
+    "blind_pass": false,
+    "described_score": 3,
+    "described_heard": "The mood is calm and gentle rather than crash-like, featuring two soft, muffled low-frequency thumps near the start that suggest cushioned gear contact from inside a cabin before fading cleanly to quiet. However, the engine hum has a noticeably synthetic, buzzy oscillator timbre, and the spool-down sounds like a simple downward synth pitch glide rather than realistic enclosed turbine mechanics and airflow winding down. A distinct brief hull-settle stage\u2014such as subtle strut compression, soft hydraulic release, or damped cabin creak\u2014is missing between touchdown and shutdown, and the initial thumps feel somewhat subdued against the steady tonal drone.",
+    "dsp_notes": "Iter 5: pure 110/220/330 Hz sines sounded like a buzzy synth oscillator glide; gear thumps (+2 dB over cruise) and hull settle were too subdued against the tonal drone."
+  },
+  {
+    "iteration": 6,
+    "duration_s": 2.75,
+    "rms_dbfs": -22.44,
+    "peak_dbfs": -7.34,
+    "clipped": false,
+    "blind_heard": "The clip captures a short, heavy mechanical impact\u2014resembling a sturdy metal hatch or door slamming shut, or a heavy metallic mechanism striking and latching in a resonant space. It begins with a brief, gritty metallic clatter and rush of air that immediately swells into a deep, booming low-frequency thump before decaying rapidly; the timbre is dense, weighty, and somewhat harsh/industrial rather than calm or natural. There are no audible clipping, unintended pops or clicks, loop seams, intelligible words, standout single voices, or laughter.",
+    "blind_pass": false,
+    "described_score": 4,
+    "described_heard": "The clip captures a warm, muffled interior cabin perspective with a calm, competent mood\u2014starting on a steady low thruster hum followed by a soft, cushioned double thump of the landing gear touching down without harshness or crash energy. Immediately after touchdown, the engines spool cleanly downward in both pitch and rumble level to quiet, with balanced low-end weight and no buzzy artifacts, clipping, or abrupt tail cutoffs. However, the brief hull settle is very subtle and largely blends into the post-thump rumble rather than reading as a distinct structural or suspension settle, and the brisk engine wind-down has a slightly simple, procedural synth-glide character.",
+    "dsp_notes": "Iter 6 (best tied, 4/5 described): clean calm cabin thruster hum, cushioned gear double-thump, and smooth monotonic downward spool-down; blind listener still heard a heavy mechanical impact/hatch rather than a landing shuttle."
+  }
+]

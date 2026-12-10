@@ -643,6 +643,12 @@ fn swapchain(
         next: std::ptr::null_mut(),
         flags: sys::SwapchainCreateFoveationFlagsFB::SCALED_BIN,
     };
+    // What the runtime offers, for the log of a headset this was not
+    // written on (the format below is asked for, not negotiated).
+    if let Ok(formats) = hs.session.enumerate_swapchain_formats() {
+        let list: Vec<String> = formats.iter().map(|f| format!("{f:#x}")).collect();
+        crate::android::log(c"pk_xr", &format!("swapchain formats: {}", list.join(" ")));
+    }
     let info = sys::SwapchainCreateInfo {
         ty: sys::SwapchainCreateInfo::TYPE,
         next: if update.is_some() {
@@ -675,22 +681,30 @@ fn swapchain(
         xr::Swapchain::from_raw(hs.session.clone(), raw)
     };
     if let Some(f) = update {
-        let profile = hs
+        // A runtime that lists the extension and then refuses the profile
+        // (one that foveates only for another graphics API) costs the
+        // blur, not the session.
+        let set = hs
             .session
             .create_foveation_profile(Some(xr::FoveationLevelProfile {
                 level: xr::FoveationLevelFB::from_raw(foveation),
                 vertical_offset: 0.0,
                 // As much of it as the GPU's load asks for.
                 dynamic: xr::FoveationDynamicFB::LEVEL_ENABLED,
-            }))?;
-        let state = sys::SwapchainStateFoveationFB {
-            ty: sys::SwapchainStateFoveationFB::TYPE,
-            next: std::ptr::null_mut(),
-            flags: sys::SwapchainStateFoveationFlagsFB::EMPTY,
-            profile: profile.as_raw(),
-        };
-        // SAFETY: as above.
-        check(unsafe { (f.update_swapchain)(raw, &state as *const _ as *const _) })?;
+            }))
+            .and_then(|profile| {
+                let state = sys::SwapchainStateFoveationFB {
+                    ty: sys::SwapchainStateFoveationFB::TYPE,
+                    next: std::ptr::null_mut(),
+                    flags: sys::SwapchainStateFoveationFlagsFB::EMPTY,
+                    profile: profile.as_raw(),
+                };
+                // SAFETY: as above.
+                check(unsafe { (f.update_swapchain)(raw, &state as *const _ as *const _) })
+            });
+        if let Err(e) = set {
+            crate::android::log(c"pk_xr", &format!("no foveation: {e:?}"));
+        }
     }
     Ok(chain)
 }

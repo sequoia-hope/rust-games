@@ -257,3 +257,20 @@ banned = "no_bevy"
 [crates.vp_quest]
 allowed = ["vp_sim", "vp_audio", "pk_xr", "pk_math"]
 banned = "no_bevy"
+
+# ---------------------------------------------------------------------------
+# games/holodeck: Holodeck, the VR adventure. It builds on the VR
+# Interaction Playground's crates (the lab the hands, the bow and the rope
+# arrow are tuned in), so a fix to how something feels lands once
+# (games/holodeck/docs/DECISIONS.md, H1).
+
+# The simulation: its level and rules over vp_sim's. No engine.
+[crates.hd_sim]
+allowed = ["vp_sim"]
+banned = "sim"
+
+# The headset client: the playground's renderer, meshes and sounds, its own
+# scene and story; no Bevy.
+[crates.hd_quest]
+allowed = ["hd_sim", "vp_sim", "vp_audio", "vp_quest", "pk_xr", "pk_math"]
+banned = "no_bevy"

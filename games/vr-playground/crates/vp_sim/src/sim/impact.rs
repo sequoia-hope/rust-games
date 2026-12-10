@@ -135,6 +135,9 @@ impl Sim {
 
     /// A hit on the whiteboard's face leaves a small dark cross.
     fn mark_board(&mut self, at: Vec3) {
+        if !self.playground {
+            return;
+        }
         let board = room::BOARD;
         let (uv, d) = board.local(at);
         if d.abs() > 0.03 || !board.contains(uv) {

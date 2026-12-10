@@ -1,0 +1,14 @@
+[
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "recognizable",
+    "score": 2,
+    "heard": "The sound is a dull, muffled drum-like thump followed by a brief airy noise hiss, rather than a heavy wooden impact or liquid water surging."
+  },
+  {
+    "file": "sfx-lodged.wav",
+    "criterion": "pleasant_20x",
+    "score": 4,
+    "heard": "Soft, rounded low thump and gentle decaying noise wash with no clicks or harsh frequencies, though the noise tail sounds slightly dry and flat."
+  }
+]
