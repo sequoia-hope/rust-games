@@ -175,7 +175,10 @@ impl Stage {
         let flare = play.revealed.map_or(0.0, |t| {
             (1.0 - t / crate::play::REVEAL_SECS).clamp(0.0, 1.0)
         });
-        if !place {
+        // Before the program has ended the grid is not drawn: nothing in
+        // the room says deck until the end (H34, H36).
+        let room_shown = play.revealed.is_some();
+        if !place && room_shown {
             let mut grid = fixed(self.grid).srgb(deck_color);
             grid.color *= deck_level * (1.0 + 2.5 * flare);
             items.push(grid);

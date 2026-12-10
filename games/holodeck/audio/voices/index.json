@@ -12,9 +12,9 @@
   "arrive.2": {
    "mood": "breezy",
    "ref": "91e9219b56+91e9219b56",
-   "secs": 5.15,
+   "secs": 4.03,
    "seed": 11,
-   "text": "Everything in here is made by the deck. It's solid, it's real, and it's on a budget.",
+   "text": "Lovely day for it. The range goes on a fair way; we'll start small.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -264,9 +264,9 @@
   "door.shut": {
    "mood": "breezy",
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.32,
+   "secs": 4.07,
    "seed": 11,
-   "text": "That's just the door. It does that while a program is running.",
+   "text": "Don't mind the gate. It shuts itself. Keeps the sheep off the range.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -327,9 +327,9 @@
   "guide.hey": {
    "mood": "offhand-dark",
    "ref": "840457febc+91e9219b56",
-   "secs": 5.09,
+   "secs": 3.75,
    "seed": 21,
-   "text": "That went straight through me. I'm a projection; it's fine. It's also going in your file.",
+   "text": "Oi! That went right past my ear. It's going in your file.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },

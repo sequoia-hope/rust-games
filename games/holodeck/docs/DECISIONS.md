@@ -582,10 +582,16 @@ is roped).
 
 ## H36. The arch's curtain is opaque while the program runs (2026-12-10)
 
-From the atrium, Deck 7's open arch shows a sheet of pale light at
-0.92 alpha, not the room behind it, from the door opening until the
-reveal: the room behind is a bare grid and would give the deck away
-(H34). After the reveal the arch is an arch into the room. In the
+From the atrium, Deck 7's open arch shows pale light at 0.92 alpha,
+not the room behind it, from the door opening until the reveal: the
+room behind is a bare grid and would give the deck away (H34). The
+light is a block, not a sheet: 2.5 m deep into the room, 1.5 m wider
+than the arch each side and as tall as the room, because a head in the
+arch is inside the wall's thickness and looked past a sheet to the
+floor (a blind player did, round 2). The grid is not drawn at all
+before the reveal. After the reveal the arch is an arch into the room.
+Still seen from the threshold looking straight down: a strip of plain
+dark floor. In the
 harness, standing in it is "in the open arch of Deck 7: the doorway is
 filled with a sheet of pale blue light".
 

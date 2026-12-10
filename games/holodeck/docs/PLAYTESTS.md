@@ -199,6 +199,44 @@ Seen and left:
   river's "let it swing in", Ines's ending): kept for when that chapter
   is next worked on.
 
+## Day one rebuilt, round 2 blind (2026-12-10)
+
+The same four personas, told only `playtests/BLIND.md`, played the
+rebuilt day one (H34 to H37) on Gemini (`gemini-4-neon-high` players,
+a `gemini-4-carbon-high` designer). None reached the end of the day in
+the 90 verbs a player is given: the day is now 120 verbs for a player
+who knows it (`arrival.txt`), and all four spent many of theirs on
+missed arrows. Blindness held for all four.
+
+| | Got to | Game time | Knew my goal | Knew how | Actions mattered | Ending earned | Would play on |
+|---|---|---|---|---|---|---|---|
+| P1 | the case, half hauled | 3:43 | 3 | 2 | 3 | 1 | 3 |
+| P2 | the bell, missed | 3:23 | 2 | 3 | 2 | 1 | 2 |
+| P3 | the drifting balloons (1 of 3), the case roped down early and carried | 3:19 | 3 | 3 | 2 | 1 | 3 |
+| P4 | the rock, just arrived | 3:15 | 3 | 2 | 2 | 1 | 2 |
+
+("Ending earned" is 1 for all four because none reached one.)
+
+Reproduced and changed:
+
+| Found | By | Was | Now |
+|---|---|---|---|
+| Lines from the old design said "deck" in the program | P1, P4 | "Everything in here is made by the deck", "It does that while a program is running", "I'm a projection" | "Lovely day for it…", "Don't mind the gate. It shuts itself. Keeps the sheep off the range.", "Oi! That went right past my ear." (re-recorded) |
+| The room seen from the arch | P4 | standing in the arch looking down, the grid floor behind the curtain | the grid is not drawn before the reveal; the light is a block (H36) |
+
+Not yet acted on, for the owner (the designer's ten, `design-proposals.md`
+of the round, condensed): a miss says nothing about where the arrow
+went (in the harness: "hits the scenery"), so players could not correct
+their aim, and `go balloon` lands close enough (0.6 m) that a shot
+misses; fewer targets per stop (contests the owner's "more archery");
+trail stops named alike ("the meadow" while in a meadow) and a stop
+that triggers only within a metre or so of its pennant; `follow` at the
+desk takes one short hop toward the cafeteria; the shuttle's 16 s of
+haze; subtitle cards clipped at the frame's edge; the pen not drawn in
+the hand, so three players carried it into Deck 7; greybox rock, ridge
+and case; a case roped down early is carried in one hand, and does not burst; out-of-order pokes (early bell, early lunch) answered with
+nothing. Each needs reproducing in the harness before it is changed.
+
 ## What only a headset can say
 
 Every round so far is text and flat pictures. Not exercised by any of

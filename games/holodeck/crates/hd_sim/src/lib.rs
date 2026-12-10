@@ -1390,7 +1390,7 @@ impl Game {
             Beat::FindDeck => {}
             Beat::Arrive => {
                 if self.gate_open || self.gate > 0.0 {
-                    // "That's just the door", as it shuts behind them.
+                    // "Don't mind the gate", as it shuts behind them.
                     if !self.gate_open && !self.told.contains(&"door.shut") {
                         self.told.push("door.shut");
                         self.interject("door.shut");

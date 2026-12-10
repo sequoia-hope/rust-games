@@ -999,10 +999,16 @@ pub fn grid() -> Mesh {
 /// The threshold: a sheet of the deck's light across the arch, seen from
 /// both sides.
 pub fn curtain() -> Mesh {
-    let half = Vec3::new(0.004, 0.5 * ARCH_TOP, 0.5 * (ARCH_Z.1 - ARCH_Z.0));
+    // A block of light behind the doorway, 2.5 m into the room, a metre
+    // and a half wider than the arch each side and as tall as the room,
+    // not a sheet: a head leaning into the arch is inside the wall's
+    // thickness, and looking down or along past the wall's inner face
+    // it sees light, not the floor beyond (H36). From outside, the walls
+    // hide all of it but the doorway.
+    let half = Vec3::new(1.25, 0.5 * DECK_HEIGHT, 0.5 * (ARCH_Z.1 - ARCH_Z.0) + 1.5);
     at(
         Mesh::cuboid(half),
-        Vec3::new(THRESHOLD_X, half.y, 0.5 * (ARCH_Z.0 + ARCH_Z.1)),
+        Vec3::new(THRESHOLD_X - half.x, half.y, 0.5 * (ARCH_Z.0 + ARCH_Z.1)),
     )
     .painted(DECK_LIGHT, Look::Glow)
 }

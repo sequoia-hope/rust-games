@@ -139,7 +139,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "arrive.2",
-        "Everything in here is made by the deck. It's solid, it's real, and it's on a budget.",
+        "Lovely day for it. The range goes on a fair way; we'll start small.",
     ),
     guide(
         "arrive.3",
@@ -151,7 +151,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "door.shut",
-        "That's just the door. It does that while a program is running.",
+        "Don't mind the gate. It shuts itself. Keeps the sheep off the range.",
     ),
     guide(
         "bow.2",
@@ -279,7 +279,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "guide.hey",
-        "That went straight through me. I'm a projection; it's fine. It's also going in your file.",
+        "Oi! That went right past my ear. It's going in your file.",
     ),
     // What is said when nothing has happened for a while.
     pilot(

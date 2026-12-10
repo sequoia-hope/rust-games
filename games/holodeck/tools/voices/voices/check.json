@@ -7,10 +7,10 @@
    "want": "Oh good, a person! Welcome to Deck Seven. I'm Tamsin. I do orientation."
   },
   "arrive.2": {
-   "got": "Everything in here is made by the deck. It's solid. It's real, and it's on a budget.",
+   "got": "Lovely day for it. The range goes on a fairway. We'll start small.",
    "ok": true,
-   "score": 1.0,
-   "want": "Everything in here is made by the deck. It's solid, it's real, and it's on a budget."
+   "score": 0.857,
+   "want": "Lovely day for it. The range goes on a fair way; we'll start small."
   },
   "arrive.3": {
    "got": "There's a bow on the bench under the marker. Point at it. Close your hand and flick your wrist back. Your gloves fetch small things.",
@@ -175,10 +175,10 @@
    "want": "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet."
   },
   "door.shut": {
-   "got": "That's just the door. It does that while a program is running.",
+   "got": "Don't mind the gate. It shuts itself. Keeps the sheep off the range.",
    "ok": true,
    "score": 1.0,
-   "want": "That's just the door. It does that while a program is running."
+   "want": "Don't mind the gate. It shuts itself. Keeps the sheep off the range."
   },
   "drift.1": {
    "got": "These ones won't hold still. The wind brings them across, so aim a little ahead of them. Three, please.",
@@ -217,10 +217,10 @@
    "want": "The gloves only fetch what one hand can carry. Anything bigger wants a rope."
   },
   "guide.hey": {
-   "got": "That went straight through me. I'm a projection. It's fine. It's also going in your file.",
+   "got": "Oy, that went right past my ear. It's going in your file.",
    "ok": true,
-   "score": 1.0,
-   "want": "That went straight through me. I'm a projection; it's fine. It's also going in your file."
+   "score": 0.917,
+   "want": "Oi! That went right past my ear. It's going in your file."
   },
   "hint.balloons": {
    "got": "Reach over your shoulder for an arrow. Put its end on the string. Draw back and open your hand.",
