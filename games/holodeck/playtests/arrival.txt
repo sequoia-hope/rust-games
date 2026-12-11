@@ -92,7 +92,7 @@ follow 6
 follow 6
 follow 6
 look watch
-# Lunch: tray in the right hand, a handful of each onto it.
+# Lunch: tray in the right hand, a handful of each scooped onto it.
 go tray
 grab right tray
 grab left chickpeas
@@ -100,8 +100,11 @@ put left tray
 step to pan-of-tofu
 grab left tofu
 put left tray
-step to pan-of-roast-veg
-grab left roast-veg
+step to pan-of-carrots
+grab left carrots
+put left tray
+step to pan-of-potatoes
+grab left potatoes
 put left tray
 step to pan-of-salad
 grab left salad

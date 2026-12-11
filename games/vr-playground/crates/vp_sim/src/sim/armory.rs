@@ -171,6 +171,7 @@ impl Sim {
         p.last_world_pos = Some(last_pos);
         p.stashed = true;
         p.pocket = None;
+        p.tucked = None;
         p.seated = None;
         p.hands_off_until = 0;
         let away = Vec3::new(0.3 * i as f32, -30.0, 0.0);
@@ -719,6 +720,8 @@ impl Sim {
             let p = &self.props[i];
             let to = if let Some(g) = p.seated {
                 to_g(self.world.bodies[self.props[g].body].position()).then(model::magazine_seat())
+            } else if let Some((h, local)) = p.tucked {
+                to_g(self.world.bodies[self.hands[h].body].position()).then(local)
             } else if let Some(h) = p.pocket {
                 if h >= HIP {
                     self.holster_pose(h - HIP)

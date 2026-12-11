@@ -500,14 +500,21 @@ fn render_lunch(bank: Arc<ClipBank>) -> Vec<f32> {
             let due = [6.0, 11.0];
             if dropped < due.len() && t > due[dropped] {
                 let f = Food::ALL[dropped];
-                let clump = g.props.clumps[f.index()][0];
                 let over = level::pan_spot(f) + Vec3::new(0.0, 0.6, 0.6);
                 let throw = if dropped == 0 {
                     Vec3::ZERO
                 } else {
                     Vec3::new(1.5, 2.0, 2.5)
                 };
-                g.sim.place_prop(clump, Pose::at(over), throw);
+                // A handful's worth, out of sight till now.
+                let bits = g.props.bits[f.index()];
+                for (k, &b) in bits[level::PAN_FILL..level::PAN_FILL + 5]
+                    .iter()
+                    .enumerate()
+                {
+                    let off = Vec3::new(0.02 * k as f32, 0.0, 0.0);
+                    g.sim.place_prop(b, Pose::at(over + off), throw);
+                }
                 dropped += 1;
             }
         },

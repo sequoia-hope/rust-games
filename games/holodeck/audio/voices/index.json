@@ -260,9 +260,9 @@
     "?": 0.38
    },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 5.36,
+   "secs": 6.32,
    "seed": 11,
-   "text": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray.",
+   "text": "Chickpeas, tofu, carrots, potatoes, salad. Scoop up a handful of each and tip it onto your tray.",
    "timbre": "anchor",
    "voice": "cook-canteen"
   },
@@ -946,9 +946,9 @@
     "?": 0.38
    },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 5.03,
+   "secs": 5.34,
    "seed": 11,
-   "text": "A handful from each pan, onto your tray. Four things. It's a balanced lunch.",
+   "text": "Close your hand in the pan, and tip it out over the tray. One of each. It's a balanced lunch.",
    "timbre": "anchor",
    "voice": "cook-canteen"
   },

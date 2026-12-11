@@ -48,7 +48,7 @@
   {"id": "reveal.2", "speaker": "TAMSIN", "text": "Same room you walked into. It just does a lot with it."},
   {"id": "reveal.3", "speaker": "TAMSIN", "text": "That's your morning. Lunch is in the cafeteria, off the atrium. Your watch knows the way."},
   {"id": "cook.hail", "speaker": "COOK", "text": "Next! Tray first. Trays are at the end of the counter."},
-  {"id": "cook.tray", "speaker": "COOK", "text": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray."},
+  {"id": "cook.tray", "speaker": "COOK", "text": "Chickpeas, tofu, carrots, potatoes, salad. Scoop up a handful of each and tip it onto your tray."},
   {"id": "cook.notray", "speaker": "COOK", "text": "Tray first! Then food. That's the order. I didn't make the order."},
   {"id": "cook.splat", "speaker": "COOK", "text": "Put, I said. Not throw. Everyone throws."},
   {"id": "cook.done", "speaker": "COOK", "text": "That's a lunch! Go and sit at a table by the window, and enjoy it."},
@@ -87,7 +87,7 @@
   {"id": "hint.birds", "speaker": "TAMSIN", "text": "The paper birds are circling over the rock. Lead them, like the balloons."},
   {"id": "hint.bell", "speaker": "TAMSIN", "text": "The bell's up on the ridge, past the rock. Aim high; it's further than it looks."},
   {"id": "hint.lunch", "speaker": "TAMSIN", "text": "Lunch is in the cafeteria, through the atrium on the river side. Follow your watch."},
-  {"id": "hint.serve", "speaker": "COOK", "text": "A handful from each pan, onto your tray. Four things. It's a balanced lunch."},
+  {"id": "hint.serve", "speaker": "COOK", "text": "Close your hand in the pan, and tip it out over the tray. One of each. It's a balanced lunch."},
   {"id": "hint.eat", "speaker": "TAMSIN", "text": "Sit at a table, pick something up off your tray, and bring it to your mouth."},
   {"id": "hint.tentacles", "speaker": "TAMSIN", "text": "Touch a rock with a tentacle, squeeze the trigger, and let go over its bin: shiny on the right, dull on the left."}
 ]

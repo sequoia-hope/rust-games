@@ -71,6 +71,10 @@ pub enum Shape {
     Crushed,
     Cube,
     Ball,
+    /// Unit shapes scaled to a prop: `PropKind::Rod`, `Pebble`, `Dome`.
+    Rod,
+    Pebble,
+    Dome,
     Bucket,
     Lens,
     Orb,
@@ -224,6 +228,12 @@ pub fn sim_parts(
             PropKind::Marker => (Shape::Marker, p.pose.to_mat4()),
             PropKind::Eraser => (Shape::Eraser, p.pose.to_mat4()),
             PropKind::Model(m) => (Shape::Model(m, true), p.pose.to_mat4()),
+            PropKind::Rod { radius, half } => (
+                Shape::Rod,
+                p.pose.to_mat4() * Mat4::from_scale(Vec3::new(radius, half, radius)),
+            ),
+            PropKind::Pebble(h) => (Shape::Pebble, p.pose.to_mat4() * Mat4::from_scale(h)),
+            PropKind::Dome(h) => (Shape::Dome, p.pose.to_mat4() * Mat4::from_scale(h)),
         };
         // The marker's barrel is white, its cap and tip its ink; the eraser
         // has colours of its own.

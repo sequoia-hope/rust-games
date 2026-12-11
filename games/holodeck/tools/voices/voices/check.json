@@ -109,10 +109,10 @@
    "want": "Put, I said. Not throw. Everyone throws."
   },
   "cook.tray": {
-   "got": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray.",
+   "got": "Chickpeas, tofu, carrots, potatoes, salad. Scoop up a handful of each and tip it onto your tray.",
    "ok": true,
    "score": 1.0,
-   "want": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray."
+   "want": "Chickpeas, tofu, carrots, potatoes, salad. Scoop up a handful of each and tip it onto your tray."
   },
   "deck5.1": {
    "got": "Morning, deck five. Today, you're in the suit. The suit is the lesson.",
@@ -403,10 +403,10 @@
    "want": "Hold the lower of the two buttons under your bow thumb while you reach back: that's a rope arrow. Then haul on the line."
   },
   "hint.serve": {
-   "got": "A handful from each pan onto your tray. Four things. It's a balanced lunch.",
+   "got": "Close your hand in the pan and tip it out over the tray. One of each. It's a balanced lunch.",
    "ok": true,
    "score": 1.0,
-   "want": "A handful from each pan, onto your tray. Four things. It's a balanced lunch."
+   "want": "Close your hand in the pan, and tip it out over the tray. One of each. It's a balanced lunch."
   },
   "hint.signin": {
    "got": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",

@@ -619,47 +619,77 @@ pub fn glass() -> Vec<Piece> {
         .collect()
 }
 
-/// Lunch: what there is, by the handful. All of it vegan, which nobody
-/// mentions.
+/// Lunch: what there is, scooped up by the handful. All of it vegan,
+/// which nobody mentions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Food {
     Chickpeas,
     Tofu,
-    Roast,
+    Carrots,
+    Potatoes,
     Salad,
 }
 
+/// How many foods there are.
+pub const FOODS: usize = 5;
+
 impl Food {
-    pub const ALL: [Food; 4] = [Food::Chickpeas, Food::Tofu, Food::Roast, Food::Salad];
+    pub const ALL: [Food; FOODS] = [
+        Food::Chickpeas,
+        Food::Tofu,
+        Food::Carrots,
+        Food::Potatoes,
+        Food::Salad,
+    ];
 
     /// What the cook and the day's card call it.
     pub const fn name(self) -> &'static str {
         match self {
             Food::Chickpeas => "chickpeas",
             Food::Tofu => "tofu",
-            Food::Roast => "roast veg",
+            Food::Carrots => "carrots",
+            Food::Potatoes => "potatoes",
             Food::Salad => "salad",
         }
     }
 
-    /// Half a bit of it: a chickpea, a cube of tofu, a chunk of roast
-    /// vegetable, a leaf. Big enough to see and to pick up in a glove.
-    pub const fn bit(self) -> Vec3 {
+    /// What one bit of it is, as a prop: a chickpea, a cube of tofu, a
+    /// round of carrot, half a fingerling potato (its cut face down), a
+    /// leaf. A little bigger than life, to be seen in a headset.
+    pub const fn bit(self) -> PropKind {
         match self {
-            Food::Chickpeas => Vec3::splat(0.016),
-            Food::Tofu => Vec3::splat(0.021),
-            Food::Roast => Vec3::new(0.026, 0.017, 0.021),
-            Food::Salad => Vec3::new(0.032, 0.008, 0.026),
+            Food::Chickpeas => PropKind::Pebble(Vec3::new(0.011, 0.010, 0.011)),
+            Food::Tofu => PropKind::Block(Vec3::splat(0.014)),
+            Food::Carrots => PropKind::Rod {
+                radius: 0.014,
+                half: 0.005,
+            },
+            Food::Potatoes => PropKind::Dome(Vec3::new(0.016, 0.013, 0.032)),
+            // A leaf: round-edged and a little curled.
+            Food::Salad => PropKind::Dome(Vec3::new(0.03, 0.006, 0.024)),
         }
     }
 
     pub const fn color(self) -> [u8; 3] {
         match self {
             Food::Chickpeas => [222, 184, 108],
-            Food::Tofu => [238, 230, 200],
-            Food::Roast => [188, 92, 46],
+            Food::Tofu => [238, 226, 190],
+            Food::Carrots => [236, 118, 28],
+            Food::Potatoes => [212, 170, 92],
             Food::Salad => [96, 170, 70],
         }
+    }
+
+    /// Bit `n`'s colour: each a little different, as food is; a leaf now
+    /// and then is red.
+    pub fn shade(self, n: usize) -> [u8; 3] {
+        let k = 0.86 + 0.2 * ((n as f32 * 0.618_034).fract());
+        let c = match self {
+            Food::Salad if n % 5 == 3 => [150, 44, 82],
+            Food::Salad if n % 3 == 1 => [150, 196, 92],
+            f => f.color(),
+        };
+        c.map(|v| (v as f32 * k).min(255.0) as u8)
     }
 
     pub fn index(self) -> usize {
@@ -667,14 +697,33 @@ impl Food {
     }
 }
 
-/// How many handfuls of each food can be about at once, and how many
-/// bits.
-pub const CLUMPS: usize = 3;
-pub const BITS: usize = 12;
-/// What a handful falls apart into.
-pub const BITS_PER_CLUMP: usize = 4;
-/// Half a handful.
-pub const CLUMP_HALF: Vec3 = Vec3::new(0.045, 0.028, 0.04);
+/// How many bits of each food there are in all, and how many a pan is
+/// kept filled with.
+pub const BITS: usize = 36;
+pub const PAN_FILL: usize = 22;
+
+/// Where in food `f`'s pan its bit `n` goes, `up` over the heap: in a
+/// heap in the middle of the pan, the later ones higher.
+pub fn in_pan(f: Food, n: usize, up: f32) -> Vec3 {
+    let a = 2.399 * n as f32;
+    let r = ((n % 11) as f32 + 0.5) / 11.0;
+    let c = pan_spot(f);
+    Vec3::new(
+        c.x + 0.55 * PAN_HALF.x * r.sqrt() * a.cos(),
+        COUNTER_TOP + 0.02 + 0.025 * (n / 11) as f32 + up,
+        c.z + 0.55 * PAN_HALF.y * r.sqrt() * a.sin(),
+    )
+}
+
+/// Whether `p` is in food `f`'s pan (over its floor, under its rim and a
+/// little more).
+pub fn in_pan_of(f: Food, p: Vec3) -> bool {
+    let c = pan_spot(f);
+    (p.x - c.x).abs() < PAN_HALF.x
+        && (p.z - c.z).abs() < PAN_HALF.y
+        && p.y > COUNTER_TOP - 0.01
+        && p.y < COUNTER_TOP + PAN_RIM + 0.03
+}
 
 /// Which of the level's props is which, by its index in the simulation.
 #[derive(Clone, Debug, PartialEq)]
@@ -708,25 +757,17 @@ pub struct Props {
     pub hatch: usize,
     /// The cafeteria's tray, on the rail at the counter's end.
     pub tray: usize,
-    /// Each food's handfuls ([`Food::ALL`]'s order), one of each in its
-    /// pan, and its bits, out of sight until a handful falls apart.
-    pub clumps: [[usize; CLUMPS]; 4],
-    pub bits: [[usize; BITS]; 4],
+    /// Each food's bits ([`Food::ALL`]'s order): some in its pan, the
+    /// rest out of sight until the pan wants filling.
+    pub bits: [[usize; BITS]; FOODS],
 }
 
 impl Props {
-    /// Which food prop `i` is, and whether it is a whole handful.
-    pub fn food(&self, i: usize) -> Option<(Food, bool)> {
-        for f in Food::ALL {
-            let k = f.index();
-            if self.clumps[k].contains(&i) {
-                return Some((f, true));
-            }
-            if self.bits[k].contains(&i) {
-                return Some((f, false));
-            }
-        }
-        None
+    /// Which food prop `i` is a bit of.
+    pub fn food(&self, i: usize) -> Option<Food> {
+        Food::ALL
+            .into_iter()
+            .find(|f| self.bits[f.index()].contains(&i))
     }
 
     /// Whether prop `i` is a paper bird.
@@ -894,34 +935,27 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
         SHUTTLE_HULL,
     );
     let tray = put(
-        PropKind::Block(TRAY_HALF),
+        PropKind::Model(Model::Tray),
         TRAY_SPOT,
         Quat::IDENTITY,
         false,
         PAVILION,
         [92, 132, 148],
     );
-    let clumps = Food::ALL.map(|f| {
-        std::array::from_fn(|_| {
-            put(
-                PropKind::Block(CLUMP_HALF),
-                pan_spot(f),
-                Quat::IDENTITY,
-                true,
-                PAVILION,
-                f.color(),
-            )
-        })
-    });
     let bits = Food::ALL.map(|f| {
-        std::array::from_fn(|_| {
+        std::array::from_fn(|n| {
+            let tilt = if f == Food::Salad {
+                Quat::from_rotation_x(0.3 * ((n % 3) as f32 - 1.0))
+            } else {
+                Quat::IDENTITY
+            };
             put(
-                PropKind::Block(f.bit()),
-                pan_spot(f),
-                Quat::IDENTITY,
-                true,
+                f.bit(),
+                in_pan(f, n, 0.0),
+                Quat::from_rotation_y(2.399 * n as f32) * tilt,
+                n >= PAN_FILL,
                 PAVILION,
-                f.color(),
+                f.shade(n),
             )
         })
     });
@@ -942,7 +976,6 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
             door,
             hatch,
             tray,
-            clumps,
             bits,
         },
     )
@@ -1454,14 +1487,15 @@ pub const COUNTER_TOP: f32 = 0.9;
 /// The rail the tray slides along, in front of the counter: corner to
 /// corner.
 pub const RAIL: (Vec3, Vec3) = (Vec3::new(12.6, 0.78, -19.6), Vec3::new(16.8, 0.82, -19.25));
-/// The tray: half its size, and where it waits, at the rail's west end.
-pub const TRAY_HALF: Vec3 = Vec3::new(0.23, 0.012, 0.16);
-pub const TRAY_SPOT: Vec3 = Vec3::new(12.95, 0.82 + 0.012 + 0.002, -19.42);
+/// The tray (the playground's, with a rim): half its size, and where it
+/// waits, at the rail's west end.
+pub const TRAY_HALF: Vec3 = vp_sim::model::TRAY_HALF;
+pub const TRAY_SPOT: Vec3 = Vec3::new(12.95, 0.82 + vp_sim::model::TRAY_PLATE + 0.002, -19.42);
 /// The pans along the counter, a food each ([`Food::ALL`]'s order):
 /// their middles on the counter's top, and half their size inside.
-pub const PANS_X: [f32; 4] = [13.2, 14.24, 15.28, 16.32];
+pub const PANS_X: [f32; FOODS] = [13.12, 13.94, 14.76, 15.58, 16.4];
 pub const PAN_Z: f32 = -19.92;
-pub const PAN_HALF: Vec2 = Vec2::new(0.22, 0.17);
+pub const PAN_HALF: Vec2 = Vec2::new(0.2, 0.17);
 pub const PAN_RIM: f32 = 0.05;
 /// The cook, behind the counter, facing the room (south).
 pub const COOK: Vec3 = Vec3::new(14.7, 0.0, -20.85);
@@ -1478,9 +1512,9 @@ pub const TABLE_TOP: f32 = 0.74;
 pub const SEAT_OUT: f32 = 0.95;
 pub const SEAT_YAW: f32 = FRAC_PI_2;
 
-/// Where a food's handful waits in its pan.
+/// The middle of a food's pan, a little over its floor.
 pub fn pan_spot(f: Food) -> Vec3 {
-    Vec3::new(PANS_X[f.index()], COUNTER_TOP + CLUMP_HALF.y + 0.004, PAN_Z)
+    Vec3::new(PANS_X[f.index()], COUNTER_TOP + 0.02, PAN_Z)
 }
 
 /// The seat at table `k`: where to stand (or sit) to eat at it.

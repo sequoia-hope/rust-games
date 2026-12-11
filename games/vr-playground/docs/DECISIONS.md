@@ -609,3 +609,23 @@ Not chosen: making the food's bits children of the tray (a joint each,
 broken when tipped: a tray tipped would never spill, or would spill all
 at once); steering balloons by force (wobbles, and the assist could not
 lead what it could not predict).
+
+## P35. Handfuls, morsels, a rimmed tray, things a hand may not take (2026-12-11)
+
+For Holodeck's lunch, which the owner wanted to be scooping food up with
+the hands rather than taking one block of it.
+
+- **A handful** (`Sim::tuck`, `untuck`, `tucked`): a game can have a hand
+  carry any number of props at places of its choosing in the hand's
+  frame, out of the world's collisions (as a wrist pocket's are); let go
+  of, each moves as that part of the hand was moving. None of them is
+  held, so the hand can still take something.
+- **`Sim::set_takeable(i, false)`**: a hand never takes the prop and a
+  glove never calls it. A game that moves a thing itself (food, carried
+  in handfuls) marks it. `Sim::let_go(h)` empties a hand without a throw.
+- **Morsels**: `PropKind::Rod { radius, half }` (a cylinder: a round of
+  carrot), `Pebble(half)` (an ellipsoid: a chickpea) and `Dome(half)`
+  (half an ellipsoid, flat face down: half a potato, a curled leaf). The
+  lumps collide as convex hulls. They grip (friction 1.0) and roll little
+  (angular damping 3), so a tray carried with food on it keeps it.
+- **`Model::Tray`**: a plate with a 2.6 cm rim all round.

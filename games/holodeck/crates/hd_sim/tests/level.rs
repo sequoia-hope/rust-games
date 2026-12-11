@@ -165,15 +165,16 @@ fn the_day_starts_with_the_range_put_away_and_lunch_out() {
     }
     assert!(!g.sim.is_stashed(p.tray));
     for f in Food::ALL {
-        let waiting: Vec<usize> = p.clumps[f.index()]
+        let out: Vec<usize> = p.bits[f.index()]
             .iter()
             .copied()
-            .filter(|&c| !g.sim.is_stashed(c))
+            .filter(|&b| !g.sim.is_stashed(b))
             .collect();
-        assert_eq!(waiting.len(), 1, "one handful of {} out", f.name());
-        let at = g.sim.prop_pose(waiting[0]).position;
-        assert!((at - level::pan_spot(f)).length() < 0.05);
-        assert!(p.bits[f.index()].iter().all(|&b| g.sim.is_stashed(b)));
+        assert_eq!(out.len(), level::PAN_FILL, "a pan of {}", f.name());
+        for b in out {
+            let at = g.sim.prop_pose(b).position;
+            assert!(level::in_pan_of(f, at), "{} in its pan, at {at}", f.name());
+        }
     }
     assert_eq!(g.beat(), Beat::Descent);
 }
