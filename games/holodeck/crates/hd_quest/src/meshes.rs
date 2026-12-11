@@ -607,6 +607,243 @@ pub fn deck_shell() -> Mesh {
     m
 }
 
+/// Deck 5 as its trainee sees it: Deck 7's room built again a
+/// kilometre north (`level::DECK5`), its arch a shut door, its name over
+/// the far wall. Its grid is Deck 7's, moved.
+pub fn deck5_room() -> Mesh {
+    let pieces: Vec<Piece> = level::parts()
+        .into_iter()
+        .filter(|(_, part)| *part == Part::Deck5)
+        .map(|(p, _)| p)
+        .collect();
+    let mut m = pieces_mesh(&pieces, &[]);
+    let west = DECK_CENTER.x - DECK_HALF.x;
+    let words = build_text_mesh("DECK 5", 0.22, 4.0, DECK_LIGHT);
+    m.append(&words.transformed(
+        Mat4::from_translation(Vec3::new(west + 0.01, 2.8, DECK_CENTER.y) + level::DECK5)
+            * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2),
+    ));
+    m
+}
+
+/// The tentacles' skin: a deep wet red-violet, paler beneath.
+const HIDE: [u8; 3] = [150, 52, 84];
+const BELLY: [u8; 3] = [226, 168, 160];
+/// Sides round the tentacle, and rings to a bead (between beads, on a
+/// smooth curve through them).
+const ROUND: usize = 12;
+const RINGS: usize = 3;
+
+/// A point on the smooth curve through `p` at `t` (0 to the beads' count
+/// less one): Catmull-Rom, the ends held straight.
+fn along(p: &[Vec3], t: f32) -> Vec3 {
+    let n = p.len();
+    let i = (t.floor() as usize).min(n - 2);
+    let u = t - i as f32;
+    let get = |k: isize| -> Vec3 {
+        if k < 0 {
+            2.0 * p[0] - p[1]
+        } else if k as usize >= n {
+            2.0 * p[n - 1] - p[n - 2]
+        } else {
+            p[k as usize]
+        }
+    };
+    let (a, b, c, d) = (
+        get(i as isize - 1),
+        get(i as isize),
+        get(i as isize + 1),
+        get(i as isize + 2),
+    );
+    let (u2, u3) = (u * u, u * u * u);
+    0.5 * ((2.0 * b)
+        + (c - a) * u
+        + (2.0 * a - 5.0 * b + 4.0 * c - d) * u2
+        + (3.0 * b - a - 3.0 * c + d) * u3)
+}
+
+/// A tentacle from its beads (forearm to tip), `up` the back of the hand
+/// it grows from: a smooth tube, a row of suckers down its underside from
+/// the knuckles, and a blunt round tip.
+pub fn tentacle(beads: &[Vec3], radius: impl Fn(f32) -> f32, up: Vec3, held: usize) -> Mesh {
+    let mut m = Mesh::default();
+    let n = beads.len();
+    let steps = (n - 1) * RINGS;
+    // Parallel transport of the frame down the tube, so it never twists.
+    let mut side = {
+        let t0 = (beads[1] - beads[0]).normalize_or(Vec3::NEG_Z);
+        t0.cross(up).normalize_or(Vec3::X)
+    };
+    let mut rings: Vec<(Vec3, Vec3, Vec3, Vec3, f32)> = Vec::with_capacity(steps + 1);
+    let mut last_t = Vec3::ZERO;
+    for s in 0..=steps {
+        let t = s as f32 / RINGS as f32;
+        let c = along(beads, t);
+        let ahead = along(beads, (t + 0.05).min((n - 1) as f32));
+        let behind = along(beads, (t - 0.05).max(0.0));
+        let tan = (ahead - behind).normalize_or(if s == 0 { Vec3::NEG_Z } else { last_t });
+        side = (side - tan * side.dot(tan)).normalize_or(tan.any_orthonormal_vector());
+        let under = tan.cross(side);
+        rings.push((c, tan, side, under, radius(t)));
+        last_t = tan;
+    }
+    let color = |under_k: f32| {
+        let k = under_k.clamp(0.0, 1.0);
+        let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * k) as u8;
+        [
+            mix(HIDE[0], BELLY[0]),
+            mix(HIDE[1], BELLY[1]),
+            mix(HIDE[2], BELLY[2]),
+            Look::Metal as u8,
+        ]
+    };
+    for (c, _, side, under, r) in &rings {
+        for k in 0..ROUND {
+            let a = k as f32 / ROUND as f32 * std::f32::consts::TAU;
+            let normal = *side * a.cos() + *under * a.sin();
+            // Paler toward the underside (a sin near 1 is the palm's way).
+            let belly = (a.sin() - 0.35) / 0.65;
+            m.vertices.push(Vertex {
+                pos: (*c + normal * *r).to_array(),
+                normal: normal.to_array(),
+                color: color(belly),
+            });
+        }
+    }
+    for s in 0..steps {
+        let (a, b) = ((s * ROUND) as u32, ((s + 1) * ROUND) as u32);
+        for k in 0..ROUND as u32 {
+            let k1 = (k + 1) % ROUND as u32;
+            m.indices
+                .extend([a + k, a + k1, b + k, a + k1, b + k1, b + k]);
+        }
+    }
+    // The blunt tip, and the forearm end: a half ball on each end ring.
+    for (s, out) in [(steps, 1.0f32), (0, -1.0)] {
+        let (c, tan, side, under, r) = rings[s];
+        let way = tan * out;
+        let cap = 4;
+        let mut prev: Vec<u32> = (0..ROUND as u32).map(|k| (s * ROUND) as u32 + k).collect();
+        // Wound so each triangle faces out whichever end it is on.
+        let tri = |m: &mut Mesh, a: u32, b: u32, c: u32| {
+            if out > 0.0 {
+                m.indices.extend([a, b, c]);
+            } else {
+                m.indices.extend([a, c, b]);
+            }
+        };
+        for j in 1..=cap {
+            let base = m.vertices.len() as u32;
+            if j == cap {
+                m.vertices.push(Vertex {
+                    pos: (c + way * r).to_array(),
+                    normal: way.to_array(),
+                    color: color(0.0),
+                });
+                for k in 0..ROUND {
+                    tri(&mut m, prev[k], prev[(k + 1) % ROUND], base);
+                }
+                break;
+            }
+            let phi = j as f32 / cap as f32 * std::f32::consts::FRAC_PI_2;
+            let mut ring = Vec::with_capacity(ROUND);
+            for k in 0..ROUND {
+                let a = k as f32 / ROUND as f32 * std::f32::consts::TAU;
+                let normal = (side * a.cos() + under * a.sin()) * phi.cos() + way * phi.sin();
+                m.vertices.push(Vertex {
+                    pos: (c + normal * r).to_array(),
+                    normal: normal.to_array(),
+                    color: color((a.sin() - 0.35) / 0.65),
+                });
+                ring.push(base + k as u32);
+            }
+            for k in 0..ROUND {
+                let k1 = (k + 1) % ROUND;
+                tri(&mut m, prev[k], prev[k1], ring[k]);
+                tri(&mut m, prev[k1], ring[k1], ring[k]);
+            }
+            prev = ring;
+        }
+    }
+    // Suckers: two rows of little cups down the underside, from the
+    // knuckles out, smaller toward the tip.
+    let first = held * RINGS;
+    for s in (first + 1..steps).step_by(2) {
+        let (c, tan, side, under, r) = rings[s];
+        for (row, lean) in [(0usize, -0.38f32), (1, 0.38)] {
+            if (s / 2 + row) % 2 == 1 {
+                continue;
+            }
+            let normal = (under * lean.cos() + side * lean.sin()).normalize();
+            let size = r * 0.34;
+            let at = c + normal * (r - size * 0.25);
+            m.append(&sucker(at, normal, tan, size));
+        }
+    }
+    m
+}
+
+/// A sucker: a low ring of pale flesh round a dark dimple.
+fn sucker(at: Vec3, normal: Vec3, tan: Vec3, size: f32) -> Mesh {
+    let mut m = Mesh::default();
+    let side = normal.cross(tan).normalize_or(Vec3::X);
+    let fwd = side.cross(normal);
+    let base = m.vertices.len() as u32;
+    let sides = 8;
+    let rim = [
+        BELLY[0].saturating_add(18),
+        BELLY[1].saturating_add(30),
+        BELLY[2].saturating_add(30),
+        Look::Metal as u8,
+    ];
+    let pit = [110, 40, 56, Look::Plain as u8];
+    m.vertices.push(Vertex {
+        pos: (at + normal * size * 0.15).to_array(),
+        normal: normal.to_array(),
+        color: pit,
+    });
+    for k in 0..sides {
+        let a = k as f32 / sides as f32 * std::f32::consts::TAU;
+        let out = side * a.cos() + fwd * a.sin();
+        // The pit's edge, then the rim's top, then where it meets the skin.
+        for (reach, lift, col) in [(0.45, 0.32, pit), (0.75, 0.42, rim), (1.0, 0.0, rim)] {
+            let n = (normal + out * (1.0 - lift)).normalize();
+            m.vertices.push(Vertex {
+                pos: (at + out * size * reach + normal * size * lift).to_array(),
+                normal: n.to_array(),
+                color: col,
+            });
+        }
+    }
+    let ring = |k: u32, r: u32| base + 1 + (k % sides) * 3 + r;
+    for k in 0..sides {
+        m.indices.extend([base, ring(k + 1, 0), ring(k, 0)]);
+        for r in 0..2 {
+            m.indices.extend([
+                ring(k, r),
+                ring(k + 1, r),
+                ring(k, r + 1),
+                ring(k + 1, r),
+                ring(k + 1, r + 1),
+                ring(k, r + 1),
+            ]);
+        }
+    }
+    m
+}
+
+/// The watch's strap, let out to go round a tentacle of `radius`.
+pub fn tentacle_band(radius: f32) -> Mesh {
+    let band = Mesh::tube(1.0, -0.012, 0.012, 18).two_sided();
+    let r = radius + 0.003;
+    band.transformed(
+        Mat4::from_translation(Vec3::new(0.0, -WATCH_HALF.y - r + 0.004, 0.0))
+            * Mat4::from_scale(Vec3::new(r, r, 1.0))
+            * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2),
+    )
+    .painted(STRAP, Look::Plain)
+}
+
 const PANE_TINT: [u8; 3] = [150, 196, 204];
 
 fn panes(part: Part) -> Mesh {
@@ -2015,7 +2252,12 @@ mod tests {
         let glass = level::glass().len();
         let count = |part: Part| level::parts().iter().filter(|(_, k)| *k == part).count();
         assert_eq!(
-            plain(Of::World).len() + 9 + glass + count(Part::Shuttle) + count(Part::Range),
+            plain(Of::World).len()
+                + 9
+                + glass
+                + count(Part::Shuttle)
+                + count(Part::Range)
+                + count(Part::Deck5),
             all
         );
     }

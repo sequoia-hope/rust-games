@@ -44,6 +44,10 @@ pub struct Stage {
     shimmer: MeshId,
     motes: MeshId,
     deck_shell: MeshId,
+    deck5: MeshId,
+    /// Built again each frame: the tentacles, in Deck 5.
+    tentacles: MeshId,
+    tentacle_band: MeshId,
     glass: MeshId,
     shuttle: MeshId,
     shuttle_glass: MeshId,
@@ -81,6 +85,9 @@ impl Stage {
             shimmer: r.upload(&meshes::shimmer())?,
             motes: r.upload(&meshes::motes())?,
             deck_shell: r.upload(&meshes::deck_shell())?,
+            deck5: r.upload(&meshes::deck5_room())?,
+            tentacles: r.upload(&empty)?,
+            tentacle_band: r.upload(&meshes::tentacle_band(hd_sim::tentacle::RADIUS))?,
             glass: r.upload(&meshes::glass())?,
             shuttle: r.upload(&meshes::shuttle())?,
             shuttle_glass: r.upload(&meshes::shuttle_glass())?,
@@ -130,6 +137,9 @@ impl Stage {
         let flying = offset.length_squared() > 1e-6;
         // In Deck 7's program: the range, and nothing of the world.
         let place = play.in_program();
+        // In Deck 5: its room, and nothing of the world either.
+        let five = level::in_deck5(head);
+        let apart = place || five;
         let see_through = |a: f32| Vec4::new(0.0, 0.0, 0.0, a);
         // A mesh built about the world's origin, far from which the
         // player may stand: never culled by its origin's distance.
@@ -146,17 +156,27 @@ impl Stage {
         for (k, p) in props.iter_mut().enumerate() {
             let own =
                 k == ids.hatch || k == ids.door || k == ids.watch || k == ids.bell || ids.bird(k);
-            let outside = p.held.is_none() && level::in_program(p.pose.position) != place;
+            let outside = p.held.is_none()
+                && (level::in_program(p.pose.position) != place
+                    || level::in_deck5(p.pose.position) != five);
             if own || flying || outside {
                 p.hidden = true;
             }
         }
+        // Where an arm is a tentacle, no hand is drawn on it.
+        let tentacles = g.tentacles();
+        let mut shown = hands;
+        for (h, t) in tentacles.iter().enumerate() {
+            if t.is_some() {
+                shown[h].pose = None;
+            }
+        }
         let (sim_parts, blobs) =
-            scene::sim_parts(&props, &hands, &sim.button_views(), head, play.time);
+            scene::sim_parts(&props, &shown, &sim.button_views(), head, play.time);
 
         // The world: all that the descent moves.
         let mut parts = Vec::new();
-        if !place {
+        if !apart {
             let mut statics = Part::new(Shape::Statics, Mat4::IDENTITY, [255; 3]);
             statics.cull_pos = Some(head);
             parts.push(statics);
@@ -178,12 +198,19 @@ impl Stage {
         // Before the program has ended the grid is not drawn: nothing in
         // the room says deck until the end (H34, H36).
         let room_shown = play.revealed.is_some();
-        if !place && room_shown {
+        if !apart && room_shown {
             let mut grid = fixed(self.grid).srgb(deck_color);
             grid.color *= deck_level * (1.0 + 2.5 * flare);
             items.push(grid);
         }
-        if place {
+        if five {
+            items.push(fixed(self.deck5));
+            let mut grid = Item::new(self.grid, Mat4::from_translation(level::DECK5))
+                .cull_at(head)
+                .srgb(deck_color);
+            grid.color *= deck_level;
+            items.push(grid);
+        } else if place {
             items.push(fixed(self.range));
             // In the program the guide is a person like any other, a
             // warden on the range: nothing says deck until the end (H34).
@@ -281,7 +308,7 @@ impl Stage {
             )
             .tint(see_through(0.8))
             .cull_at(head);
-            if !place {
+            if !apart {
                 items.push(it);
             }
         };
@@ -294,7 +321,7 @@ impl Stage {
         // The cut off it, full.
         water(CUT_A.0, CUT_A.1, WATER_Y);
         water(CUT_B.0, CUT_B.1, WATER_Y);
-        if !place {
+        if !apart {
             items.push(fixed(self.glass).srgb([255; 3]).tint(see_through(GLASS)));
         }
         // A curtain of light in the arch while its door is open: the room
@@ -346,7 +373,7 @@ impl Stage {
 
         // The shuttle, where it lands: its hull, its hatch at its swing,
         // and their glass.
-        if !place {
+        if !apart {
             let hatch = all[ids.hatch].pose.to_mat4();
             items.push(fixed(self.shuttle));
             items.push(Item::new(self.hatch, hatch));
@@ -392,17 +419,39 @@ impl Stage {
         // The watch: on the desk or in a hand with its strap open, or on
         // the wrist that wears it.
         let worn = g.watch().and_then(|h| hands[h].pose.map(|p| (h, p)));
-        if let Some((_, hand)) = worn {
+        if let Some((h, hand)) = worn {
             let model = Mat4::from_rotation_translation(
                 hand.rotation,
                 hand.apply(level::WRIST + Vec3::Y * WATCH_HALF.y),
             );
             items.push(Item::new(self.watch, model));
-            items.push(Item::new(self.watch_band, model));
-        } else if !all[ids.watch].hidden && !flying && !place {
+            // On a tentacle, its strap let out to go round it.
+            let band = if tentacles[h].is_some() {
+                self.tentacle_band
+            } else {
+                self.watch_band
+            };
+            items.push(Item::new(band, model));
+        } else if !all[ids.watch].hidden && !flying && !apart {
             let model = all[ids.watch].pose.to_mat4();
             items.push(Item::new(self.watch, model));
             items.push(Item::new(self.watch_tabs, model));
+        }
+        // The tentacles, where the hands were.
+        if tentacles.iter().any(Option::is_some) {
+            let mut mesh = vp_quest::mesh::Mesh::default();
+            for (h, t) in tentacles.iter().enumerate() {
+                let Some(t) = t else { continue };
+                let up = hands[h].pose.map_or(Vec3::Y, |p| p.rotation * Vec3::Y);
+                mesh.append(&meshes::tentacle(
+                    &t.at,
+                    tentacle_radius,
+                    up,
+                    hd_sim::tentacle::HELD.len(),
+                ));
+            }
+            r.replace(self.tentacles, &mesh)?;
+            items.push(fixed(self.tentacles).kept());
         }
         // Its arrow, while the watch is being read: a needle lying level
         // over it, pointing along the way to go.
@@ -421,7 +470,7 @@ impl Stage {
         // The air: the deck's sparks in the room, pollen out in the fair
         // day (and in the range). None in the shuttle or under the
         // pavilion's glass.
-        let indoors = level::in_deck(head);
+        let indoors = level::in_deck(head) || five;
         let enclosed = level::in_cabin(head) || level::in_atrium(head) || level::in_cafe(head);
         let (mote, thick) = if enclosed {
             ([0; 3], 0.0)
@@ -486,6 +535,16 @@ impl Stage {
         }
         Ok((items, blobs))
     }
+}
+
+/// The tentacle's radius at `t` beads from its forearm end.
+fn tentacle_radius(t: f32) -> f32 {
+    let last = hd_sim::tentacle::BEADS - 1;
+    let i = (t.floor() as usize).min(last);
+    let j = (i + 1).min(last);
+    let u = t - i as f32;
+    let r = hd_sim::tentacle::radius;
+    r(i) + (r(j) - r(i)) * u
 }
 
 /// The light: a fair day, in the land and in the range alike; and from

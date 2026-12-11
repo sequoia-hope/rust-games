@@ -162,6 +162,33 @@
    "timbre": "anchor",
    "voice": "cook-canteen"
   },
+  "deck5.1": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 4.12,
+   "seed": 11,
+   "text": "Morning! Deck Five. This one changes you, not the room.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck5.2": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.32,
+   "seed": 11,
+   "text": "Have a look at your hands. Go on. Then give them a good shake.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck5.3": {
+   "mood": "breezy",
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.56,
+   "seed": 11,
+   "text": "Heavier than they look, aren't they? That's normal. Mostly normal.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "desk.ask": {
    "mood": "welcoming",
    "ref": "db788b075d+db788b075d",
@@ -467,6 +494,15 @@
    "text": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
    "timbre": "anchor",
    "voice": "clerk-bright"
+  },
+  "hint.tentacles": {
+   "mood": "brisk",
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 3.53,
+   "seed": 11,
+   "text": "Hold your arms out and swing them about. Get the feel of the weight.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
   },
   "hint.trail": {
    "mood": "brisk",

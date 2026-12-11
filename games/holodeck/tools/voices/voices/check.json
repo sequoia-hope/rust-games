@@ -108,6 +108,24 @@
    "score": 1.0,
    "want": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray."
   },
+  "deck5.1": {
+   "got": "Morning deck five. This one changes you, not the room.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Morning! Deck Five. This one changes you, not the room."
+  },
+  "deck5.2": {
+   "got": "Have a look at your hands. Go on, then give them a good shake.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Have a look at your hands. Go on. Then give them a good shake."
+  },
+  "deck5.3": {
+   "got": "Heavier than they look, aren't they? That's normal. Mostly normal.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Heavier than they look, aren't they? That's normal. Mostly normal."
+  },
   "desk.ask": {
    "got": "Sign in, please. Close your hand on the pen by the sheet and put a big X on the sheet in front of you.",
    "ok": true,
@@ -311,6 +329,12 @@
    "ok": true,
    "score": 1.0,
    "want": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet."
+  },
+  "hint.tentacles": {
+   "got": "Hold your arms out and swing them about. Get the feel of the weight.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Hold your arms out and swing them about. Get the feel of the weight."
   },
   "hint.trail": {
    "got": "Follow the flags down the trail. Raise your watch; its arrow points the way.",

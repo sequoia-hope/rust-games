@@ -237,6 +237,12 @@ the hand, so three players carried it into Deck 7; greybox rock, ridge
 and case; a case roped down early is carried in one hand, and does not burst; out-of-order pokes (early bell, early lunch) answered with
 nothing. Each needs reproducing in the harness before it is changed.
 
+Since, by the owner's word (2026-12-10: "i can see arrows fine but add a
+helper for agent testers"): the miss is a harness gap, not the game's.
+A player sees the arrow fly; the body is now told where it went: "It
+misses the balloon: at its nearest it passes 0.4 m from it, 0.1 m left
+and 0.3 m high." The game is unchanged.
+
 ## What only a headset can say
 
 Every round so far is text and flat pictures. Not exercised by any of

@@ -4,40 +4,40 @@
    "closest_others": {
     "dry": [
      {
-      "sim": 0.643,
+      "sim": 0.626,
       "voice": "dj-voice/dez-sharp"
      },
      {
-      "sim": 0.505,
+      "sim": 0.495,
       "voice": "dj-voice/dez-smooth"
      },
      {
-      "sim": 0.477,
+      "sim": 0.461,
       "voice": "dj-voice/teo-easy"
      }
     ],
     "welcoming": [
      {
-      "sim": 0.64,
+      "sim": 0.626,
       "voice": "dj-voice/dez-sharp"
      },
      {
-      "sim": 0.52,
+      "sim": 0.509,
       "voice": "dj-voice/dez-smooth"
      },
      {
-      "sim": 0.417,
+      "sim": 0.39,
       "voice": "voices/tinker-servo--chipper"
      }
     ]
    },
    "like_anchor": {
-    "dry": 0.588
+    "dry": 0.576
    },
-   "max_other_sim": 0.643,
-   "min_mood_pair": 0.588,
+   "max_other_sim": 0.626,
+   "min_mood_pair": 0.576,
    "mood_pairs": {
-    "dry~welcoming": 0.588
+    "dry~welcoming": 0.576
    },
    "moods_f0_hz": {
     "dry": 180.0,
@@ -45,44 +45,89 @@
    },
    "who": "clerk"
   },
+  "cook-canteen": {
+   "closest_others": {
+    "gruff": [
+     {
+      "sim": 0.73,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.611,
+      "voice": "dj-voice/kit-rasp"
+     },
+     {
+      "sim": 0.47,
+      "voice": "dj-voice/kit-punk"
+     }
+    ],
+    "pleased": [
+     {
+      "sim": 0.447,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.376,
+      "voice": "dj-voice/kit-punk"
+     },
+     {
+      "sim": 0.327,
+      "voice": "dj-voice/kit-rasp"
+     }
+    ]
+   },
+   "like_anchor": {
+    "pleased": 0.602
+   },
+   "max_other_sim": 0.73,
+   "min_mood_pair": 0.602,
+   "mood_pairs": {
+    "gruff~pleased": 0.602
+   },
+   "moods_f0_hz": {
+    "gruff": 358.9,
+    "pleased": 293.2
+   },
+   "who": "cook"
+  },
   "pilot-easy": {
    "closest_others": {
     "easy": [
      {
-      "sim": 0.529,
+      "sim": 0.53,
       "voice": "dj-voice/dez-smooth"
      },
      {
-      "sim": 0.413,
+      "sim": 0.41,
       "voice": "dj-voice/teo-easy"
      },
      {
-      "sim": 0.374,
+      "sim": 0.368,
       "voice": "dj-voice/dez-sharp"
      }
     ],
     "plain": [
      {
-      "sim": 0.426,
+      "sim": 0.421,
       "voice": "dj-voice/dez-smooth"
      },
      {
-      "sim": 0.422,
+      "sim": 0.416,
       "voice": "dj-voice/teo-easy"
      },
      {
-      "sim": 0.347,
+      "sim": 0.337,
       "voice": "dj-voice/dez-sharp"
      }
     ]
    },
    "like_anchor": {
-    "plain": 0.825
+    "plain": 0.824
    },
-   "max_other_sim": 0.529,
-   "min_mood_pair": 0.825,
+   "max_other_sim": 0.53,
+   "min_mood_pair": 0.824,
    "mood_pairs": {
-    "easy~plain": 0.825
+    "easy~plain": 0.824
    },
    "moods_f0_hz": {
     "easy": 91.3,
@@ -90,161 +135,79 @@
    },
    "who": "pilot"
   },
-  "surveyor-field": {
-   "closest_others": {
-    "calling": [
-     {
-      "sim": 0.363,
-      "voice": "dj-voice/tess-sunny"
-     },
-     {
-      "sim": 0.331,
-      "voice": "announcers/dani-pipe"
-     },
-     {
-      "sim": 0.326,
-      "voice": "dj-voice/kit-bright"
-     }
-    ],
-    "relieved": [
-     {
-      "sim": 0.217,
-      "voice": "dj-voice/marisol-smoky"
-     },
-     {
-      "sim": 0.208,
-      "voice": "dj-voice/tess-plain"
-     },
-     {
-      "sim": 0.186,
-      "voice": "dj-voice/marisol-warm"
-     }
-    ],
-    "warm": [
-     {
-      "sim": 0.368,
-      "voice": "dj-voice/marisol-warm"
-     },
-     {
-      "sim": 0.304,
-      "voice": "announcers/wren-light"
-     },
-     {
-      "sim": 0.297,
-      "voice": "announcers/wren-booth"
-     }
-    ],
-    "weary": [
-     {
-      "sim": 0.407,
-      "voice": "voices/maren-cedar--wry"
-     },
-     {
-      "sim": 0.398,
-      "voice": "voices/maren-cedar--proud"
-     },
-     {
-      "sim": 0.385,
-      "voice": "dj-voice/marisol-smoky"
-     }
-    ]
-   },
-   "like_anchor": {
-    "calling": 0.191,
-    "relieved": 0.554,
-    "weary": 0.472
-   },
-   "max_other_sim": 0.407,
-   "min_mood_pair": 0.047,
-   "mood_pairs": {
-    "calling~relieved": 0.277,
-    "calling~warm": 0.191,
-    "calling~weary": 0.047,
-    "relieved~warm": 0.554,
-    "relieved~weary": 0.396,
-    "warm~weary": 0.472
-   },
-   "moods_f0_hz": {
-    "calling": 278.4,
-    "relieved": 241.0,
-    "warm": 238.2,
-    "weary": 211.0
-   },
-   "who": "surveyor"
-  },
   "tamsin-crisp": {
    "closest_others": {
     "breezy": [
      {
-      "sim": 0.683,
+      "sim": 0.666,
       "voice": "dj-voice/kit-bright"
      },
      {
-      "sim": 0.618,
+      "sim": 0.603,
       "voice": "dj-voice/kit-rasp"
      },
      {
-      "sim": 0.452,
+      "sim": 0.44,
       "voice": "dj-voice/kit-punk"
      }
     ],
     "brisk": [
      {
-      "sim": 0.563,
+      "sim": 0.54,
       "voice": "dj-voice/kit-bright"
      },
      {
-      "sim": 0.481,
+      "sim": 0.472,
       "voice": "dj-voice/kit-punk"
      },
      {
-      "sim": 0.471,
+      "sim": 0.451,
       "voice": "dj-voice/kit-rasp"
      }
     ],
     "offhand-dark": [
      {
-      "sim": 0.529,
-      "voice": "dj-voice/kit-bright"
-     },
-     {
-      "sim": 0.528,
+      "sim": 0.522,
       "voice": "dj-voice/tess-sunny"
      },
      {
-      "sim": 0.469,
+      "sim": 0.506,
+      "voice": "dj-voice/kit-bright"
+     },
+     {
+      "sim": 0.462,
       "voice": "dj-voice/kit-punk"
      }
     ],
     "urgent": [
      {
-      "sim": 0.642,
+      "sim": 0.625,
       "voice": "dj-voice/kit-bright"
      },
      {
-      "sim": 0.58,
+      "sim": 0.565,
       "voice": "dj-voice/kit-rasp"
      },
      {
-      "sim": 0.508,
+      "sim": 0.497,
       "voice": "dj-voice/kit-punk"
      }
     ]
    },
    "like_anchor": {
-    "brisk": 0.646,
-    "offhand-dark": 0.597,
-    "urgent": 0.692
+    "brisk": 0.633,
+    "offhand-dark": 0.585,
+    "urgent": 0.681
    },
-   "max_other_sim": 0.683,
-   "min_mood_pair": 0.492,
+   "max_other_sim": 0.666,
+   "min_mood_pair": 0.478,
    "mood_pairs": {
-    "breezy~brisk": 0.646,
-    "breezy~offhand-dark": 0.597,
-    "breezy~urgent": 0.692,
-    "brisk~offhand-dark": 0.535,
-    "brisk~urgent": 0.695,
-    "offhand-dark~urgent": 0.492
+    "breezy~brisk": 0.633,
+    "breezy~offhand-dark": 0.585,
+    "breezy~urgent": 0.681,
+    "brisk~offhand-dark": 0.523,
+    "brisk~urgent": 0.684,
+    "offhand-dark~urgent": 0.478
    },
    "moods_f0_hz": {
     "breezy": 378.1,

@@ -105,6 +105,8 @@ pub struct Body {
     /// What has been seen, heard and felt since it was last taken.
     pub felt: Vec<String>,
     pub counts: Counts,
+    /// Whether the tentacles have been described since they appeared.
+    told_tentacles: bool,
     /// Called after every frame with the eye in the world (a film of the
     /// run).
     /// How far the knees are bent to reach something low, m.
@@ -122,6 +124,45 @@ pub struct Body {
 pub fn toward(d: Vec3) -> Quat {
     let d = d.normalize_or(Vec3::NEG_Z);
     facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.clamp(-1.0, 1.0).asin())
+}
+
+/// How an arrow passing `a` at its nearest to `what` at `m` (`d` apart)
+/// missed it, as seen from `eye`: left or right, high or low, short or
+/// long. A player sees where an arrow goes; the body is told.
+pub fn miss_words(eye: Vec3, a: Vec3, m: Vec3, d: f32, what: &str) -> String {
+    let look = (m - eye).normalize_or_zero();
+    let right = look.cross(Vec3::Y).normalize_or_zero();
+    let up = right.cross(look).normalize_or_zero();
+    let off = a - m;
+    let (r, u, f) = (off.dot(right), off.dot(up), off.dot(look));
+    let mut parts = Vec::new();
+    if r.abs() >= 0.05 {
+        parts.push(format!(
+            "{:.1} m {}",
+            r.abs(),
+            if r > 0.0 { "right" } else { "left" }
+        ));
+    }
+    if u.abs() >= 0.05 {
+        parts.push(format!(
+            "{:.1} m {}",
+            u.abs(),
+            if u > 0.0 { "high" } else { "low" }
+        ));
+    }
+    if f.abs() >= 0.3 && parts.is_empty() {
+        parts.push(format!(
+            "{:.1} m {}",
+            f.abs(),
+            if f > 0.0 { "beyond it" } else { "short" }
+        ));
+    }
+    let how = if parts.is_empty() {
+        "a whisker off".to_string()
+    } else {
+        parts.join(" and ")
+    };
+    format!("It misses {what}: at its nearest it passes {d:.1} m from it, {how}.")
 }
 
 fn side(h: usize) -> &'static str {
@@ -145,6 +186,7 @@ impl Body {
             seed: seed.wrapping_mul(2_654_435_761).wrapping_add(12_345) | 1,
             felt: Vec::new(),
             counts: Counts::default(),
+            told_tentacles: false,
             crouch: 0.0,
             lean: Vec3::ZERO,
             feet: Vec3::ZERO,
@@ -770,6 +812,11 @@ impl Body {
             return "inside a bare room of dark panels lined with a glowing blue grid (Deck 7)"
                 .into();
         }
+        if level::in_deck5(eye) {
+            return "inside a bare room of dark panels lined with a glowing blue grid, DECK 5 \
+                    written over its far wall, a shut door behind you"
+                .into();
+        }
         if level::in_cafe(eye) {
             return "indoors, in a cafeteria: a serving counter with pans of food along one \
                     wall, a cook behind it, tables by a window onto the river"
@@ -856,6 +903,17 @@ impl Body {
 
     /// What the body knows now, as a player would tell it.
     pub fn observe(&mut self) -> String {
+        let grown = self.play.game.tentacles().iter().any(Option::is_some);
+        if grown && !self.told_tentacles {
+            self.felt.push(
+                "Your hands are gone. From a little past each wrist your arms are tentacles, \
+                 as thick as a hand, wet, shining and heavy, each running on about 45 cm past \
+                 where the hand was to a blunt tip, with suckers in two rows underneath. They \
+                 sag from their own weight and swing when you move your arms."
+                    .into(),
+            );
+        }
+        self.told_tentacles = grown;
         let mut s = String::new();
         let g = &self.play.game;
         s += &format!("TIME {:.0} s\n", self.play.time);
@@ -865,6 +923,23 @@ impl Body {
         let eye = self.eye();
         s += &format!("YOU ARE {}.\n", self.whereabouts());
         for h in [LEFT, RIGHT] {
+            // A tentacle where the hand was (Deck 5): what it is doing.
+            if let (Some(t), Some(hand)) = (&g.tentacles()[h], g.sim.hand_views()[h].pose) {
+                let tip = t.tip();
+                let below = hand.position.y - tip.y;
+                let out = Vec2::new(tip.x - hand.position.x, tip.z - hand.position.z).length();
+                let lying = if tip.y < 0.06 {
+                    ", lying on the floor"
+                } else {
+                    ""
+                };
+                s += &format!(
+                    "YOUR {} ARM: a tentacle, no hand; its tip {below:.2} m below where your \
+                     hand would be and {out:.2} m out from it{lying}.\n",
+                    side(h).to_uppercase()
+                );
+                continue;
+            }
             let what = match g.sim.holding(h) {
                 Some(p) => self.name(p),
                 None => "empty".into(),
@@ -1752,17 +1827,75 @@ impl Body {
         self.grip[dh] = 0.0;
         self.counts.arrows += 1;
         let before = self.felt.len();
-        self.run(0.2 + flight.min(2.0));
+        // Where the arrow went: its nearest pass by the mark, as an agent
+        // at the bow would see it from behind (a player sees the arrow).
+        let eye = self.eye().position;
+        let mark = |b: &Body| match prop {
+            Some(p) => b.play.game.sim.prop_pose(p).position,
+            None => start,
+        };
+        let mut nearest: Option<(f32, Vec3, Vec3)> = None;
+        for _ in 0..((0.2 + flight.min(2.0)) / FRAME).round().max(1.0) as usize {
+            self.step();
+            let (a, m) = (self.play.game.sim.prop_pose(arrow).position, mark(self));
+            let d = (a - m).length();
+            if nearest.is_none_or(|(n, _, _)| d < n) {
+                nearest = Some((d, a, m));
+            }
+        }
         self.rest(dh, 0.25);
         self.rest(bh, 0.3);
-        let landed = self.felt[before..]
+        let felt = &self.felt[before..];
+        let landed = felt
             .iter()
             .any(|f| f.starts_with("Your arrow") || f.starts_with("The rope arrow"));
-        Ok(if landed {
-            "You draw and loose.".into()
+        let scored = felt.iter().any(|f| {
+            f.starts_with("A balloon pops")
+                || f.contains("bursts into")
+                || f.starts_with("CLANG")
+                || f.starts_with("The rope arrow bites")
+                || prop.is_some_and(|p| *f == format!("Your arrow hits the {}.", self.name(p)))
+        });
+        let mut said = if landed {
+            "You draw and loose.".to_string()
         } else {
-            "You draw and loose. The arrow flies off; you do not see it land.".into()
-        })
+            "You draw and loose. The arrow flies off; you do not see it land.".to_string()
+        };
+        if !scored && let Some((d, a, m)) = nearest {
+            said.push(' ');
+            let what = prop.map_or_else(
+                || "the mark".to_string(),
+                |p| format!("the {}", self.name(p)),
+            );
+            said.push_str(&miss_words(eye, a, m, d, &what));
+        }
+        Ok(said)
+    }
+
+    /// Swings the arms `hs` out to the side and back across, twice over two
+    /// seconds, and back to rest: what anyone does with new arms.
+    pub fn swing(&mut self, hs: &[usize]) -> Result<String, String> {
+        const SECS: f32 = 2.0;
+        let frames = (SECS / FRAME).round() as usize;
+        for k in 0..frames {
+            let t = k as f32 / frames as f32;
+            let b = self.body();
+            for &h in hs {
+                let out = if h == LEFT { -1.0 } else { 1.0 };
+                let a = (t * 2.0 * std::f32::consts::TAU).sin();
+                let at = Vec3::new(out * (0.2 + 0.35 * a), 1.2 + 0.08 * a, -0.42);
+                self.set_hand(h, b.then(Pose::new(at, Quat::IDENTITY)));
+            }
+            self.step();
+        }
+        for &h in hs {
+            self.rest(h, 0.3);
+        }
+        let which = match hs {
+            [h] => format!("your {} arm", side(*h)),
+            _ => "both arms".into(),
+        };
+        Ok(format!("You swing {which} out and back across you, twice."))
     }
 
     /// Takes the loose end of the line in the free hand and pulls it
@@ -2131,6 +2264,13 @@ impl Body {
                 Ok("You press the menu button.".into())
             }
             ["pick", n] => self.pick(n.parse().map_err(|_| "pick which line?")?),
+            ["swing", h] => {
+                let hs = match *h {
+                    "both" => vec![LEFT, RIGHT],
+                    h => vec![hand(h)?],
+                };
+                self.swing(&hs)
+            }
             _ => Err(format!(
                 "\"{line}\" is not something your body knows how to do.\n{HELP}"
             )),
@@ -2165,4 +2305,5 @@ You are in a VR headset with a controller in each hand. Things you can do, one p
   pull [n]                 take a loose line's end in your free hand and pull it back, n times
   menu                     press the menu button (a panel opens, or closes)
   pick <line>              point at that line of a panel in front of you and pull the trigger
+  swing left|right|both    swing that arm out to the side and back across you, twice
   wait <seconds>           do nothing for a while (people keep talking)";

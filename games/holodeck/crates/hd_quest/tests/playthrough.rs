@@ -158,3 +158,48 @@ fn the_days_card_comes_along_and_can_be_had_again() {
     b.act(&format!("pick {again}")).expect("picked");
     assert_eq!(b.play.menu.as_ref().map(|m| m.title), Some("DAY ONE: DONE"));
 }
+
+/// Day two: from the day's card (or the menu, from anywhere in day one)
+/// to Deck 5, where the arms are tentacles that sag and swing.
+#[test]
+fn day_two_is_deck_five_and_the_arms_are_tentacles() {
+    let pick = |b: &mut Body, text: &str| {
+        let menu = b.play.menu.as_ref().expect("a panel");
+        let k = menu
+            .rows
+            .iter()
+            .position(|r| r.text == text)
+            .unwrap_or_else(|| panic!("no row {text:?} in {:?}", menu.rows))
+            + 1;
+        b.act(&format!("pick {k}")).expect("picked");
+    };
+    let check = |b: &mut Body| {
+        assert_eq!(b.play.game.beat(), Beat::Tentacles);
+        assert!(hd_sim::level::in_deck5(b.eye().position));
+        b.run(2.0);
+        let g = &b.play.game;
+        for h in [LEFT, RIGHT] {
+            let t = g.tentacles()[h].as_ref().expect("a tentacle");
+            let hand = g.sim.hand_views()[h].pose.expect("tracked").position;
+            // It sags below the hand, and no further off than it is long.
+            assert!(t.tip().y < hand.y - 0.1, "tip {} hand {}", t.tip(), hand);
+            assert!(t.tip().distance(hand) < hd_sim::tentacle::REACH + 0.1);
+        }
+        let before = g.tentacles()[LEFT].as_ref().expect("left").tip();
+        b.act("swing both").expect("swung");
+        let after = b.play.game.tentacles()[LEFT].as_ref().expect("left").tip();
+        assert!(before.distance(after) > 0.01, "it moved: {before} {after}");
+        assert!(b.observe().contains("YOUR LEFT ARM: a tentacle"));
+    };
+    // From the day's card.
+    let mut b = arrival(0.6);
+    let refused = run(&mut b, include_str!("../../../playtests/arrival.txt"));
+    assert!(refused.is_empty(), "{refused:#?}");
+    pick(&mut b, "On to Deck 5");
+    check(&mut b);
+    // From the menu, in the shuttle on the way down.
+    let mut b = arrival(0.6);
+    b.act("menu").expect("the menu");
+    pick(&mut b, "Skip to Deck 5 (tentacles)");
+    check(&mut b);
+}

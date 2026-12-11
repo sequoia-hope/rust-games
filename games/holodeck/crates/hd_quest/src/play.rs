@@ -400,6 +400,13 @@ impl Play {
                 self.notices.push("started over".into());
             }
             Pick::Close => self.menu = None,
+            // Day two: Deck 5, wherever the day had got to.
+            Pick::DayTwo => {
+                self.skip_to(Beat::Tentacles, head);
+                self.menu = None;
+                self.reported = true;
+                self.notices.push("on to Deck 5".into());
+            }
             Pick::Card => {
                 self.menu = self
                     .game
@@ -767,6 +774,13 @@ impl Play {
             }
             Beat::Eat => {
                 out.extend(lying(g.props.tray));
+            }
+            // Your own arms, down to their tips.
+            Beat::Tentacles => {
+                for t in g.tentacles().iter().flatten() {
+                    out.push(t.at[hd_sim::tentacle::HELD.len()]);
+                    out.push(t.tip());
+                }
             }
         }
         // A line to haul on: its end, wherever it hangs.

@@ -53,6 +53,9 @@
   {"id": "eat.2", "speaker": "TAMSIN", "text": "Everything on that tray was grown here. Mostly here. Near here."},
   {"id": "done.1", "speaker": "TAMSIN", "text": "That's lunch, and that's day one. Well done, you."},
   {"id": "done.2", "speaker": "TAMSIN", "text": "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet."},
+  {"id": "deck5.1", "speaker": "TAMSIN", "text": "Morning! Deck Five. This one changes you, not the room."},
+  {"id": "deck5.2", "speaker": "TAMSIN", "text": "Have a look at your hands. Go on. Then give them a good shake."},
+  {"id": "deck5.3", "speaker": "TAMSIN", "text": "Heavier than they look, aren't they? That's normal. Mostly normal."},
   {"id": "gloves.heavy", "speaker": "TAMSIN", "text": "The gloves only fetch what one hand can carry. Anything bigger wants a rope."},
   {"id": "hint.closer", "speaker": "TAMSIN", "text": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts."},
   {"id": "guide.hey", "speaker": "TAMSIN", "text": "Oi! That went right past my ear. It's going in your file."},
@@ -71,5 +74,6 @@
   {"id": "hint.bell", "speaker": "TAMSIN", "text": "The bell's up on the ridge, past the rock. Aim high; it's further than it looks."},
   {"id": "hint.lunch", "speaker": "TAMSIN", "text": "Lunch is in the cafeteria, through the atrium on the river side. Follow your watch."},
   {"id": "hint.serve", "speaker": "COOK", "text": "A handful from each pan, onto your tray. Four things. It's a balanced lunch."},
-  {"id": "hint.eat", "speaker": "TAMSIN", "text": "Sit at a table, pick something up off your tray, and bring it to your mouth."}
+  {"id": "hint.eat", "speaker": "TAMSIN", "text": "Sit at a table, pick something up off your tray, and bring it to your mouth."},
+  {"id": "hint.tentacles", "speaker": "TAMSIN", "text": "Hold your arms out and swing them about. Get the feel of the weight."}
 ]

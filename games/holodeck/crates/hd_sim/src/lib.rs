@@ -55,6 +55,7 @@ pub mod lines;
 pub mod people;
 pub mod route;
 pub mod sign;
+pub mod tentacle;
 
 use std::collections::VecDeque;
 use std::f32::consts::{PI, TAU};
@@ -112,6 +113,10 @@ pub enum Beat {
     Eat,
     /// Day one is done: the guide says so, and the day's card.
     DayDone,
+    /// Day two, Deck 5: the hands are tentacles ([`Game::tentacles`]).
+    /// Nothing to do yet but get the feel of them: its training is still
+    /// to be designed.
+    Tentacles,
 }
 
 impl Beat {
@@ -134,6 +139,7 @@ impl Beat {
             Beat::Serve => "Take a tray. A handful of each food on it.",
             Beat::Eat => "Sit at a table. Eat three handfuls.",
             Beat::DayDone => "That is day one.",
+            Beat::Tentacles => "Deck 5. Get the feel of your tentacles.",
         }
     }
 
@@ -154,6 +160,7 @@ impl Beat {
             Beat::Lunch => Some("hint.lunch"),
             Beat::Serve => Some("hint.serve"),
             Beat::Eat => Some("hint.eat"),
+            Beat::Tentacles => Some("hint.tentacles"),
             Beat::Reveal | Beat::DayDone => None,
         }
     }
@@ -177,6 +184,7 @@ impl Beat {
             "serve" => Beat::Serve,
             "eat" => Beat::Eat,
             "daydone" => Beat::DayDone,
+            "tentacles" => Beat::Tentacles,
             _ => return None,
         })
     }
@@ -199,6 +207,7 @@ impl Beat {
             Beat::Reveal | Beat::Lunch => (level::ROOM_MIDDLE, PI / 2.0),
             Beat::Serve => (level::SERVE_SPOT, level::SERVE_YAW),
             Beat::Eat | Beat::DayDone => (level::seat(0), level::SEAT_YAW),
+            Beat::Tentacles => (level::DECK5_SPOT, level::DECK5_YAW),
         }
     }
 }
@@ -515,6 +524,9 @@ pub struct Game {
     /// Where the watch's arrow points, and when that was last worked out.
     waypoint: Option<Waypoint>,
     waypoint_t: f32,
+    /// The tentacles where the hands were, in Deck 5 (each grown once
+    /// its hand is seen).
+    tentacles: [Option<tentacle::Tentacle>; 2],
     /// What happened during the last `advance`.
     pub events: Vec<GameEvent>,
 }
@@ -594,6 +606,7 @@ impl Game {
             progress: f32::INFINITY,
             waypoint: None,
             waypoint_t: -1.0,
+            tentacles: [None, None],
             events: Vec::new(),
         };
         game.set_lunch();
@@ -843,6 +856,8 @@ impl Game {
             (self.guide_spot(), 1.0 - self.program_fade())
         } else if self.ended && level::in_deck(head) {
             (level::ROOM_MIDDLE + Vec3::new(-2.0, 0.0, -1.5), 1.0)
+        } else if self.beat == Beat::Tentacles && level::in_deck5(head) {
+            (level::DECK5_SPOT + Vec3::new(-2.4, 0.0, 1.0), 1.0)
         } else {
             (level::GUIDE_SPOT, 0.0)
         };
@@ -959,11 +974,46 @@ impl Game {
         self.story(dt);
         self.pavilion(dt);
         self.lunch(dt);
+        self.grow(dt);
         self.talk(dt);
         for s in &mut self.shimmers {
             s.age += dt / SHIMMER;
         }
         self.shimmers.retain(|s| s.age < 1.0);
+    }
+
+    /// The tentacles: one where each hand is, in Deck 5, flopping as it
+    /// moves (`tentacle`); none anywhere else.
+    fn grow(&mut self, dt: f32) {
+        if self.beat != Beat::Tentacles || !level::in_deck5(self.sim.head().position) {
+            self.tentacles = [None, None];
+            return;
+        }
+        let blocks: Vec<tentacle::Block> = level::deck5_blocks()
+            .into_iter()
+            .map(|(center, half)| tentacle::Block { center, half })
+            .collect();
+        let hands = self.sim.hand_views();
+        for h in [LEFT, RIGHT] {
+            let Some(pose) = hands[h].pose else {
+                continue;
+            };
+            let (l, r) = self.tentacles.split_at_mut(1);
+            let (me, other) = if h == LEFT {
+                (&mut l[0], r[0].as_ref())
+            } else {
+                (&mut r[0], l[0].as_ref())
+            };
+            match me {
+                Some(t) => t.step(dt, pose, &blocks, other),
+                None => *me = Some(tentacle::Tentacle::new(pose)),
+            }
+        }
+    }
+
+    /// The tentacles where the hands are, in Deck 5 (left, right).
+    pub fn tentacles(&self) -> &[Option<tentacle::Tentacle>; 2] {
+        &self.tentacles
     }
 
     /// Shifts the player by `by`: their hands and what they hold now,
@@ -1512,7 +1562,7 @@ impl Game {
                 }
             }
             // Lunch's own frame moves these on (`lunch`).
-            Beat::Serve | Beat::Eat | Beat::DayDone => {}
+            Beat::Serve | Beat::Eat | Beat::DayDone | Beat::Tentacles => {}
         }
         self.drift(dt);
         self.birds();
@@ -2155,9 +2205,22 @@ impl Game {
             self.lunch.tray_taken = true;
             self.lunch.served = [true; 4];
         }
-        if beat == Beat::DayDone {
+        if beat >= Beat::DayDone {
             self.lunch.bites = BITES;
-            self.done_at = Some(self.time);
+            self.done_at.get_or_insert(self.time);
+        }
+        if beat == Beat::Tentacles {
+            // Nothing of the day comes along into Deck 5: what is in the
+            // hands is put down where it was.
+            for h in [LEFT, RIGHT] {
+                if let Some(p) = self.sim.holding(h) {
+                    self.sim.vanish(p);
+                }
+            }
+            self.tentacles = [None, None];
+            for id in ["deck5.1", "deck5.2", "deck5.3"] {
+                self.say(id);
+            }
         }
         self.waypoint_t = -1.0;
         self.beat = beat;
