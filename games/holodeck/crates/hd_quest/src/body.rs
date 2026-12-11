@@ -310,9 +310,13 @@ impl Body {
 
     fn glide(&mut self, h: usize, to: Pose, secs: f32) {
         let from = self.hand(h);
+        // A hand carrying a tray of food starts and stops gently.
+        let tray = self.play.game.sim.holding(h) == Some(self.play.game.props.tray);
         let frames = (secs / FRAME).round().max(1.0) as usize;
         for k in 1..=frames {
-            self.set_hand(h, from.lerp(to, k as f32 / frames as f32));
+            let t = k as f32 / frames as f32;
+            let t = if tray { t * t * (3.0 - 2.0 * t) } else { t };
+            self.set_hand(h, from.lerp(to, t));
             self.step();
         }
     }
@@ -415,10 +419,14 @@ impl Body {
                     "Darkness, a moment; then light comes up. You are standing in the middle of a bare room, ten metres across, dark panels lined with a glowing blue grid. The country is gone."
                         .into(),
                 ),
+                GameEvent::Scoop { food, n, .. } => felt.push(format!(
+                    "Your hand closes on {n} bits of {}: a handful.",
+                    food.name()
+                )),
                 GameEvent::Splat { food, hard, .. } => felt.push(if hard {
-                    format!("A handful of {} hits and goes everywhere.", food.name())
+                    format!("The handful of {} flies and goes everywhere.", food.name())
                 } else {
-                    format!("The handful of {} falls apart.", food.name())
+                    format!("The handful of {} spills out of your hand.", food.name())
                 }),
                 GameEvent::Bite { food, .. } => {
                     felt.push(format!("You eat a mouthful of {}.", food.name()))
@@ -499,12 +507,8 @@ impl Body {
             "tray".into()
         } else if props.bird(p) {
             "paper bird".into()
-        } else if let Some((f, whole)) = props.food(p) {
-            if whole {
-                format!("handful of {}", f.name())
-            } else {
-                format!("bit of {}", f.name())
-            }
+        } else if let Some(f) = props.food(p) {
+            format!("bit of {}", f.name())
         } else if props.balloons.contains(&p) || props.drifters.contains(&p) {
             "balloon".into()
         } else if p == props.pen {
@@ -691,22 +695,36 @@ impl Body {
         for (k, &b) in props.birds.iter().enumerate() {
             prop(format!("bird-{}", k + 1), b);
         }
-        // The food: a handful in each pan (and wherever one has been
-        // put down whole); the bits a handful falls into are counted, by
-        // where they are, not named one by one.
-        let (mut n, mut bits) = ([0usize; 4], [0usize; 4]);
-        for p in 0..sim.prop_views().len() {
-            let name = |f: Food| f.name().replace(' ', "-");
-            match props.food(p) {
-                Some((f, true)) => {
-                    n[f.index()] += 1;
-                    prop(format!("{}-{}", name(f), n[f.index()]), p);
+        // The food: what is in each pan, as one thing to scoop from
+        // (where most of it lies); the bits about elsewhere, one by one
+        // (counted, not listed, in what is in view). What a hand carries
+        // is its own.
+        let mut bits = [0usize; level::FOODS];
+        let mut pans = Vec::new();
+        for f in Food::ALL {
+            let name = f.name().replace(' ', "-");
+            let (mut sum, mut n, mut first) = (Vec3::ZERO, 0, None);
+            for &b in &props.bits[f.index()] {
+                if sim.is_stashed(b) || sim.tucked(b).is_some() {
+                    continue;
                 }
-                Some((f, false)) => {
+                let at = sim.prop_pose(b).position;
+                if level::in_pan_of(f, at) {
+                    sum += at;
+                    n += 1;
+                    first.get_or_insert(b);
+                } else {
                     bits[f.index()] += 1;
-                    prop(format!("{}-bit-{}", name(f), bits[f.index()]), p);
+                    prop(format!("{name}-bit-{}", bits[f.index()]), b);
                 }
-                None => {}
+            }
+            if let Some(b) = first {
+                pans.push(Thing {
+                    name,
+                    at: sum / n as f32,
+                    prop: Some(b),
+                    size: 0.12,
+                });
             }
         }
         // Deck 5's belt, its bins and the rocks on it.
@@ -746,6 +764,7 @@ impl Body {
         out.retain(|t| {
             t.name == "marker" || (level::in_program(t.at) == here && level::in_deck5(t.at) == five)
         });
+        out.extend(pans);
         out
     }
 
@@ -756,7 +775,7 @@ impl Body {
         let tray = sim.prop_pose(g.props.tray);
         let (mut on_tray, mut floor) = (0, 0);
         for p in 0..sim.prop_views().len() {
-            if g.props.food(p).is_none() || sim.is_stashed(p) {
+            if g.props.food(p).is_none() || sim.is_stashed(p) || sim.tucked(p).is_some() {
                 continue;
             }
             let at = sim.prop_pose(p).position;
@@ -989,8 +1008,14 @@ impl Body {
                 );
                 continue;
             }
+            let handful = g.handful(h);
             let what = match g.sim.holding(h) {
                 Some(p) => self.name(p),
+                None if !handful.is_empty() => format!(
+                    "a handful of {} ({} bits)",
+                    self.handful_of(h),
+                    handful.len()
+                ),
                 None => "empty".into(),
             };
             s += &format!("{} HAND: {what}\n", side(h).to_uppercase());
@@ -1106,6 +1131,9 @@ impl Body {
     /// Carries what hand `h` holds over the thing called `name`, lowers
     /// it there and lets go: a handful onto a tray, a tray onto a table.
     pub fn put(&mut self, h: usize, name: &str) -> Result<String, String> {
+        if self.play.game.sim.holding(h).is_none() && !self.play.game.handful(h).is_empty() {
+            return self.tip(h, name);
+        }
         let Some(p) = self.play.game.sim.holding(h) else {
             return Err(format!("Your {} hand is empty.", side(h)));
         };
@@ -1132,7 +1160,11 @@ impl Body {
             .strip_prefix("table-")
             .and_then(|k| k.parse::<usize>().ok())
         {
-            level::TABLES[k.clamp(1, level::TABLES.len()) - 1] + Vec3::Y * level::TABLE_TOP
+            // On its near half, by the seat, as anyone sets a tray down.
+            let k = k.clamp(1, level::TABLES.len()) - 1;
+            let (t, seat) = (level::TABLES[k], level::seat(k));
+            let near = Vec3::new(seat.x - t.x, 0.0, seat.z - t.z).normalize_or_zero();
+            t + near * 0.22 + Vec3::Y * level::TABLE_TOP
         } else {
             t.at
         };
@@ -1178,6 +1210,107 @@ impl Body {
         } else {
             format!("You put the {what} down on the {name}. It stays there.")
         })
+    }
+
+    /// What hand `h`'s handful is mostly of.
+    fn handful_of(&self, h: usize) -> String {
+        let g = &self.play.game;
+        let mut n = [0; level::FOODS];
+        for &b in g.handful(h) {
+            if let Some(f) = g.props.food(b) {
+                n[f.index()] += 1;
+            }
+        }
+        let k = (0..level::FOODS).max_by_key(|&k| n[k]).unwrap_or(0);
+        Food::ALL[k].name().into()
+    }
+
+    /// Hand `h` closes over the food at `at` (named `name`), coming down
+    /// on it from above, and comes up with what it gathered.
+    fn scoop(&mut self, h: usize, name: &str, at: Vec3) -> Result<String, String> {
+        if !self.play.game.handful(h).is_empty() {
+            return Err(format!("Your {} hand already has a handful.", side(h)));
+        }
+        self.crouch = (0.9 - at.y).clamp(0.0, 0.75);
+        self.look_at(at);
+        let far = self.lean_for(h, at);
+        if far > REACH {
+            self.lean_to(Vec3::ZERO, 0.2);
+            self.crouch = 0.0;
+            self.counts.refused += 1;
+            return Err(format!(
+                "The {name} is {far:.1} m from your shoulder: out of arm's reach."
+            ));
+        }
+        // What the other hand carries (a tray), out of the way to its
+        // side, near the body and over the pans' rims.
+        if self.play.game.sim.holding(1 - h).is_some() {
+            let s = if h == LEFT { 1.0 } else { -1.0 };
+            let aside = self.body().apply(Vec3::new(0.3 * s, 1.08, -0.12));
+            let r = self.hand(1 - h).rotation;
+            self.glide(1 - h, Pose::new(aside, r), 0.4);
+        }
+        self.grip[h] = 0.0;
+        self.glide(h, self.grabbing(at + Vec3::Y * 0.25), 0.35);
+        self.glide(h, self.grabbing(at + Vec3::Y * 0.015), 0.35);
+        self.run(0.1);
+        self.grip[h] = 1.0;
+        self.run(0.2);
+        self.glide(h, self.grabbing(at + Vec3::Y * 0.25), 0.3);
+        self.crouch = 0.0;
+        self.lean_to(Vec3::ZERO, 0.2);
+        let n = self.play.game.handful(h).len();
+        if n == 0 {
+            self.grip[h] = 0.0;
+            self.rest(h, 0.3);
+            return Err(format!("Your hand closes on nothing: no {name} under it."));
+        }
+        Ok(format!(
+            "You scoop up a handful of {} ({n} bits); your hand stays closed on it.",
+            self.handful_of(h)
+        ))
+    }
+
+    /// Hand `h` tips its handful out over the thing named `name`.
+    fn tip(&mut self, h: usize, name: &str) -> Result<String, String> {
+        let what = self.handful_of(h);
+        let other = self
+            .play
+            .game
+            .sim
+            .holding(1 - h)
+            .filter(|&q| self.name(q) == name);
+        let onto = match other {
+            Some(q) => self.play.game.sim.prop_pose(q).position,
+            None => self.find(name)?.at,
+        };
+        self.look_at(onto);
+        let far = self.lean_for(h, onto);
+        if far > REACH {
+            self.lean_to(Vec3::ZERO, 0.2);
+            self.counts.refused += 1;
+            return Err(format!(
+                "The {name} is {far:.1} m from your shoulder: out of arm's reach."
+            ));
+        }
+        let onto = match other {
+            Some(q) => self.play.game.sim.prop_pose(q).position,
+            None => onto,
+        };
+        // Over its far side, clear of a hand holding it, and low.
+        let side = if h == LEFT { -0.12 } else { 0.12 };
+        let over = onto + self.body().rotation * Vec3::new(side, 0.0, -0.07);
+        self.glide(h, self.grabbing(over + Vec3::Y * 0.25), 0.4);
+        self.glide(h, self.grabbing(over + Vec3::Y * 0.05), 0.4);
+        self.run(0.1);
+        self.grip[h] = 0.0;
+        self.run(0.6);
+        self.glide(h, self.grabbing(over + Vec3::Y * 0.3), 0.25);
+        self.rest(h, 0.3);
+        self.lean_to(Vec3::ZERO, 0.2);
+        Ok(format!(
+            "You open your hand over the {name}; the {what} tips out onto it."
+        ))
     }
 
     // ---- verbs ----
@@ -1593,6 +1726,9 @@ impl Body {
         let Some(p) = t.prop else {
             return Err(format!("The {name} is not a thing a hand can pick up."));
         };
+        if self.play.game.props.food(p).is_some() {
+            return self.scoop(h, name, t.at);
+        }
         if let Some(q) = self.play.game.sim.holding(h) {
             return Err(format!(
                 "Your {} hand already holds the {}.",
@@ -1656,6 +1792,12 @@ impl Body {
 
     /// Lets go of what hand `h` holds.
     pub fn drop(&mut self, h: usize) -> Result<String, String> {
+        if self.play.game.sim.holding(h).is_none() && !self.play.game.handful(h).is_empty() {
+            let what = self.handful_of(h);
+            self.grip[h] = 0.0;
+            self.run(0.4);
+            return Ok(format!("You open your hand; the {what} falls out of it."));
+        }
         let Some(p) = self.play.game.sim.holding(h) else {
             self.grip[h] = 0.0;
             self.run(0.1);
@@ -2370,9 +2512,15 @@ impl Body {
             return Err("A wall is in the way.".into());
         }
         let flat = self.play.rig.rotation.inverse() * way;
-        let frames = (far / 0.8 / FRAME).round().max(1.0) as usize;
-        for _ in 0..frames {
-            self.feet += flat * (far / frames as f32);
+        // Gently, from a stand and to one, with a tray of food.
+        let tray = self.carrying_tray();
+        let speed = if tray { 0.5 } else { 0.8 };
+        let frames = (far / speed / FRAME).round().max(1.0) as usize;
+        let start = self.feet;
+        for k in 1..=frames {
+            let t = k as f32 / frames as f32;
+            let t = if tray { t * t * (3.0 - 2.0 * t) } else { t };
+            self.feet = start + flat * (far * t);
             self.step();
         }
         self.run(0.3);

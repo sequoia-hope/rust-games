@@ -256,6 +256,29 @@ impl Mesh {
         m
     }
 
+    /// Half a sphere over Y = 0, its flat face down, smooth over its dome.
+    pub fn dome(radius: f32, rings: u32, segments: u32) -> Mesh {
+        let mut m = Mesh::default();
+        for r in 0..=rings {
+            let t = r as f32 / rings as f32 * std::f32::consts::FRAC_PI_2;
+            for s in 0..=segments {
+                let a = s as f32 / segments as f32 * std::f32::consts::TAU;
+                let n = Vec3::new(t.sin() * a.cos(), t.cos(), -t.sin() * a.sin());
+                m.push(n * radius, n);
+            }
+        }
+        let row = segments + 1;
+        for r in 0..rings {
+            for s in 0..segments {
+                let a = r * row + s;
+                let b = a + row;
+                m.indices.extend([a, b, b + 1, a, b + 1, a + 1]);
+            }
+        }
+        m.append(&Self::disc(radius, 0.0, true, segments));
+        m
+    }
+
     /// A sphere of rings and segments, smooth.
     pub fn sphere(radius: f32, rings: u32, segments: u32) -> Mesh {
         let mut m = Mesh::default();
@@ -359,6 +382,11 @@ pub struct PropMeshes {
     /// A cube of half extent 1, scaled to each block.
     pub cube: Mesh,
     pub ball: Mesh,
+    /// A unit cylinder (radius 1, half length 1), a unit sphere and a
+    /// unit half sphere, scaled to each rod, pebble and dome.
+    pub rod: Mesh,
+    pub pebble: Mesh,
+    pub dome: Mesh,
     pub bucket: Mesh,
     pub lens: Mesh,
     pub orb: Mesh,
@@ -415,6 +443,9 @@ pub fn props() -> PropMeshes {
             .painted(WHITE, Look::Metal),
         cube: Mesh::cuboid(Vec3::ONE).painted(WHITE, Look::Wood),
         ball: Mesh::sphere(room::BALL_RADIUS, 8, 14).painted(WHITE, Look::Plain),
+        rod: Mesh::cylinder(1.0, 2.0, 12).painted(WHITE, Look::Plain),
+        pebble: Mesh::sphere(1.0, 6, 10).painted(WHITE, Look::Plain),
+        dome: Mesh::dome(1.0, 4, 10).painted(WHITE, Look::Plain),
         bucket: bucket.painted(WHITE, Look::Metal),
         lens,
         orb: Mesh::sphere(room::ORB_RADIUS, 12, 20).painted(WHITE, Look::Glow),

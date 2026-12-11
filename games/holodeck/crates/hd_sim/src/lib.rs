@@ -287,7 +287,14 @@ pub enum GameEvent {
     BellRung {
         at: Vec3,
     },
-    /// A handful of `food` fell apart at `at`: thrown hard, or not.
+    /// A hand scooped up `n` bits, mostly of `food`, at `at`.
+    Scoop {
+        food: Food,
+        n: usize,
+        at: Vec3,
+    },
+    /// A handful, mostly of `food`, was let go of at `at`: thrown hard,
+    /// or not.
     Splat {
         food: Food,
         at: Vec3,
@@ -362,9 +369,12 @@ pub const AT_STOP: f32 = 6.0;
 /// how fast they go round it (radians a second).
 pub const BIRDS_OUT_SECS: f32 = 2.5;
 pub const BIRDS_TURN: f32 = 0.32;
-/// A handful let go of falls apart: thrown faster than this, it is a
-/// throw, m/s.
+/// A handful let go of at this speed or more is thrown, m/s.
 pub const THROWN: f32 = 2.2;
+/// How far from the palm a closing hand gathers food, m, and how much it
+/// holds.
+pub const SCOOP_REACH: f32 = 0.075;
+pub const HANDFUL: usize = 7;
 /// How near the mouth food is eaten, m.
 pub const MOUTH_REACH: f32 = 0.14;
 /// How near a seat (flat) someone is sitting at its table, m.
@@ -428,23 +438,26 @@ pub struct GuideView {
     pub speaking: bool,
 }
 
-/// Lunch: the handfuls in the pans and about, the bits they fell into,
+/// Lunch: the food in the pans and about, the handfuls in the hands,
 /// what is on the tray.
 #[derive(Clone, Debug, Default)]
 struct Lunch {
-    /// Each food's handful waiting in its pan.
-    waiting: [Option<usize>; 4],
-    /// The next handful and bit of each food to use.
-    next_clump: [usize; 4],
-    next_bit: [usize; 4],
+    /// The bits each hand carries, scooped up.
+    hand: [Vec<usize>; 2],
+    /// Each hand's grip is closed (with a little give either way).
+    closed: [bool; 2],
+    /// Where each palm was last frame, for its speed.
+    palm_was: [Option<Vec3>; 2],
+    /// The next bit of each food to use when its pan wants filling.
+    next_bit: [usize; level::FOODS],
+    /// Till a pan is filled again, s.
+    fill_in: f32,
     /// Each food has been on the tray.
-    served: [bool; 4],
+    served: [bool; level::FOODS],
     /// The tray has been taken.
     tray_taken: bool,
-    /// Splats so far (for a little spread that is not random).
-    splats: u32,
     bites: u32,
-    /// Where each bit was last seen resting, for the floor's count.
+    /// Bits on the floor.
     on_floor: u32,
 }
 
@@ -567,6 +580,10 @@ impl Game {
         sim.set_rope_target(props.case, true);
         for fixed in [props.hatch, props.door, props.gate, props.bell] {
             sim.set_callable(fixed, false);
+        }
+        // Food is scooped up by the handful (`Game::handfuls`), not held.
+        for &b in props.bits.iter().flatten() {
+            sim.set_takeable(b, false);
         }
         sim.fix_prop(props.hatch, level::hatch_pose(0.0));
         sim.fix_prop(props.door, level::door_pose(0.0));
@@ -863,8 +880,13 @@ impl Game {
         self.lunch.bites
     }
 
+    /// The bits of food hand `h` carries, scooped up.
+    pub fn handful(&self, h: usize) -> &[usize] {
+        &self.lunch.hand[h]
+    }
+
     /// Which foods have been on the tray ([`Food::ALL`]'s order).
-    pub fn served(&self) -> [bool; 4] {
+    pub fn served(&self) -> [bool; level::FOODS] {
         self.lunch.served
     }
 
@@ -2009,51 +2031,17 @@ impl Game {
     // Lunch.
     // -----------------------------------------------------------------
 
-    /// The cafeteria as it is before anyone comes: a handful in each pan.
+    /// The cafeteria as it is before anyone comes: food in each pan.
     fn set_lunch(&mut self) {
-        for f in Food::ALL {
-            let k = f.index();
-            let c = self.props.clumps[k][0];
-            self.sim.show_prop(c);
-            self.lunch.waiting[k] = Some(c);
-            self.lunch.next_clump[k] = 1;
-        }
-    }
-
-    /// The next of food `f`'s props of a pool (`clumps` or `bits`) to
-    /// use: the one after the last used, passing over any in a hand or on
-    /// the tray.
-    fn next_of(&mut self, f: Food, clump: bool) -> usize {
-        let k = f.index();
-        let pool: Vec<usize> = if clump {
-            self.props.clumps[k].to_vec()
-        } else {
-            self.props.bits[k].to_vec()
-        };
-        let n = pool.len();
-        let start = if clump {
-            self.lunch.next_clump[k]
-        } else {
-            self.lunch.next_bit[k]
-        };
-        let mut pick = start % n;
-        for j in 0..n {
-            let i = pool[(start + j) % n];
-            let busy = self.held(i)
-                || (!self.sim.is_stashed(i) && self.on_tray(i))
-                || self.lunch.waiting.contains(&Some(i));
-            if !busy {
-                pick = (start + j) % n;
-                break;
+        for h in [LEFT, RIGHT] {
+            for b in std::mem::take(&mut self.lunch.hand[h]) {
+                self.sim.untuck(b);
             }
         }
-        let next = (pick + 1) % n;
-        if clump {
-            self.lunch.next_clump[k] = next;
-        } else {
-            self.lunch.next_bit[k] = next;
+        for &b in self.props.bits.iter().flatten() {
+            self.sim.put_back(b);
         }
-        pool[pick]
+        self.lunch.next_bit = [level::PAN_FILL; level::FOODS];
     }
 
     /// Whether prop `i` lies on the tray: over it and resting there.
@@ -2068,72 +2056,47 @@ impl Game {
             && !self.held(i)
     }
 
-    /// The cafeteria a frame at a time: handfuls taken from the pans
-    /// (another comes), let go of (they fall apart into bits), what is
-    /// on the tray, what is on the floor, and what is eaten.
-    fn lunch(&mut self, _dt: f32) {
+    /// Where bit `b` is, if it is about: in the world, in no hand.
+    fn loose(&self, b: usize) -> Option<Vec3> {
+        (!self.sim.is_stashed(b) && self.sim.tucked(b).is_none())
+            .then(|| self.sim.prop_pose(b).position)
+    }
+
+    /// The cafeteria a frame at a time: food scooped up and let go of,
+    /// pans filled again, what is on the tray and the floor, what is
+    /// eaten.
+    fn lunch(&mut self, dt: f32) {
         let head = self.sim.head();
         let events = self.sim.events.clone();
         for e in events {
-            match e {
-                Event::Grab { prop, .. } => {
-                    if prop == self.props.tray && !self.lunch.tray_taken {
-                        self.lunch.tray_taken = true;
-                        if self.beat == Beat::Serve {
-                            self.say_now("cook.tray");
-                        }
-                    }
-                    let Some((f, true)) = self.props.food(prop) else {
-                        continue;
-                    };
-                    let k = f.index();
-                    if self.lunch.waiting[k] == Some(prop) {
-                        // Another handful where that one was, once the
-                        // hand is out of the pan (below).
-                        self.lunch.waiting[k] = None;
-                        if !self.lunch.tray_taken && self.beat == Beat::Serve {
-                            self.react("cook.notray");
-                        }
-                    }
-                }
-                Event::Release { prop, speed, .. } => {
-                    if let Some((f, true)) = self.props.food(prop) {
-                        self.splat(prop, f, speed);
-                    }
-                }
-                _ => {}
-            }
-        }
-        // A handful waiting in its pan that has been knocked out of it is
-        // let be; another takes its place.
-        for f in Food::ALL {
-            let k = f.index();
-            if let Some(c) = self.lunch.waiting[k] {
-                let at = self.sim.prop_pose(c).position;
-                let home = level::pan_spot(f);
-                if !self.held(c) && (at - home).length() > 0.3 {
-                    let next = self.next_of(f, true);
-                    self.sim.show_prop(next);
-                    self.lunch.waiting[k] = Some(next);
+            if let Event::Grab { prop, .. } = e
+                && prop == self.props.tray
+                && !self.lunch.tray_taken
+            {
+                self.lunch.tray_taken = true;
+                if self.beat == Beat::Serve {
+                    self.say_now("cook.tray");
                 }
             }
         }
+        self.handfuls(dt);
+        self.fill_pans(dt);
         // What is on the tray, and on the floor.
         let mut on_floor = 0;
         for f in Food::ALL {
             let k = f.index();
             for &b in &self.props.bits[k] {
-                if self.sim.is_stashed(b) {
+                let Some(at) = self.loose(b) else {
                     continue;
-                }
-                if self.on_tray(b)
+                };
+                if !self.lunch.served[k]
+                    && self.on_tray(b)
                     && self.sim.prop_velocity(b).length() < 0.4
-                    && !self.lunch.served[k]
                 {
                     self.lunch.served[k] = true;
                     self.quiet = 0.0;
                 }
-                if self.sim.prop_pose(b).position.y < 0.08 && !self.held(b) {
+                if at.y < 0.08 {
                     on_floor += 1;
                 }
             }
@@ -2146,21 +2109,17 @@ impl Game {
             self.say_now("cook.done");
             self.to(Beat::Eat);
         }
-        // Food brought to the mouth.
+        // A handful brought to the mouth.
         let mouth = head.apply(Vec3::new(0.0, -0.08, -0.07));
         let seated = (0..level::TABLES.len()).any(|k| {
             let s = level::seat(k);
             Vec2::new(head.position.x - s.x, head.position.z - s.z).length() < SEATED
         });
         for h in [LEFT, RIGHT] {
-            let Some(i) = self.sim.holding(h) else {
-                continue;
-            };
-            let Some((f, _)) = self.props.food(i) else {
-                continue;
-            };
-            let at = self.sim.prop_pose(i).position;
-            if (at - mouth).length() > MOUTH_REACH {
+            let near = self.lunch.hand[h]
+                .iter()
+                .any(|&b| (self.sim.prop_pose(b).position - mouth).length() < MOUTH_REACH);
+            if !near {
                 continue;
             }
             if !(self.beat == Beat::Eat && seated) {
@@ -2169,11 +2128,10 @@ impl Game {
                 }
                 continue;
             }
-            self.sim.vanish(i);
-            for w in &mut self.lunch.waiting {
-                if *w == Some(i) {
-                    *w = None;
-                }
+            let bits = std::mem::take(&mut self.lunch.hand[h]);
+            let f = self.mostly(&bits);
+            for b in bits {
+                self.sim.vanish(b);
             }
             self.lunch.bites += 1;
             self.quiet = 0.0;
@@ -2190,52 +2148,199 @@ impl Game {
                 _ => {}
             }
         }
-        // A pan a handful was taken from fills again, once the hand that
-        // took it is out of the way.
-        for f in Food::ALL {
-            let k = f.index();
-            let pan = level::pan_spot(f);
-            let in_the_way = (0..2).any(|h| {
-                self.sim.hand_views()[h]
-                    .pose
-                    .is_some_and(|p| (p.position - pan).length() < 0.25)
-            });
-            if self.lunch.waiting[k].is_none() && !in_the_way {
-                let next = self.next_of(f, true);
-                self.sim.show_prop(next);
-                self.lunch.waiting[k] = Some(next);
+    }
+
+    /// The food most of bits `bits` are.
+    fn mostly(&self, bits: &[usize]) -> Food {
+        let mut n = [0; level::FOODS];
+        for &b in bits {
+            if let Some(f) = self.props.food(b) {
+                n[f.index()] += 1;
+            }
+        }
+        let k = (0..level::FOODS).max_by_key(|&k| n[k]).unwrap_or(0);
+        Food::ALL[k]
+    }
+
+    /// The hands and the food: a hand closing over food gathers what is
+    /// under it into a handful, and so does a palm turned up and lifted
+    /// under it (a scoop); a handful stays while the hand is closed or its
+    /// palm up, and is let go of, moving as the hand was, when it opens
+    /// and turns over.
+    fn handfuls(&mut self, dt: f32) {
+        let views = self.sim.hand_views();
+        for h in [LEFT, RIGHT] {
+            if views[h].target.is_none() {
+                self.lunch.palm_was[h] = None;
+                self.let_go_of_food(h, 0.0);
+                continue;
+            }
+            let pose = self.sim.hand_pose(h);
+            let palm = self.sim.palm(h);
+            let v = match self.lunch.palm_was[h] {
+                Some(was) if dt > 0.0 => (palm - was) / dt,
+                _ => Vec3::ZERO,
+            };
+            self.lunch.palm_was[h] = Some(palm);
+            // The hand's frame has its palm down.
+            let up = (pose.rotation * Vec3::NEG_Y).y;
+            let was = self.lunch.closed[h];
+            let closed = views[h].grip > if was { 0.35 } else { 0.6 };
+            self.lunch.closed[h] = closed;
+            if self.lunch.hand[h].is_empty() {
+                // A hand closing over food on the tray took the tray, as
+                // the playground's hands take what is nearest: it meant
+                // the food, if the food was nearer it than the rim.
+                if closed && !was && self.sim.holding(h) == Some(self.props.tray) {
+                    let l = self.sim.prop_pose(self.props.tray).inverse().apply(palm);
+                    let half = level::TRAY_HALF;
+                    let to_rim = (half.x - l.x.abs()).min(half.z - l.z.abs());
+                    if self.food_within(palm).is_some_and(|d| d < to_rim) {
+                        self.sim.let_go(h);
+                    }
+                }
+                if self.sim.holding(h).is_some() {
+                    continue;
+                }
+                // Closing over it, or lifting it on a palm turned up.
+                let closing = closed && !was;
+                let lifting = !closed && up > 0.6 && v.y > 0.2;
+                if closing || lifting {
+                    self.gather(h, pose, palm);
+                }
+            } else if !closed && up < 0.3 {
+                self.let_go_of_food(h, v.length());
             }
         }
     }
 
-    /// Handful `c` of food `f`, let go of at `speed`, falls apart into
-    /// bits where it is, moving as it was, a little spread.
-    fn splat(&mut self, c: usize, f: Food, speed: f32) {
-        let pose = self.sim.prop_pose(c);
-        let v = self.sim.prop_velocity(c);
-        self.sim.vanish(c);
-        let k = f.index();
-        if self.lunch.waiting[k] == Some(c) {
-            self.lunch.waiting[k] = None;
+    /// Hand `h` (at `pose`, its palm at `palm`) gathers the loose food
+    /// about its palm into a handful: under a closing hand, or about a
+    /// palm turned up and lifted out of it. (A hand cannot get under food
+    /// lying on something; the back of it rests on the food. So a palm
+    /// lifted low in it takes what is about it.)
+    fn gather(&mut self, h: usize, pose: Pose, palm: Vec3) {
+        let mut near: Vec<(f32, usize)> = self
+            .props
+            .bits
+            .iter()
+            .flatten()
+            .filter_map(|&b| {
+                let at = self.loose(b)?;
+                let d = (at - palm).length();
+                (d < SCOOP_REACH).then_some((d, b))
+            })
+            .collect();
+        if near.is_empty() {
+            return;
         }
-        for j in 0..level::BITS_PER_CLUMP {
-            self.lunch.splats += 1;
-            let s = self.lunch.splats as f32;
-            let a = 2.399 * s;
-            let off = Vec3::new(0.03 * a.cos(), 0.012 * (j as f32 - 1.5), 0.03 * a.sin());
-            let spread = Vec3::new(a.cos(), 0.4, a.sin()) * (0.25 + 0.1 * speed);
-            let b = self.next_of(f, false);
-            self.sim.place_prop(
-                b,
-                Pose::new(pose.position + pose.rotation * off, pose.rotation),
-                v + spread,
-            );
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        near.truncate(HANDFUL);
+        // Drawn in close to the palm, a little apart, as a handful sits.
+        let middle = vp_sim::GRAB_POINT + Vec3::NEG_Y * 0.012;
+        let to_hand = pose.inverse();
+        let bits: Vec<usize> = near.iter().map(|&(_, b)| b).collect();
+        for &b in &bits {
+            let local = to_hand.then(self.sim.prop_pose(b));
+            let off = (local.position - middle) * 0.6;
+            let off = off.clamp_length_max(0.035);
+            self.sim.tuck(b, h, Pose::new(middle + off, local.rotation));
+        }
+        let f = self.mostly(&bits);
+        self.events.push(GameEvent::Scoop {
+            food: f,
+            n: bits.len(),
+            at: palm,
+        });
+        self.lunch.hand[h] = bits;
+        if !self.lunch.tray_taken && self.beat == Beat::Serve {
+            self.react("cook.notray");
+        }
+    }
+
+    /// How far the nearest loose food within a scoop of `palm` is.
+    fn food_within(&self, palm: Vec3) -> Option<f32> {
+        self.props
+            .bits
+            .iter()
+            .flatten()
+            .filter_map(|&b| self.loose(b).map(|at| (at - palm).length()))
+            .filter(|&d| d < SCOOP_REACH)
+            .min_by(f32::total_cmp)
+    }
+
+    /// Hand `h` lets its handful go, moving at `speed`.
+    fn let_go_of_food(&mut self, h: usize, speed: f32) {
+        let bits = std::mem::take(&mut self.lunch.hand[h]);
+        if bits.is_empty() {
+            return;
+        }
+        let f = self.mostly(&bits);
+        let at = self.sim.palm(h);
+        for b in bits {
+            self.sim.untuck(b);
         }
         self.events.push(GameEvent::Splat {
             food: f,
-            at: pose.position,
+            at,
             hard: speed > THROWN,
         });
+    }
+
+    /// Fills a pan that wants it with another bit of its food, one at a
+    /// time, while no hand is in it: one out of sight if there is one,
+    /// or else one lying about somewhere other than on the tray.
+    fn fill_pans(&mut self, dt: f32) {
+        self.lunch.fill_in -= dt;
+        if self.lunch.fill_in > 0.0 {
+            return;
+        }
+        let hands: Vec<Vec3> = [LEFT, RIGHT]
+            .into_iter()
+            .filter(|&h| self.sim.hand_views()[h].target.is_some())
+            .map(|h| self.sim.palm(h))
+            .collect();
+        for f in Food::ALL {
+            let k = f.index();
+            let pan = level::pan_spot(f);
+            if hands.iter().any(|p| (*p - pan).length() < 0.3) {
+                continue;
+            }
+            let pool = self.props.bits[k];
+            let in_pan = pool
+                .iter()
+                .filter(|&&b| self.loose(b).is_some_and(|at| level::in_pan_of(f, at)))
+                .count();
+            if in_pan >= level::PAN_FILL {
+                continue;
+            }
+            let free = |g: &Self, b: usize| {
+                g.sim.is_stashed(b)
+                    || g.loose(b)
+                        .is_some_and(|at| !level::in_pan_of(f, at) && !g.on_tray(b))
+            };
+            let start = self.lunch.next_bit[k];
+            let pick = (0..level::BITS)
+                .map(|j| (start + j) % level::BITS)
+                .filter(|&n| free(self, pool[n]))
+                .min_by_key(|&n| {
+                    (
+                        !self.sim.is_stashed(pool[n]),
+                        (n + level::BITS - start) % level::BITS,
+                    )
+                });
+            let Some(n) = pick else {
+                continue;
+            };
+            self.lunch.next_bit[k] = (n + 1) % level::BITS;
+            let turn = vp_sim::Quat::from_rotation_y(2.399 * (n + in_pan) as f32);
+            self.sim.place_prop(
+                pool[n],
+                Pose::new(level::in_pan(f, n + in_pan, 0.05), turn),
+                Vec3::ZERO,
+            );
+            self.lunch.fill_in = 0.12;
+        }
     }
 
     /// The day, once it is done and said: what the end card reads from.
@@ -2359,7 +2464,7 @@ impl Game {
         self.sim.fix_prop(p.door, level::door_pose(self.door));
         if beat >= Beat::Eat {
             self.lunch.tray_taken = true;
-            self.lunch.served = [true; 4];
+            self.lunch.served = [true; level::FOODS];
         }
         if beat >= Beat::DayDone {
             self.lunch.bites = BITES;

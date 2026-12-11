@@ -42,6 +42,7 @@ mod archery;
 mod destruct;
 mod drones;
 mod fire;
+mod handful;
 mod harpoon;
 mod impact;
 pub use impact::{HitKind, ImpactView, MAX_IMPACTS};
@@ -676,6 +677,8 @@ struct Prop {
     rounds: u32,
     stashed: bool,
     pocket: Option<usize>,
+    /// Carried in a hand's handful (`tuck`): the hand, and where in it.
+    tucked: Option<(usize, Pose)>,
     seated: Option<usize>,
     gun: Option<armory::Gun>,
     /// An arrow on a string, in the air or stuck.
@@ -690,6 +693,9 @@ struct Prop {
     last_world_pos: Option<Vec3>,
     /// Too much for a gravity glove (`set_callable`): never aimed at.
     uncallable: bool,
+    /// Never taken by a hand nor called (`set_takeable`): a game moves
+    /// it itself.
+    untakeable: bool,
     /// A thing a rope arrow is meant for (`set_rope_target`).
     rope_target: bool,
     /// An arrow loosed within this many degrees of it flies to it
@@ -890,7 +896,15 @@ impl Sim {
                 RigidBodyBuilder::dynamic()
                     .pose(to_r(spawn.pose()))
                     .ccd_enabled(joint.is_none())
-                    .angular_damping(if joint.is_some() { 0.0 } else { 0.2 })
+                    .angular_damping(if joint.is_some() {
+                        0.0
+                    } else if spawn.kind.is_morsel() {
+                        // Small round things in a dish roll less than
+                        // marbles do.
+                        3.0
+                    } else {
+                        0.2
+                    })
                     .gravity_scale(if free { 1.0 } else { 0.0 })
                     .can_sleep(free),
             );
@@ -944,6 +958,7 @@ impl Sim {
                 },
                 stashed: false,
                 pocket: None,
+                tucked: None,
                 seated: None,
                 gun: (spawn.kind == PropKind::Model(Model::Pistol)).then(armory::Gun::default),
                 arrow: None,
@@ -951,6 +966,7 @@ impl Sim {
                 locked: false,
                 last_world_pos: None,
                 uncallable: false,
+                untakeable: false,
                 rope_target: false,
                 assist: 0.0,
                 float_home: None,
@@ -1415,6 +1431,7 @@ impl Sim {
         p.crush = 0.0;
         p.stroke = None;
         p.pocket = None;
+        p.tucked = None;
         p.seated = None;
         p.stashed = false;
         p.last_world_pos = None;
@@ -1555,6 +1572,14 @@ impl Sim {
     /// One that is not callable is never aimed at.
     pub fn set_callable(&mut self, i: usize, callable: bool) {
         self.props[i].uncallable = !callable;
+    }
+
+    /// Whether a hand may take prop `i` or a glove call it: it may, unless
+    /// a game says otherwise because it carries the thing itself (food
+    /// scooped up in a handful of bits, say). A prop held when it is
+    /// marked stays held.
+    pub fn set_takeable(&mut self, i: usize, takeable: bool) {
+        self.props[i].untakeable = !takeable;
     }
 
     /// Whether a gravity glove can call prop `i` (`set_callable`).
@@ -2006,6 +2031,8 @@ impl Sim {
         for (i, p) in self.props.iter().enumerate() {
             if p.held_by == Some(h)
                 || p.stashed
+                || p.untakeable
+                || p.tucked.is_some()
                 || p.locked
                 || p.seated.is_some()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
@@ -2068,6 +2095,8 @@ impl Sim {
                 || !self.world.bodies[p.body].is_dynamic()
                 || p.spawn.kind == PropKind::Model(Model::Balloon)
                 || p.uncallable
+                || p.untakeable
+                || p.tucked.is_some()
             {
                 continue;
             }
@@ -2956,6 +2985,9 @@ fn prop_collider(kind: PropKind, crushed: bool) -> ColliderBuilder {
             ColliderBuilder::cylinder(hh, room::CAN_RADIUS).mass(0.35)
         }
         PropKind::Block(h) => ColliderBuilder::cuboid(h.x, h.y, h.z).density(600.0),
+        PropKind::Rod { radius, half } => ColliderBuilder::cylinder(half, radius).density(900.0),
+        PropKind::Pebble(h) => lump(h, false),
+        PropKind::Dome(h) => lump(h, true),
         PropKind::Ball => ColliderBuilder::ball(room::BALL_RADIUS)
             .mass(0.2)
             .restitution(0.6),
@@ -3025,7 +3057,29 @@ fn prop_collider(kind: PropKind, crushed: bool) -> ColliderBuilder {
     };
     if kind == PropKind::Marker {
         b
+    } else if kind.is_morsel() {
+        b.friction(1.0)
     } else {
         b.friction(0.7)
     }
+}
+
+/// An ellipsoid of half extents `h` (or the half of it over its middle,
+/// `dome`) as a convex hull of points on it, as dense as food.
+fn lump(h: Vec3, dome: bool) -> ColliderBuilder {
+    use std::f32::consts::{FRAC_PI_2, PI, TAU};
+    let mut points = Vec::new();
+    let rings = 6;
+    for r in 0..=rings {
+        let t = r as f32 / rings as f32 * if dome { FRAC_PI_2 } else { PI };
+        let n = if r == 0 || r == rings && !dome { 1 } else { 10 };
+        for s in 0..n {
+            let a = s as f32 / n as f32 * TAU;
+            let p = Vec3::new(t.sin() * a.cos(), t.cos(), t.sin() * a.sin()) * h;
+            points.push(rv(p));
+        }
+    }
+    ColliderBuilder::convex_hull(&points)
+        .unwrap_or_else(|| ColliderBuilder::cuboid(h.x, h.y, h.z))
+        .density(900.0)
 }

@@ -560,6 +560,10 @@ impl Play {
                     }
                     self.notices.push("the bell rang".into());
                 }
+                GameEvent::Scoop { food, n, .. } => {
+                    self.notices
+                        .push(format!("scooped {n} bits of {}", food.name()));
+                }
                 GameEvent::Splat { food, hard, .. } => {
                     self.notices.push(format!(
                         "a handful of {} {}",
@@ -567,7 +571,7 @@ impl Play {
                         if hard {
                             "went everywhere"
                         } else {
-                            "fell apart"
+                            "tipped out"
                         }
                     ));
                 }

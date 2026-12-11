@@ -211,9 +211,12 @@ pub enum Model {
     PitchTorch,
     /// A wooden rope/zipline anchor post.
     RopePost,
+    /// A canteen tray: a plate with a low rim all round, its origin in
+    /// the plate's middle, its top +Y.
+    Tray,
 }
 
-pub const MODELS: [Model; 26] = [
+pub const MODELS: [Model; 27] = [
     Model::Door,
     Model::Drawer,
     Model::Lever,
@@ -240,7 +243,15 @@ pub const MODELS: [Model; 26] = [
     Model::Kindling,
     Model::PitchTorch,
     Model::RopePost,
+    Model::Tray,
 ];
+
+/// A tray's half extents over its rim; its plate's half thickness; how
+/// high the rim stands over the plate, and how thick it is.
+pub const TRAY_HALF: Vec3 = Vec3::new(0.23, 0.012, 0.16);
+pub const TRAY_PLATE: f32 = 0.006;
+pub const TRAY_RIM: f32 = 0.026;
+pub const TRAY_RIM_THICK: f32 = 0.008;
 
 /// Where the hook sits in the harpoon's tube (its base), in the harpoon's
 /// frame: it leaves along -Z.
@@ -889,6 +900,45 @@ impl Model {
                     Glow,
                 ),
             ],
+            Model::Tray => {
+                let h = TRAY_HALF;
+                let (plate, rim, t) = (TRAY_PLATE, TRAY_RIM, TRAY_RIM_THICK);
+                // The rim from the plate's underside to over its top.
+                let up = 0.5 * (rim + plate);
+                let mid = Vec3::Y * (up - plate);
+                vec![
+                    part(
+                        Prim::Box(Vec3::new(h.x, plate, h.z)),
+                        Vec3::ZERO,
+                        None,
+                        Plain,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(h.x, up, 0.5 * t)),
+                        mid + Vec3::Z * (h.z - 0.5 * t),
+                        None,
+                        Plain,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(h.x, up, 0.5 * t)),
+                        mid - Vec3::Z * (h.z - 0.5 * t),
+                        None,
+                        Plain,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.5 * t, up, h.z - t)),
+                        mid + Vec3::X * (h.x - 0.5 * t),
+                        None,
+                        Plain,
+                    ),
+                    part(
+                        Prim::Box(Vec3::new(0.5 * t, up, h.z - t)),
+                        mid - Vec3::X * (h.x - 0.5 * t),
+                        None,
+                        Plain,
+                    ),
+                ]
+            }
             Model::Kindling => {
                 let h = KINDLING_HALF;
                 vec![
@@ -1028,6 +1078,7 @@ impl Model {
             Model::Kindling => 1.5,
             Model::PitchTorch => 0.5,
             Model::RopePost => 25.0,
+            Model::Tray => 0.6,
         }
     }
 
@@ -1196,6 +1247,7 @@ impl Model {
             Model::Kindling => KINDLING_HALF.y,
             Model::PitchTorch => 0.26,
             Model::RopePost => ROPE_POST_HALF.y,
+            Model::Tray => TRAY_PLATE,
         }
     }
 
@@ -1226,6 +1278,7 @@ impl Model {
             Model::Kindling => KINDLING_HALF.y,
             Model::PitchTorch => 0.04,
             Model::RopePost => ROPE_POST_HALF.x,
+            Model::Tray => TRAY_HALF.z,
         }
     }
 
@@ -1257,6 +1310,7 @@ impl Model {
             Model::Kindling => "kindling",
             Model::PitchTorch => "torch",
             Model::RopePost => "rope post",
+            Model::Tray => "tray",
         }
     }
 }
