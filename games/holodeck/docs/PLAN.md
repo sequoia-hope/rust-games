@@ -14,11 +14,13 @@ game*; DECISIONS H17). Each ends playable in the headset.
   to show the room; lunch in the cafeteria; the day done. Nothing goes
   wrong. *Built as the owner's second direction asked (H34 to H37), and
   played through by the scripted body (below); not worn.*
-- **Level 2. Deck 5, tentacles.** Day two: the arms are tentacles from a
-  little past the wrist, 18 inches past the hand to a blunt tip, a soft
-  body that sags and swings (H38). *Built as the bare feel of them, a
-  room and nothing to do yet: its training is to be designed with the
-  owner.*
+- **Level 2. Deck 5, tentacles.** Day two: the trainee is in a mining
+  suit whose arms are tentacles from the elbow, bending at the wrist with
+  the hand and running on 18 inches past it, a spring-wire soft body
+  (H38, H39). Its training is the owner's design: an ore belt, shiny
+  rocks taken off it with the suckers at the right moment and dropped in
+  bins (H40). *Built and played by the scripted body; the belt not worn
+  yet.*
 - **Level 3 and on. More training decks** off the atrium: a power drill
   and screws, rope skills. The owner's direction on the story comes
   first.
@@ -228,6 +230,40 @@ the watch on the tentacle (H38).
   target and which way (left or right, high or low); the body reads its
   tentacles and can `swing` its arms; `tests/playthrough.rs` goes to
   Deck 5 from the card and from the menu.
+
+**Level 2, the suit and the belt** (2026-12-10; played by the scripted
+body and pictured, not worn), the owner's direction after wearing the
+first cut: the tentacle up to the elbow, the forearm straight, a bend at
+the wrist as the hand bends (more than it), then a spring wire stiff by
+the wrist and limp at the tip; no shivering when still; the tentacles
+part of a space suit; a conveyor of rocks, shiny ones grabbed with the
+suckers on the trigger, timed.
+
+- The shiver the owner saw was two things: the old bend pulled each bead
+  without pushing back on the ones before it (energy fed in each frame,
+  a flutter), and Deck 5 is a kilometre out, where an f32 resolves 60
+  micrometres, more than gravity moves a bead in a step. Both are fixed
+  (H39) and tested: held still, nothing moves more than that rounding in
+  a frame, in the tentacle's own tests and in the game in Deck 5
+  (`tests/deck5.rs`); knocked, it swings and is still again within two
+  seconds.
+- The arm: an elbow guessed from the head and the hand (`Arm::estimate`),
+  the forearm held straight to the wrist, the tentacle leaving the wrist
+  1.6 times as bent as the hand is; a white suit cuff with a steel collar
+  at the elbow; the watch on the forearm at the wrist.
+- `hd_sim::mine`, the belt (H40): rocks of 6 to 15 cm, about two in five
+  shiny, come every 1.4 to 2.6 s for a 90 s shift at 0.28 m/s; the
+  trigger fires a tentacle's suckers for 0.35 s; a rock touched in that
+  time sticks while the trigger is held, and weighs the tentacle down by
+  its size; ore let go over either bin is banked, slag there is counted
+  against, ore off the end or on the floor is lost. A board over the belt
+  keeps the tally and the time; the menu runs another shift.
+- Ten lines for Tamsin (four of them rewritten for the suit), recorded.
+- For agent testers: the body reads the belt and the board, and can
+  `slap` a tentacle down across a passing rock (squeezing at a chosen
+  moment of the downswing), `bin` what it holds, `squeeze` and `ease`;
+  a squeeze that bites on nothing says how far the nearest rock was.
+  `tests/playthrough.rs` plays a shift through and runs another.
 
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's

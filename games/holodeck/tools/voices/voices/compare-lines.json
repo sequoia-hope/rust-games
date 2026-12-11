@@ -14,25 +14,25 @@
    "gruff": 346.2,
    "pleased": 286.5
   },
-  "min_mood_pair": 0.533,
+  "min_mood_pair": 0.532,
   "mood_pairs": {
-   "gruff~pleased": 0.533
+   "gruff~pleased": 0.532
   }
  },
  "guide": {
   "median_f0_hz": {
-   "breezy": 340.8,
-   "brisk": 344.2,
+   "breezy": 344.7,
+   "brisk": 346.7,
    "offhand-dark": 342.2,
    "urgent": 398.3
   },
   "min_mood_pair": 0.585,
   "mood_pairs": {
-   "breezy~brisk": 0.809,
-   "breezy~offhand-dark": 0.768,
-   "breezy~urgent": 0.622,
-   "brisk~offhand-dark": 0.708,
-   "brisk~urgent": 0.605,
+   "breezy~brisk": 0.815,
+   "breezy~offhand-dark": 0.774,
+   "breezy~urgent": 0.635,
+   "brisk~offhand-dark": 0.712,
+   "brisk~urgent": 0.606,
    "offhand-dark~urgent": 0.585
   }
  },

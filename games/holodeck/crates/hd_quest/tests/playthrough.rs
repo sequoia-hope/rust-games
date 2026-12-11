@@ -203,3 +203,75 @@ fn day_two_is_deck_five_and_the_arms_are_tentacles() {
     pick(&mut b, "Skip to Deck 5 (tentacles)");
     check(&mut b);
 }
+
+/// Deck 5's belt, played with the tentacles: shiny rocks taken off it as
+/// they pass and dropped in the bins, a shift to its end, and another.
+#[test]
+fn a_shift_at_the_belt_banks_ore_and_another_can_be_run() {
+    use hd_sim::mine::{self, Where};
+    let mut b = arrival(0.6);
+    b.act("menu").expect("the menu");
+    let shift = |b: &Body| {
+        b.play.menu.as_ref().and_then(|m| {
+            m.rows
+                .iter()
+                .position(|r| r.text == "Skip to Deck 5 (tentacles)")
+        })
+    };
+    let k = shift(&b).expect("the skip") + 1;
+    b.act(&format!("pick {k}")).expect("picked");
+    b.run(20.0);
+    assert!(b.play.game.mine().shift.is_some(), "the belt runs");
+    let mut tries = 0;
+    while b.play.game.mine().running() && tries < 60 {
+        let me = b.eye().position;
+        let next = b
+            .play
+            .game
+            .mine()
+            .rocks
+            .iter()
+            .filter(|r| r.ore && r.place == Where::Belt)
+            .map(|r| ((r.at - me).dot(mine::belt_way()), r.id))
+            .filter(|(rel, _)| *rel > -1.2 && *rel < 0.2)
+            .max_by(|a, b| a.0.total_cmp(&b.0));
+        let Some((rel, id)) = next else {
+            b.run(0.5);
+            continue;
+        };
+        tries += 1;
+        // Wait for it to come near, then take it with the nearer arm.
+        if rel < -0.45 {
+            b.run((-0.45 - rel) / mine::BELT_SPEED);
+        }
+        let (h, bin) = if rel < -0.1 {
+            ("left", "left-bin")
+        } else {
+            ("right", "right-bin")
+        };
+        let got = b.act(&format!("slap {h} rock-{id} 0.6")).expect("slapped");
+        if got.contains("comes up stuck") {
+            b.act(&format!("bin {h} {bin}")).expect("binned");
+        } else {
+            b.act(&format!("ease {h}")).expect("eased");
+        }
+    }
+    b.run(20.0);
+    let m = b.play.game.mine();
+    assert!(m.done(), "the shift ends");
+    assert!(m.tally.ore >= 4, "only {:?}", m.tally);
+    assert_eq!(m.tally.slag, 0);
+    assert!(b.observe().contains("the shift is over"));
+    // Another shift, from the menu.
+    b.act("menu").expect("the menu");
+    let again = b
+        .play
+        .menu
+        .as_ref()
+        .and_then(|m| m.rows.iter().position(|r| r.text == "Run the belt again"))
+        .expect("another shift on the menu")
+        + 1;
+    b.act(&format!("pick {again}")).expect("picked");
+    assert!(b.play.game.mine().running());
+    assert_eq!(b.play.game.mine().tally, Default::default());
+}

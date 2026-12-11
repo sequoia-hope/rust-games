@@ -407,6 +407,11 @@ impl Play {
                 self.reported = true;
                 self.notices.push("on to Deck 5".into());
             }
+            Pick::Shift => {
+                self.game.another_shift();
+                self.menu = None;
+                self.notices.push("another shift".into());
+            }
             Pick::Card => {
                 self.menu = self
                     .game
@@ -555,6 +560,25 @@ impl Play {
                 }
                 GameEvent::PutBack { prop, .. } => {
                     self.notices.push(format!("put back: prop {prop}"));
+                }
+                // The belt: the suckers felt in the arm that fires them.
+                GameEvent::Mine(m) => {
+                    use hd_sim::mine::MineEvent as M;
+                    match m {
+                        M::Fired { hand } => self.jolt[hand] = self.jolt[hand].max(0.2),
+                        M::Bit { hand, id, ore } => {
+                            self.jolt[hand] = 0.8;
+                            self.notices.push(format!("bit rock {id} (ore: {ore})"));
+                        }
+                        M::Binned { ore, id, .. } => {
+                            self.notices
+                                .push(format!("rock {id} in a bin (ore: {ore})"));
+                        }
+                        M::Lost { id, .. } => self.notices.push(format!("ore {id} lost")),
+                        M::Started => self.notices.push("the belt starts".into()),
+                        M::Ended => self.notices.push("the shift ends".into()),
+                        M::Whiffed { .. } | M::LetGo { .. } => {}
+                    }
                 }
             }
         }
@@ -778,7 +802,7 @@ impl Play {
             // Your own arms, down to their tips.
             Beat::Tentacles => {
                 for t in g.tentacles().iter().flatten() {
-                    out.push(t.at[hd_sim::tentacle::HELD.len()]);
+                    out.push(t.at[hd_sim::tentacle::ROOT]);
                     out.push(t.tip());
                 }
             }

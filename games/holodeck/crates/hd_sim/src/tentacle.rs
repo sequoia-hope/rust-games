@@ -1,67 +1,85 @@
-//! A tentacle where a hand was (Deck 5): a chain of beads, a soft body by
-//! position-based dynamics. The forearm end is held by the hand, from a
-//! little past the wrist to the knuckles; the rest, 18 inches of it,
-//! hangs from there and flops: it falls, it swings when the arm moves,
-//! it stiffens toward the root and goes limp toward its blunt tip, and it
-//! drags on what it lies on (wet and a little sticky).
+//! A tentacle where a hand was (Deck 5): the suit's manipulator arm, a
+//! chain of beads solved as a soft body by position-based dynamics.
+//!
+//! From the elbow to the wrist it is the forearm, straight and held. At
+//! the wrist it bends the way the hand bends, a little more than the hand
+//! does; from there it runs on, the length of a hand and 18 inches more,
+//! like a spring wire: stiff by the wrist, limp toward its blunt tip. It
+//! falls, swings when the arm moves, and comes to rest when the arm is
+//! still. It drags on what it lies on (wet and a little sticky).
+//!
+//! Nothing tracks the elbow: [`Arm::estimate`] guesses it from the hand
+//! and the head, a shoulder below the eyes and a two-bone reach to the
+//! wrist, leaned toward the line the hand's own forearm axis gives.
+//!
+//! The solver keeps a fixed small step whatever the frame rate, and its
+//! bend constraint pushes the beads on either side of a bend as it pulls
+//! the bend straight, so it never feeds energy into the chain: held
+//! still, it is still.
 //!
 //! The hand frame is the playground's (`vp_sim::HandView::pose`): palm
 //! down (-Y), fingers -Z, the forearm toward +Z.
 
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use vp_sim::Pose;
 
-/// How far the tentacle runs on past the hand, m (18 inches).
-pub const REACH: f32 = 0.457;
-/// Its radius over the forearm and the hand: about a hand across.
+/// Elbow to wrist, m.
+pub const FOREARM: f32 = 0.27;
+/// Shoulder to elbow, m.
+pub const UPPER_ARM: f32 = 0.30;
+/// From the wrist to the tip, m: where the hand was, and 18 inches on.
+pub const REACH: f32 = 0.62;
+/// Its radius over the forearm: about a hand across.
 pub const RADIUS: f32 = 0.043;
 /// Its radius at the tip: blunt, not a point.
 pub const TIP_RADIUS: f32 = 0.016;
-/// Where the held part runs, in the hand frame: from a little past the
-/// wrist (the watch sits at `level::WRIST`, z 0.10) to the knuckles. The
-/// axis sits low enough that the watch rests on top of it as it rests on
-/// a wrist.
-pub const HELD: [Vec3; 4] = [
-    Vec3::new(0.0, -0.013, 0.19),
-    Vec3::new(0.0, -0.013, 0.10),
-    Vec3::new(0.0, -0.015, 0.02),
-    Vec3::new(0.0, -0.018, -0.06),
-];
-/// How many beads hang free past the knuckles.
-pub const FREE: usize = 14;
+/// The wrist in the hand frame, on the tentacle's axis (the watch sits
+/// on top of it there, at `level::WRIST`).
+pub const WRIST_IN_HAND: Vec3 = Vec3::new(0.0, -0.013, 0.10);
+/// How much more than the hand the tentacle bends at the wrist.
+const BEND_GAIN: f32 = 1.6;
+/// Beads held along the forearm, from the elbow to the wrist.
+pub const FOREARM_BEADS: usize = 4;
+/// The first free bead; the one before it is held just past the wrist,
+/// the way the hand points.
+pub const ROOT: usize = FOREARM_BEADS + 1;
+/// Free beads past the wrist.
+pub const FREE: usize = 16;
 /// All the beads.
-pub const BEADS: usize = HELD.len() + FREE;
-/// Space between free beads, m.
-pub const LINK: f32 = REACH / FREE as f32;
+pub const BEADS: usize = ROOT + FREE;
+/// Space between beads past the wrist, m.
+pub const LINK: f32 = REACH / (FREE + 1) as f32;
+/// The suckers start about where the knuckles were.
+pub const SUCKERS_FROM: usize = ROOT + 2;
 
 const GRAVITY: f32 = 9.81;
-/// Steps of the solver to a frame, and passes of its constraints to a
-/// step.
-const SUBSTEPS: usize = 4;
-const PASSES: usize = 3;
+/// The solver's step, s: fixed, so it acts the same at any frame rate.
+pub const STEP: f32 = 1.0 / 480.0;
+/// Passes of the links to a step.
+const PASSES: usize = 2;
 /// How much of its speed a bead keeps over a second in air.
-const AIR_KEEP: f32 = 0.06;
+const AIR_KEEP: f32 = 0.02;
 /// How much a bead keeps of its speed along a surface it touches, a step:
 /// wet, a little sticky.
-const DRAG: f32 = 0.55;
-/// How far a hand may move in one frame before the tentacle is carried
+const DRAG: f32 = 0.85;
+/// How far the wrist may move in one frame before the tentacle is carried
 /// along whole (a teleport), m.
 const JUMP: f32 = 0.6;
 
-/// How stiff the tentacle is at free bead `k` (0 at the knuckles): firm
-/// near the hand, limp at the tip. The share of the way to straight a
-/// bead is pulled each pass.
+/// How much of the way to straight each bend is pulled a step, at free
+/// bead `k` from the wrist: a spring wire, firm at the wrist and limp at
+/// the tip.
 fn stiffness(k: usize) -> f32 {
     let u = k as f32 / (FREE - 1) as f32;
-    0.03 * (1.0 - u).powf(2.0) + 0.002
+    1.0 * (1.0 - u).powf(0.7) + 0.05
 }
 
 /// The tentacle's radius at bead `i`.
 pub fn radius(i: usize) -> f32 {
-    if i < HELD.len() {
+    if i < ROOT {
         return RADIUS;
     }
-    let u = (i - HELD.len() + 1) as f32 / FREE as f32;
+    let u = (i - ROOT + 1) as f32 / FREE as f32;
     RADIUS + (TIP_RADIUS - RADIUS) * u.powf(1.15)
 }
 
@@ -72,23 +90,160 @@ pub struct Block {
     pub half: Vec3,
 }
 
+/// A ball the beads are kept out of: a rock.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ball {
+    pub center: Vec3,
+    pub radius: f32,
+}
+
+/// What the tentacle is kept out of.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct World<'a> {
+    pub blocks: &'a [Block],
+    pub balls: &'a [Ball],
+}
+
+/// Where the arm is: the forearm from elbow to wrist, and the way the
+/// tentacle leaves the wrist.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Arm {
+    pub elbow: Vec3,
+    pub wrist: Vec3,
+    /// The way the tentacle runs on from the wrist, a unit vector.
+    pub point: Vec3,
+    /// The back of the forearm, square to it, a unit vector.
+    pub up: Vec3,
+}
+
+impl Arm {
+    /// The arm whose hand is at `hand`, the head at `head`; `right` for
+    /// the right arm. The elbow is a guess: where a two-bone arm from a
+    /// shoulder below the eyes would put it, swung halfway to where the
+    /// hand's own forearm axis says.
+    pub fn estimate(hand: Pose, head: Pose, right: bool) -> Arm {
+        let s = if right { 1.0 } else { -1.0 };
+        let fwd = {
+            let f = head.rotation * Vec3::NEG_Z;
+            Vec3::new(f.x, 0.0, f.z).normalize_or(Vec3::NEG_Z)
+        };
+        let side = fwd.cross(Vec3::Y);
+        let shoulder = head.position + side * (0.19 * s) - Vec3::Y * 0.25 - fwd * 0.06;
+        let wrist = hand.apply(WRIST_IN_HAND);
+        // Two bones from the shoulder to the wrist, the elbow down and
+        // out and a little back.
+        let d = wrist - shoulder;
+        let dir = d.normalize_or(Vec3::NEG_Y);
+        let dist = d.length().clamp(0.08, UPPER_ARM + FOREARM - 0.002);
+        let along = (UPPER_ARM * UPPER_ARM - FOREARM * FOREARM + dist * dist) / (2.0 * dist);
+        let high = (UPPER_ARM * UPPER_ARM - along * along).max(0.0).sqrt();
+        let pole = side * (0.4 * s) - Vec3::Y - fwd * 0.3;
+        let off = (pole - dir * pole.dot(dir)).normalize_or(Vec3::NEG_Y);
+        let ik_elbow = shoulder + dir * along + off * high;
+        let by_body = (ik_elbow - wrist).normalize_or(hand.rotation * Vec3::Z);
+        let by_hand = hand.rotation * Vec3::Z;
+        let back = (by_body + by_hand).normalize_or(by_body);
+        let elbow = wrist + back * FOREARM;
+        // The bend at the wrist, made more of.
+        let fingers = hand.rotation * Vec3::NEG_Z;
+        let (axis, angle) = Quat::from_rotation_arc(-back, fingers).to_axis_angle();
+        let point = if angle > 1e-4 && axis.is_finite() {
+            Quat::from_axis_angle(axis, (angle * BEND_GAIN).min(1.9)) * -back
+        } else {
+            fingers
+        };
+        let up = {
+            let u = hand.rotation * Vec3::Y;
+            (u - back * u.dot(back)).normalize_or(back.any_orthonormal_vector())
+        };
+        Arm {
+            elbow,
+            wrist,
+            point: point.normalize_or(fingers),
+            up,
+        }
+    }
+
+    /// Held bead `i` (below [`ROOT`]).
+    pub fn bead(&self, i: usize) -> Vec3 {
+        if i < FOREARM_BEADS {
+            let u = i as f32 / (FOREARM_BEADS - 1) as f32;
+            self.elbow.lerp(self.wrist, u)
+        } else {
+            self.wrist + self.point * LINK
+        }
+    }
+
+    /// A frame at the wrist on the forearm's axis: -Z toward the hand,
+    /// +Y the back of the forearm. The watch is worn here.
+    pub fn wrist_frame(&self) -> Pose {
+        let back = (self.elbow - self.wrist).normalize_or(Vec3::Z);
+        let up = (self.up - back * self.up.dot(back)).normalize_or(back.any_orthonormal_vector());
+        let x = up.cross(back);
+        let rotation = Quat::from_mat3(&glam::Mat3::from_cols(x, up, back)).normalize();
+        Pose::new(self.wrist, rotation)
+    }
+
+    fn shifted(&self, by: Vec3) -> Arm {
+        Arm {
+            elbow: self.elbow + by,
+            wrist: self.wrist + by,
+            ..*self
+        }
+    }
+
+    fn lerp(&self, to: &Arm, u: f32) -> Arm {
+        Arm {
+            elbow: self.elbow.lerp(to.elbow, u),
+            wrist: self.wrist.lerp(to.wrist, u),
+            point: self.point.lerp(to.point, u).normalize_or(to.point),
+            up: self.up.lerp(to.up, u).normalize_or(to.up),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tentacle {
-    /// The beads, from the forearm to the tip.
+    /// The beads, from the elbow to the tip, in the world.
     pub at: [Vec3; BEADS],
+    /// The beads as the solver has them, from `origin`, and where they
+    /// were a step ago. Deck 5 is a kilometre out, where an f32 is good
+    /// to a twentieth of a millimetre; gravity moves a bead less than
+    /// that in a step, and the rounding would set the tentacle shivering.
+    local: [Vec3; BEADS],
     was: [Vec3; BEADS],
-    /// The hand it last hung from.
-    hand: Pose,
+    origin: Vec3,
+    /// The arm it last hung from.
+    arm: Arm,
+    /// Time not yet stepped, s.
+    spare: f32,
+    /// A load hung on a bead (a rock in its suckers): which, and its mass
+    /// against a bead's at the wrist.
+    load: Option<(usize, f32)>,
 }
 
 impl Tentacle {
-    /// Hanging straight out of `hand`, still.
-    pub fn new(hand: Pose) -> Tentacle {
+    /// Running straight on from the wrist, still.
+    pub fn new(arm: Arm) -> Tentacle {
         let mut at = [Vec3::ZERO; BEADS];
         for (i, a) in at.iter_mut().enumerate() {
-            *a = hand.apply(local_rest(i));
+            *a = if i < ROOT {
+                arm.bead(i)
+            } else {
+                arm.wrist + arm.point * LINK * (i - FOREARM_BEADS) as f32
+            };
         }
-        Tentacle { at, was: at, hand }
+        let origin = arm.wrist;
+        let local = at.map(|a| a - origin);
+        Tentacle {
+            at,
+            local,
+            was: local,
+            origin,
+            arm,
+            spare: 0.0,
+            load: None,
+        }
     }
 
     /// The tip: the last bead's middle.
@@ -96,142 +251,207 @@ impl Tentacle {
         self.at[BEADS - 1]
     }
 
-    /// A frame of `dt` seconds with the hand at `hand`, kept out of
-    /// `blocks` and of `other`'s beads (the other arm's tentacle).
-    pub fn step(&mut self, dt: f32, hand: Pose, blocks: &[Block], other: Option<&Tentacle>) {
+    /// The arm it hangs from.
+    pub fn arm(&self) -> Arm {
+        self.arm
+    }
+
+    /// Bead `i`'s speed, m/s.
+    pub fn speed(&self, i: usize) -> Vec3 {
+        (self.local[i] - self.was[i]) / STEP
+    }
+
+    /// Hangs `mass` (against a bead's at the wrist) on bead `i`, or takes
+    /// the load off.
+    pub fn set_load(&mut self, load: Option<(usize, f32)>) {
+        self.load = load.filter(|(i, m)| (ROOT..BEADS).contains(i) && *m > 0.0);
+    }
+
+    /// Gives bead `i` a speed of `v` m/s (a knock).
+    pub fn knock(&mut self, i: usize, v: Vec3) {
+        if i >= ROOT {
+            self.was[i] = self.local[i] - v * STEP;
+        }
+    }
+
+    /// The sucker-side bead touching a ball at `center` of `radius`, if
+    /// one is within `slack` of it: the nearest.
+    pub fn touching(&self, center: Vec3, radius_: f32, slack: f32) -> Option<usize> {
+        (SUCKERS_FROM - 1..BEADS)
+            .map(|i| (i, self.at[i].distance(center) - radius_ - radius(i)))
+            .filter(|(_, gap)| *gap < slack)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
+    /// A frame of `dt` seconds with the arm at `arm`, kept out of
+    /// `world` and of `other`'s beads (the other arm's tentacle).
+    pub fn step(&mut self, dt: f32, arm: Arm, world: World, other: Option<&Tentacle>) {
         if !dt.is_finite() || dt <= 0.0 {
             return;
         }
         // A teleport carries the whole tentacle along, as it carries
         // the arm.
-        if (hand.position - self.hand.position).length() > JUMP {
-            let carry = hand.then(self.hand.inverse());
+        if (arm.wrist - self.arm.wrist).length() > JUMP {
+            let carry = arm.wrist_frame().then(self.arm.wrist_frame().inverse());
+            let origin = arm.wrist;
             for i in 0..BEADS {
-                self.at[i] = carry.apply(self.at[i]);
-                self.was[i] = carry.apply(self.was[i]);
+                self.local[i] = carry.apply(self.local[i] + self.origin) - origin;
+                self.was[i] = carry.apply(self.was[i] + self.origin) - origin;
             }
-            self.hand = hand;
+            self.origin = origin;
+            self.arm = arm;
         }
-        let h = dt.min(1.0 / 30.0) / SUBSTEPS as f32;
-        let keep = AIR_KEEP.powf(h);
-        let from = self.hand;
-        for s in 1..=SUBSTEPS {
-            // The held beads go with the hand, eased through the frame.
-            let u = s as f32 / SUBSTEPS as f32;
-            let now = Pose::new(
-                from.position.lerp(hand.position, u),
-                from.rotation.slerp(hand.rotation, u),
-            );
-            for (i, p) in HELD.iter().enumerate() {
-                self.was[i] = self.at[i];
-                self.at[i] = now.apply(*p);
-            }
-            // The free ones fly on as they were going, and fall.
-            for i in HELD.len()..BEADS {
-                let v = (self.at[i] - self.was[i]) * keep;
-                self.was[i] = self.at[i];
-                self.at[i] += v + Vec3::NEG_Y * GRAVITY * h * h;
-            }
-            for _ in 0..PASSES {
-                self.shape();
-                self.collide(blocks, other);
-            }
-            // What stretch is left, out of the links from the root on: a
-            // flesh that never pulls out like taffy.
-            for i in HELD.len()..BEADS {
-                let d = self.at[i] - self.at[i - 1];
-                let len = d.length();
-                if len > gap(i) * 1.02 {
-                    self.at[i] = self.at[i - 1] + d * (gap(i) * 1.02 / len);
-                }
-            }
+        self.spare = (self.spare + dt.min(0.1)).min(0.1);
+        let steps = (self.spare / STEP) as usize;
+        self.spare -= steps as f32 * STEP;
+        // The world as the solver sees it: from the origin.
+        let o = self.origin;
+        let blocks: Vec<Block> = world
+            .blocks
+            .iter()
+            .map(|b| Block {
+                center: b.center - o,
+                ..*b
+            })
+            .collect();
+        let balls: Vec<Ball> = world
+            .balls
+            .iter()
+            .map(|b| Ball {
+                center: b.center - o,
+                ..*b
+            })
+            .collect();
+        let others = other.map(|t| t.at.map(|p| p - o));
+        let near = World {
+            blocks: &blocks,
+            balls: &balls,
+        };
+        let from = self.arm.shifted(-o);
+        let to = arm.shifted(-o);
+        for s in 1..=steps {
+            let now = from.lerp(&to, s as f32 / steps as f32);
+            self.substep(&now, near, others.as_ref());
         }
-        self.hand = hand;
+        if steps > 0 {
+            self.arm = arm;
+        }
+        self.at = self.local.map(|p| p + o);
         // Nothing ever comes out of a solver like this as NaN, but if it
         // did, the tentacle would be lost from sight for good.
-        if self.at.iter().any(|a| !a.is_finite()) {
-            *self = Tentacle::new(hand);
+        if self.local.iter().any(|a| !a.is_finite()) {
+            *self = Tentacle::new(arm);
         }
     }
 
-    /// Bends each bead toward straight, then holds each link to its
-    /// length, both its ends moving but for the held ones.
-    fn shape(&mut self) {
-        let n = HELD.len();
-        let pull = |at: &mut [Vec3; BEADS], a: usize, b: usize, rest: f32, k: f32| {
-            let (wa, wb) = (if a < n { 0.0 } else { 1.0 }, 1.0);
-            let d = at[b] - at[a];
-            let len = d.length();
-            if len < 1e-6 {
-                return;
+    fn weight(&self, i: usize) -> f32 {
+        if i < ROOT {
+            return 0.0;
+        }
+        let r = radius(i) / RADIUS;
+        let mut m = (r * r).max(0.25);
+        if let Some((b, extra)) = self.load
+            && b == i
+        {
+            m += extra;
+        }
+        1.0 / m
+    }
+
+    fn substep(&mut self, arm: &Arm, world: World, other: Option<&[Vec3; BEADS]>) {
+        let keep = AIR_KEEP.powf(STEP);
+        for i in 0..ROOT {
+            self.was[i] = self.local[i];
+            self.local[i] = arm.bead(i);
+        }
+        for i in ROOT..BEADS {
+            let v = (self.local[i] - self.was[i]) * keep;
+            self.was[i] = self.local[i];
+            self.local[i] += v + Vec3::NEG_Y * GRAVITY * STEP * STEP;
+        }
+        let w: [f32; BEADS] = std::array::from_fn(|i| self.weight(i));
+        for _ in 0..PASSES {
+            // The bends: each three beads drawn toward a straight line, the
+            // middle one one way and its neighbours the other, so the pull
+            // is balanced.
+            for i in ROOT - 1..BEADS - 1 {
+                let (a, b, c) = (i - 1, i, i + 1);
+                let bend = self.local[a] - 2.0 * self.local[b] + self.local[c];
+                let sum = w[a] + 4.0 * w[b] + w[c];
+                if sum <= 0.0 {
+                    continue;
+                }
+                let fix = bend * (stiffness(c - ROOT) / sum);
+                self.local[a] -= fix * w[a];
+                self.local[b] += fix * (2.0 * w[b]);
+                self.local[c] -= fix * w[c];
             }
-            let fix = d * ((len - rest) / len) * (k / (wa + wb));
-            at[a] += fix * wa;
-            at[b] -= fix * wb;
-        };
-        // The bend: each bead drawn toward going on straight from the
-        // two before it.
-        for k in 0..FREE {
-            let i = n + k;
-            let (a, b) = (self.at[i - 2], self.at[i - 1]);
-            let on = b + (b - a).normalize_or(Vec3::NEG_Z) * gap(i);
-            self.at[i] += (on - self.at[i]) * stiffness(k);
+            // The links, held to their lengths.
+            for i in ROOT..BEADS {
+                self.link(i, &w);
+            }
+            for i in (ROOT..BEADS).rev() {
+                self.link(i, &w);
+            }
         }
-        for i in n..BEADS {
-            pull(&mut self.at, i - 1, i, gap(i), 1.0);
-        }
-        for i in (n..BEADS).rev() {
-            pull(&mut self.at, i - 1, i, gap(i), 1.0);
+        self.collide(world, other);
+        // What stretch is left, from the root on: a flesh that never
+        // pulls out like taffy.
+        for i in ROOT..BEADS {
+            let d = self.local[i] - self.local[i - 1];
+            let len = d.length();
+            if len > LINK * 1.03 {
+                self.local[i] = self.local[i - 1] + d * (LINK * 1.03 / len);
+            }
         }
     }
 
-    /// Pushes free beads out of the blocks and the other tentacle; a bead
+    fn link(&mut self, i: usize, w: &[f32; BEADS]) {
+        let (a, b) = (i - 1, i);
+        let sum = w[a] + w[b];
+        let d = self.local[b] - self.local[a];
+        let len = d.length();
+        if sum <= 0.0 || len < 1e-6 {
+            return;
+        }
+        let fix = d * ((len - LINK) / len / sum);
+        self.local[a] += fix * w[a];
+        self.local[b] -= fix * w[b];
+    }
+
+    /// Pushes free beads out of the world and the other tentacle; a bead
     /// on something drags along it.
-    fn collide(&mut self, blocks: &[Block], other: Option<&Tentacle>) {
-        for i in HELD.len()..BEADS {
+    fn collide(&mut self, world: World, other: Option<&[Vec3; BEADS]>) {
+        for i in ROOT..BEADS {
             let r = radius(i);
             let mut touched = false;
-            for b in blocks {
-                if let Some(out) = push_out(self.at[i], r, b) {
-                    self.at[i] += out;
+            for b in world.blocks {
+                if let Some(out) = push_out(self.local[i], r, b) {
+                    self.local[i] += out;
                     touched = true;
                 }
             }
+            let mut ball = |center: Vec3, reach: f32, at: &mut Vec3| {
+                let d = *at - center;
+                let len = d.length();
+                if len < reach && len > 1e-6 {
+                    *at += d * ((reach - len) / len);
+                    touched = true;
+                }
+            };
+            for b in world.balls {
+                ball(b.center, r + b.radius, &mut self.local[i]);
+            }
             if let Some(o) = other {
-                for (j, q) in o.at.iter().enumerate() {
-                    let reach = r + radius(j);
-                    let d = self.at[i] - *q;
-                    let len = d.length();
-                    if len < reach && len > 1e-6 {
-                        self.at[i] += d * ((reach - len) / len);
-                        touched = true;
-                    }
+                for (j, q) in o.iter().enumerate() {
+                    ball(*q, r + radius(j), &mut self.local[i]);
                 }
             }
             if touched {
-                self.was[i] = self.at[i] - (self.at[i] - self.was[i]) * DRAG;
+                self.was[i] = self.local[i] - (self.local[i] - self.was[i]) * DRAG;
             }
         }
-    }
-}
-
-/// Bead `i` at rest in the hand frame: the held ones where they are held,
-/// the free ones straight on from the knuckles.
-fn local_rest(i: usize) -> Vec3 {
-    let n = HELD.len();
-    if i < n {
-        return HELD[i];
-    }
-    let dir = (HELD[n - 1] - HELD[n - 2]).normalize();
-    HELD[n - 1] + dir * LINK * (i - n + 1) as f32
-}
-
-/// The length of the link into bead `i`.
-fn gap(i: usize) -> f32 {
-    if i < HELD.len() {
-        (HELD[i] - HELD[i - 1]).length()
-    } else {
-        LINK
     }
 }
 
@@ -260,12 +480,18 @@ fn push_out(p: Vec3, r: f32, b: &Block) -> Option<Vec3> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use glam::Quat;
 
     const DT: f32 = 1.0 / 72.0;
 
-    fn hand_at(p: Vec3) -> Pose {
-        Pose::new(p, Quat::IDENTITY)
+    /// A straight arm out ahead (-Z) at `at` (the wrist), the hand
+    /// bent `bend` radians down at the wrist.
+    fn arm_at(at: Vec3, bend: f32) -> Arm {
+        Arm {
+            elbow: at + Vec3::Z * FOREARM,
+            wrist: at,
+            point: Quat::from_rotation_x(-bend) * Vec3::NEG_Z,
+            up: Vec3::Y,
+        }
     }
 
     fn floor() -> Block {
@@ -275,78 +501,186 @@ mod tests {
         }
     }
 
-    #[test]
-    fn held_out_level_it_droops_and_keeps_its_length() {
-        let hand = hand_at(Vec3::new(0.0, 1.2, 0.0));
-        let mut t = Tentacle::new(hand);
-        for _ in 0..(6.0 / DT) as usize {
-            t.step(DT, hand, &[floor()], None);
+    fn run(t: &mut Tentacle, arm: Arm, secs: f32, world: World) {
+        for _ in 0..(secs / DT) as usize {
+            t.step(DT, arm, world, None);
         }
-        let knuckles = hand.apply(HELD[HELD.len() - 1]);
-        // It droops: the tip below the knuckles, but held up some way out
-        // by the root's stiffness, not hanging straight down.
-        let drop = knuckles.y - t.tip().y;
-        let out = knuckles.z - t.tip().z;
-        assert!(drop > 0.15, "the tip hangs {drop} m below the knuckles");
-        assert!(out > 0.05, "the tip is {out} m out from the hand");
-        let mut len = 0.0;
-        for i in HELD.len()..BEADS {
-            len += (t.at[i] - t.at[i - 1]).length();
+    }
+
+    /// The most any bead moves in a frame over `secs`, the arm still.
+    fn most_moved(t: &mut Tentacle, arm: Arm, secs: f32, world: World) -> f32 {
+        let mut most = 0.0f32;
+        for _ in 0..(secs / DT) as usize {
+            let was = t.at;
+            t.step(DT, arm, world, None);
+            for (p, q) in was.iter().zip(&t.at) {
+                most = most.max(p.distance(*q));
+            }
         }
-        assert!((len - REACH).abs() < 0.01, "length {len}");
+        most
+    }
+
+    fn length(t: &Tentacle) -> f32 {
+        (ROOT..BEADS).map(|i| t.at[i].distance(t.at[i - 1])).sum()
     }
 
     #[test]
-    fn it_follows_the_hand_and_swings_behind_it() {
-        let mut hand = hand_at(Vec3::new(0.0, 1.2, 0.0));
-        let mut t = Tentacle::new(hand);
-        for _ in 0..144 {
-            t.step(DT, hand, &[], None);
+    fn held_out_level_it_droops_like_a_spring_wire_and_keeps_its_length() {
+        let arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.0);
+        let mut t = Tentacle::new(arm);
+        run(&mut t, arm, 5.0, World::default());
+        let drop = arm.wrist.y - t.tip().y;
+        let out = arm.wrist.z - t.tip().z;
+        eprintln!("drop {drop} out {out}");
+        // It droops, but the wrist holds it up some way out: not hanging
+        // straight down, not sticking straight out.
+        assert!(drop > 0.15 && drop < 0.4, "the tip hangs {drop} m below");
+        assert!(out > 0.4, "the tip is {out} m out from the wrist");
+        // Stiff by the wrist: the first links barely bend.
+        let first = (t.at[ROOT + 2] - t.at[ROOT - 1]).normalize();
+        assert!(first.dot(Vec3::NEG_Z) > 0.93, "first links {first}");
+        let len = length(&t);
+        assert!((len - (REACH - LINK)).abs() < 0.015, "length {len}");
+    }
+
+    #[test]
+    fn held_still_it_is_still() {
+        for (bend, y) in [(0.0, 1.2), (0.7, 1.2), (-0.6, 1.0), (1.4, 1.4)] {
+            let arm = arm_at(Vec3::new(0.0, y, 0.0), bend);
+            let mut t = Tentacle::new(arm);
+            run(&mut t, arm, 3.0, World::default());
+            let moved = most_moved(&mut t, arm, 2.0, World::default());
+            assert!(
+                moved < 2e-4,
+                "bend {bend}: a bead moved {moved} m in a frame"
+            );
         }
-        // A quick sweep right: the tip lags left of the hand's line.
+        // Lying on the floor too.
+        let arm = arm_at(Vec3::new(0.0, 0.3, 0.0), 0.8);
+        let mut t = Tentacle::new(arm);
+        let w = [floor()];
+        let world = World {
+            blocks: &w,
+            balls: &[],
+        };
+        run(&mut t, arm, 3.0, world);
+        let moved = most_moved(&mut t, arm, 2.0, world);
+        assert!(
+            moved < 2e-4,
+            "on the floor a bead moved {moved} m in a frame"
+        );
+    }
+
+    #[test]
+    fn knocked_it_swings_and_settles() {
+        let arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.3);
+        let mut t = Tentacle::new(arm);
+        run(&mut t, arm, 3.0, World::default());
+        let rest = t.tip();
+        t.knock(BEADS - 1, Vec3::X * 2.0);
+        t.knock(BEADS - 2, Vec3::X * 1.5);
+        let mut far = 0.0f32;
+        for _ in 0..(0.4 / DT) as usize {
+            t.step(DT, arm, World::default(), None);
+            far = far.max(t.tip().distance(rest));
+        }
+        assert!(far > 0.06, "the knock moved the tip only {far} m");
+        // Settled within two seconds of the knock.
+        run(&mut t, arm, 1.6, World::default());
+        let moved = most_moved(&mut t, arm, 0.5, World::default());
+        assert!(moved < 5e-4, "still moving {moved} m a frame");
+        assert!(t.tip().distance(rest) < 0.01, "came back to {}", t.tip());
+    }
+
+    #[test]
+    fn it_bends_at_the_wrist_with_the_hand() {
+        let straight = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.0);
+        let bent = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.6);
+        let (mut a, mut b) = (Tentacle::new(straight), Tentacle::new(bent));
+        run(&mut a, straight, 3.0, World::default());
+        run(&mut b, bent, 3.0, World::default());
+        let way = |t: &Tentacle| (t.at[ROOT + 3] - t.at[FOREARM_BEADS - 1]).normalize();
+        let drop = |t: &Tentacle| -way(t).y;
+        assert!(drop(&b) > drop(&a) + 0.3, "{} {}", way(&a), way(&b));
+    }
+
+    #[test]
+    fn the_same_at_any_frame_rate() {
+        let arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.2);
+        let mut a = Tentacle::new(arm);
+        let mut b = Tentacle::new(arm);
+        for _ in 0..(3.0 * 72.0) as usize {
+            a.step(1.0 / 72.0, arm, World::default(), None);
+        }
+        for _ in 0..(3.0 * 90.0) as usize {
+            b.step(1.0 / 90.0, arm, World::default(), None);
+        }
+        assert!(a.tip().distance(b.tip()) < 0.005);
+    }
+
+    #[test]
+    fn it_follows_the_arm_and_swings_behind_it() {
+        let mut arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.5);
+        let mut t = Tentacle::new(arm);
+        run(&mut t, arm, 2.0, World::default());
         for _ in 0..12 {
-            hand.position.x += 0.04;
-            t.step(DT, hand, &[], None);
+            arm.wrist.x += 0.04;
+            arm.elbow.x += 0.04;
+            t.step(DT, arm, World::default(), None);
         }
         assert!(
-            t.tip().x < hand.position.x - 0.05,
-            "tip {} hand {}",
-            t.tip().x,
-            hand.position.x
+            t.tip().x < arm.wrist.x - 0.05,
+            "tip {} wrist {}",
+            t.tip(),
+            arm.wrist
         );
-        // It settles back under the hand, never more than its length off.
-        for _ in 0..360 {
-            t.step(DT, hand, &[], None);
-        }
-        assert!((t.tip().x - hand.position.x).abs() < 0.03);
-        assert!(t.tip().distance(hand.position) < REACH + 0.12);
+        run(&mut t, arm, 3.0, World::default());
+        assert!((t.tip().x - arm.wrist.x).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_load_weighs_it_down() {
+        let arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.0);
+        let mut t = Tentacle::new(arm);
+        run(&mut t, arm, 3.0, World::default());
+        let light = t.tip().y;
+        t.set_load(Some((BEADS - 3, 4.0)));
+        run(&mut t, arm, 3.0, World::default());
+        assert!(t.tip().y < light - 0.03, "{light} {}", t.tip().y);
     }
 
     #[test]
     fn it_comes_down_onto_the_floor_and_never_through_it() {
-        let hand = hand_at(Vec3::new(0.0, 0.25, 0.0));
-        let mut t = Tentacle::new(hand);
+        let arm = arm_at(Vec3::new(0.0, 0.3, 0.0), 0.9);
+        let mut t = Tentacle::new(arm);
+        let w = [floor()];
         for _ in 0..360 {
-            t.step(DT, hand, &[floor()], None);
-            for i in HELD.len()..BEADS {
+            t.step(
+                DT,
+                arm,
+                World {
+                    blocks: &w,
+                    balls: &[],
+                },
+                None,
+            );
+            for i in ROOT..BEADS {
                 assert!(t.at[i].y > radius(i) - 0.01, "bead {i} at {}", t.at[i].y);
             }
         }
-        // It comes down onto the floor (heaped there: a hand this low
-        // has more tentacle than height).
-        assert!(t.tip().y < 0.12, "tip at {}", t.tip().y);
+        assert!(t.tip().y < 0.05, "tip at {}", t.tip().y);
     }
 
     #[test]
     fn the_two_tentacles_do_not_pass_through_each_other() {
-        let a = hand_at(Vec3::new(-0.06, 1.0, 0.0));
-        let b = hand_at(Vec3::new(0.06, 1.0, 0.0));
+        let a = arm_at(Vec3::new(-0.06, 1.0, 0.0), 1.2);
+        let b = arm_at(Vec3::new(0.06, 1.0, 0.0), 1.2);
         let (mut l, mut r) = (Tentacle::new(a), Tentacle::new(b));
         for _ in 0..360 {
-            l.step(DT, a, &[], Some(&r));
-            r.step(DT, b, &[], Some(&l));
+            l.step(DT, a, World::default(), Some(&r));
+            r.step(DT, b, World::default(), Some(&l));
         }
-        for i in HELD.len()..BEADS {
+        for i in ROOT..BEADS {
             let gap = l.at[i].distance(r.at[i]);
             assert!(gap > 1.6 * radius(i), "bead {i} {gap}");
         }
@@ -354,23 +688,62 @@ mod tests {
 
     #[test]
     fn a_teleport_carries_it_and_a_wild_arm_never_breaks_it() {
-        let mut hand = hand_at(Vec3::new(0.0, 1.2, 0.0));
-        let mut t = Tentacle::new(hand);
-        for _ in 0..72 {
-            t.step(DT, hand, &[floor()], None);
-        }
-        hand.position += Vec3::new(8.0, 0.0, -5.0);
-        t.step(DT, hand, &[floor()], None);
-        assert!(t.tip().distance(hand.position) < REACH + 0.2);
+        let w = [floor()];
+        let world = World {
+            blocks: &w,
+            balls: &[],
+        };
+        let mut arm = arm_at(Vec3::new(0.0, 1.2, 0.0), 0.0);
+        let mut t = Tentacle::new(arm);
+        run(&mut t, arm, 1.0, world);
+        arm = arm_at(Vec3::new(8.0, 1.2, -5.0), 0.0);
+        t.step(DT, arm, world, None);
+        assert!(t.tip().distance(arm.wrist) < REACH + 0.05);
+        let head = Pose::new(Vec3::new(8.0, 1.6, -4.7), Quat::IDENTITY);
         for k in 0..720 {
             let a = k as f32 * 0.37;
-            hand = Pose::new(
+            let hand = Pose::new(
                 Vec3::new(8.0 + a.sin() * 0.5, 1.2 + (2.0 * a).cos() * 0.4, -5.0),
                 Quat::from_rotation_x(a * 1.3) * Quat::from_rotation_y(a * 0.7),
             );
-            t.step(DT, hand, &[floor()], None);
+            arm = Arm::estimate(hand, head, true);
+            t.step(DT, arm, world, None);
             assert!(t.at.iter().all(|p| p.is_finite()));
-            assert!(t.tip().distance(hand.position) < REACH + 0.25);
+            assert!(t.tip().distance(arm.wrist) < REACH + 0.1);
         }
+    }
+
+    #[test]
+    fn the_elbow_is_a_forearm_back_from_the_wrist_and_below_the_shoulder() {
+        let head = Pose::new(Vec3::new(0.0, 1.6, 0.0), Quat::IDENTITY);
+        // The right hand ahead at the waist, palm down, fingers ahead.
+        let hand = Pose::new(Vec3::new(0.25, 1.0, -0.35), Quat::IDENTITY);
+        let arm = Arm::estimate(hand, head, true);
+        assert!((arm.elbow.distance(arm.wrist) - FOREARM).abs() < 1e-4);
+        assert!(arm.elbow.z > arm.wrist.z, "the elbow is behind the wrist");
+        assert!(
+            arm.elbow.y < 1.35 && arm.elbow.y > 0.9,
+            "elbow {}",
+            arm.elbow
+        );
+        // The hand points the way it points, near enough: a straight wrist
+        // for a hand held level ahead.
+        assert!(arm.point.dot(Vec3::NEG_Z) > 0.8, "point {}", arm.point);
+        // Bent down at the wrist: the tentacle leaves it pointing lower
+        // than the hand does.
+        let down = Pose::new(hand.position, Quat::from_rotation_x(-0.6));
+        let bent = Arm::estimate(down, head, true);
+        let fingers = down.rotation * Vec3::NEG_Z;
+        assert!(
+            bent.point.y < fingers.y - 0.05,
+            "{} {}",
+            bent.point,
+            fingers
+        );
+        // The wrist frame's -Z runs down the forearm to the hand.
+        let f = arm.wrist_frame();
+        let toward = f.rotation * Vec3::NEG_Z;
+        assert!(toward.dot((arm.wrist - arm.elbow).normalize()) > 0.999);
+        assert!((f.rotation * Vec3::Y).dot(Vec3::Y) > 0.5);
     }
 }

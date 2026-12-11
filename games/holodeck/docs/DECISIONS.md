@@ -629,7 +629,7 @@ drawn, the watch on the tentacle.
   not Rapier: the playground's simulation stays as it is, and a chain of
   eighteen beads is cheap enough to step four times a frame on a Quest
   1. It is game logic, so it is in `hd_sim` and tested headless.
-- **Four beads are held by the hand**, from 9 cm past the watch to the
+- **Four beads are held by the hand** (superseded by H39), from 9 cm past the watch to the
   knuckles, low enough in the hand frame that the watch rests on top of
   the tentacle as it rests on a wrist; the watch and its needle are
   drawn where they always were, with a longer strap.
@@ -648,4 +648,60 @@ drawn, the watch on the tentacle.
 - **Deck 5 is a place apart**, Deck 7's room again a kilometre north,
   reached by a menu row so the owner can go straight to it; the day's
   card offers it at the end of day one ("Deck 5 tomorrow").
+
+## H39. The tentacle from the elbow, a spring wire, still when still (2026-12-10)
+
+Worn, the first tentacles were a delight and shivered: the owner asked
+for them to start at the elbow, bend at the wrist with the hand, and
+behave like a spring wire, and for a test that a still arm is still.
+
+- **The shiver had two causes.** The bend pulled each bead toward going
+  on straight and nothing else: a force that does not push back on the
+  beads behind it puts energy in (a follower load; the chain fluttered
+  at its tip whatever the damping). And Deck 5 sits at z = -1000, where
+  an f32 resolves 60 micrometres, while gravity moves a bead 43 in a
+  1/480 s step: the rounding alone kept it moving by a centimetre a
+  frame. Tests at the origin passed; the game in Deck 5 did not, and is
+  now tested there too.
+- **The bend is now balanced**: each three beads are drawn toward a
+  straight line, the middle one way and its neighbours the other, so it
+  conserves momentum, inside each of the solver's passes so it can be
+  stiff. Stiffness falls from the wrist (1.05 a pass) to the tip (0.05).
+  Held level, the tip is 26 cm below the wrist and 54 cm out.
+- **A fixed solver step** (1/480 s) whatever the frame rate, and the
+  solver works from an origin at the arm, giving the world its beads
+  each frame.
+- **The elbow is a guess**: a shoulder 25 cm below and 19 cm beside the
+  eyes, a two-bone reach (30 cm and 27 cm) to the wrist with the elbow
+  down and out, swung halfway toward the line the hand's own axis gives.
+  The forearm is held straight; the tentacle leaves the wrist 1.6 times
+  as bent as the hand is from the forearm (the owner: "more curvature,
+  just to give a little fidelity").
+- **It is a suit.** A white cuff with a steel collar ends the sleeve at
+  the elbow, where the tentacle starts: canonically the tentacles are a
+  mining suit's manipulators.
+
+## H40. Deck 5's training is an ore belt (2026-12-10)
+
+The owner's design: a conveyor alongside the trainee, rocks of
+different sizes on it, shiny and dull; the shiny ones grabbed with the
+tentacles, the trigger firing the suckers, timed; as many shiny ones as
+can be had.
+
+- **The belt runs across in front of the trainee at the waist**, left to
+  right, so both arms reach it; it is "alongside" as a sorting line is.
+- **The suckers bite for 0.35 s after the trigger is pulled**, on a rock
+  the tentacle touches in that time, nearest first; holding the trigger
+  holds the rock; firing too soon bites nothing (Tamsin says so once).
+  The timing is the skill the owner asked for, and keeping a tentacle
+  lying on a passing rock is the easy way to get it right.
+- **The ore goes in a bin**, one at each side: grabbing alone would end
+  each catch at the moment it is made; carrying it, heavy on a floppy
+  arm, and dropping it in is the second half of the fun. Slag in a bin
+  counts against; ore that rides off the end is lost. The bins are this
+  build's addition, easily dropped if grabbing alone plays better.
+- **The rocks are not the playground's props**: they ride the belt, hang
+  from a bead, or fall, in `hd_sim::mine` alone, deterministic and
+  tested headless. A held rock's mass is hung on its bead, so a big one
+  drags the tentacle down.
 

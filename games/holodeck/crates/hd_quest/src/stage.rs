@@ -9,7 +9,7 @@
 //! with a curtain of light in the arch so that the room behind the door
 //! is never seen before it is revealed.
 
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Quat, Vec3, Vec4};
 use hd_sim::level::{self, *};
 use hd_sim::lines::Speaker;
 use vp_quest::draw;
@@ -48,6 +48,14 @@ pub struct Stage {
     /// Built again each frame: the tentacles, in Deck 5.
     tentacles: MeshId,
     tentacle_band: MeshId,
+    suit_cuff: MeshId,
+    /// Deck 5's belt: its slats (moved as it runs), the rocks on it
+    /// (built again each frame), and the board's words (built again when
+    /// they change).
+    belt_slats: MeshId,
+    rocks: MeshId,
+    board: MeshId,
+    board_text: String,
     glass: MeshId,
     shuttle: MeshId,
     shuttle_glass: MeshId,
@@ -88,6 +96,11 @@ impl Stage {
             deck5: r.upload(&meshes::deck5_room())?,
             tentacles: r.upload(&empty)?,
             tentacle_band: r.upload(&meshes::tentacle_band(hd_sim::tentacle::RADIUS))?,
+            suit_cuff: r.upload(&meshes::suit_cuff(hd_sim::tentacle::RADIUS))?,
+            belt_slats: r.upload(&meshes::belt_slats())?,
+            rocks: r.upload(&empty)?,
+            board: r.upload(&empty)?,
+            board_text: String::new(),
             glass: r.upload(&meshes::glass())?,
             shuttle: r.upload(&meshes::shuttle())?,
             shuttle_glass: r.upload(&meshes::shuttle_glass())?,
@@ -205,6 +218,36 @@ impl Stage {
         }
         if five {
             items.push(fixed(self.deck5));
+            // The belt, running; the rocks; the board.
+            let m = g.mine();
+            let slide = m.travel % meshes::SLAT;
+            items.push(Item::new(
+                self.belt_slats,
+                Mat4::from_translation(hd_sim::mine::belt_way() * slide),
+            ));
+            if !m.rocks.is_empty() {
+                r.replace(self.rocks, &meshes::rocks(&m.rocks))?;
+                items.push(fixed(self.rocks).kept());
+            }
+            let left = m
+                .shift
+                .map(|t| (hd_sim::mine::SHIFT - t).max(0.0).ceil() as u32);
+            let text = format!(
+                "ORE {}   SLAG {}   LOST {}\n{}",
+                m.tally.ore,
+                m.tally.slag,
+                m.tally.lost,
+                match left {
+                    Some(t) => format!("SHIFT {}:{:02}", t / 60, t % 60),
+                    None if m.done() => "SHIFT OVER".into(),
+                    None => "READY".into(),
+                }
+            );
+            if text != self.board_text {
+                r.replace(self.board, &meshes::board_words(&text))?;
+                self.board_text = text;
+            }
+            items.push(fixed(self.board));
             let mut grid = Item::new(self.grid, Mat4::from_translation(level::DECK5))
                 .cull_at(head)
                 .srgb(deck_color);
@@ -420,10 +463,19 @@ impl Stage {
         // the wrist that wears it.
         let worn = g.watch().and_then(|h| hands[h].pose.map(|p| (h, p)));
         if let Some((h, hand)) = worn {
-            let model = Mat4::from_rotation_translation(
-                hand.rotation,
-                hand.apply(level::WRIST + Vec3::Y * WATCH_HALF.y),
-            );
+            // On a tentacle, on its forearm at the wrist, the way the
+            // forearm lies (the hand may bend away from it).
+            let model = match &tentacles[h] {
+                Some(t) => {
+                    let f = t.arm().wrist_frame();
+                    let up = hd_sim::tentacle::RADIUS + WATCH_HALF.y - 0.001;
+                    Mat4::from_rotation_translation(f.rotation, f.apply(Vec3::Y * up))
+                }
+                None => Mat4::from_rotation_translation(
+                    hand.rotation,
+                    hand.apply(level::WRIST + Vec3::Y * WATCH_HALF.y),
+                ),
+            };
             items.push(Item::new(self.watch, model));
             // On a tentacle, its strap let out to go round it.
             let band = if tentacles[h].is_some() {
@@ -440,14 +492,22 @@ impl Stage {
         // The tentacles, where the hands were.
         if tentacles.iter().any(Option::is_some) {
             let mut mesh = vp_quest::mesh::Mesh::default();
-            for (h, t) in tentacles.iter().enumerate() {
-                let Some(t) = t else { continue };
-                let up = hands[h].pose.map_or(Vec3::Y, |p| p.rotation * Vec3::Y);
+            for t in tentacles.iter().flatten() {
+                let arm = t.arm();
                 mesh.append(&meshes::tentacle(
                     &t.at,
                     tentacle_radius,
-                    up,
-                    hd_sim::tentacle::HELD.len(),
+                    arm.up,
+                    hd_sim::tentacle::SUCKERS_FROM - 1,
+                ));
+                // The suit's sleeve ends at the elbow in a collar.
+                let back = (arm.elbow - arm.wrist).normalize_or(Vec3::Z);
+                items.push(Item::new(
+                    self.suit_cuff,
+                    Mat4::from_rotation_translation(
+                        Quat::from_rotation_arc(Vec3::Y, back),
+                        arm.elbow,
+                    ),
                 ));
             }
             r.replace(self.tentacles, &mesh)?;

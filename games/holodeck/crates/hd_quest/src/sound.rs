@@ -136,6 +136,23 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
             GameEvent::Bite { at, .. } => sfx(SoundId::Crush, Some(at), 0.3),
             // A thing set back where it belongs, quietly.
             GameEvent::PutBack { at, .. } => sfx(SoundId::Stash, Some(at), 0.5),
+            // The belt: the suckers where the tentacle is, the rocks where
+            // they land.
+            GameEvent::Mine(m) => {
+                use hd_sim::mine::MineEvent as M;
+                let tip = |h: usize| game.tentacles()[h].as_ref().map(|t| t.tip());
+                match m {
+                    M::Fired { hand } => sfx(SoundId::Click, tip(hand), 0.4),
+                    M::Bit { hand, .. } => sfx(SoundId::Grab, tip(hand), 0.9),
+                    M::LetGo { hand, .. } => sfx(SoundId::Release, tip(hand), 0.6),
+                    M::Binned { ore: true, at, .. } => sfx(SoundId::Catch, Some(at), 0.9),
+                    M::Binned { ore: false, at, .. } | M::Lost { at, .. } => {
+                        sfx(SoundId::Bump, Some(at), 0.6)
+                    }
+                    M::Started | M::Ended => sfx(SoundId::ButtonOn, None, 0.6),
+                    M::Whiffed { .. } => {}
+                }
+            }
             GameEvent::Beat(_)
             | GameEvent::Said(_)
             | GameEvent::Moved { .. }

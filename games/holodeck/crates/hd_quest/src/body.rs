@@ -339,6 +339,19 @@ impl Body {
             Some((b, t)) if *b == beat => *t += FRAME,
             _ => self.counts.beats.push((beat, FRAME)),
         }
+        let grown = self.play.game.tentacles().iter().any(Option::is_some);
+        if grown && !self.told_tentacles {
+            self.felt.push(
+                "You are in a white suit, and its sleeves end at your elbows. From each \
+                 elbow on your arm is a tentacle, as thick as a hand, wet, shining and heavy: \
+                 straight along the forearm, bending at the wrist as your hand bends, then \
+                 running on about 60 cm past the wrist to a blunt tip, springy near the wrist \
+                 and limp toward the tip, with suckers in two rows underneath. They sag \
+                 from their own weight and swing when you move your arms."
+                    .into(),
+            );
+        }
+        self.told_tentacles = grown;
         let g = &self.play.game;
         let mut felt = Vec::new();
         for e in &g.events {
@@ -419,6 +432,11 @@ impl Body {
                     self.name(prop)
                 )),
                 GameEvent::Beat(_) => {}
+                GameEvent::Mine(m) => {
+                    if let Some(f) = self.mine_felt(m) {
+                        felt.push(f);
+                    }
+                }
             }
         }
         for e in &g.sim.events {
@@ -691,10 +709,43 @@ impl Body {
                 None => {}
             }
         }
+        // Deck 5's belt, its bins and the rocks on it.
+        if g.beat() == Beat::Tentacles {
+            use hd_sim::mine;
+            let m = g.mine();
+            out.push(Thing {
+                name: "belt".into(),
+                at: mine::on_belt(0.0, 0.0, mine::BELT_TOP),
+                prop: None,
+                size: 0.5,
+            });
+            for (k, name) in [(0, "left-bin"), (1, "right-bin")] {
+                out.push(Thing {
+                    name: name.into(),
+                    at: mine::bin(k) + Vec3::Y * mine::BIN_TOP,
+                    prop: None,
+                    size: 0.25,
+                });
+            }
+            for r in &m.rocks {
+                if matches!(r.place, mine::Where::Gone) {
+                    continue;
+                }
+                out.push(Thing {
+                    name: format!("rock-{}", r.id),
+                    at: r.at,
+                    prop: None,
+                    size: r.radius.max(0.05),
+                });
+            }
+        }
         // Only what is in the same world as the eye: the range is a
-        // kilometre from everything else.
-        let here = level::in_program(self.eye().position);
-        out.retain(|t| t.name == "marker" || level::in_program(t.at) == here);
+        // kilometre from everything else, and Deck 5 as far the other way.
+        let eye = self.eye().position;
+        let (here, five) = (level::in_program(eye), level::in_deck5(eye));
+        out.retain(|t| {
+            t.name == "marker" || (level::in_program(t.at) == here && level::in_deck5(t.at) == five)
+        });
         out
     }
 
@@ -903,17 +954,6 @@ impl Body {
 
     /// What the body knows now, as a player would tell it.
     pub fn observe(&mut self) -> String {
-        let grown = self.play.game.tentacles().iter().any(Option::is_some);
-        if grown && !self.told_tentacles {
-            self.felt.push(
-                "Your hands are gone. From a little past each wrist your arms are tentacles, \
-                 as thick as a hand, wet, shining and heavy, each running on about 45 cm past \
-                 where the hand was to a blunt tip, with suckers in two rows underneath. They \
-                 sag from their own weight and swing when you move your arms."
-                    .into(),
-            );
-        }
-        self.told_tentacles = grown;
         let mut s = String::new();
         let g = &self.play.game;
         s += &format!("TIME {:.0} s\n", self.play.time);
@@ -933,9 +973,18 @@ impl Body {
                 } else {
                     ""
                 };
+                let held = match g.mine().held(h) {
+                    Some(r) => format!(
+                        "; its suckers hold rock-{} ({}, {:.0} cm across)",
+                        r.id,
+                        if r.ore { "shiny" } else { "dull" },
+                        r.radius * 200.0
+                    ),
+                    None => String::new(),
+                };
                 s += &format!(
                     "YOUR {} ARM: a tentacle, no hand; its tip {below:.2} m below where your \
-                     hand would be and {out:.2} m out from it{lying}.\n",
+                     hand would be and {out:.2} m out from it{lying}{held}.\n",
                     side(h).to_uppercase()
                 );
                 continue;
@@ -945,6 +994,9 @@ impl Body {
                 None => "empty".into(),
             };
             s += &format!("{} HAND: {what}\n", side(h).to_uppercase());
+        }
+        if g.beat() == Beat::Tentacles && level::in_deck5(eye.position) {
+            s += &self.belt_report();
         }
         if let Some(h) = g.watch() {
             s += &format!(
@@ -1874,6 +1926,274 @@ impl Body {
 
     /// Swings the arms `hs` out to the side and back across, twice over two
     /// seconds, and back to rest: what anyone does with new arms.
+    /// The belt as a player at it sees it: the rocks coming, nearest
+    /// first, and the board.
+    fn belt_report(&self) -> String {
+        use hd_sim::mine::{self, Where};
+        let g = &self.play.game;
+        let m = g.mine();
+        let way = mine::belt_way();
+        let me = (self.eye().position - mine::on_belt(0.0, 0.0, 0.0)).dot(way);
+        let mut s = String::new();
+        let left = m.shift.map(|t| (mine::SHIFT - t).max(0.0));
+        s += &format!(
+            "THE BOARD over the belt: ore in the bins {}, slag in the bins {}, ore lost {}; {}.\n",
+            m.tally.ore,
+            m.tally.slag,
+            m.tally.lost,
+            match left {
+                Some(t) if t > 0.0 => format!("{t:.0} s left in the shift"),
+                Some(_) => "no more rocks coming".into(),
+                None if m.done() => "the shift is over".into(),
+                None => "the belt has not started".into(),
+            }
+        );
+        let mut rocks: Vec<_> = m
+            .rocks
+            .iter()
+            .filter(|r| matches!(r.place, Where::Belt | Where::Falling(_)))
+            .map(|r| ((r.at - mine::on_belt(0.0, 0.0, 0.0)).dot(way) - me, r))
+            .filter(|(rel, _)| *rel < 1.5)
+            .collect();
+        rocks.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
+        if rocks.is_empty() {
+            s += "THE BELT, waist high in front of you, running from your left to your right: \
+                  no rocks on it near you.\n";
+            return s;
+        }
+        s += "THE BELT, waist high in front of you, running from your left to your right. \
+              Rocks on it, nearest first:\n";
+        for (rel, r) in rocks.into_iter().take(6) {
+            let kind = if r.ore { "shiny" } else { "dull" };
+            let size = r.radius * 200.0;
+            let place = if matches!(r.place, Where::Falling(_)) {
+                "falling".to_string()
+            } else if rel < -0.08 {
+                format!(
+                    "{:.2} m to your left, coming (in front of you in {:.1} s)",
+                    -rel,
+                    -rel / mine::BELT_SPEED
+                )
+            } else if rel > 0.08 {
+                format!("{rel:.2} m to your right, going away")
+            } else {
+                "right in front of you".into()
+            };
+            s += &format!("  rock-{}: {kind}, {size:.0} cm across, {place}\n", r.id);
+        }
+        s
+    }
+
+    /// What a belt event felt like.
+    fn mine_felt(&self, e: hd_sim::mine::MineEvent) -> Option<String> {
+        use hd_sim::mine::MineEvent as M;
+        let g = &self.play.game;
+        let kind = |ore: bool| if ore { "shiny" } else { "dull" };
+        Some(match e {
+            M::Fired { hand } => format!(
+                "You squeeze the {} trigger: the suckers along your {} tentacle pucker and pull.",
+                side(hand),
+                side(hand)
+            ),
+            M::Bit { hand, id, ore } => format!(
+                "The suckers of your {} tentacle clamp onto rock-{id}, a {} one; you feel its weight drag the tentacle down.",
+                side(hand),
+                kind(ore)
+            ),
+            M::Whiffed { hand } => {
+                // For testers: how far the nearest rock was from the
+                // suckers when they gave up.
+                let t = g.tentacles()[hand].as_ref()?;
+                let near = g
+                    .mine()
+                    .rocks
+                    .iter()
+                    .filter(|r| {
+                        matches!(
+                            r.place,
+                            hd_sim::mine::Where::Belt | hd_sim::mine::Where::Falling(_)
+                        )
+                    })
+                    .map(|r| {
+                        let gap = (hd_sim::tentacle::SUCKERS_FROM - 1..hd_sim::tentacle::BEADS)
+                            .map(|i| {
+                                t.at[i].distance(r.at) - r.radius - hd_sim::tentacle::radius(i)
+                            })
+                            .fold(f32::MAX, f32::min);
+                        (r.id, gap)
+                    })
+                    .min_by(|a, b| a.1.total_cmp(&b.1));
+                let tail = match near {
+                    Some((id, gap)) => format!(
+                        " (as they gave up, the nearest rock, rock-{id}, was {:.2} m from the suckers)",
+                        gap.max(0.0)
+                    ),
+                    None => String::new(),
+                };
+                format!(
+                    "The suckers of your {} tentacle let go again: they closed on nothing{tail}.",
+                    side(hand)
+                )
+            }
+            M::LetGo { hand, id } => format!(
+                "You ease off the {} trigger and rock-{id} comes away from the suckers.",
+                side(hand)
+            ),
+            M::Binned { id, ore, at } => {
+                let k = if (at - hd_sim::mine::bin(0)).length() < (at - hd_sim::mine::bin(1)).length() {
+                    "left"
+                } else {
+                    "right"
+                };
+                format!("Rock-{id}, a {} one, drops into the {k} bin with a thud.", kind(ore))
+            }
+            M::Lost { id, .. } => {
+                format!("Rock-{id}, a shiny one, is gone: off the end of the belt or onto the floor.")
+            }
+            M::Started => "With a clunk and a whirr, the belt in front of you starts to run, from your left to your right.".into(),
+            M::Ended => "The belt runs empty, and stops.".into(),
+        })
+    }
+
+    /// Squeezes or eases off hand `h`'s trigger.
+    pub fn squeeze(&mut self, h: usize, on: bool) -> Result<String, String> {
+        self.trigger[h] = if on { 1.0 } else { 0.0 };
+        self.run(0.1);
+        Ok(format!(
+            "You {} the {} trigger.",
+            if on { "squeeze" } else { "ease off" },
+            side(h)
+        ))
+    }
+
+    /// Brings tentacle `h` down onto a rock on the belt, as it passes in
+    /// front: lifts the arm over where the rock will be, then lowers it so
+    /// the tentacle lies across it, squeezing the trigger `after` seconds
+    /// from the start of the downswing (the suckers bite for a moment
+    /// only: too soon and they close on nothing).
+    pub fn slap(&mut self, h: usize, name: &str, after: f32) -> Result<String, String> {
+        use hd_sim::mine;
+        if self.play.game.tentacles()[h].is_none() {
+            return Err(format!("Your {} arm is no tentacle.", side(h)));
+        }
+        let id: u32 = name
+            .strip_prefix("rock-")
+            .and_then(|n| n.parse().ok())
+            .ok_or_else(|| format!("\"{name}\" is not a rock: say rock-<number>."))?;
+        let rock = |b: &Body| {
+            b.play
+                .game
+                .mine()
+                .rocks
+                .iter()
+                .find(|r| r.id == id)
+                .copied()
+        };
+        let r = rock(self).ok_or_else(|| format!("There is no rock-{id} on the belt."))?;
+        if r.place != mine::Where::Belt {
+            return Err(format!("Rock-{id} is not on the belt."));
+        }
+        const DOWN: f32 = 0.5;
+        const UP: f32 = 0.3;
+        // Where it will be when the tentacle comes down on it.
+        let at = r.at + mine::belt_way() * mine::BELT_SPEED * (UP + DOWN);
+        let b = self.body();
+        let ahead = b.rotation * Vec3::NEG_Z;
+        // The hand over the near side of it, the wrist bent so the
+        // tentacle hangs out and down onto it.
+        let pitch = Quat::from_rotation_x(-0.9);
+        let over = |lift: f32| {
+            let wrist = at - ahead * 0.22 + Vec3::Y * (0.42 + lift);
+            let rot = b.rotation * pitch;
+            Pose::new(wrist - rot * hd_sim::tentacle::WRIST_IN_HAND, rot)
+        };
+        self.trigger[h] = 0.0;
+        self.glide(h, over(0.25), UP);
+        let frames = (DOWN / FRAME).round() as usize;
+        let from = self.hand(h);
+        let mut fired = false;
+        for k in 1..=frames + 18 {
+            let u = (k as f32 / frames as f32).min(1.0);
+            self.set_hand(h, from.lerp(over(0.0), u));
+            if !fired && k as f32 * FRAME >= after {
+                self.trigger[h] = 1.0;
+                fired = true;
+            }
+            self.step();
+        }
+        if !fired {
+            self.trigger[h] = 1.0;
+            self.run(0.4);
+        }
+        let held = self.play.game.mine().held(h).map(|r| r.id);
+        // Lift it clear, the trigger still held.
+        self.glide(h, over(0.3), 0.3);
+        Ok(match held {
+            Some(got) if got == id => format!(
+                "You bring your {} tentacle down across rock-{id} and squeeze: it comes up stuck to the suckers. You are still squeezing.",
+                side(h)
+            ),
+            Some(got) => format!(
+                "You bring your {} tentacle down by rock-{id}; the suckers took rock-{got} instead. You are still squeezing.",
+                side(h)
+            ),
+            None => format!(
+                "You bring your {} tentacle down by rock-{id} and squeeze {after:.2} s into the swing; nothing sticks. You are still squeezing (ease off to fire again).",
+                side(h)
+            ),
+        })
+    }
+
+    /// Carries what tentacle `h` holds over bin `k` and lets go.
+    pub fn bin(&mut self, h: usize, k: usize) -> Result<String, String> {
+        use hd_sim::mine;
+        let Some(r) = self.play.game.mine().held(h).copied() else {
+            return Err(format!("Your {} tentacle holds nothing.", side(h)));
+        };
+        let target = mine::bin(k) + Vec3::Y * (mine::BIN_TOP + 0.15 + r.radius);
+        let b = self.body();
+        let rot = b.rotation * Quat::from_rotation_x(-0.6);
+        // Move the arm so the rock hangs over the bin, and again as the
+        // tentacle settles.
+        let mut wrist = target + Vec3::Y * 0.4;
+        for _ in 0..4 {
+            self.glide(
+                h,
+                Pose::new(wrist - rot * hd_sim::tentacle::WRIST_IN_HAND, rot),
+                0.35,
+            );
+            let Some(now) = self.play.game.mine().held(h).copied() else {
+                break;
+            };
+            let off = target - now.at;
+            wrist += Vec3::new(off.x, off.y * 0.5, off.z);
+        }
+        self.trigger[h] = 0.0;
+        self.run(1.0);
+        let place = self
+            .play
+            .game
+            .mine()
+            .rocks
+            .iter()
+            .find(|q| q.id == r.id)
+            .map(|q| q.place);
+        let name = ["left", "right"][k];
+        Ok(match place {
+            Some(mine::Where::Binned(b)) if b == k => {
+                format!(
+                    "You swing rock-{} over the {name} bin and let go: it drops in.",
+                    r.id
+                )
+            }
+            Some(mine::Where::Held { .. }) => format!("Rock-{} is still stuck to you.", r.id),
+            _ => format!(
+                "You swing rock-{} toward the {name} bin and let go, but it misses the bin.",
+                r.id
+            ),
+        })
+    }
+
     pub fn swing(&mut self, hs: &[usize]) -> Result<String, String> {
         const SECS: f32 = 2.0;
         let frames = (SECS / FRAME).round() as usize;
@@ -2264,6 +2584,23 @@ impl Body {
                 Ok("You press the menu button.".into())
             }
             ["pick", n] => self.pick(n.parse().map_err(|_| "pick which line?")?),
+            ["slap", h, rock] => self.slap(hand(h)?, rock, 0.45),
+            ["slap", h, rock, after] => {
+                let after: f32 = after
+                    .parse()
+                    .map_err(|_| "slap <hand> <rock> <seconds into the swing to squeeze>")?;
+                self.slap(hand(h)?, rock, after.clamp(0.0, 1.5))
+            }
+            ["bin", h, which] => {
+                let k = match *which {
+                    "left-bin" | "left" => 0,
+                    "right-bin" | "right" => 1,
+                    _ => return Err("Which bin? left-bin or right-bin.".into()),
+                };
+                self.bin(hand(h)?, k)
+            }
+            ["squeeze", h] => self.squeeze(hand(h)?, true),
+            ["ease", h] => self.squeeze(hand(h)?, false),
             ["swing", h] => {
                 let hs = match *h {
                     "both" => vec![LEFT, RIGHT],
@@ -2306,4 +2643,12 @@ You are in a VR headset with a controller in each hand. Things you can do, one p
   menu                     press the menu button (a panel opens, or closes)
   pick <line>              point at that line of a panel in front of you and pull the trigger
   swing left|right|both    swing that arm out to the side and back across you, twice
+  slap left|right <rock> [secs]
+                           (tentacles) bring that tentacle down across a rock on the belt as it
+                           passes, squeezing the trigger that many seconds into the 0.5 s
+                           downswing (0.45 unless you say); the suckers bite for 0.35 s only
+  bin left|right left-bin|right-bin
+                           (tentacles) swing what that tentacle holds over a bin and ease off the trigger
+  squeeze left|right       squeeze that trigger and keep it squeezed
+  ease left|right          ease off that trigger
   wait <seconds>           do nothing for a while (people keep talking)";
