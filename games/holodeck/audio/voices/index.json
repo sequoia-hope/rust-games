@@ -2,8 +2,13 @@
  "clips": {
   "arrive.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 5.57,
+   "secs": 7.0,
    "seed": 11,
    "text": "Oh good, a person! Welcome to Deck Seven. I'm Tamsin. I do orientation.",
    "timbre": "anchor",
@@ -11,6 +16,11 @@
   },
   "arrive.2": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
    "secs": 4.03,
    "seed": 11,
@@ -20,8 +30,13 @@
   },
   "arrive.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 7.74,
+   "secs": 7.06,
    "seed": 11,
    "text": "There's a bow on the bench, under the marker. Point at it, close your hand and flick your wrist back. Your gloves fetch small things.",
    "timbre": "anchor",
@@ -29,8 +44,13 @@
   },
   "bell.1": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.19,
+   "secs": 4.61,
    "seed": 11,
    "text": "Last one, and it's a long one. See the bell up on the ridge? Ring it.",
    "timbre": "anchor",
@@ -38,8 +58,13 @@
   },
   "bell.rung": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.87,
+   "secs": 2.59,
    "seed": 11,
    "text": "Listen to that! That's the range, done.",
    "timbre": "anchor",
@@ -47,6 +72,11 @@
   },
   "bird.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
    "secs": 0.56,
    "seed": 11,
@@ -56,8 +86,13 @@
   },
   "bird.2": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 3.55,
+   "secs": 3.19,
    "seed": 11,
    "text": "Two. They're folded by hand, you know. Not by mine.",
    "timbre": "anchor",
@@ -65,8 +100,13 @@
   },
   "bird.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.46,
+   "secs": 2.48,
    "seed": 11,
    "text": "Three. The rest can fly home.",
    "timbre": "anchor",
@@ -74,8 +114,13 @@
   },
   "birds.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.81,
+   "secs": 6.23,
    "seed": 11,
    "text": "Oh! That case was full of birds. Paper ones. Three of them, if you'd be so kind.",
    "timbre": "anchor",
@@ -83,8 +128,13 @@
   },
   "bow.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 5.61,
+   "secs": 6.51,
    "seed": 11,
    "text": "Lovely. It stays in your hand, so relax your grip. Squeeze and hold if you ever want rid of it.",
    "timbre": "anchor",
@@ -92,8 +142,13 @@
   },
   "bow.2": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 7.46,
+   "secs": 8.15,
    "seed": 11,
    "text": "See the balloons? Arrows live over your shoulder. Reach back, close your hand, bring the arrow to the string, pull, and let go.",
    "timbre": "anchor",
@@ -101,8 +156,13 @@
   },
   "bow.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.87,
+   "secs": 4.43,
    "seed": 11,
    "text": "Pop all three. Nobody is timing you. I'm timing you a little.",
    "timbre": "anchor",
@@ -110,8 +170,13 @@
   },
   "cook.done": {
    "mood": "pleased",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "92eccd035a+f52651e20c",
-   "secs": 4.41,
+   "secs": 4.2,
    "seed": 11,
    "text": "That's a lunch! Go and sit at a table by the window, and enjoy it.",
    "timbre": "anchor",
@@ -119,8 +184,13 @@
   },
   "cook.early": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 3.85,
+   "secs": 4.59,
    "seed": 11,
    "text": "Sit down first! Tables are by the window. Nobody eats at my counter.",
    "timbre": "anchor",
@@ -128,8 +198,13 @@
   },
   "cook.hail": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 3.0,
+   "secs": 3.67,
    "seed": 11,
    "text": "Next! Tray first. Trays are at the end of the counter.",
    "timbre": "anchor",
@@ -137,8 +212,13 @@
   },
   "cook.notray": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 4.07,
+   "secs": 4.74,
    "seed": 11,
    "text": "Tray first! Then food. That's the order. I didn't make the order.",
    "timbre": "anchor",
@@ -146,8 +226,13 @@
   },
   "cook.splat": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 2.81,
+   "secs": 3.21,
    "seed": 11,
    "text": "Put, I said. Not throw. Everyone throws.",
    "timbre": "anchor",
@@ -155,8 +240,13 @@
   },
   "cook.tray": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 5.14,
+   "secs": 5.36,
    "seed": 11,
    "text": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray.",
    "timbre": "anchor",
@@ -164,8 +254,13 @@
   },
   "deck5.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.81,
+   "secs": 5.53,
    "seed": 11,
    "text": "Morning! Deck Five. Today you're in the suit. The suit is the lesson.",
    "timbre": "anchor",
@@ -173,8 +268,13 @@
   },
   "deck5.2": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.58,
+   "secs": 4.28,
    "seed": 11,
    "text": "Have a look at your arms. Go on. Then give them a good shake.",
    "timbre": "anchor",
@@ -182,8 +282,13 @@
   },
   "deck5.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.39,
+   "secs": 4.72,
    "seed": 11,
    "text": "Mining arms. Heavier than they look, aren't they? You'll soon get the hang of them.",
    "timbre": "anchor",
@@ -191,8 +296,13 @@
   },
   "deck5.4": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 6.15,
+   "secs": 6.04,
    "seed": 11,
    "text": "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by.",
    "timbre": "anchor",
@@ -200,8 +310,13 @@
   },
   "deck5.5": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.99,
+   "secs": 4.97,
    "seed": 11,
    "text": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it.",
    "timbre": "anchor",
@@ -209,8 +324,13 @@
   },
   "deck5.6": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.43,
+   "secs": 4.14,
    "seed": 11,
    "text": "Ore goes in the bins at your sides. Let go of the trigger over a bin.",
    "timbre": "anchor",
@@ -218,8 +338,13 @@
   },
   "deck5.end": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.36,
+   "secs": 3.98,
    "seed": 11,
    "text": "And that's the shift. Not bad at all. Have a look at the board.",
    "timbre": "anchor",
@@ -227,8 +352,13 @@
   },
   "deck5.ore": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.14,
+   "secs": 3.33,
    "seed": 11,
    "text": "That's it! Ore in the bin. Keep them coming.",
    "timbre": "anchor",
@@ -236,8 +366,13 @@
   },
   "deck5.slag": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 3.27,
+   "secs": 3.37,
    "seed": 11,
    "text": "That one was slag. The bins are for the shiny ones.",
    "timbre": "anchor",
@@ -245,8 +380,13 @@
   },
   "deck5.whiff": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 3.68,
+   "secs": 4.13,
    "seed": 11,
    "text": "Missed! Touch the rock first, then squeeze. Not before.",
    "timbre": "anchor",
@@ -254,8 +394,13 @@
   },
   "desk.ask": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 4.52,
+   "secs": 4.75,
    "seed": 11,
    "text": "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you.",
    "timbre": "anchor",
@@ -263,8 +408,13 @@
   },
   "desk.close": {
    "mood": "dry",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f0f8b15373+db788b075d",
-   "secs": 3.35,
+   "secs": 3.0,
    "seed": 11,
    "text": "We'll call that an X. It's whatever I file it as.",
    "timbre": "anchor",
@@ -272,8 +422,13 @@
   },
   "desk.dropped": {
    "mood": "dry",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f0f8b15373+db788b075d",
-   "secs": 3.7,
+   "secs": 3.65,
    "seed": 11,
    "text": "It's back on the desk. Everybody drops something on day one.",
    "timbre": "anchor",
@@ -281,8 +436,13 @@
   },
   "desk.hail": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 3.14,
+   "secs": 3.95,
    "seed": 11,
    "text": "New arrival? Over here, at the desk! Welcome to the Institute.",
    "timbre": "anchor",
@@ -290,8 +450,13 @@
   },
   "desk.mark": {
    "mood": "dry",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f0f8b15373+db788b075d",
-   "secs": 5.35,
+   "secs": 5.64,
    "seed": 11,
    "text": "Nearly. An X is two lines that cross. Have another go; the sheet has seen worse.",
    "timbre": "anchor",
@@ -299,8 +464,13 @@
   },
   "desk.on": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 6.31,
+   "secs": 5.9,
    "seed": 11,
    "text": "There. Raise it and look: the arrow points to where you're due. That's Deck Seven, archery. Off you go.",
    "timbre": "anchor",
@@ -308,8 +478,13 @@
   },
   "desk.signed": {
    "mood": "dry",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f0f8b15373+db788b075d",
-   "secs": 3.89,
+   "secs": 4.58,
    "seed": 11,
    "text": "That's an X. You're in the system now. It's a very thorough system.",
    "timbre": "anchor",
@@ -317,8 +492,13 @@
   },
   "desk.watch.1": {
    "mood": "dry",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f0f8b15373+db788b075d",
-   "secs": 3.91,
+   "secs": 4.16,
    "seed": 11,
    "text": "This is your watch, and it's yours to keep. Don't lose it; there's a form.",
    "timbre": "anchor",
@@ -326,8 +506,13 @@
   },
   "desk.watch.2": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 3.84,
+   "secs": 3.76,
    "seed": 11,
    "text": "Pick it up off the desk and press it to your other wrist. It holds on by itself.",
    "timbre": "anchor",
@@ -335,8 +520,13 @@
   },
   "done.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.88,
+   "secs": 3.48,
    "seed": 11,
    "text": "That's lunch, and that's day one. Well done, you.",
    "timbre": "anchor",
@@ -344,8 +534,13 @@
   },
   "done.2": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.1,
+   "secs": 3.79,
    "seed": 11,
    "text": "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet.",
    "timbre": "anchor",
@@ -353,8 +548,13 @@
   },
   "door.shut": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.07,
+   "secs": 4.66,
    "seed": 11,
    "text": "Don't mind the gate. It shuts itself. Keeps the sheep off the range.",
    "timbre": "anchor",
@@ -362,8 +562,13 @@
   },
   "drift.1": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 5.83,
+   "secs": 6.26,
    "seed": 11,
    "text": "These ones won't hold still. The wind brings them across, so aim a little ahead of them. Three, please.",
    "timbre": "anchor",
@@ -371,8 +576,13 @@
   },
   "drift.done": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.6,
+   "secs": 4.41,
    "seed": 11,
    "text": "Three! You led them. Nobody teaches that; I just did.",
    "timbre": "anchor",
@@ -380,8 +590,13 @@
   },
   "drift.next": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.98,
+   "secs": 3.05,
    "seed": 11,
    "text": "Next stop, the big rock. Follow the flags.",
    "timbre": "anchor",
@@ -389,8 +604,13 @@
   },
   "eat.1": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 2.44,
+   "secs": 2.71,
    "seed": 11,
    "text": "How is it? Don't answer. Chew.",
    "timbre": "anchor",
@@ -398,8 +618,13 @@
   },
   "eat.2": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 4.28,
+   "secs": 4.53,
    "seed": 11,
    "text": "Everything on that tray was grown here. Mostly here. Near here.",
    "timbre": "anchor",
@@ -407,8 +632,13 @@
   },
   "gloves.heavy": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.11,
+   "secs": 4.53,
    "seed": 11,
    "text": "The gloves only fetch what one hand can carry. Anything bigger wants a rope.",
    "timbre": "anchor",
@@ -416,8 +646,13 @@
   },
   "guide.hey": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 3.75,
+   "secs": 4.27,
    "seed": 21,
    "text": "Oi! That went right past my ear. It's going in your file.",
    "timbre": "anchor",
@@ -425,6 +660,11 @@
   },
   "hint.balloons": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 5.73,
    "seed": 21,
@@ -434,8 +674,13 @@
   },
   "hint.bell": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.9,
+   "secs": 4.55,
    "seed": 11,
    "text": "The bell's up on the ridge, past the rock. Aim high; it's further than it looks.",
    "timbre": "anchor",
@@ -443,8 +688,13 @@
   },
   "hint.birds": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.07,
+   "secs": 4.2,
    "seed": 11,
    "text": "The paper birds are circling over the rock. Lead them, like the balloons.",
    "timbre": "anchor",
@@ -452,8 +702,13 @@
   },
   "hint.bow": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 5.01,
+   "secs": 6.04,
    "seed": 11,
    "text": "The bow's on the bench, under the marker. Pick it up, or point at it, close your hand and flick.",
    "timbre": "anchor",
@@ -461,8 +716,13 @@
   },
   "hint.closer": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 5.53,
+   "secs": 5.49,
    "seed": 21,
    "text": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts.",
    "timbre": "anchor",
@@ -470,8 +730,13 @@
   },
   "hint.descent": {
    "mood": "easy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "afb757c46e+afb757c46e",
-   "secs": 3.05,
+   "secs": 3.53,
    "seed": 11,
    "text": "Nothing to do yet but look out of the windows. We're nearly down.",
    "timbre": "anchor",
@@ -479,8 +744,13 @@
   },
   "hint.disembark": {
    "mood": "plain",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "eae1ced6b6+afb757c46e",
-   "secs": 6.71,
+   "secs": 6.85,
    "seed": 11,
    "text": "Out of the hatch and down the path: thumbstick forward, aim at the ground, let go. The glass doors are straight ahead.",
    "timbre": "anchor",
@@ -488,6 +758,11 @@
   },
   "hint.drift": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 4.07,
    "seed": 11,
@@ -497,6 +772,11 @@
   },
   "hint.eat": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 3.94,
    "seed": 11,
@@ -506,8 +786,13 @@
   },
   "hint.finddeck": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 5.2,
+   "secs": 5.45,
    "seed": 11,
    "text": "Raise your wrist and look at the watch. Its arrow points the way to Deck Seven. Thumbstick forward to move.",
    "timbre": "anchor",
@@ -515,8 +800,13 @@
   },
   "hint.haul": {
    "mood": "urgent",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "225aae14d0+91e9219b56",
-   "secs": 5.16,
+   "secs": 5.14,
    "seed": 11,
    "text": "Take the end of the line by your chest and pull it back. Take it with the other hand before you let go.",
    "timbre": "anchor",
@@ -524,8 +814,13 @@
   },
   "hint.lunch": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.56,
+   "secs": 4.97,
    "seed": 11,
    "text": "Lunch is in the cafeteria, through the atrium on the river side. Follow your watch.",
    "timbre": "anchor",
@@ -533,8 +828,13 @@
   },
   "hint.rope": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 6.51,
+   "secs": 6.69,
    "seed": 11,
    "text": "Hold the lower of the two buttons under your bow thumb while you reach back: that's a rope arrow. Then haul on the line.",
    "timbre": "anchor",
@@ -542,8 +842,13 @@
   },
   "hint.serve": {
    "mood": "gruff",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "f52651e20c+f52651e20c",
-   "secs": 4.49,
+   "secs": 5.03,
    "seed": 11,
    "text": "A handful from each pan, onto your tray. Four things. It's a balanced lunch.",
    "timbre": "anchor",
@@ -551,8 +856,13 @@
   },
   "hint.signin": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 4.83,
+   "secs": 5.43,
    "seed": 11,
    "text": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet.",
    "timbre": "anchor",
@@ -560,6 +870,11 @@
   },
   "hint.tentacles": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 4.85,
    "seed": 11,
@@ -569,8 +884,13 @@
   },
   "hint.trail": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.44,
+   "secs": 4.29,
    "seed": 11,
    "text": "Follow the flags down the trail. Raise your watch: its arrow points the way.",
    "timbre": "anchor",
@@ -578,8 +898,13 @@
   },
   "hint.watch": {
    "mood": "welcoming",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "db788b075d+db788b075d",
-   "secs": 3.52,
+   "secs": 3.79,
    "seed": 11,
    "text": "The watch is on the desk. Close your hand on it, then press it against your other wrist.",
    "timbre": "anchor",
@@ -587,8 +912,13 @@
   },
   "ledge.1": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 5.13,
+   "secs": 5.35,
    "seed": 11,
    "text": "See the case up on that rock? There are no stairs. Stairs were last year's budget.",
    "timbre": "anchor",
@@ -596,8 +926,13 @@
   },
   "pilot.1": {
    "mood": "easy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "afb757c46e+afb757c46e",
-   "secs": 4.5,
+   "secs": 4.44,
    "seed": 11,
    "text": "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river.",
    "timbre": "anchor",
@@ -605,8 +940,13 @@
   },
   "pilot.2": {
    "mood": "easy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "afb757c46e+afb757c46e",
-   "secs": 4.31,
+   "secs": 4.2,
    "seed": 11,
    "text": "Stay on your feet if you like. I do this twice a day and nobody has spilled a thing.",
    "timbre": "anchor",
@@ -614,8 +954,13 @@
   },
   "pilot.down": {
    "mood": "easy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "afb757c46e+afb757c46e",
-   "secs": 3.01,
+   "secs": 3.11,
    "seed": 11,
    "text": "And we're down. Hatch is opening. Mind the ramp.",
    "timbre": "anchor",
@@ -623,8 +968,13 @@
   },
   "pilot.go": {
    "mood": "plain",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "eae1ced6b6+afb757c46e",
-   "secs": 7.16,
+   "secs": 7.51,
    "seed": 11,
    "text": "To get about, push a thumbstick forward, aim at the ground and let go. Intake is through the glass doors, straight ahead.",
    "timbre": "anchor",
@@ -632,6 +982,11 @@
   },
   "pop.1": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 0.47,
    "seed": 11,
@@ -641,8 +996,13 @@
   },
   "pop.2": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.7,
+   "secs": 3.04,
    "seed": 21,
    "text": "Two. You're a natural. Statistically.",
    "timbre": "anchor",
@@ -650,8 +1010,13 @@
   },
   "pop.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 1.47,
+   "secs": 1.68,
    "seed": 41,
    "text": "Three! Wonderful.",
    "timbre": "anchor",
@@ -659,6 +1024,11 @@
   },
   "reveal.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
    "secs": 1.65,
    "seed": 11,
@@ -668,8 +1038,13 @@
   },
   "reveal.2": {
    "mood": "offhand-dark",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "840457febc+91e9219b56",
-   "secs": 3.13,
+   "secs": 3.49,
    "seed": 11,
    "text": "Same room you walked into. It just does a lot with it.",
    "timbre": "anchor",
@@ -677,8 +1052,13 @@
   },
   "reveal.3": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.82,
+   "secs": 5.85,
    "seed": 11,
    "text": "That's your morning. Lunch is in the cafeteria, off the atrium. Your watch knows the way.",
    "timbre": "anchor",
@@ -686,8 +1066,13 @@
   },
   "rope.2": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 6.12,
+   "secs": 7.54,
    "seed": 11,
    "text": "Your bow hand has two buttons under its thumb. Hold the lower one as you reach back for an arrow. That makes it a rope arrow.",
    "timbre": "anchor",
@@ -695,6 +1080,11 @@
   },
   "rope.3": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
    "secs": 4.95,
    "seed": 11,
@@ -704,8 +1094,13 @@
   },
   "rope.attached": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.54,
+   "secs": 4.22,
    "seed": 21,
    "text": "It's in! Now pull. Use your back. Not literally.",
    "timbre": "anchor",
@@ -713,8 +1108,13 @@
   },
   "rope.done": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 2.54,
+   "secs": 3.49,
    "seed": 11,
    "text": "There. You have just outperformed the stairs.",
    "timbre": "anchor",
@@ -722,8 +1122,13 @@
   },
   "rope.plain": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 6.22,
+   "secs": 6.55,
    "seed": 31,
    "text": "That was a plain arrow. For one with a line on it, hold the lower thumb button on your bow hand as you reach back.",
    "timbre": "anchor",
@@ -731,8 +1136,13 @@
   },
   "rope.short": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 3.57,
+   "secs": 4.1,
    "seed": 11,
    "text": "It's down! Now bring it in. Keep hauling till it's at your feet.",
    "timbre": "anchor",
@@ -740,8 +1150,13 @@
   },
   "trail.1": {
    "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.63,
+   "secs": 5.29,
    "seed": 11,
    "text": "There's a lot more range than this. Follow the flags down the trail; I'll meet you at the meadow.",
    "timbre": "anchor",
@@ -749,8 +1164,13 @@
   },
   "trail.2": {
    "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.63,
+   "secs": 5.17,
    "seed": 11,
    "text": "Thumbstick forward, aim at the ground, let go. Your watch points the way too.",
    "timbre": "anchor",
