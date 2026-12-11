@@ -46,8 +46,13 @@ options for a run, one `key=value` a line: `beat=` to start at one
 (`descent`, `disembark`, `signin`, `watch`, `finddeck`, `arrive`,
 `balloons`, `drift`, `ledge`, `birds`, `bell`, `reveal`, `lunch`,
 `serve`, `eat`, `daydone`); `stats=1`,
-`scale=`, `msaa=`, `ffr=`, and any of the playground's `Tuning`
-numbers.
+`scale=`, `msaa=`, `ffr=`; `xr_loader=meta|khronos|system` (the way
+to the runtime tried first) and `eyes=msaa|multiview|each` (the way the
+eyes are drawn, if the driver can), to try on a Quest what another
+headset will need; and any of the playground's `Tuning` numbers.
+
+The APK carries the Khronos OpenXR loader, for the Steam Frame
+(`docs/steam-frame.md` at the repo root).
 
 ## Without a headset
 
