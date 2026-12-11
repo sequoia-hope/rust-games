@@ -1,49 +1,49 @@
 {
  "clerk": {
   "median_f0_hz": {
-   "dry": 186.9,
-   "welcoming": 185.8
+   "dry": 198.0,
+   "welcoming": 162.7
   },
-  "min_mood_pair": 0.87,
+  "min_mood_pair": 0.846,
   "mood_pairs": {
-   "welcoming~dry": 0.87
+   "welcoming~dry": 0.846
   }
  },
  "cook": {
   "median_f0_hz": {
-   "gruff": 346.2,
-   "pleased": 286.5
+   "gruff": 339.9,
+   "pleased": 281.6
   },
-  "min_mood_pair": 0.532,
+  "min_mood_pair": 0.601,
   "mood_pairs": {
-   "gruff~pleased": 0.532
+   "gruff~pleased": 0.601
   }
  },
  "guide": {
   "median_f0_hz": {
-   "breezy": 344.7,
-   "brisk": 346.7,
-   "offhand-dark": 342.2,
-   "urgent": 398.3
+   "breezy": 334.9,
+   "brisk": 319.8,
+   "offhand-dark": 292.1,
+   "urgent": 370.5
   },
-  "min_mood_pair": 0.585,
+  "min_mood_pair": 0.492,
   "mood_pairs": {
-   "breezy~brisk": 0.815,
-   "breezy~offhand-dark": 0.774,
-   "breezy~urgent": 0.635,
-   "brisk~offhand-dark": 0.712,
-   "brisk~urgent": 0.606,
-   "offhand-dark~urgent": 0.585
+   "breezy~brisk": 0.771,
+   "breezy~offhand-dark": 0.71,
+   "breezy~urgent": 0.581,
+   "brisk~offhand-dark": 0.662,
+   "brisk~urgent": 0.592,
+   "offhand-dark~urgent": 0.492
   }
  },
  "pilot": {
   "median_f0_hz": {
-   "easy": 89.0,
-   "plain": 98.1
+   "easy": 98.4,
+   "plain": 94.5
   },
-  "min_mood_pair": 0.916,
+  "min_mood_pair": 0.882,
   "mood_pairs": {
-   "easy~plain": 0.916
+   "easy~plain": 0.882
   }
  }
 }

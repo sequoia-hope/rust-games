@@ -67,7 +67,7 @@ use glam::{Vec2, Vec3};
 use level::Food;
 use vp_sim::{Event, Input, LEFT, Pose, RIGHT, Sim, Tuning};
 
-use lines::{Line, duration, line};
+use lines::{Line, line};
 pub use people::{Person, PersonKind};
 pub use route::Waypoint;
 
@@ -2165,7 +2165,7 @@ impl Game {
                 self.saying = Some(Saying {
                     line: l,
                     t: 0.0,
-                    total: duration(l.text),
+                    total: lines::hold(l),
                 });
                 self.events.push(GameEvent::Said(l));
                 self.said.push(l.id);

@@ -405,6 +405,28 @@ pub fn duration(text: &str) -> f32 {
     (1.4 + 0.052 * text.chars().count() as f32).clamp(2.0, 9.0)
 }
 
+/// What the recordings were made from (`tools/voices/render.py` writes
+/// it): each clip's length, for holding its line as long as it is said.
+const RECORDED: &str = include_str!("../../../audio/voices/index.json");
+
+/// How long line `id`'s recording runs, s, if it has one.
+pub fn recorded_secs(id: &str) -> Option<f32> {
+    // The index is written one key to a line, sorted: a clip's id at two
+    // spaces in, its length on a line of its own below.
+    let head = format!("  \"{id}\": {{");
+    let lines = RECORDED.lines().skip_while(|l| *l != head).skip(1);
+    lines
+        .take_while(|l| !l.starts_with("  }"))
+        .find_map(|l| l.trim().strip_prefix("\"secs\": "))
+        .and_then(|v| v.trim_end_matches(',').parse().ok())
+}
+
+/// How long line `l` stays up: long enough to read, and long enough for
+/// its recording to be said with a moment after.
+pub fn hold(l: &Line) -> f32 {
+    duration(l.text).max(recorded_secs(l.id).map_or(0.0, |s| s + 0.4))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,6 +441,21 @@ mod tests {
             );
             assert!(l.text.len() <= 140, "{} is too long to read", l.id);
             assert!(l.text.is_ascii(), "{}: the panel's font is ASCII", l.id);
+        }
+    }
+
+    #[test]
+    fn every_line_is_held_as_long_as_its_recording() {
+        let clips = RECORDED.matches("\"secs\": ").count();
+        let found = LINES
+            .iter()
+            .filter(|l| recorded_secs(l.id).is_some())
+            .count();
+        assert_eq!(found, clips, "every recording's length is read");
+        for l in LINES {
+            if let Some(s) = recorded_secs(l.id) {
+                assert!(s > 0.2 && hold(l) >= s, "{}: {s} s", l.id);
+            }
         }
     }
 

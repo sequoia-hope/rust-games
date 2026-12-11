@@ -705,3 +705,21 @@ can be had.
   tested headless. A held rock's mass is hung on its bead, so a big one
   drags the tentacle down.
 
+
+## H41. Lines are recorded a sentence at a time, with pauses (2026-12-10)
+
+The owner heard the lines run together: "Oh good, a person! Welcome to
+Deck Seven" with no breath after the exclamation, and the same wherever a
+line opens with one. The model renders a line in one breath (and its
+mood references were made with their internal pauses tightened).
+
+- **`render.py` records each sentence on its own** when `voices.json`
+  has `pauses` (Holodeck's: 0.38 s after ! and ?, 0.30 s after .), and
+  joins them with that much silence; each exclamation ends as one. Colons
+  and semicolons are left to the model: a sentence cut there would end
+  with the wrong fall. The playground's voices, which have no `pauses`,
+  are recorded as before.
+- **A line is held as long as its recording**, plus 0.4 s
+  (`lines::hold`, reading `audio/voices/index.json`): the pauses made a
+  third of the lines longer than their reading time, and the next line
+  would have cut them off (`arrive.1` already was cut, by half a second).

@@ -6,9 +6,15 @@ the Base model, trims and levels it, applies the character's robot timbre
 if it has one, and writes the game's clip, audio/voices/<id>.wav (IMA
 ADPCM, 24 kHz mono), plus a listening copy, preview/<id>.mp3 (git-ignored).
 
+With "pauses" in voices.json (a mark's pause in seconds, as {"!": 0.38}),
+a line is recorded a sentence at a time, split after each of those marks,
+and put together with that much silence between: the model alone runs
+"Oh good, a person! Welcome..." together without a breath.
+
 audio/voices/index.json records what each clip was made from (text, voice,
-mood, reference hash, seed), so only what changed is recorded again: a new
-or edited line, a changed chosen voice, a redesigned reference, a new seed.
+mood, reference hash, seed, pauses), so only what changed is recorded
+again: a new or edited line, a changed chosen voice, a redesigned
+reference, a new seed, new pauses.
 Clips no longer in the script are removed.
 
     python render.py                      # record what's missing or changed
@@ -24,9 +30,11 @@ Needs the qwen-tts Python, librosa, soundfile, ffmpeg and a CUDA GPU with
 import argparse
 import json
 import os
+import re
 import time
 
 os.environ.setdefault('PYTORCH_ALLOC_CONF', 'expandable_segments:True')
+import numpy as np
 import soundfile as sf
 
 from common import (OUT, PREVIEW, REFS, config, encode, file_hash, level, lines, mood_spec, ref_path,
@@ -34,6 +42,20 @@ from common import (OUT, PREVIEW, REFS, config, encode, file_hash, level, lines,
 
 MAX_NEW_TOKENS = 240  # ~20 s at 12 Hz: a seed that misses EOS can't run away
 DEFAULT_SEED = 11
+
+
+def segments(text, pauses):
+    """`text` cut after each mark in `pauses` that a space follows: a list
+    of (words, seconds of silence after them)."""
+    if not pauses:
+        return [(text, 0.0)]
+    marks = ''.join(re.escape(m) for m in pauses)
+    out, start = [], 0
+    for m in re.finditer(rf'([{marks}])\s+', text):
+        out.append((text[start:m.end(1)].strip(), float(pauses[m.group(1)])))
+        start = m.end()
+    out.append((text[start:].strip(), 0.0))
+    return [(words, gap) for words, gap in out if words]
 
 
 def main():
@@ -98,15 +120,18 @@ def main():
         ref = refs[(c['who'], c['mood'])][2]
         if timbre_of(c['who']) == 'anchor':
             ref += '+' + refs[(c['who'], chars[c['who']]['anchor'])][2]
-        return {'text': c['text'], 'voice': chars[c['who']]['chosen'], 'mood': c['mood'],
-                'ref': ref, 'seed': seed_of(c), 'timbre': timbre_of(c['who'])}
+        w = {'text': c['text'], 'voice': chars[c['who']]['chosen'], 'mood': c['mood'],
+             'ref': ref, 'seed': seed_of(c), 'timbre': timbre_of(c['who'])}
+        if cfg.get('pauses'):
+            w['pauses'] = cfg['pauses']
+        return w
 
     def stale(c):
         o = old['clips'].get(c['id'])
         if not o or not (OUT / f"{c['id']}.wav").exists():
             return True
         w = wanted(c)
-        return any(o.get(k) != w[k] for k in ('text', 'voice', 'mood', 'ref', 'seed', 'timbre'))
+        return any(o.get(k) != w.get(k) for k in ('text', 'voice', 'mood', 'ref', 'seed', 'timbre', 'pauses'))
 
     missing = sorted({(c['who'], c['mood']) for c in clips} - set(refs))
     if missing:
@@ -138,12 +163,17 @@ def main():
                         anchor_prompt = model.create_voice_clone_prompt(ref_audio=str(ap_), ref_text=at)
                     prompts[key][0].ref_spk_embedding = anchor_prompt[0].ref_spk_embedding
             w = wanted(c)
-            torch.manual_seed(w['seed'])
-            with torch.inference_mode():
-                wavs, sr = model.generate_voice_clone(text=[c['text']], language=['English'],
-                                                      voice_clone_prompt=prompts[key],
-                                                      max_new_tokens=MAX_NEW_TOKENS)
-            wav = trim(wavs[0])
+            pieces = []
+            for words, gap in segments(c['text'], cfg.get('pauses')):
+                torch.manual_seed(w['seed'])
+                with torch.inference_mode():
+                    wavs, sr = model.generate_voice_clone(text=[words], language=['English'],
+                                                          voice_clone_prompt=prompts[key],
+                                                          max_new_tokens=MAX_NEW_TOKENS)
+                pieces.append(trim(wavs[0]))
+                if gap > 0:
+                    pieces.append(np.zeros(int(sr * gap), np.float32))
+            wav = np.concatenate(pieces)
             fx = chars[c['who']].get('robot')
             if fx:
                 wav = robot(wav, sr, fx)
