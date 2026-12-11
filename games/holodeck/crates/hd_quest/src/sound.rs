@@ -129,7 +129,9 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
             // The program going out, all round: the one sound of the deck
             // the day has.
             GameEvent::ProgramEnding => sfx(SoundId::ProgramEnd, None, 0.85),
-            // Lunch: a handful landing, harder when thrown; a mouthful.
+            // Lunch: a handful scooped up, softly; one landing, harder
+            // when thrown; a mouthful.
+            GameEvent::Scoop { at, .. } => sfx(SoundId::Crush, Some(at), 0.25),
             GameEvent::Splat { at, hard, .. } => {
                 sfx(SoundId::Crush, Some(at), if hard { 0.8 } else { 0.5 })
             }
@@ -309,6 +311,11 @@ mod tests {
                     prop: 0,
                     at: level::START,
                 },
+                GameEvent::Scoop {
+                    food: hd_sim::level::Food::Carrots,
+                    n: 5,
+                    at: level::pan_spot(hd_sim::level::Food::Carrots),
+                },
                 GameEvent::Splat {
                     food: hd_sim::level::Food::Tofu,
                     at: level::pan_spot(hd_sim::level::Food::Tofu),
@@ -355,6 +362,8 @@ mod tests {
                 // The things the deck takes back make no sound of their
                 // own: the program going out is the one sound.
                 SoundId::ProgramEnd,
+                // Lunch: a scoop, a handful let go of, a mouthful.
+                SoundId::Crush,
                 SoundId::Crush,
                 SoundId::Crush,
                 SoundId::Stash,

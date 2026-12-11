@@ -1,6 +1,6 @@
-//! Lunch, with hands alone: a tray off the stack, a handful from each pan
-//! dropped on it (where it falls apart, as handfuls do), carried to a
-//! table by the window, and three mouthfuls, seated.
+//! Lunch, with hands alone: a tray off the stack, a handful scooped out of
+//! each pan and tipped onto it, carried to a table by the window, and
+//! three mouthfuls, seated.
 
 mod common;
 
@@ -36,28 +36,36 @@ fn to_pan(h: &mut Hands, g: &mut Game, f: Food) {
     h.run(g, 0.3);
 }
 
-/// A handful of `f` from its pan, dropped on the tray from a little up.
+/// Hand `hand` closes over the food at `at`, coming down on it from
+/// above: how many bits it comes up with.
+fn scoop(h: &mut Hands, g: &mut Game, hand: usize, at: Vec3) -> usize {
+    h.grip[hand] = 0.0;
+    let above = h.grabbing(at + Vec3::Y * 0.2);
+    h.glide(g, hand, above, 0.3);
+    let on = h.grabbing(at + Vec3::Y * 0.015);
+    h.glide(g, hand, on, 0.3);
+    h.run(g, 0.1);
+    h.grip[hand] = 1.0;
+    h.run(g, 0.15);
+    let up = h.grabbing(at + Vec3::Y * 0.25);
+    h.glide(g, hand, up, 0.3);
+    g.handful(hand).len()
+}
+
+/// A handful of `f` from its pan, tipped out over the tray.
 fn serve(h: &mut Hands, g: &mut Game, f: Food) {
     to_pan(h, g, f);
-    let waiting = g.props.clumps[f.index()]
-        .into_iter()
-        .find(|&c| {
-            !g.sim.is_stashed(c)
-                && (g.sim.prop_pose(c).position - level::pan_spot(f)).length() < 0.1
-        })
-        .expect("a handful in the pan");
-    // Up and over the tray, then down to the pan.
-    let above = h.grabbing(g.sim.prop_pose(waiting).position + Vec3::Y * 0.35);
-    h.glide(g, RIGHT, above, 0.3);
-    h.take(g, RIGHT, waiting);
+    let n = scoop(h, g, RIGHT, level::pan_spot(f));
+    assert!(n >= 3, "a handful of {}: {n}", f.name());
     // Over the tray's far corner, clear of the hand on its middle.
     let tray = g.sim.prop_pose(g.props.tray);
-    let over = tray.apply(Vec3::new(0.1, 0.1, -0.07));
+    let over = tray.apply(Vec3::new(0.1, 0.08, -0.06));
     let to = h.grabbing(over);
     h.glide(g, RIGHT, to, 0.4);
     h.run(g, 0.1);
     h.grip[RIGHT] = 0.0;
     h.run(g, 0.6);
+    assert!(g.handful(RIGHT).is_empty(), "let go of");
     // Straight up off it, then back.
     let up = Pose::new(
         h.pose[RIGHT].position + Vec3::Y * 0.25,
@@ -84,7 +92,7 @@ fn on_tray(g: &Game) -> usize {
         .count()
 }
 
-/// A bit of food off the tray in the right hand, to the mouth.
+/// A handful off the tray in the right hand, to the mouth.
 fn bite(h: &mut Hands, g: &mut Game) {
     let tray = g.sim.prop_pose(g.props.tray);
     let bit = g
@@ -93,13 +101,14 @@ fn bite(h: &mut Hands, g: &mut Game) {
         .iter()
         .flatten()
         .copied()
-        .filter(|&b| !g.sim.is_stashed(b))
+        .filter(|&b| !g.sim.is_stashed(b) && g.sim.tucked(b).is_none())
         .min_by(|&a, &b| {
             let d = |i: usize| (g.sim.prop_pose(i).position - tray.position).length();
             d(a).total_cmp(&d(b))
         })
         .expect("something to eat");
-    h.take(g, RIGHT, bit);
+    let at = g.sim.prop_pose(bit).position;
+    assert!(scoop(h, g, RIGHT, at) > 0, "a handful off the tray");
     let mouth = h.head().apply(Vec3::new(0.0, -0.08, -0.07));
     let to = h.grabbing(mouth);
     h.glide(g, RIGHT, to, 0.5);
@@ -134,14 +143,14 @@ fn lunch_is_served_carried_and_eaten_with_hands_alone() {
     for (k, f) in Food::ALL.into_iter().enumerate() {
         serve(&mut h, &mut g, f);
         assert!(g.served()[f.index()], "the {} is on the tray", f.name());
-        if k < 3 {
+        if k + 1 < Food::ALL.len() {
             assert_eq!(g.beat(), Beat::Serve);
         }
     }
     assert_eq!(g.beat(), Beat::Eat);
     assert!(h.said("cook.done"));
     let on = on_tray(&g);
-    assert!(on >= 8, "most of it is on the tray: {on}");
+    assert!(on >= 15, "most of it is on the tray: {on}");
     assert!(
         !h.said("cook.notray") && !h.said("cook.splat"),
         "{:?} on floor {}",
@@ -208,14 +217,7 @@ fn a_handful_dropped_is_a_mess_and_the_cook_says_so_once() {
     to_pan(&mut h, &mut g, f);
     // No tray yet: she says take one first, once.
     for _ in 0..2 {
-        let c = g.props.clumps[f.index()]
-            .into_iter()
-            .find(|&c| {
-                !g.sim.is_stashed(c)
-                    && (g.sim.prop_pose(c).position - level::pan_spot(f)).length() < 0.1
-            })
-            .expect("a handful");
-        h.take(&mut g, RIGHT, c);
+        assert!(scoop(&mut h, &mut g, RIGHT, level::pan_spot(f)) > 0);
         // Flung down at the floor.
         let to = Pose::new(h.point(0.5, 0.3, -0.3), h.hand(0.0, 0.0, 0.0).rotation);
         h.glide(&mut g, RIGHT, to, 0.15);
@@ -233,19 +235,48 @@ fn a_handful_dropped_is_a_mess_and_the_cook_says_so_once() {
     assert_eq!(times(&h, "cook.splat"), 1);
     assert!(!g.served()[f.index()]);
     // The pan is full again.
-    let waiting = g.props.clumps[f.index()]
+    h.run(&mut g, 3.0);
+    let in_pan = g.props.bits[f.index()]
         .into_iter()
-        .filter(|&c| {
-            !g.sim.is_stashed(c)
-                && (g.sim.prop_pose(c).position - level::pan_spot(f)).length() < 0.1
-        })
+        .filter(|&b| !g.sim.is_stashed(b) && level::in_pan_of(f, g.sim.prop_pose(b).position))
         .count();
-    assert_eq!(
-        waiting,
-        1,
-        "{:?}",
-        g.props.clumps[f.index()].map(|c| (g.sim.is_stashed(c), g.sim.prop_pose(c).position))
+    assert!(in_pan >= level::PAN_FILL, "{in_pan} in the pan");
+}
+
+#[test]
+fn a_palm_turned_up_scoops_and_carries_food_until_it_tips() {
+    let (mut g, mut h) = at(Beat::Serve);
+    let f = Food::Potatoes;
+    to_pan(&mut h, &mut g, f);
+    let pan = level::pan_spot(f);
+    // The palm up (the hand's frame has it down), flat under the food.
+    let palm_up = |h: &Hands, at: Vec3| {
+        let r = h.grabbing(at).rotation * vp_sim_quat_z_pi();
+        Pose::new(at - r * hd_sim::vp_sim::GRAB_POINT, r)
+    };
+    let low = palm_up(&h, pan + Vec3::new(0.0, 0.0, 0.0));
+    h.glide(
+        &mut g,
+        RIGHT,
+        palm_up(&h, pan + Vec3::new(0.0, 0.2, 0.0)),
+        0.3,
     );
+    h.glide(&mut g, RIGHT, low, 0.4);
+    // Lifted, open: the food on it comes up.
+    h.glide(&mut g, RIGHT, palm_up(&h, pan + Vec3::Y * 0.3), 0.4);
+    let n = g.handful(RIGHT).len();
+    assert!(n > 0, "a scoop");
+    h.run(&mut g, 0.5);
+    assert_eq!(g.handful(RIGHT).len(), n, "carried on an open palm");
+    // Turned over: it falls.
+    let over = h.grabbing(pan + Vec3::Y * 0.3);
+    h.glide(&mut g, RIGHT, over, 0.3);
+    assert!(g.handful(RIGHT).is_empty(), "tipped out");
+}
+
+/// Half a turn about the hand's own Z: palm down to palm up.
+fn vp_sim_quat_z_pi() -> hd_sim::vp_sim::Quat {
+    hd_sim::vp_sim::Quat::from_rotation_z(std::f32::consts::PI)
 }
 
 #[test]
@@ -253,14 +284,7 @@ fn eating_standing_up_at_the_counter_is_not_lunch() {
     let (mut g, mut h) = at(Beat::Serve);
     let f = Food::Tofu;
     to_pan(&mut h, &mut g, f);
-    let c = g.props.clumps[f.index()]
-        .into_iter()
-        .find(|&c| {
-            !g.sim.is_stashed(c)
-                && (g.sim.prop_pose(c).position - level::pan_spot(f)).length() < 0.1
-        })
-        .expect("a handful");
-    h.take(&mut g, RIGHT, c);
+    assert!(scoop(&mut h, &mut g, RIGHT, level::pan_spot(f)) > 0);
     let mouth = h.head().apply(Vec3::new(0.0, -0.08, -0.07));
     let to = h.grabbing(mouth);
     h.glide(&mut g, RIGHT, to, 0.5);

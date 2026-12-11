@@ -799,6 +799,33 @@ to chin), and speed goes with it.
 - **The hand feels it:** the string's buzz jumps to 0.5 at full draw
   (`vp_sim`, both games), so the stop can be felt.
 
+## H46. Lunch is scooped by the handful (2026-12-11)
+
+The owner loved lunch, but taking one block of food in a hand was not
+the act they wanted: they wanted to scoop it up with their hands. The
+tray was flat and hard to keep food on, and they wanted more kinds of
+food, with shapes of their own (carrots, halved fingerling potatoes).
+
+- **Five foods, in bits**: chickpeas (small lumps), tofu (cubes), carrots
+  (rounds), potatoes (fingerlings cut in half, cut face down) and salad
+  (curled leaves, now and then a red one), each bit a shade of its own.
+  A pan is kept heaped with 22 of its 36 (`level::PAN_FILL`, `BITS`),
+  topped up a bit at a time, while no hand is in it, from those out of
+  sight or lying about anywhere but on the tray. The handful blocks that
+  fell apart are gone.
+- **A handful** (`Game::handfuls`): a hand closing over food gathers up
+  to seven bits within 7.5 cm of its palm; so does a palm turned up and
+  lifted in it (a hand cannot get under food lying on something, so a
+  palm lifted low in it takes what is about it). The handful stays while
+  the hand is closed or its palm up; opened and turned down, it tips out,
+  moving as the hand was. A handful at the mouth, seated with lunch
+  served, is a bite. A hand cannot take a bit of food on its own
+  (`set_takeable`).
+- **Food beats the tray**: a hand closing over food on the tray takes
+  the food, not the tray (the playground's hands take what is nearest,
+  which there was the tray's plate).
+- **The tray has a rim** (the playground's `Model::Tray`), and food grips
+  and rolls little, so a tray carried level keeps its lunch.
 ## H47. Deck 5's program is an ore bay on an asteroid (2026-12-11)
 
 The owner: Deck 5 needs an environment; space, asteroid mining or a

@@ -896,6 +896,18 @@ pub enum PropKind {
     Eraser,
     /// Made of simple parts (`model`), perhaps on a joint.
     Model(Model),
+    /// A small cylinder about its Y, of this radius and half length: a
+    /// round of carrot, a stick of one.
+    Rod {
+        radius: f32,
+        half: f32,
+    },
+    /// A rounded lump, an ellipsoid of these half extents: a chickpea, a
+    /// pebble.
+    Pebble(Vec3),
+    /// Half an ellipsoid of these half extents, its flat face down (-Y)
+    /// and its origin in that face's middle: a potato cut in half.
+    Dome(Vec3),
 }
 
 impl PropKind {
@@ -912,6 +924,9 @@ impl PropKind {
             PropKind::Marker => MARKER_RADIUS,
             PropKind::Eraser => ERASER_HALF.y,
             PropKind::Model(m) => m.rest_height(),
+            PropKind::Rod { radius, .. } => radius,
+            PropKind::Pebble(h) => h.y,
+            PropKind::Dome(_) => 0.0,
         }
     }
 
@@ -957,7 +972,19 @@ impl PropKind {
             PropKind::Marker => MARKER_RADIUS,
             PropKind::Eraser => ERASER_HALF.y,
             PropKind::Model(m) => m.radius(),
+            PropKind::Rod { radius, half } => radius.min(half),
+            PropKind::Pebble(h) => h.min_element(),
+            PropKind::Dome(h) => 0.5 * h.y,
         }
+    }
+
+    /// A rod, pebble or dome: a small thing, like food, that grips and
+    /// rolls little.
+    pub fn is_morsel(self) -> bool {
+        matches!(
+            self,
+            PropKind::Rod { .. } | PropKind::Pebble(_) | PropKind::Dome(_)
+        )
     }
 
     pub fn name(self) -> &'static str {
@@ -972,6 +999,9 @@ impl PropKind {
             PropKind::Marker => "marker",
             PropKind::Eraser => "eraser",
             PropKind::Model(m) => m.name(),
+            PropKind::Rod { .. } => "rod",
+            PropKind::Pebble(_) => "pebble",
+            PropKind::Dome(_) => "dome",
         }
     }
 }

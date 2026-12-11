@@ -251,7 +251,7 @@ What the owner reported after playing it through, and what was done:
 |---|---|
 | Looking into the archery arch from the atrium shows a sheet, not inside; the door frame looks like a surface | The range is drawn through the arch, and the arch has a casing (H42) |
 | Deck 5 needs surroundings: space, asteroid mining, a dirty factory | An ore bay on an asteroid (H47) |
-| Lunch was a favourite; it should feel like scooping with the hands, the tray needs a rim, the food more kinds and shapes | Next |
+| Lunch was a favourite; it should feel like scooping with the hands, the tray needs a rim, the food more kinds and shapes | Handfuls scooped and tipped out, a rimmed tray, five foods of their own shapes (H46) |
 | A snap turn or teleport sets the tentacles flopping | Carried with the rig (H44) |
 | Only taking shiny rocks is boring; sort both, one bin each; speed up once the player has it | Sorting, the pace (H43) |
 | The tentacle level does not end, and its menu has no way out | The shift's card, "Leave Deck 5" (H43) |

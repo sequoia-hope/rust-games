@@ -256,7 +256,7 @@ pub const LINES: &[Line] = &[
     ),
     cook(
         "cook.tray",
-        "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray.",
+        "Chickpeas, tofu, carrots, potatoes, salad. Scoop up a handful of each and tip it onto your tray.",
     ),
     cook(
         "cook.notray",
@@ -408,7 +408,7 @@ pub const LINES: &[Line] = &[
     ),
     cook(
         "hint.serve",
-        "A handful from each pan, onto your tray. Four things. It's a balanced lunch.",
+        "Close your hand in the pan, and tip it out over the tray. One of each. It's a balanced lunch.",
     ),
     guide(
         "hint.eat",

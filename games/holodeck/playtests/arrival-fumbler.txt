@@ -3,7 +3,7 @@
 # before the X, drops the watch on the floor, wears it on the right wrist,
 # misses a lot, ropes the case from far down the trail and walks the line
 # in, grabs food before a tray, teleports with a loaded tray and spills it,
-# drops a bit at the table. The day ends well anyway. `new skill=3`.
+# drops a handful by the table. The day ends well anyway. `new skill=3`.
 # One verb a line (holodeck-quest-play help); the playthrough test runs it.
 wait 6
 go ahead 3
@@ -142,8 +142,11 @@ grab right tray
 put left tray
 grab left tofu
 put left tray
-go pan-of-roast-veg
-grab left roast-veg
+step to pan-of-carrots
+grab left carrots
+put left tray
+step to pan-of-potatoes
+grab left potatoes
 put left tray
 step to pan-of-salad
 grab left salad
@@ -153,8 +156,9 @@ go seat-2
 put right table-2
 wait 2
 grab left tofu-bit
+bring left hip
 drop left
-grab left roast-veg-bit
+grab left carrots-bit
 bring left mouth
 grab right chickpeas-bit
 bring right mouth
