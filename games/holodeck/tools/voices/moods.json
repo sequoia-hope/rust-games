@@ -75,5 +75,12 @@
  "deck5.1": "breezy",
  "deck5.2": "breezy",
  "deck5.3": "breezy",
- "hint.tentacles": "brisk"
+ "hint.tentacles": "brisk",
+ "deck5.4": "breezy",
+ "deck5.5": "brisk",
+ "deck5.6": "breezy",
+ "deck5.end": "breezy",
+ "deck5.ore": "breezy",
+ "deck5.slag": "brisk",
+ "deck5.whiff": "brisk"
 }

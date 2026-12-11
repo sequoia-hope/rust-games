@@ -33,6 +33,8 @@ pub enum Pick {
     Card,
     /// On to day two: Deck 5, the tentacles.
     DayTwo,
+    /// Deck 5's belt, for another shift.
+    Shift,
 }
 
 /// One body line of a panel, and what picking it does (nothing: it is
@@ -124,6 +126,11 @@ impl Panel {
             .chain(
                 (game.beat() != hd_sim::Beat::Tentacles)
                     .then(|| row("Skip to Deck 5 (tentacles)", Pick::DayTwo)),
+            )
+            // Once a shift at the belt is over, another.
+            .chain(
+                (game.beat() == hd_sim::Beat::Tentacles && game.mine().done())
+                    .then(|| row("Run the belt again", Pick::Shift)),
             )
             .chain([row("Close", Pick::Close)])
             // Once the day is done, its card can be had again.

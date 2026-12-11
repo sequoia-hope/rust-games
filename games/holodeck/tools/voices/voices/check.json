@@ -109,22 +109,64 @@
    "want": "Chickpeas, tofu, roast veg, salad. Grab a handful of each and put it on your tray."
   },
   "deck5.1": {
-   "got": "Morning deck five. This one changes you, not the room.",
+   "got": "Morning, Deck Five. Today you're in the suit. The suit is the lesson.",
    "ok": true,
    "score": 1.0,
-   "want": "Morning! Deck Five. This one changes you, not the room."
+   "want": "Morning! Deck Five. Today you're in the suit. The suit is the lesson."
   },
   "deck5.2": {
-   "got": "Have a look at your hands. Go on, then give them a good shake.",
+   "got": "Have a look at your arms. Go on, then give them a good shake.",
    "ok": true,
    "score": 1.0,
-   "want": "Have a look at your hands. Go on. Then give them a good shake."
+   "want": "Have a look at your arms. Go on. Then give them a good shake."
   },
   "deck5.3": {
-   "got": "Heavier than they look, aren't they? That's normal. Mostly normal.",
+   "got": "Mining arms, heavier than they look, aren't they? You'll soon get the hang of them.",
    "ok": true,
    "score": 1.0,
-   "want": "Heavier than they look, aren't they? That's normal. Mostly normal."
+   "want": "Mining arms. Heavier than they look, aren't they? You'll soon get the hang of them."
+  },
+  "deck5.4": {
+   "got": "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Let those go by.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by."
+  },
+  "deck5.5": {
+   "got": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it."
+  },
+  "deck5.6": {
+   "got": "Or goes in the bins at your sides. Let go of the trigger over a bin.",
+   "ok": true,
+   "score": 0.938,
+   "want": "Ore goes in the bins at your sides. Let go of the trigger over a bin."
+  },
+  "deck5.end": {
+   "got": "And that's the shift. Not bad at all. Have a look at the board.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And that's the shift. Not bad at all. Have a look at the board."
+  },
+  "deck5.ore": {
+   "got": "That's it, or in the bin. Keep them coming.",
+   "ok": true,
+   "score": 0.889,
+   "want": "That's it! Ore in the bin. Keep them coming."
+  },
+  "deck5.slag": {
+   "got": "That one was slag. The bins are for the shiny ones.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That one was slag. The bins are for the shiny ones."
+  },
+  "deck5.whiff": {
+   "got": "Missed. Touch the rock first, then squeeze. Not before.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Missed! Touch the rock first, then squeeze. Not before."
   },
   "desk.ask": {
    "got": "Sign in, please. Close your hand on the pen by the sheet and put a big X on the sheet in front of you.",
@@ -331,10 +373,10 @@
    "want": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet."
   },
   "hint.tentacles": {
-   "got": "Hold your arms out and swing them about. Get the feel of the weight.",
+   "got": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin.",
    "ok": true,
    "score": 1.0,
-   "want": "Hold your arms out and swing them about. Get the feel of the weight."
+   "want": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin."
   },
   "hint.trail": {
    "got": "Follow the flags down the trail. Raise your watch; its arrow points the way.",

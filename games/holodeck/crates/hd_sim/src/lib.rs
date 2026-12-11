@@ -52,6 +52,7 @@
 
 pub mod level;
 pub mod lines;
+pub mod mine;
 pub mod people;
 pub mod route;
 pub mod sign;
@@ -139,7 +140,7 @@ impl Beat {
             Beat::Serve => "Take a tray. A handful of each food on it.",
             Beat::Eat => "Sit at a table. Eat three handfuls.",
             Beat::DayDone => "That is day one.",
-            Beat::Tentacles => "Deck 5. Get the feel of your tentacles.",
+            Beat::Tentacles => "Deck 5. Put the shiny ore from the belt in the bins.",
         }
     }
 
@@ -262,6 +263,8 @@ pub enum GameEvent {
     },
     /// The player stepped through the arch into Deck 7's program.
     ProgramStarted,
+    /// At Deck 5's ore belt.
+    Mine(mine::MineEvent),
     /// The program begins to end ([`Game::program_fade`]).
     ProgramEnding,
     /// Deck 7's program ended: its things were taken back (a
@@ -527,6 +530,8 @@ pub struct Game {
     /// The tentacles where the hands were, in Deck 5 (each grown once
     /// its hand is seen).
     tentacles: [Option<tentacle::Tentacle>; 2],
+    /// Deck 5's ore belt.
+    mine: mine::Mine,
     /// What happened during the last `advance`.
     pub events: Vec<GameEvent>,
 }
@@ -607,6 +612,7 @@ impl Game {
             waypoint: None,
             waypoint_t: -1.0,
             tentacles: [None, None],
+            mine: mine::Mine::default(),
             events: Vec::new(),
         };
         game.set_lunch();
@@ -857,7 +863,7 @@ impl Game {
         } else if self.ended && level::in_deck(head) {
             (level::ROOM_MIDDLE + Vec3::new(-2.0, 0.0, -1.5), 1.0)
         } else if self.beat == Beat::Tentacles && level::in_deck5(head) {
-            (level::DECK5_SPOT + Vec3::new(-2.4, 0.0, 1.0), 1.0)
+            (level::DECK5_SPOT + Vec3::new(-1.6, 0.0, 1.9), 1.0)
         } else {
             (level::GUIDE_SPOT, 0.0)
         };
@@ -989,15 +995,24 @@ impl Game {
             self.tentacles = [None, None];
             return;
         }
-        let blocks: Vec<tentacle::Block> = level::deck5_blocks()
+        let mut blocks: Vec<tentacle::Block> = level::deck5_blocks()
             .into_iter()
             .map(|(center, half)| tentacle::Block { center, half })
             .collect();
+        blocks.extend(mine::blocks());
+        let balls = self.mine.balls();
         let hands = self.sim.hand_views();
+        let head = self.sim.head();
+        let world = tentacle::World {
+            blocks: &blocks,
+            balls: &balls,
+        };
         for h in [LEFT, RIGHT] {
             let Some(pose) = hands[h].pose else {
                 continue;
             };
+            let arm = tentacle::Arm::estimate(pose, head, h == RIGHT);
+            let load = self.mine.load(h);
             let (l, r) = self.tentacles.split_at_mut(1);
             let (me, other) = if h == LEFT {
                 (&mut l[0], r[0].as_ref())
@@ -1005,9 +1020,50 @@ impl Game {
                 (&mut r[0], l[0].as_ref())
             };
             match me {
-                Some(t) => t.step(dt, pose, &blocks, other),
-                None => *me = Some(tentacle::Tentacle::new(pose)),
+                Some(t) => {
+                    t.set_load(load);
+                    t.step(dt, arm, world, other);
+                }
+                None => *me = Some(tentacle::Tentacle::new(arm)),
             }
+        }
+        // The belt: once the welcome is said, a shift; the suckers bite
+        // by the triggers.
+        if self.mine.shift.is_none()
+            && self.mine.shifts == 0
+            && self.saying.is_none()
+            && self.queue.is_empty()
+        {
+            for id in ["deck5.4", "deck5.5", "deck5.6"] {
+                self.say(id);
+            }
+            self.mine.start();
+        }
+        let trigger = [hands[LEFT].trigger, hands[RIGHT].trigger];
+        let [l, r] = &self.tentacles;
+        self.mine.step(dt, trigger, [l.as_ref(), r.as_ref()]);
+        let events = self.mine.events.clone();
+        for e in events {
+            match e {
+                mine::MineEvent::Binned { ore: true, .. } => self.react("deck5.ore"),
+                mine::MineEvent::Binned { ore: false, .. } => self.react("deck5.slag"),
+                mine::MineEvent::Whiffed { .. } => self.react("deck5.whiff"),
+                mine::MineEvent::Ended => self.say("deck5.end"),
+                _ => {}
+            }
+            self.events.push(GameEvent::Mine(e));
+        }
+    }
+
+    /// Deck 5's ore belt.
+    pub fn mine(&self) -> &mine::Mine {
+        &self.mine
+    }
+
+    /// Runs the belt again for another shift, once one has ended.
+    pub fn another_shift(&mut self) {
+        if self.beat == Beat::Tentacles && self.mine.done() {
+            self.mine.start();
         }
     }
 
@@ -2218,6 +2274,7 @@ impl Game {
                 }
             }
             self.tentacles = [None, None];
+            self.mine = mine::Mine::default();
             for id in ["deck5.1", "deck5.2", "deck5.3"] {
                 self.say(id);
             }

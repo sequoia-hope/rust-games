@@ -623,6 +623,200 @@ pub fn deck5_room() -> Mesh {
         Mat4::from_translation(Vec3::new(west + 0.01, 2.8, DECK_CENTER.y) + level::DECK5)
             * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2),
     ));
+    m.append(&mine_rig());
+    m
+}
+
+// ---- Deck 5's ore belt ----
+
+/// The trainee's frame at the belt: X right (the way the belt runs), Y
+/// up, -Z ahead, from where they stand.
+fn at_belt() -> Mat4 {
+    Mat4::from_rotation_translation(vp_sim::facing(level::DECK5_YAW), level::DECK5_SPOT)
+}
+
+/// A box of half size `half` at `center`, in the trainee's frame.
+fn belt_box(center: Vec3, half: Vec3, color: [u8; 3], look: Look) -> Mesh {
+    Mesh::cuboid(half)
+        .transformed(at_belt() * Mat4::from_translation(center))
+        .painted(color, look)
+}
+
+const RUBBER: [u8; 3] = [38, 40, 44];
+const RAIL: [u8; 3] = [128, 136, 146];
+const LEG: [u8; 3] = [70, 74, 82];
+const BIN_PAINT: [u8; 3] = [214, 162, 36];
+const BOARD: [u8; 3] = [20, 24, 30];
+/// Space between the belt's slats, m.
+pub const SLAT: f32 = 0.12;
+
+/// The belt's bed and frame, its rollers, the two bins at the trainee's
+/// sides, and the board's back over the far side of the belt.
+pub fn mine_rig() -> Mesh {
+    use hd_sim::mine::{BELT_AHEAD, BELT_HALF, BELT_TOP, BIN_AHEAD, BIN_HALF, BIN_SIDE, BIN_TOP};
+    let mut m = Mesh::default();
+    let (len, wide) = (BELT_HALF.y, BELT_HALF.x);
+    let mid = |up: f32, across: f32| Vec3::new(0.0, up, -(BELT_AHEAD + across));
+    m.append(&belt_box(
+        mid(BELT_TOP - 0.035, 0.0),
+        Vec3::new(len, 0.03, wide),
+        RUBBER,
+        Look::Plain,
+    ));
+    for s in [-1.0, 1.0] {
+        m.append(&belt_box(
+            mid(BELT_TOP - 0.02, s * (wide + 0.02)),
+            Vec3::new(len + 0.06, 0.05, 0.02),
+            RAIL,
+            Look::Metal,
+        ));
+        for x in [-0.85 * len, -0.3 * len, 0.3 * len, 0.85 * len] {
+            let h = 0.5 * (BELT_TOP - 0.07);
+            m.append(&belt_box(
+                Vec3::new(x, h, -(BELT_AHEAD + s * (wide - 0.02))),
+                Vec3::new(0.025, h, 0.025),
+                LEG,
+                Look::Metal,
+            ));
+        }
+    }
+    for x in [-len, len] {
+        m.append(
+            &Mesh::cylinder(0.05, 2.0 * wide, 16)
+                .transformed(
+                    at_belt()
+                        * Mat4::from_translation(Vec3::new(x, BELT_TOP - 0.05, -BELT_AHEAD))
+                        * Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2),
+                )
+                .painted(RAIL, Look::Metal),
+        );
+    }
+    // The bins: open boxes, painted.
+    for s in [-1.0, 1.0] {
+        let c = Vec3::new(s * BIN_SIDE, 0.0, -BIN_AHEAD);
+        let h = 0.5 * BIN_TOP;
+        let wall = 0.012;
+        for (off, half) in [
+            (Vec3::X, Vec3::new(wall, h, BIN_HALF)),
+            (Vec3::Z, Vec3::new(BIN_HALF, h, wall)),
+        ] {
+            for k in [-1.0, 1.0] {
+                m.append(&belt_box(
+                    c + off * (BIN_HALF * k) + Vec3::Y * h,
+                    half,
+                    BIN_PAINT,
+                    Look::Plain,
+                ));
+            }
+        }
+        m.append(&belt_box(
+            c + Vec3::Y * 0.02,
+            Vec3::new(BIN_HALF, 0.02, BIN_HALF),
+            LEG,
+            Look::Plain,
+        ));
+        // A steel lip round the rim.
+        for (off, half) in [
+            (Vec3::X, Vec3::new(0.02, 0.012, BIN_HALF + 0.02)),
+            (Vec3::Z, Vec3::new(BIN_HALF + 0.02, 0.012, 0.02)),
+        ] {
+            for k in [-1.0, 1.0] {
+                m.append(&belt_box(
+                    c + off * (BIN_HALF * k) + Vec3::Y * BIN_TOP,
+                    half,
+                    RAIL,
+                    Look::Metal,
+                ));
+            }
+        }
+    }
+    // The board: a dark panel on two posts beyond the belt.
+    let (board_up, board_back) = BOARD_AT;
+    m.append(&belt_box(
+        Vec3::new(0.0, board_up, -board_back - 0.02),
+        Vec3::new(0.75, 0.2, 0.015),
+        BOARD,
+        Look::Plain,
+    ));
+    for x in [-0.7, 0.7] {
+        m.append(&belt_box(
+            Vec3::new(x, 0.5 * board_up, -board_back - 0.05),
+            Vec3::new(0.02, 0.5 * board_up, 0.02),
+            LEG,
+            Look::Metal,
+        ));
+    }
+    m
+}
+
+/// Where the board's face is, in the trainee's frame: how high, and how
+/// far ahead.
+pub const BOARD_AT: (f32, f32) = (1.55, 1.25);
+
+/// The board's words, `text`, where they go on it.
+pub fn board_words(text: &str) -> Mesh {
+    let (up, back) = BOARD_AT;
+    build_text_mesh(text, 0.07, 1.4, DECK_LIGHT)
+        .transformed(at_belt() * Mat4::from_translation(Vec3::new(0.0, up, -back)))
+}
+
+/// The belt's slats, from its near end on: moved along by the belt's
+/// travel (less a slat's space) as it runs.
+pub fn belt_slats() -> Mesh {
+    use hd_sim::mine::{BELT_AHEAD, BELT_HALF, BELT_TOP};
+    let mut m = Mesh::default();
+    let n = ((2.0 * BELT_HALF.y) / SLAT) as usize;
+    for k in 0..n {
+        let x = -BELT_HALF.y + 0.03 + k as f32 * SLAT;
+        m.append(&belt_box(
+            Vec3::new(x, BELT_TOP - 0.004, -BELT_AHEAD),
+            Vec3::new(0.012, 0.004, BELT_HALF.x - 0.01),
+            [96, 102, 112],
+            Look::Plain,
+        ));
+    }
+    m
+}
+
+/// The rocks: lumpy balls, ore gold and shining, slag dull and dark.
+pub fn rocks(rocks: &[hd_sim::mine::Rock]) -> Mesh {
+    let mut m = Mesh::default();
+    let ball = Mesh::sphere(1.0, 6, 9);
+    for r in rocks {
+        if matches!(r.place, hd_sim::mine::Where::Gone) {
+            continue;
+        }
+        let k = r.seed;
+        let phase = |i: u32| ((k >> (i * 5)) & 31) as f32 * 0.2;
+        let lump = |d: Vec3| {
+            1.0 + 0.16 * (d.x * 3.1 + phase(0)).sin() * (d.y * 2.3 + phase(1)).cos()
+                + 0.1 * (d.z * 4.7 + phase(2)).sin()
+                + 0.06 * (d.x * 7.0 + d.y * 5.0 + phase(3)).cos()
+        };
+        let base = m.vertices.len() as u32;
+        for (j, v) in ball.vertices.iter().enumerate() {
+            let d = Vec3::from_array(v.pos).normalize_or(Vec3::Y);
+            let pos = r.at + d * (r.radius * lump(d));
+            let fleck = (j as u32).wrapping_mul(2_654_435_761).wrapping_add(k) % 7 == 0;
+            let color = if r.ore {
+                if fleck {
+                    [255, 240, 180, Look::Metal as u8]
+                } else {
+                    [206, 164, 72, Look::Metal as u8]
+                }
+            } else if fleck {
+                [104, 98, 90, Look::Plain as u8]
+            } else {
+                [80, 76, 72, Look::Plain as u8]
+            };
+            m.vertices.push(vp_quest::mesh::Vertex {
+                pos: pos.to_array(),
+                normal: d.to_array(),
+                color,
+            });
+        }
+        m.indices.extend(ball.indices.iter().map(|i| i + base));
+    }
     m
 }
 
@@ -831,6 +1025,30 @@ fn sucker(at: Vec3, normal: Vec3, tan: Vec3, size: f32) -> Mesh {
     }
     m
 }
+
+/// The suit's sleeve where it ends at the elbow, round a tentacle of
+/// `radius`: a padded white cuff and a steel collar at its rim, the
+/// tentacle running out of it along -Y (the cuff's +Y runs up the arm).
+pub fn suit_cuff(radius: f32) -> Mesh {
+    let mut m = Mesh::cylinder(radius + 0.016, 0.07, 20)
+        .transformed(Mat4::from_translation(Vec3::Y * 0.05))
+        .painted(SUIT, Look::Plain);
+    m.append(
+        &Mesh::cylinder(radius + 0.021, 0.022, 20)
+            .transformed(Mat4::from_translation(Vec3::Y * 0.006))
+            .painted(COLLAR, Look::Metal),
+    );
+    m.append(
+        &Mesh::cylinder(radius + 0.018, 0.008, 20)
+            .transformed(Mat4::from_translation(Vec3::Y * 0.058))
+            .painted(COLLAR, Look::Metal),
+    );
+    m
+}
+
+/// The suit: off-white fabric, and steel at its joints.
+const SUIT: [u8; 3] = [222, 222, 214];
+const COLLAR: [u8; 3] = [150, 158, 168];
 
 /// The watch's strap, let out to go round a tentacle of `radius`.
 pub fn tentacle_band(radius: f32) -> Mesh {

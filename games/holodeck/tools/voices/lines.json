@@ -53,9 +53,16 @@
   {"id": "eat.2", "speaker": "TAMSIN", "text": "Everything on that tray was grown here. Mostly here. Near here."},
   {"id": "done.1", "speaker": "TAMSIN", "text": "That's lunch, and that's day one. Well done, you."},
   {"id": "done.2", "speaker": "TAMSIN", "text": "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet."},
-  {"id": "deck5.1", "speaker": "TAMSIN", "text": "Morning! Deck Five. This one changes you, not the room."},
-  {"id": "deck5.2", "speaker": "TAMSIN", "text": "Have a look at your hands. Go on. Then give them a good shake."},
-  {"id": "deck5.3", "speaker": "TAMSIN", "text": "Heavier than they look, aren't they? That's normal. Mostly normal."},
+  {"id": "deck5.1", "speaker": "TAMSIN", "text": "Morning! Deck Five. Today you're in the suit. The suit is the lesson."},
+  {"id": "deck5.2", "speaker": "TAMSIN", "text": "Have a look at your arms. Go on. Then give them a good shake."},
+  {"id": "deck5.3", "speaker": "TAMSIN", "text": "Mining arms. Heavier than they look, aren't they? You'll soon get the hang of them."},
+  {"id": "deck5.4", "speaker": "TAMSIN", "text": "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by."},
+  {"id": "deck5.5", "speaker": "TAMSIN", "text": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it."},
+  {"id": "deck5.6", "speaker": "TAMSIN", "text": "Ore goes in the bins at your sides. Let go of the trigger over a bin."},
+  {"id": "deck5.end", "speaker": "TAMSIN", "text": "And that's the shift. Not bad at all. Have a look at the board."},
+  {"id": "deck5.ore", "speaker": "TAMSIN", "text": "That's it! Ore in the bin. Keep them coming."},
+  {"id": "deck5.slag", "speaker": "TAMSIN", "text": "That one was slag. The bins are for the shiny ones."},
+  {"id": "deck5.whiff", "speaker": "TAMSIN", "text": "Missed! Touch the rock first, then squeeze. Not before."},
   {"id": "gloves.heavy", "speaker": "TAMSIN", "text": "The gloves only fetch what one hand can carry. Anything bigger wants a rope."},
   {"id": "hint.closer", "speaker": "TAMSIN", "text": "A bit far? Push a thumbstick forward, aim at the floor and let go. Closer counts."},
   {"id": "guide.hey", "speaker": "TAMSIN", "text": "Oi! That went right past my ear. It's going in your file."},
@@ -75,5 +82,5 @@
   {"id": "hint.lunch", "speaker": "TAMSIN", "text": "Lunch is in the cafeteria, through the atrium on the river side. Follow your watch."},
   {"id": "hint.serve", "speaker": "COOK", "text": "A handful from each pan, onto your tray. Four things. It's a balanced lunch."},
   {"id": "hint.eat", "speaker": "TAMSIN", "text": "Sit at a table, pick something up off your tray, and bring it to your mouth."},
-  {"id": "hint.tentacles", "speaker": "TAMSIN", "text": "Hold your arms out and swing them about. Get the feel of the weight."}
+  {"id": "hint.tentacles", "speaker": "TAMSIN", "text": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin."}
 ]

@@ -271,15 +271,41 @@ pub const LINES: &[Line] = &[
     // Day two, Deck 5: the hands are tentacles.
     guide(
         "deck5.1",
-        "Morning! Deck Five. This one changes you, not the room.",
+        "Morning! Deck Five. Today you're in the suit. The suit is the lesson.",
     ),
     guide(
         "deck5.2",
-        "Have a look at your hands. Go on. Then give them a good shake.",
+        "Have a look at your arms. Go on. Then give them a good shake.",
     ),
     guide(
         "deck5.3",
-        "Heavier than they look, aren't they? That's normal. Mostly normal.",
+        "Mining arms. Heavier than they look, aren't they? You'll soon get the hang of them.",
+    ),
+    guide(
+        "deck5.4",
+        "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by.",
+    ),
+    guide(
+        "deck5.5",
+        "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it.",
+    ),
+    guide(
+        "deck5.6",
+        "Ore goes in the bins at your sides. Let go of the trigger over a bin.",
+    ),
+    guide(
+        "deck5.end",
+        "And that's the shift. Not bad at all. Have a look at the board.",
+    ),
+    // Remarks at the belt, once each.
+    guide("deck5.ore", "That's it! Ore in the bin. Keep them coming."),
+    guide(
+        "deck5.slag",
+        "That one was slag. The bins are for the shiny ones.",
+    ),
+    guide(
+        "deck5.whiff",
+        "Missed! Touch the rock first, then squeeze. Not before.",
     ),
     // Remarks, once each.
     guide(
@@ -361,7 +387,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "hint.tentacles",
-        "Hold your arms out and swing them about. Get the feel of the weight.",
+        "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin.",
     ),
 ];
 
