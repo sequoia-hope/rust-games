@@ -883,8 +883,10 @@ impl Body {
                 .into();
         }
         if level::in_deck5(eye) {
-            return "inside a bare room of dark panels lined with a glowing blue grid, DECK 5 \
-                    written over its far wall, a shut door behind you"
+            return "in a grimy steel ore bay: pipes along the walls, amber work lights, \
+                    a long window ahead onto the black sky and grey surface of an asteroid, \
+                    mining towers out on it and a big ringed planet low on the right; a rusty \
+                    tube comes in from outside to a hopper over the belt's left end"
                 .into();
         }
         if level::in_cafe(eye) {
