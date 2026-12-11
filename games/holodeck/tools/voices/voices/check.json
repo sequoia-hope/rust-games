@@ -72,6 +72,12 @@
    "score": 1.0,
    "want": "Pop all three. Nobody is timing you. I'm timing you a little."
   },
+  "bow.anchor": {
+   "got": "One trick: pull right back until your hand is at your chin. Every shot, same pull, same flight. Then only the aim is left to learn.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One trick: pull right back until your hand is at your chin. Every shot. Same pull, same flight. Then only the aim is left to learn."
+  },
   "cook.done": {
    "got": "That's a lunch. Go and sit at a table by the window and enjoy it.",
    "ok": true,
@@ -127,10 +133,10 @@
    "want": "Mining arms. Heavier than they look, aren't they? You'll soon get the hang of them."
   },
   "deck5.4": {
-   "got": "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Let those go by.",
+   "got": "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Every rock goes in a bin.",
    "ok": true,
    "score": 1.0,
-   "want": "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by."
+   "want": "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Every rock goes in a bin."
   },
   "deck5.5": {
    "got": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it.",
@@ -139,34 +145,52 @@
    "want": "Touch a rock, then squeeze the trigger. The suckers only bite for a moment, so time it."
   },
   "deck5.6": {
-   "got": "Or goes in the bins at your sides. Let go of the trigger over a bin.",
+   "got": "Or in the yellow bin on your right. Slag in the grey bin on your left. Let go of the trigger over the bin.",
    "ok": true,
-   "score": 0.938,
-   "want": "Ore goes in the bins at your sides. Let go of the trigger over a bin."
+   "score": 0.958,
+   "want": "Ore in the yellow bin on your right. Slag in the grey bin on your left. Let go of the trigger over the bin."
   },
   "deck5.end": {
-   "got": "And that's the shift. Not bad at all. Have a look at the board.",
+   "got": "And that's the shift. Not bad at all. Run it again or call it a day.",
    "ok": true,
    "score": 1.0,
-   "want": "And that's the shift. Not bad at all. Have a look at the board."
+   "want": "And that's the shift! Not bad at all. Run it again, or call it a day."
+  },
+  "deck5.faster": {
+   "got": "You've got the knack. Let's speed things up.",
+   "ok": true,
+   "score": 1.0,
+   "want": "You've got the knack. Let's speed things up!"
+  },
+  "deck5.missed": {
+   "got": "Don't let them ride off the end. Every rock gets sorted.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Don't let them ride off the end! Every rock gets sorted."
   },
   "deck5.ore": {
-   "got": "That's it, or in the bin. Keep them coming.",
-   "ok": true,
-   "score": 0.889,
-   "want": "That's it! Ore in the bin. Keep them coming."
-  },
-  "deck5.slag": {
-   "got": "That one was slag. The bins are for the shiny ones.",
+   "got": "That's it. Shiny ones on the right. Keep them coming.",
    "ok": true,
    "score": 1.0,
-   "want": "That one was slag. The bins are for the shiny ones."
+   "want": "That's it! Shiny ones on the right. Keep them coming."
+  },
+  "deck5.slag": {
+   "got": "Slag in the slag bin. Lovely.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Slag in the slag bin. Lovely."
   },
   "deck5.whiff": {
    "got": "Missed. Touch the rock first, then squeeze. Not before.",
    "ok": true,
    "score": 1.0,
    "want": "Missed! Touch the rock first, then squeeze. Not before."
+  },
+  "deck5.wrong": {
+   "got": "Wrong bin. Shiny on the right. Dull on the left.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Wrong bin! Shiny on the right. Dull on the left."
   },
   "desk.ask": {
    "got": "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you.",
@@ -239,6 +263,24 @@
    "ok": true,
    "score": 1.0,
    "want": "Don't mind the gate. It shuts itself. Keeps the sheep off the range."
+  },
+  "draw.short": {
+   "got": "That was a short pull. Bring your hand right back to your chin, or the arrow drops early.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That was a short pull. Bring your hand right back to your chin, or the arrow drops early."
+  },
+  "draw.short2": {
+   "got": "To your chin, every shot. Same pull, same flight.",
+   "ok": true,
+   "score": 1.0,
+   "want": "To your chin, every shot. Same pull, same flight."
+  },
+  "draw.vary": {
+   "got": "Your pulls are all different lengths. Chin every time, and then only the aim changes.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Your pulls are all different lengths. Chin every time, and then only the aim changes."
   },
   "drift.1": {
    "got": "These ones won't hold still. The wind brings them across, so aim a little ahead of them. Three, please.",
@@ -373,10 +415,10 @@
    "want": "The pen is on the desk beside the sheet. Close your hand on it, then draw two lines that cross on the sheet."
   },
   "hint.tentacles": {
-   "got": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin.",
+   "got": "Touch a rock with a tentacle, squeeze the trigger, and let go over its bin. Shiny on the right, dull on the left.",
    "ok": true,
    "score": 1.0,
-   "want": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin."
+   "want": "Touch a rock with a tentacle, squeeze the trigger, and let go over its bin: shiny on the right, dull on the left."
   },
   "hint.trail": {
    "got": "Follow the flags down the trail. Raise your watch; its arrow points the way.",

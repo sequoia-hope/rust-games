@@ -275,16 +275,20 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             } else {
                 &placed_eyes[..]
             };
-            r.draw(&Frame {
-                eyes: seen,
-                items: &items,
-                light: &light,
-                fade: 0.0,
-                blink: play.blink(),
-                passthrough: false,
-                time: play.time,
-                blobs: &blobs,
-            });
+            let portal = stage.portal(seen, eyes.w, eyes.h);
+            r.draw_portal(
+                &Frame {
+                    eyes: seen,
+                    items: &items,
+                    light: &light,
+                    fade: 0.0,
+                    blink: play.blink(),
+                    passthrough: false,
+                    time: play.time,
+                    blobs: &blobs,
+                },
+                portal.as_ref(),
+            );
             // SAFETY: as above. The depth never leaves the GPU's tiles.
             unsafe {
                 r.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);

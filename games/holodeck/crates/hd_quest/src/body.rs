@@ -1937,10 +1937,14 @@ impl Body {
         let mut s = String::new();
         let left = m.shift.map(|t| (mine::SHIFT - t).max(0.0));
         s += &format!(
-            "THE BOARD over the belt: ore in the bins {}, slag in the bins {}, ore lost {}; {}.\n",
+            "THE BOARD over the belt: sorted {} (ore {}, slag {}), wrong bin {}, missed {}; pace {:.1}; {}. \
+             The bins: the yellow one on your right says ORE, the grey one on your left says SLAG.\n",
+            m.tally.sorted(),
             m.tally.ore,
             m.tally.slag,
+            m.tally.wrong,
             m.tally.lost,
+            m.pace,
             match left {
                 Some(t) if t > 0.0 => format!("{t:.0} s left in the shift"),
                 Some(_) => "no more rocks coming".into(),
@@ -2039,17 +2043,15 @@ impl Body {
                 "You ease off the {} trigger and rock-{id} comes away from the suckers.",
                 side(hand)
             ),
-            M::Binned { id, ore, at } => {
-                let k = if (at - hd_sim::mine::bin(0)).length() < (at - hd_sim::mine::bin(1)).length() {
-                    "left"
-                } else {
-                    "right"
-                };
-                format!("Rock-{id}, a {} one, drops into the {k} bin with a thud.", kind(ore))
+            M::Binned { id, ore, bin, right, .. } => {
+                let k = if bin == 0 { "left" } else { "right" };
+                let how = if right { "the right bin for it" } else { "the wrong bin: a buzzer sounds" };
+                format!("Rock-{id}, a {} one, drops into the {k} bin with a thud: {how}.", kind(ore))
             }
-            M::Lost { id, .. } => {
-                format!("Rock-{id}, a shiny one, is gone: off the end of the belt or onto the floor.")
+            M::Lost { id, ore, .. } => {
+                format!("Rock-{id}, a {} one, is gone: off the end of the belt or onto the floor.", kind(ore))
             }
+            M::Quickened => "The belt's motor whines up a note: it runs faster now, and the rocks come thicker.".into(),
             M::Started => "With a clunk and a whirr, the belt in front of you starts to run, from your left to your right.".into(),
             M::Ended => "The belt runs empty, and stops.".into(),
         })

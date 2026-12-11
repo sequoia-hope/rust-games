@@ -71,6 +71,14 @@ use lines::{Line, line};
 pub use people::{Person, PersonKind};
 pub use route::Waypoint;
 
+/// How short of a full draw an arrow may be and pass without a word
+/// (against the full draw), how much the last few draws may differ, how
+/// many are looked at, and how often the guide reminds, s.
+const DRAW_SHORT: f32 = 0.85;
+const DRAW_SPREAD: f32 = 0.2;
+const DRAWS_KEPT: usize = 4;
+const DRAW_TELL_EVERY: f32 = 40.0;
+
 /// Where the story is, in the order it goes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Beat {
@@ -140,7 +148,7 @@ impl Beat {
             Beat::Serve => "Take a tray. A handful of each food on it.",
             Beat::Eat => "Sit at a table. Eat three handfuls.",
             Beat::DayDone => "That is day one.",
-            Beat::Tentacles => "Deck 5. Put the shiny ore from the belt in the bins.",
+            Beat::Tentacles => "Deck 5. Sort the rocks: shiny ore right, dull slag left.",
         }
     }
 
@@ -452,6 +460,14 @@ pub struct Game {
     misses: u32,
     /// When an arrow was last loosed (the simulation's time).
     loosed_at: f32,
+    /// The draws of the last few arrows loosed, m, newest last; and when
+    /// the player was last reminded to draw to the chin (the game's
+    /// time) and how many times.
+    draws: VecDeque<f32>,
+    draw_told_at: f32,
+    draw_told: u32,
+    /// A reminder waiting for a quiet moment.
+    draw_due: Option<&'static str>,
     /// The first three balloons popped; drifting balloons and birds
     /// popped.
     popped: [bool; 3],
@@ -563,6 +579,10 @@ impl Game {
             quiet: 0.0,
             misses: 0,
             loosed_at: -10.0,
+            draws: VecDeque::new(),
+            draw_told_at: -100.0,
+            draw_told: 0,
+            draw_due: None,
             popped: [false; 3],
             drift_pops: 0,
             bird_pops: 0,
@@ -1045,8 +1065,15 @@ impl Game {
         let events = self.mine.events.clone();
         for e in events {
             match e {
+                mine::MineEvent::Binned { right: false, .. } => self.react("deck5.wrong"),
                 mine::MineEvent::Binned { ore: true, .. } => self.react("deck5.ore"),
                 mine::MineEvent::Binned { ore: false, .. } => self.react("deck5.slag"),
+                // Missed rocks are remarked on once the trainee has the
+                // idea (a few sorted), not while they are still learning.
+                mine::MineEvent::Lost { .. } if self.mine.tally.sorted() >= 3 => {
+                    self.react("deck5.missed")
+                }
+                mine::MineEvent::Quickened => self.react("deck5.faster"),
                 mine::MineEvent::Whiffed { .. } => self.react("deck5.whiff"),
                 mine::MineEvent::Ended => self.say("deck5.end"),
                 _ => {}
@@ -1058,6 +1085,16 @@ impl Game {
     /// Deck 5's ore belt.
     pub fn mine(&self) -> &mine::Mine {
         &self.mine
+    }
+
+    /// How the shift at the belt went, once it is over and the talking
+    /// is done: for its card. `None` before then, and outside Deck 5.
+    pub fn shift_report(&self) -> Option<mine::Tally> {
+        (self.beat == Beat::Tentacles
+            && self.mine.done()
+            && self.saying.is_none()
+            && self.queue.is_empty())
+        .then_some(self.mine.tally)
     }
 
     /// Runs the belt again for another shift, once one has ended.
@@ -1072,10 +1109,20 @@ impl Game {
         &self.tentacles
     }
 
+    /// The player's rig moved by `delta` (a snap turn or a teleport, in
+    /// the world): their hands, what they hold and their tentacles come
+    /// along as they are. A client calls this, not `sim.shift`.
+    pub fn shift(&mut self, delta: Pose) {
+        self.sim.shift(delta);
+        for t in self.tentacles.iter_mut().flatten() {
+            t.carry(delta);
+        }
+    }
+
     /// Shifts the player by `by`: their hands and what they hold now,
     /// their rig by the client ([`GameEvent::Moved`]).
     fn move_player(&mut self, by: Vec3) {
-        self.sim.shift(Pose::at(by));
+        self.shift(Pose::at(by));
         self.events.push(GameEvent::Moved { by });
     }
 
@@ -1506,6 +1553,7 @@ impl Game {
                     self.queue.retain(|l| l.id != "door.shut");
                     self.say_now("bow.1");
                     self.say("bow.2");
+                    self.say("bow.anchor");
                     self.say("bow.3");
                     for k in 0..3 {
                         self.make(self.props.balloons[k]);
@@ -1772,16 +1820,67 @@ impl Game {
         }
     }
 
+    /// The draw, minded: an arrow loosed short of a full draw (the hand
+    /// short of the chin), or pulls that differ shot to shot, and the
+    /// guide says so, now and then, while nothing else is being said. A
+    /// full draw every time flies the same way every time, so only the
+    /// aim is left to learn.
+    fn mind_the_draw(&mut self) {
+        let full = vp_sim::model::DRAW_MAX;
+        if self
+            .sim
+            .events
+            .iter()
+            .any(|e| matches!(e, Event::Loose { .. }))
+            && self.time - self.draw_told_at >= DRAW_TELL_EVERY
+            && let Some(&last) = self.draws.back()
+        {
+            let (lo, hi) = self
+                .draws
+                .iter()
+                .fold((f32::MAX, 0.0f32), |(lo, hi), d| (lo.min(*d), hi.max(*d)));
+            let varied = self.draws.len() >= DRAWS_KEPT && hi - lo > DRAW_SPREAD * full;
+            self.draw_due = if last < DRAW_SHORT * full {
+                Some(if self.draw_told.is_multiple_of(2) {
+                    "draw.short"
+                } else {
+                    "draw.short2"
+                })
+            } else if varied {
+                Some("draw.vary")
+            } else {
+                None
+            };
+        }
+        // Said in the next quiet moment, while it still means the shot
+        // just made.
+        if let Some(id) = self.draw_due
+            && self.saying.is_none()
+            && self.queue.is_empty()
+        {
+            self.draw_due = None;
+            if self.sim.time() - self.loosed_at < 6.0 {
+                self.draw_told_at = self.time;
+                self.draw_told += 1;
+                self.say(id);
+            }
+        }
+    }
+
     /// The quiet help for a player who keeps missing (`MISS_ASSIST`): the
     /// marks are whatever the beat wants hit.
     fn aim(&mut self) {
         let before = self.misses;
         for e in &self.sim.events {
             match *e {
-                Event::Loose { .. } => {
+                Event::Loose { draw, .. } => {
                     self.misses += 1;
                     self.loosed += 1;
                     self.loosed_at = self.sim.time();
+                    self.draws.push_back(draw);
+                    if self.draws.len() > DRAWS_KEPT {
+                        self.draws.pop_front();
+                    }
                 }
                 Event::Pop { .. } => self.misses = 0,
                 Event::ArrowHit { hit: Some(t), .. }
@@ -1792,6 +1891,7 @@ impl Game {
                 _ => {}
             }
         }
+        self.mind_the_draw();
         // Three arrows gone at the first balloons and the third has had
         // time to land: closer is allowed.
         if self.misses >= 3 && self.beat == Beat::Balloons && self.sim.time() - self.loosed_at > 1.2

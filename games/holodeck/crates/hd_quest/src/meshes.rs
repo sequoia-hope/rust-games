@@ -601,10 +601,67 @@ pub fn statics() -> Mesh {
 /// wall the player first faces: the room the program was, when it ends.
 pub fn deck_shell() -> Mesh {
     let mut m = pieces_mesh(&plain(Of::Shell), &[]);
+    m.append(&arch_casing());
     let north = DECK_CENTER.y - DECK_HALF.y;
     let words = build_text_mesh("ORIENTATION", 0.16, 4.0, DECK_LIGHT);
     m.append(&words.transformed(Mat4::from_translation(Vec3::new(0.0, 2.9, north + 0.01))));
     m
+}
+
+/// Deck 7's arch, framed on the atrium side: a casing standing proud of
+/// the wall round the opening, so the doorway reads as a way through a
+/// thick wall and not a picture on it.
+fn arch_casing() -> Mesh {
+    let face = THRESHOLD_X + 0.5 * WALL;
+    let (z0, z1) = ARCH_Z;
+    let (proud, wide) = (0.05, 0.12);
+    let mut m = Mesh::default();
+    let mut post = |lo: Vec3, hi: Vec3| {
+        let half = 0.5 * (hi - lo);
+        m.append(&at(Mesh::cuboid(half), lo + half).painted(CASING, Look::Metal));
+    };
+    let x = (face, face + proud);
+    post(
+        Vec3::new(x.0, 0.0, z0 - wide),
+        Vec3::new(x.1, ARCH_TOP + wide, z0),
+    );
+    post(
+        Vec3::new(x.0, 0.0, z1),
+        Vec3::new(x.1, ARCH_TOP + wide, z1 + wide),
+    );
+    post(
+        Vec3::new(x.0, ARCH_TOP, z0),
+        Vec3::new(x.1, ARCH_TOP + wide, z1),
+    );
+    m
+}
+
+/// The casing's paint.
+const CASING: [u8; 3] = [150, 158, 168];
+
+/// Deck 7's arch, its room-side face: drawn into the depth alone, it
+/// hides the room behind the arch so that the program shows through it
+/// (`vp_quest::render::Portal`).
+pub fn arch_plug() -> Mesh {
+    let x = THRESHOLD_X - 0.5 * WALL - 0.002;
+    let (z0, z1) = ARCH_Z;
+    at(
+        Mesh::cuboid(Vec3::new(0.001, 0.5 * ARCH_TOP, 0.5 * (z1 - z0))),
+        Vec3::new(x, 0.5 * ARCH_TOP, 0.5 * (z0 + z1)),
+    )
+}
+
+/// Deck 7's arch's room-side face, its corners: the opening the program
+/// is seen through.
+pub fn arch_opening() -> [Vec3; 4] {
+    let x = THRESHOLD_X - 0.5 * WALL;
+    let (z0, z1) = ARCH_Z;
+    [
+        Vec3::new(x, 0.0, z0),
+        Vec3::new(x, 0.0, z1),
+        Vec3::new(x, ARCH_TOP, z1),
+        Vec3::new(x, ARCH_TOP, z0),
+    ]
 }
 
 /// Deck 5 as its trainee sees it: Deck 7's room built again a
@@ -645,7 +702,9 @@ fn belt_box(center: Vec3, half: Vec3, color: [u8; 3], look: Look) -> Mesh {
 const RUBBER: [u8; 3] = [38, 40, 44];
 const RAIL: [u8; 3] = [128, 136, 146];
 const LEG: [u8; 3] = [70, 74, 82];
+/// The ore bin's paint (on the trainee's right) and the slag bin's.
 const BIN_PAINT: [u8; 3] = [214, 162, 36];
+const SLAG_PAINT: [u8; 3] = [92, 96, 102];
 const BOARD: [u8; 3] = [20, 24, 30];
 /// Space between the belt's slats, m.
 pub const SLAT: f32 = 0.12;
@@ -691,9 +750,24 @@ pub fn mine_rig() -> Mesh {
                 .painted(RAIL, Look::Metal),
         );
     }
-    // The bins: open boxes, painted.
+    // The bins: open boxes, painted, and named on the side toward the
+    // trainee: ore on the right, slag on the left.
     for s in [-1.0, 1.0] {
         let c = Vec3::new(s * BIN_SIDE, 0.0, -BIN_AHEAD);
+        let (paint, name) = if s > 0.0 {
+            (BIN_PAINT, "ORE")
+        } else {
+            (SLAG_PAINT, "SLAG")
+        };
+        // On the wall nearer the trainee's middle, turned to them.
+        m.append(&build_text_mesh(name, 0.08, 0.36, DECK_LIGHT).transformed(
+            at_belt()
+                * Mat4::from_translation(
+                    c + Vec3::new(-s * (BIN_HALF + 0.014), 0.6 * BIN_TOP, 0.0),
+                )
+                * Mat4::from_rotation_y(-s * std::f32::consts::FRAC_PI_2)
+                * Mat4::from_rotation_x(-0.5),
+        ));
         let h = 0.5 * BIN_TOP;
         let wall = 0.012;
         for (off, half) in [
@@ -704,7 +778,7 @@ pub fn mine_rig() -> Mesh {
                 m.append(&belt_box(
                     c + off * (BIN_HALF * k) + Vec3::Y * h,
                     half,
-                    BIN_PAINT,
+                    paint,
                     Look::Plain,
                 ));
             }

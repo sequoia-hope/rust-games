@@ -723,3 +723,78 @@ mood references were made with their internal pauses tightened).
   (`lines::hold`, reading `audio/voices/index.json`): the pauses made a
   third of the lines longer than their reading time, and the next line
   would have cut them off (`arrive.1` already was cut, by half a second).
+
+## H42. The range is seen through Deck 7's arch before the program (2026-12-11)
+
+The owner, in the headset: looking into the open arch from the atrium,
+they want to see inside, not a sheet of light, and the doorway should
+read as a way through a thick wall. This replaces H36's curtain while
+the door is open before the program; the room behind is still never seen
+before the reveal (H34).
+
+- **A portal, not a stencil** (`vp_quest::render::Portal`,
+  `Renderer::draw_portal`, `portal_rect`): the range is drawn first,
+  moved onto the arch (`-level::PROGRAM`), over the sky and clipped by a
+  scissor to the arch's rectangle on screen (both eyes' union); its depth
+  is cleared; then the arch's room-side face is drawn into the depth
+  alone (`meshes::arch_plug`), so the room behind the arch fails the
+  depth test there; then the station as always. Whatever of the station
+  has something to show covers the range, so it shows only through the
+  opening, and a hand or a person in front of the arch is in front of
+  it. The plug is on the room side of the wall, so a head leaning into
+  the arch is still in front of it. No stencil: the eyes' buffers have
+  none, and this costs the range's 4,000 triangles in one beat.
+- **The arch has a casing** on the atrium side (`arch_casing`), 5 cm
+  proud and 12 cm wide, over the jambs the wall already had.
+- The curtain stays for a client that draws without the portal.
+
+## H43. The belt is sorting, quickening, and ends on a card (2026-12-11)
+
+The owner: only taking the shiny rocks is boring; sort shiny from dull,
+one bin for each; go faster once the player has it, a little chaotic;
+the level did not seem to end, and nothing on its menu led out of it.
+
+- **Every rock goes in a bin:** ore in the yellow bin on the right
+  (`mine::ORE_BIN`), slag in the grey one on the left, each named on the
+  wall that faces the trainee. A rock in the wrong bin is a mistake (a
+  buzz in both hands); any rock off the end is missed. Half the rocks
+  are ore.
+- **The pace** (`Mine::pace`, 1.0 to 2.2) rises 0.08 with each rock
+  sorted and falls 0.12 with a mistake or a miss: the belt's speed and
+  how often rocks come both go with it, and past 1.45 a third of the
+  rocks come in pairs. The first time it passes that, Tamsin says the
+  trainee has the knack. The board shows sorted, wrong, missed, the time
+  left and the pace.
+- **The end:** when the shift is over and the talking done, a card
+  (`Panel::shift`) gives the tally, with "Run the belt again", "Leave
+  Deck 5" and "Stay a while". The menu offers "Leave Deck 5" all the
+  time in Deck 5; it goes to where day one ends (`Beat::DayDone`), the
+  station, whose card leads back to Deck 5.
+
+## H44. A snap turn or a teleport carries the tentacles (2026-12-11)
+
+The owner: turning or teleporting with the stick set the tentacles
+flopping. The client moves its rig and the hands jump with it; the
+tentacles saw a wrist moved half a metre in a frame. `Game::shift`
+(which a client now calls in place of `sim.shift`) turns and moves every
+bead, its last position and the arm with the rig (`Tentacle::carry`), so
+the tentacle arrives as it hung, swinging only as it was. Without it a
+snap turn moved a bead 32 cm in a frame; with it, under half a
+millimetre (`tests/deck5.rs`).
+
+## H45. The bench teaches a full draw, to the chin (2026-12-11)
+
+The owner: the archery's difficulty is right, but a novice will not know
+that how far the string is drawn sets how far and how flat the arrow
+flies. The draw is already capped (`model::DRAW_MAX`, 0.6 m, about hand
+to chin), and speed goes with it.
+
+- **The lesson** (`bow.anchor`, after "reach back… pull, and let go"):
+  pull right back until the hand is at the chin, every shot; same pull,
+  same flight; then only the aim is left to learn.
+- **Reminders:** an arrow loosed short of 85 % of a full draw, or the
+  last four draws differing by more than a fifth of it, and Tamsin says
+  so in the next quiet moment (`draw.short`, `draw.short2`,
+  `draw.vary`), no more than once in 40 s.
+- **The hand feels it:** the string's buzz jumps to 0.5 at full draw
+  (`vp_sim`, both games), so the stop can be felt.

@@ -267,6 +267,26 @@ impl Tentacle {
         self.load = load.filter(|(i, m)| (ROOT..BEADS).contains(i) && *m > 0.0);
     }
 
+    /// Carries the tentacle with the player, moved by `delta` (a snap
+    /// turn or a teleport, in the world): its shape and its swing go
+    /// along as they are, so a turn of the body is not a fling.
+    pub fn carry(&mut self, delta: Pose) {
+        let r = delta.rotation;
+        for i in 0..BEADS {
+            // From the origin, a move is only its turn.
+            self.local[i] = r * self.local[i];
+            self.was[i] = r * self.was[i];
+            self.at[i] = delta.apply(self.at[i]);
+        }
+        self.origin = delta.apply(self.origin);
+        self.arm = Arm {
+            elbow: delta.apply(self.arm.elbow),
+            wrist: delta.apply(self.arm.wrist),
+            point: r * self.arm.point,
+            up: r * self.arm.up,
+        };
+    }
+
     /// Gives bead `i` a speed of `v` m/s (a knock).
     pub fn knock(&mut self, i: usize, v: Vec3) {
         if i >= ROOT {

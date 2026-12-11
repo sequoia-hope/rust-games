@@ -145,11 +145,14 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
                     M::Fired { hand } => sfx(SoundId::Click, tip(hand), 0.4),
                     M::Bit { hand, .. } => sfx(SoundId::Grab, tip(hand), 0.9),
                     M::LetGo { hand, .. } => sfx(SoundId::Release, tip(hand), 0.6),
-                    M::Binned { ore: true, at, .. } => sfx(SoundId::Catch, Some(at), 0.9),
-                    M::Binned { ore: false, at, .. } | M::Lost { at, .. } => {
-                        sfx(SoundId::Bump, Some(at), 0.6)
+                    M::Binned {
+                        right: true, at, ..
+                    } => sfx(SoundId::Catch, Some(at), 0.9),
+                    M::Binned {
+                        right: false, at, ..
                     }
-                    M::Started | M::Ended => sfx(SoundId::ButtonOn, None, 0.6),
+                    | M::Lost { at, .. } => sfx(SoundId::Bump, Some(at), 0.6),
+                    M::Started | M::Ended | M::Quickened => sfx(SoundId::ButtonOn, None, 0.6),
                     M::Whiffed { .. } => {}
                 }
             }

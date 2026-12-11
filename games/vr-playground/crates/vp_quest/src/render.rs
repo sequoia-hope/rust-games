@@ -116,6 +116,58 @@ impl Item {
 }
 
 /// What a frame draws.
+/// Another place seen through an opening in this one (a holodeck's door
+/// onto its program): its `items`, drawn over the sky within `rect` (x,
+/// y, width, height in pixels from the bottom left, [`portal_rect`])
+/// before anything else, which then covers them wherever this place has
+/// something to show. What is left of them is what the opening shows.
+pub struct Portal<'a> {
+    pub items: &'a [Item],
+    pub rect: [i32; 4],
+    /// The opening itself, drawn into the depth alone after the items:
+    /// what of this place lies beyond it is hidden behind it, so that the
+    /// other place shows there.
+    pub plug: &'a [Item],
+}
+
+/// The pixels of a `w`×`h` view that an opening with these `corners` (in
+/// the world, a flat polygon) covers as each of `eyes` sees it: their
+/// union, for a [`Portal`]. `None` where no eye sees any of it.
+pub fn portal_rect(corners: &[Vec3], eyes: &[Eye], w: i32, h: i32) -> Option<[i32; 4]> {
+    // Clip space, cut at w = NEAR: what is behind an eye is not seen.
+    let mut lo = glam::Vec2::splat(f32::MAX);
+    let mut hi = glam::Vec2::splat(f32::MIN);
+    for e in eyes {
+        let m = e.view_projection(NEAR);
+        let clip: Vec<Vec4> = corners.iter().map(|c| m * c.extend(1.0)).collect();
+        let n = clip.len();
+        for k in 0..n {
+            let (a, b) = (clip[k], clip[(k + 1) % n]);
+            let mut keep = |p: Vec4| {
+                let q = glam::Vec2::new(p.x, p.y) / p.w;
+                lo = lo.min(q);
+                hi = hi.max(q);
+            };
+            if a.w >= NEAR {
+                keep(a);
+            }
+            if (a.w >= NEAR) != (b.w >= NEAR) {
+                let t = (NEAR - a.w) / (b.w - a.w);
+                keep(a + (b - a) * t);
+            }
+        }
+    }
+    let lo = lo.max(glam::Vec2::splat(-1.0));
+    let hi = hi.min(glam::Vec2::splat(1.0));
+    if lo.x >= hi.x || lo.y >= hi.y {
+        return None;
+    }
+    let px = |v: f32, size: i32| ((v + 1.0) * 0.5 * size as f32) as i32;
+    let (x0, y0) = (px(lo.x, w), px(lo.y, h));
+    let (x1, y1) = ((px(hi.x, w) + 1).min(w), (px(hi.y, h) + 1).min(h));
+    Some([x0, y0, x1 - x0, y1 - y0])
+}
+
 pub struct Frame<'a> {
     /// One eye (a picture) or two (the headset), as many as the renderer's
     /// views.
@@ -268,6 +320,12 @@ impl Renderer {
     /// Draws the frame into the framebuffer bound, over its viewport, returning
     /// the rendered draw-call and triangle totals.
     pub fn draw(&mut self, f: &Frame) -> RenderStats {
+        self.draw_portal(f, None)
+    }
+
+    /// As [`Renderer::draw`], with another place seen through an opening
+    /// in this one ([`Portal`]).
+    pub fn draw_portal(&mut self, f: &Frame, portal: Option<&Portal>) -> RenderStats {
         let gl = &self.gl;
         let data = frame_data(f);
         let cam = f.eyes.first().map_or(Vec3::ZERO, |e| e.pose.position);
@@ -312,6 +370,25 @@ impl Renderer {
             gl.front_face(glow::CCW);
             gl.use_program(Some(self.world));
             let gone = f.fade >= 1.0;
+            // The place through the opening, over the sky, and its depth
+            // forgotten: this place is drawn over it.
+            if let Some(p) = portal.filter(|_| !gone) {
+                let [x, y, w, h] = p.rect;
+                gl.enable(glow::SCISSOR_TEST);
+                gl.scissor(x, y, w, h);
+                for it in p.items.iter().filter(|i| i.tint.w >= 1.0 && visible(i)) {
+                    self.item(it, &mut stats);
+                }
+                gl.clear(glow::DEPTH_BUFFER_BIT);
+                gl.disable(glow::SCISSOR_TEST);
+                gl.color_mask(false, false, false, false);
+                gl.disable(glow::CULL_FACE);
+                for it in p.plug {
+                    self.item(it, &mut stats);
+                }
+                gl.enable(glow::CULL_FACE);
+                gl.color_mask(true, true, true, true);
+            }
             for it in f.items.iter().filter(|i| i.tint.w >= 1.0) {
                 if (gone && !it.keep) || !visible(it) {
                     continue;

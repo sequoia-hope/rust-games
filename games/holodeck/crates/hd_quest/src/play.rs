@@ -101,6 +101,8 @@ pub struct Play {
     recorded: bool,
     /// The day's report has been shown.
     reported: bool,
+    /// How many shifts at the belt have had their card.
+    shifts_reported: u32,
     /// How long since the program ended and the room showed, s (`None`
     /// before).
     pub revealed: Option<f32>,
@@ -136,6 +138,7 @@ impl Play {
             clips: None,
             recorded: false,
             reported: false,
+            shifts_reported: 0,
             revealed: None,
             hide_down: false,
             solids: Solids::of_level(),
@@ -198,7 +201,7 @@ impl Play {
 
     fn move_rig(&mut self, rig: Pose) {
         let delta = rig.then(self.rig.inverse());
-        self.game.sim.shift(delta);
+        self.game.shift(delta);
         self.rig = rig;
     }
 
@@ -368,6 +371,14 @@ impl Play {
             self.reported = true;
             self.menu = Some(Panel::day(self.head, &day));
         }
+        // A shift's card, once a shift, when the guide has said her piece.
+        if self.menu.is_none()
+            && self.shifts_reported < self.game.mine().shifts
+            && let Some(t) = self.game.shift_report()
+        {
+            self.shifts_reported = self.game.mine().shifts;
+            self.menu = Some(Panel::shift(self.head, &t));
+        }
         let points = self.task_points();
         self.subtitle
             .step(self.game.saying(), self.head, &points, &self.solids, dt);
@@ -411,6 +422,12 @@ impl Play {
                 self.game.another_shift();
                 self.menu = None;
                 self.notices.push("another shift".into());
+            }
+            // Out of Deck 5: back in the station, day one done.
+            Pick::Leave => {
+                self.skip_to(Beat::DayDone, head);
+                self.menu = None;
+                self.notices.push("left Deck 5".into());
             }
             Pick::Card => {
                 self.menu = self
@@ -570,11 +587,17 @@ impl Play {
                             self.jolt[hand] = 0.8;
                             self.notices.push(format!("bit rock {id} (ore: {ore})"));
                         }
-                        M::Binned { ore, id, .. } => {
-                            self.notices
-                                .push(format!("rock {id} in a bin (ore: {ore})"));
+                        M::Binned { ore, id, right, .. } => {
+                            if !right {
+                                self.jolt = [0.5, 0.5];
+                            }
+                            self.notices.push(format!(
+                                "rock {id} in the {} bin (ore: {ore})",
+                                if right { "right" } else { "wrong" }
+                            ));
                         }
-                        M::Lost { id, .. } => self.notices.push(format!("ore {id} lost")),
+                        M::Lost { id, .. } => self.notices.push(format!("rock {id} missed")),
+                        M::Quickened => self.notices.push("the belt quickens".into()),
                         M::Started => self.notices.push("the belt starts".into()),
                         M::Ended => self.notices.push("the shift ends".into()),
                         M::Whiffed { .. } | M::LetGo { .. } => {}

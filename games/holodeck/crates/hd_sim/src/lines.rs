@@ -158,8 +158,25 @@ pub const LINES: &[Line] = &[
         "See the balloons? Arrows live over your shoulder. Reach back, close your hand, bring the arrow to the string, pull, and let go.",
     ),
     guide(
+        "bow.anchor",
+        "One trick: pull right back until your hand is at your chin. Every shot. Same pull, same flight. Then only the aim is left to learn.",
+    ),
+    guide(
         "bow.3",
         "Pop all three. Nobody is timing you. I'm timing you a little.",
+    ),
+    // Reminders, now and then, when the draw is short or wanders.
+    guide(
+        "draw.short",
+        "That was a short pull. Bring your hand right back to your chin, or the arrow drops early.",
+    ),
+    guide(
+        "draw.short2",
+        "To your chin, every shot. Same pull, same flight.",
+    ),
+    guide(
+        "draw.vary",
+        "Your pulls are all different lengths. Chin every time, and then only the aim changes.",
     ),
     guide("pop.1", "One."),
     guide("pop.2", "Two. You're a natural. Statistically."),
@@ -283,7 +300,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "deck5.4",
-        "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by.",
+        "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Every rock goes in a bin.",
     ),
     guide(
         "deck5.5",
@@ -291,17 +308,29 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "deck5.6",
-        "Ore goes in the bins at your sides. Let go of the trigger over a bin.",
+        "Ore in the yellow bin on your right. Slag in the grey bin on your left. Let go of the trigger over the bin.",
     ),
     guide(
         "deck5.end",
-        "And that's the shift. Not bad at all. Have a look at the board.",
+        "And that's the shift! Not bad at all. Run it again, or call it a day.",
     ),
     // Remarks at the belt, once each.
-    guide("deck5.ore", "That's it! Ore in the bin. Keep them coming."),
     guide(
-        "deck5.slag",
-        "That one was slag. The bins are for the shiny ones.",
+        "deck5.ore",
+        "That's it! Shiny ones on the right. Keep them coming.",
+    ),
+    guide("deck5.slag", "Slag in the slag bin. Lovely."),
+    guide(
+        "deck5.wrong",
+        "Wrong bin! Shiny on the right. Dull on the left.",
+    ),
+    guide(
+        "deck5.missed",
+        "Don't let them ride off the end! Every rock gets sorted.",
+    ),
+    guide(
+        "deck5.faster",
+        "You've got the knack. Let's speed things up!",
     ),
     guide(
         "deck5.whiff",
@@ -387,7 +416,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "hint.tentacles",
-        "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin.",
+        "Touch a rock with a tentacle, squeeze the trigger, and let go over its bin: shiny on the right, dull on the left.",
     ),
 ];
 

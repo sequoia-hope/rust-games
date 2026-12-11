@@ -12,8 +12,9 @@
 use glam::{Mat4, Quat, Vec3, Vec4};
 use hd_sim::level::{self, *};
 use hd_sim::lines::Speaker;
+use pk_xr::view::Eye;
 use vp_quest::draw;
-use vp_quest::render::{Item, Light, MeshId, Renderer};
+use vp_quest::render::{Item, Light, MeshId, Portal, Renderer};
 use vp_quest::scene::{self, Part, Shape};
 use vp_quest::text::{PanelSpec, build_panel_mesh};
 use vp_sim::facing;
@@ -44,6 +45,12 @@ pub struct Stage {
     shimmer: MeshId,
     motes: MeshId,
     deck_shell: MeshId,
+    /// Deck 7's arch's room-side face, for the portal's plug.
+    plug: MeshId,
+    /// Before the program, from the atrium: the range as seen through the
+    /// open arch, and the arch's plug ([`Stage::portal`]).
+    portal_items: Vec<Item>,
+    portal_plug: Vec<Item>,
     deck5: MeshId,
     /// Built again each frame: the tentacles, in Deck 5.
     tentacles: MeshId,
@@ -93,6 +100,9 @@ impl Stage {
             shimmer: r.upload(&meshes::shimmer())?,
             motes: r.upload(&meshes::motes())?,
             deck_shell: r.upload(&meshes::deck_shell())?,
+            plug: r.upload(&meshes::arch_plug())?,
+            portal_items: Vec::new(),
+            portal_plug: Vec::new(),
             deck5: r.upload(&meshes::deck5_room())?,
             tentacles: r.upload(&empty)?,
             tentacle_band: r.upload(&meshes::tentacle_band(hd_sim::tentacle::RADIUS))?,
@@ -121,6 +131,21 @@ impl Stage {
             ink_rev: None,
             panels: [r.upload(&empty)?, r.upload(&empty)?, r.upload(&empty)?],
             keys: Default::default(),
+        })
+    }
+
+    /// The range seen through Deck 7's open arch, this frame, by `eyes`
+    /// into a view `w`×`h`: for [`Renderer::draw_portal`]. `None` when
+    /// the arch shows nothing of it.
+    pub fn portal(&self, eyes: &[Eye], w: i32, h: i32) -> Option<Portal<'_>> {
+        if self.portal_items.is_empty() {
+            return None;
+        }
+        let rect = vp_quest::render::portal_rect(&meshes::arch_opening(), eyes, w, h)?;
+        Some(Portal {
+            items: &self.portal_items,
+            rect,
+            plug: &self.portal_plug,
         })
     }
 
@@ -233,12 +258,12 @@ impl Stage {
                 .shift
                 .map(|t| (hd_sim::mine::SHIFT - t).max(0.0).ceil() as u32);
             let text = format!(
-                "ORE {}   SLAG {}   LOST {}\n{}",
-                m.tally.ore,
-                m.tally.slag,
+                "SORTED {}   WRONG {}   MISSED {}\n{}",
+                m.tally.sorted(),
+                m.tally.wrong,
                 m.tally.lost,
                 match left {
-                    Some(t) => format!("SHIFT {}:{:02}", t / 60, t % 60),
+                    Some(t) => format!("SHIFT {}:{:02}   PACE {:.1}", t / 60, t % 60, m.pace),
                     None if m.done() => "SHIFT OVER".into(),
                     None => "READY".into(),
                 }
@@ -367,9 +392,21 @@ impl Stage {
         if !apart {
             items.push(fixed(self.glass).srgb([255; 3]).tint(see_through(GLASS)));
         }
-        // A curtain of light in the arch while its door is open: the room
-        // behind is not seen until the program ends in it (DECISIONS H36).
-        if !place && g.door() > 0.001 && play.revealed.is_none() {
+        // Through the arch while its door is open, before the program: the
+        // range itself, where it will be when the player steps through
+        // (DECISIONS H42); the room behind is not seen until the program
+        // ends in it.
+        self.portal_items.clear();
+        self.portal_plug.clear();
+        let portal = !place && !five && !flying && g.door() > 0.001 && play.revealed.is_none();
+        if portal {
+            self.portal_items
+                .push(Item::new(self.range, Mat4::from_translation(-level::PROGRAM)).cull_at(head));
+            self.portal_plug.push(fixed(self.plug));
+        }
+        // Where there is no portal (a headless shot told so), the curtain
+        // of light it replaced (H36).
+        if !portal && !place && g.door() > 0.001 && play.revealed.is_none() {
             let alpha = 0.92;
             items.push(
                 Item::new(self.curtain, Mat4::IDENTITY)

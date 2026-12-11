@@ -168,6 +168,20 @@
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
+  "bow.anchor": {
+   "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 9.46,
+   "seed": 11,
+   "text": "One trick: pull right back until your hand is at your chin. Every shot. Same pull, same flight. Then only the aim is left to learn.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "cook.done": {
    "mood": "pleased",
    "pauses": {
@@ -302,9 +316,9 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 6.04,
+   "secs": 7.01,
    "seed": 11,
-   "text": "Here comes the belt. The shiny rocks are ore. The dull ones are slag: let those go by.",
+   "text": "Here comes the belt. The shiny rocks are ore. The dull ones are slag. Every rock goes in a bin.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -330,9 +344,9 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 4.14,
+   "secs": 6.34,
    "seed": 11,
-   "text": "Ore goes in the bins at your sides. Let go of the trigger over a bin.",
+   "text": "Ore in the yellow bin on your right. Slag in the grey bin on your left. Let go of the trigger over the bin.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -344,9 +358,37 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.98,
+   "secs": 4.57,
    "seed": 11,
-   "text": "And that's the shift. Not bad at all. Have a look at the board.",
+   "text": "And that's the shift! Not bad at all. Run it again, or call it a day.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck5.faster": {
+   "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 2.48,
+   "seed": 11,
+   "text": "You've got the knack. Let's speed things up!",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck5.missed": {
+   "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 3.36,
+   "seed": 11,
+   "text": "Don't let them ride off the end! Every rock gets sorted.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -358,9 +400,9 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 3.33,
+   "secs": 3.75,
    "seed": 11,
-   "text": "That's it! Ore in the bin. Keep them coming.",
+   "text": "That's it! Shiny ones on the right. Keep them coming.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -372,9 +414,9 @@
     "?": 0.38
    },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 3.37,
+   "secs": 2.32,
    "seed": 11,
-   "text": "That one was slag. The bins are for the shiny ones.",
+   "text": "Slag in the slag bin. Lovely.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -389,6 +431,20 @@
    "secs": 4.13,
    "seed": 11,
    "text": "Missed! Touch the rock first, then squeeze. Not before.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck5.wrong": {
+   "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 3.46,
+   "seed": 11,
+   "text": "Wrong bin! Shiny on the right. Dull on the left.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -557,6 +613,48 @@
    "secs": 4.66,
    "seed": 11,
    "text": "Don't mind the gate. It shuts itself. Keeps the sheep off the range.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "draw.short": {
+   "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.39,
+   "seed": 11,
+   "text": "That was a short pull. Bring your hand right back to your chin, or the arrow drops early.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "draw.short2": {
+   "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 3.73,
+   "seed": 11,
+   "text": "To your chin, every shot. Same pull, same flight.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "draw.vary": {
+   "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 5.71,
+   "seed": 11,
+   "text": "Your pulls are all different lengths. Chin every time, and then only the aim changes.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -876,9 +974,9 @@
     "?": 0.38
    },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 4.85,
+   "secs": 6.63,
    "seed": 11,
-   "text": "Touch a shiny rock with a tentacle, squeeze the trigger, and let go over a bin.",
+   "text": "Touch a rock with a tentacle, squeeze the trigger, and let go over its bin: shiny on the right, dull on the left.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },

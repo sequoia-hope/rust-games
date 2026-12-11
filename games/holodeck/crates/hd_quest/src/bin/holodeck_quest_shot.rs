@@ -280,16 +280,20 @@ mod shot {
         let (stats, mut px) = unsafe {
             let pic = Picture::new(&r.gl, w, h)?;
             pic.bind(&r.gl);
-            let stats = r.draw(&Frame {
-                eyes: &[eye],
-                items: &items,
-                light: &light,
-                fade: 0.0,
-                blink: play.blink(),
-                passthrough: false,
-                time: play.time,
-                blobs: &blobs,
-            });
+            let portal = st.portal(&[eye], w, h);
+            let stats = r.draw_portal(
+                &Frame {
+                    eyes: &[eye],
+                    items: &items,
+                    light: &light,
+                    fade: 0.0,
+                    blink: play.blink(),
+                    passthrough: false,
+                    time: play.time,
+                    blobs: &blobs,
+                },
+                portal.as_ref(),
+            );
             (stats, pic.read(&r.gl)?)
         };
         for p in px.chunks_mut(4) {
