@@ -198,3 +198,33 @@ fn the_same_range_twice_is_the_same_range() {
     };
     assert_eq!(run(), run());
 }
+
+/// The bench's lesson is to draw to the chin every time: full draws pass
+/// without a word, a short one is remarked on (and not again at once).
+#[test]
+fn a_short_draw_is_remarked_on_and_a_full_one_is_not() {
+    let (mut g, mut h) = at(Beat::FindDeck);
+    enter_deck(&mut h, &mut g);
+    hear_out(&mut h, &mut g);
+    take_bow(&mut h, &mut g);
+    hear_out(&mut h, &mut g);
+    assert!(h.said("bow.anchor"));
+    let bow = g.props.bow;
+    // Well off to the side of every balloon: only the draw is minded.
+    let away = h.point(-6.0, 1.0, 8.0);
+    for _ in 0..3 {
+        let arrow = h.quiver(&mut g, false);
+        h.loose_at(&mut g, bow, arrow, away);
+        hear_out(&mut h, &mut g);
+    }
+    assert!(!h.said("draw.short") && !h.said("draw.vary"));
+    let arrow = h.quiver(&mut g, false);
+    h.loose_drawn(&mut g, bow, arrow, away, 0.3);
+    hear_out(&mut h, &mut g);
+    assert!(h.said("draw.short"));
+    // Again at once: not said twice running.
+    let arrow = h.quiver(&mut g, false);
+    h.loose_drawn(&mut g, bow, arrow, away, 0.3);
+    hear_out(&mut h, &mut g);
+    assert!(!h.said("draw.short2"));
+}

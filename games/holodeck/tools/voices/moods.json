@@ -82,5 +82,12 @@
  "deck5.end": "breezy",
  "deck5.ore": "breezy",
  "deck5.slag": "brisk",
- "deck5.whiff": "brisk"
+ "deck5.whiff": "brisk",
+ "bow.anchor": "breezy",
+ "draw.short": "brisk",
+ "draw.short2": "breezy",
+ "draw.vary": "brisk",
+ "deck5.wrong": "brisk",
+ "deck5.missed": "brisk",
+ "deck5.faster": "breezy"
 }

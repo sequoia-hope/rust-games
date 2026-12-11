@@ -243,6 +243,20 @@ A player sees the arrow fly; the body is now told where it went: "It
 misses the balloon: at its nearest it passes 0.4 m from it, 0.1 m left
 and 0.3 m high." The game is unchanged.
 
+## The owner in the headset, day one and Deck 5 (2026-12-11)
+
+What the owner reported after playing it through, and what was done:
+
+| Found | Done |
+|---|---|
+| Looking into the archery arch from the atrium shows a sheet, not inside; the door frame looks like a surface | The range is drawn through the arch, and the arch has a casing (H42) |
+| Deck 5 needs surroundings: space, asteroid mining, a dirty factory | Next |
+| Lunch was a favourite; it should feel like scooping with the hands, the tray needs a rim, the food more kinds and shapes | Next |
+| A snap turn or teleport sets the tentacles flopping | Carried with the rig (H44) |
+| Only taking shiny rocks is boring; sort both, one bin each; speed up once the player has it | Sorting, the pace (H43) |
+| The tentacle level does not end, and its menu has no way out | The shift's card, "Leave Deck 5" (H43) |
+| A novice will not know a full draw is what flies true | The chin lesson and reminders (H45) |
+
 ## What only a headset can say
 
 Every round so far is text and flat pictures. Not exercised by any of

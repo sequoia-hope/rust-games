@@ -116,16 +116,20 @@ mod play {
             let light = stage::light(play);
             let mut px = unsafe {
                 self.pic.bind(&r.gl);
-                r.draw(&Frame {
-                    eyes: &[eye],
-                    items: &items,
-                    light: &light,
-                    fade: 0.0,
-                    blink: play.blink(),
-                    passthrough: false,
-                    time: play.time,
-                    blobs: &blobs,
-                });
+                let portal = self.stage.portal(&[eye], self.w, self.h);
+                r.draw_portal(
+                    &Frame {
+                        eyes: &[eye],
+                        items: &items,
+                        light: &light,
+                        fade: 0.0,
+                        blink: play.blink(),
+                        passthrough: false,
+                        time: play.time,
+                        blobs: &blobs,
+                    },
+                    portal.as_ref(),
+                );
                 self.pic.read(&r.gl)?
             };
             for p in px.chunks_mut(4) {

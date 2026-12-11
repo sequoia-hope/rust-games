@@ -65,7 +65,7 @@ impl Hands {
         let from = Pose::new(self.feet, facing(self.yaw));
         let to = Pose::new(feet, facing(yaw));
         let delta = to.then(from.inverse());
-        g.sim.shift(delta);
+        g.shift(delta);
         for p in &mut self.pose {
             *p = delta.then(*p);
         }
@@ -193,6 +193,11 @@ impl Hands {
     /// Nocks the arrow in the right hand on the bow in the left, draws it
     /// full and looses it at `target`.
     pub fn loose_at(&mut self, g: &mut Game, bow: usize, arrow: usize, target: Vec3) {
+        self.loose_drawn(g, bow, arrow, target, vp_sim::model::DRAW_MAX);
+    }
+
+    /// As [`Hands::loose_at`], drawn back `draw` m.
+    pub fn loose_drawn(&mut self, g: &mut Game, bow: usize, arrow: usize, target: Vec3, draw: f32) {
         use vp_sim::model::{self, Model};
         let eye = self.head().position - Vec3::Y * 0.1;
         let aimed = |d: Vec3| {
@@ -219,7 +224,7 @@ impl Hands {
             g.sim.nocked_on(bow).is_some_and(|(a, _, _)| a == arrow),
             "the arrow nocks"
         );
-        self.glide(g, RIGHT, at(model::DRAW_MAX), 0.3);
+        self.glide(g, RIGHT, at(draw), 0.3);
         self.run(g, 0.1);
         self.grip[RIGHT] = 0.0;
         self.run(g, 0.05);

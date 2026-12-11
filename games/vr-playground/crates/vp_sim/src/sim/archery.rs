@@ -245,7 +245,9 @@ impl Sim {
                 self.world.bodies[self.props[a].body].set_next_kinematic_position(to_r(on));
                 // The string's pull, in the drawing hand.
                 let frac = draw / model::DRAW_MAX;
-                self.hands[hand].buzz = self.hands[hand].buzz.max(0.08 + 0.25 * frac);
+                // Firmer at the stop, so the hand knows it is at full draw.
+                let pull = if frac > 0.98 { 0.5 } else { 0.08 + 0.25 * frac };
+                self.hands[hand].buzz = self.hands[hand].buzz.max(pull);
                 continue;
             }
             if draw < DRAW_LEAST {

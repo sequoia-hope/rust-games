@@ -3,9 +3,12 @@
 //! and dull ones (slag), big and small. The suit's tentacles take them:
 //! the trigger fires a tentacle's suckers for a moment, and a rock its
 //! sucker side touches in that moment sticks, as long as the trigger is
-//! held. Ore let go over one of the two bins at the trainee's sides is
-//! banked; slag in a bin is a mistake; ore that rides off the end of the
-//! belt is lost.
+//! held. Every rock is to be sorted: ore into the bin on the trainee's
+//! right ([`ORE_BIN`]), slag into the one on their left. A rock in the
+//! wrong bin is a mistake, and one that rides off the end of the belt is
+//! missed. Each rock sorted quickens the belt ([`Mine::pace`]), so a
+//! trainee who has the knack is soon kept busy; a mistake or a miss eases
+//! it.
 //!
 //! The rocks are not the playground's props: they ride the belt, hang
 //! from a tentacle, or fall, and nothing else, in this module alone.
@@ -18,8 +21,19 @@ use crate::tentacle::{Ball, Block, Tentacle};
 
 /// How long a shift sends rocks down the belt, s.
 pub const SHIFT: f32 = 90.0;
-/// How fast the belt runs, m/s.
+/// How fast the belt runs at the start of a shift, m/s.
 pub const BELT_SPEED: f32 = 0.28;
+/// The belt's pace, against its first: where a shift starts, the most it
+/// comes to, and what a rock sorted adds and a mistake or a miss takes.
+pub const PACE_FIRST: f32 = 1.0;
+pub const PACE_MOST: f32 = 2.2;
+const PACE_UP: f32 = 0.08;
+const PACE_DOWN: f32 = 0.12;
+/// The pace past which rocks may come two at once.
+pub const PACE_PAIRS: f32 = 1.45;
+/// The bin ore goes in (on the trainee's right); slag goes in the other.
+pub const ORE_BIN: usize = 1;
+pub const SLAG_BIN: usize = 0;
 /// The belt's top, m above the floor.
 pub const BELT_TOP: f32 = 0.82;
 /// How far ahead of the trainee the belt's middle runs, m.
@@ -155,17 +169,23 @@ pub enum MineEvent {
         hand: usize,
         id: u32,
     },
-    /// Rock `id` fell into a bin.
+    /// Rock `id` fell into bin `bin`: the right one for it, or not.
     Binned {
+        id: u32,
+        ore: bool,
+        bin: usize,
+        right: bool,
+        at: Vec3,
+    },
+    /// A rock went off the end of the belt or to the floor.
+    Lost {
         id: u32,
         ore: bool,
         at: Vec3,
     },
-    /// Ore went off the end of the belt or to the floor.
-    Lost {
-        id: u32,
-        at: Vec3,
-    },
+    /// The belt quickened past [`PACE_PAIRS`] for the first time this
+    /// shift: the trainee has the knack.
+    Quickened,
     /// A shift began, or ended.
     Started,
     Ended,
@@ -174,14 +194,23 @@ pub enum MineEvent {
 /// How the shift went.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Tally {
-    /// Ore in the bins.
+    /// Ore in the ore bin.
     pub ore: u32,
-    /// Slag in the bins.
+    /// Slag in the slag bin.
     pub slag: u32,
-    /// Ore that went off the end or to the floor.
+    /// Rocks in the wrong bin.
+    pub wrong: u32,
+    /// Rocks that went off the end or to the floor.
     pub lost: u32,
-    /// Ore that came down the belt.
+    /// Rocks that came down the belt.
     pub sent: u32,
+}
+
+impl Tally {
+    /// Rocks in the right bin.
+    pub fn sorted(&self) -> u32 {
+        self.ore + self.slag
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -200,6 +229,11 @@ pub struct Mine {
     pulled: [bool; 2],
     /// The belt's travel, m: for the drawing of its slats.
     pub travel: f32,
+    /// The belt's pace against its first ([`PACE_FIRST`] to
+    /// [`PACE_MOST`]): its speed, and how often rocks come.
+    pub pace: f32,
+    /// Whether it has quickened past [`PACE_PAIRS`] this shift.
+    quickened: bool,
     rng: u32,
     count: u32,
     pub events: Vec<MineEvent>,
@@ -216,6 +250,8 @@ impl Default for Mine {
             bite: [0.0; 2],
             pulled: [false; 2],
             travel: 0.0,
+            pace: PACE_FIRST,
+            quickened: false,
             rng: 0x2545_f491,
             count: 0,
             events: Vec::new(),
@@ -241,6 +277,8 @@ impl Mine {
         self.shift = Some(0.0);
         self.next = 5.0;
         self.count = 0;
+        self.pace = PACE_FIRST;
+        self.quickened = false;
         self.events.push(MineEvent::Started);
     }
 
@@ -286,8 +324,9 @@ impl Mine {
     pub fn step(&mut self, dt: f32, trigger: [f32; 2], tentacles: [Option<&Tentacle>; 2]) {
         self.events.clear();
         let dt = dt.clamp(0.0, 0.1);
+        let speed = BELT_SPEED * self.pace;
         if self.running() {
-            self.travel += BELT_SPEED * dt;
+            self.travel += speed * dt;
         }
         // Rocks come for a shift's length.
         if let Some(t) = &mut self.shift {
@@ -357,7 +396,7 @@ impl Mine {
                 });
             }
         }
-        let belt = belt_way() * BELT_SPEED * dt;
+        let belt = belt_way() * speed * dt;
         let end = BELT_HALF.y + 0.1;
         let mut lost = Vec::new();
         let mut binned = Vec::new();
@@ -381,7 +420,7 @@ impl Mine {
                     if let Some(k) = (0..2).find(|&k| in_bin(k, r.at, r.radius)) {
                         r.place = Where::Binned(k);
                         r.at.y = bin(k).y + 0.04 + r.radius;
-                        binned.push((r.id, r.ore, r.at));
+                        binned.push((r.id, r.ore, k, r.at));
                     } else if on_bed(r.at) && was.y - r.radius >= BELT_TOP - 0.01 {
                         if r.at.y - r.radius <= BELT_TOP {
                             r.at.y = BELT_TOP + r.radius;
@@ -390,26 +429,37 @@ impl Mine {
                     } else if r.at.y - r.radius <= 0.0 {
                         r.at.y = r.radius;
                         r.place = Where::Gone;
-                        if r.ore {
-                            lost.push((r.id, r.at));
-                        }
+                        lost.push((r.id, r.ore, r.at));
                     }
                 }
                 Where::Binned(_) => {}
                 Where::Gone => r.gone += dt,
             }
         }
-        for (id, ore, at) in binned {
-            if ore {
-                self.tally.ore += 1;
-            } else {
-                self.tally.slag += 1;
+        for (id, ore, bin, at) in binned {
+            let right = bin == if ore { ORE_BIN } else { SLAG_BIN };
+            match (right, ore) {
+                (true, true) => self.tally.ore += 1,
+                (true, false) => self.tally.slag += 1,
+                (false, _) => self.tally.wrong += 1,
             }
-            self.events.push(MineEvent::Binned { id, ore, at });
+            self.quicken(right);
+            self.events.push(MineEvent::Binned {
+                id,
+                ore,
+                bin,
+                right,
+                at,
+            });
         }
-        for (id, at) in lost {
+        for (id, ore, at) in lost {
             self.tally.lost += 1;
-            self.events.push(MineEvent::Lost { id, at });
+            // Only while the shift runs: the belt emptying after it does
+            // not ease the pace of the next.
+            if self.shift.is_some() {
+                self.quicken(false);
+            }
+            self.events.push(MineEvent::Lost { id, ore, at });
         }
         // The banked and the gone are cleared away in time.
         self.rocks.retain(|r| r.gone < 2.0);
@@ -439,11 +489,44 @@ impl Mine {
         }
     }
 
-    /// A rock onto the belt's near end.
+    /// The pace up after a rock sorted, down after a mistake or a miss.
+    fn quicken(&mut self, up: bool) {
+        self.pace = if up {
+            self.pace + PACE_UP
+        } else {
+            self.pace - PACE_DOWN
+        }
+        .clamp(PACE_FIRST, PACE_MOST);
+        if self.pace > PACE_PAIRS && !self.quickened {
+            self.quickened = true;
+            self.events.push(MineEvent::Quickened);
+        }
+    }
+
+    /// A rock (or, at a quick pace, sometimes two side by side) onto the
+    /// belt's near end; the next comes sooner the quicker the pace.
     fn send(&mut self) {
-        let ore = self.random() < 0.42;
+        let pair = self.pace > PACE_PAIRS && self.random() < 0.35;
+        if pair {
+            self.send_one(-1.0);
+            self.send_one(1.0);
+        } else {
+            self.send_one(0.0);
+        }
+        self.next = (1.4 + self.random() * 1.2) / self.pace;
+    }
+
+    /// One rock: `side` -1 or 1 keeps it to the near or the far half of
+    /// the belt (one of a pair), 0 anywhere across it.
+    fn send_one(&mut self, side: f32) {
+        let ore = self.random() < 0.5;
         let radius = 0.03 + self.random() * 0.045;
-        let across = (self.random() - 0.5) * 2.0 * (BELT_HALF.x - radius - 0.03);
+        let room = BELT_HALF.x - radius - 0.03;
+        let across = if side == 0.0 {
+            (self.random() - 0.5) * 2.0 * room
+        } else {
+            side * (0.25 + 0.75 * self.random()) * room
+        };
         self.count += 1;
         let seed = (self.random() * u32::MAX as f32) as u32;
         self.rocks.push(Rock {
@@ -455,10 +538,7 @@ impl Mine {
             seed,
             gone: 0.0,
         });
-        if ore {
-            self.tally.sent += 1;
-        }
-        self.next = 1.4 + self.random() * 1.2;
+        self.tally.sent += 1;
     }
 }
 
@@ -489,7 +569,7 @@ mod tests {
     const DT: f32 = 1.0 / 72.0;
 
     #[test]
-    fn rocks_ride_the_belt_and_ore_off_the_end_is_lost() {
+    fn rocks_ride_the_belt_and_what_goes_off_the_end_is_missed() {
         let mut m = Mine::default();
         m.start();
         let mut sent = 0;
@@ -499,9 +579,11 @@ mod tests {
         }
         assert!(sent > 30, "{sent} rocks came");
         assert!(m.done());
-        assert_eq!(m.tally.ore, 0);
+        assert_eq!(m.tally.sorted(), 0);
         assert_eq!(m.tally.lost, m.tally.sent);
-        assert!(m.tally.sent > 10);
+        assert!(m.tally.sent > 30);
+        // Missing every rock keeps the belt at its first pace.
+        assert_eq!(m.pace, PACE_FIRST);
     }
 
     #[test]
@@ -529,6 +611,83 @@ mod tests {
         }
         assert_eq!(m.rocks[0].place, Where::Binned(1));
         assert_eq!(m.tally.ore, 1);
+    }
+
+    /// Drops a rock into bin `k`, and runs the mine until it lands: how
+    /// often it said it quickened.
+    fn drop_in(m: &mut Mine, k: usize, ore: bool) -> usize {
+        m.count += 1;
+        m.rocks.push(Rock {
+            id: m.count,
+            at: bin(k) + Vec3::Y * 1.0,
+            radius: 0.05,
+            ore,
+            place: Where::Falling(Vec3::ZERO),
+            seed: 0,
+            gone: 0.0,
+        });
+        let mut quickened = 0;
+        for _ in 0..72 {
+            m.step(DT, [0.0; 2], [None, None]);
+            quickened += m
+                .events
+                .iter()
+                .filter(|e| **e == MineEvent::Quickened)
+                .count();
+        }
+        quickened
+    }
+
+    #[test]
+    fn ore_goes_right_and_slag_left_and_sorting_quickens_the_belt() {
+        let mut m = Mine::default();
+        drop_in(&mut m, ORE_BIN, true);
+        drop_in(&mut m, SLAG_BIN, false);
+        assert_eq!((m.tally.ore, m.tally.slag, m.tally.wrong), (1, 1, 0));
+        let quick = m.pace;
+        assert!(quick > PACE_FIRST);
+        drop_in(&mut m, SLAG_BIN, true);
+        assert_eq!(m.tally.wrong, 1);
+        assert!(m.pace < quick, "a mistake eased nothing");
+        // A run of sorting: the belt comes to its quickest, and says so
+        // once.
+        let mut quickened = 0;
+        for k in 0..30 {
+            quickened += drop_in(
+                &mut m,
+                if k % 2 == 0 { ORE_BIN } else { SLAG_BIN },
+                k % 2 == 0,
+            );
+        }
+        assert_eq!(m.pace, PACE_MOST);
+        assert!(m.tally.sorted() > 30);
+        assert_eq!(quickened, 1);
+    }
+
+    #[test]
+    fn at_a_quick_pace_rocks_come_faster_and_sometimes_in_pairs() {
+        let count = |pace: f32| {
+            let mut m = Mine::default();
+            m.start();
+            let mut pairs = 0;
+            for _ in 0..(60.0 / DT) as usize {
+                m.pace = pace;
+                let before = m.count;
+                m.step(DT, [0.0; 2], [None, None]);
+                if m.count == before + 2 {
+                    pairs += 1;
+                }
+            }
+            (m.count, pairs)
+        };
+        let (slow, slow_pairs) = count(PACE_FIRST);
+        let (quick, quick_pairs) = count(PACE_MOST);
+        assert_eq!(slow_pairs, 0);
+        assert!(quick_pairs > 3, "{quick_pairs} pairs at the quickest");
+        assert!(
+            quick > slow * 2,
+            "{quick} rocks at the quickest, {slow} at the first"
+        );
     }
 
     /// A tentacle laid along the belt where a rock will pass under it,

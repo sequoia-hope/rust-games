@@ -35,6 +35,8 @@ pub enum Pick {
     DayTwo,
     /// Deck 5's belt, for another shift.
     Shift,
+    /// Out of Deck 5, back to the station where day one ended.
+    Leave,
 }
 
 /// One body line of a panel, and what picking it does (nothing: it is
@@ -132,6 +134,10 @@ impl Panel {
                 (game.beat() == hd_sim::Beat::Tentacles && game.mine().done())
                     .then(|| row("Run the belt again", Pick::Shift)),
             )
+            // And out of Deck 5 at any time.
+            .chain(
+                (game.beat() == hd_sim::Beat::Tentacles).then(|| row("Leave Deck 5", Pick::Leave)),
+            )
             .chain([row("Close", Pick::Close)])
             // Once the day is done, its card can be had again.
             .chain(
@@ -189,6 +195,36 @@ impl Panel {
             size: (0.70, 0.62),
             cap: 0.026,
             accent: [150, 230, 160],
+            ..Panel::open(head)
+        }
+    }
+
+    /// The card at the end of a shift at the belt: how it went, and
+    /// what next.
+    pub fn shift(head: Pose, t: &hd_sim::mine::Tally) -> Panel {
+        let text = |t: String| Row {
+            text: t.into(),
+            pick: None,
+        };
+        let pick = |t: &'static str, pick| Row {
+            text: t.into(),
+            pick: Some(pick),
+        };
+        Panel {
+            title: "SHIFT OVER",
+            rows: vec![
+                text(format!("Sorted: {} of {}.", t.sorted(), t.sent)),
+                text(format!("Ore: {}. Slag: {}.", t.ore, t.slag)),
+                text(format!("Wrong bin: {}. Missed: {}.", t.wrong, t.lost)),
+                pick("Run the belt again", Pick::Shift),
+                pick("Leave Deck 5", Pick::Leave),
+                pick("Stay a while", Pick::Close),
+            ],
+            footer: "Shiny right, dull left.",
+            stays: true,
+            size: (0.70, 0.56),
+            cap: 0.026,
+            accent: [235, 190, 70],
             ..Panel::open(head)
         }
     }

@@ -47,3 +47,31 @@ fn held_still_the_tentacles_come_to_rest() {
     // a twentieth of a millimetre: a bead may flicker by that, no more.
     assert!(moved < 0.0002, "a bead moved {moved} m in a frame");
 }
+
+/// A snap turn and a teleport carry the tentacles with the player: they
+/// arrive as they hung, and do not swing.
+#[test]
+fn a_turn_or_a_teleport_does_not_fling_the_tentacles() {
+    let (mut h, mut g) = in_deck5();
+    // Back from the belt, so nothing the tentacles rest on is left
+    // behind by the moves.
+    let (yaw, back) = (h.yaw, h.point(0.0, 0.0, -0.6));
+    h.stand(&mut g, back, yaw);
+    h.run(&mut g, 4.0);
+    // A snap turn of 30 degrees, as the client makes it.
+    let feet = h.feet;
+    h.stand(&mut g, feet, yaw + 30f32.to_radians());
+    let turned = most_moved(&mut h, &mut g, 1.0);
+    // Then a step aside, as a teleport makes it.
+    let (yaw, aside) = (h.yaw, h.point(0.5, 0.0, 0.0));
+    h.stand(&mut g, aside, yaw);
+    let moved = most_moved(&mut h, &mut g, 1.0);
+    assert!(
+        turned < 0.0005,
+        "after a turn a bead moved {turned} m in a frame"
+    );
+    assert!(
+        moved < 0.0005,
+        "after a teleport a bead moved {moved} m in a frame"
+    );
+}

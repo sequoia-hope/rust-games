@@ -245,7 +245,7 @@ impl Rig {
         let from = Pose::new(self.feet, facing(self.yaw));
         let to = Pose::new(feet, facing(yaw));
         let delta = to.then(from.inverse());
-        g.sim.shift(delta);
+        g.shift(delta);
         for p in &mut self.pose {
             *p = delta.then(*p);
         }
