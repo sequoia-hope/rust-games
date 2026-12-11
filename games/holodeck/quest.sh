@@ -10,4 +10,5 @@ exec "$here/../../crates/engine/pk_xr/apk.sh" \
   --manifest "$here/crates/hd_quest/android/AndroidManifest.xml" \
   --out "$here/dist/quest/holodeck.apk" \
   "${assets[@]}" \
+  --openxr-loader \
   "$@"

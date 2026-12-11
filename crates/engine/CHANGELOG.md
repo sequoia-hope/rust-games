@@ -6,6 +6,28 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the Khronos loader, and eyes without multisampled multiview (additive, 2026-12-10)
+
+- **A third way to the runtime:** the Khronos OpenXR loader for Android,
+  carried in the APK (`apk.sh --openxr-loader` fetches 1.1.65 from Maven
+  Central once, checks its hash, and puts `libopenxr_loader.so` in the
+  APK), asked through the system's runtime broker as any standard
+  Android OpenXR app does. The order is Meta's forward loader, the
+  Khronos loader, then a system `active_runtime.json`'s runtime;
+  `headset::prefer_loader(Loader)` puts one first for a test run, and
+  `headset::runtime_found()` says which was used (also logged, `pk_xr`).
+  An app using the Khronos loader adds its permissions and queries to
+  the manifest (Holodeck's has them).
+- **`Eyes::drawn(…, ways: &[Draw])`:** the eyes drawn the first way the
+  driver can, from `Draw::MultiviewMsaa` (as before) to
+  `Draw::Multiview` (`GL_OVR_multiview`, no MSAA) and `Draw::EachEye`
+  (each eye into its layer with a one-view shader, `Eyes::eye(i)`, for a
+  driver with no multiview). `Eyes::new` is unchanged in what it does,
+  but now falls back to plain multiview where multisampled multiview is
+  missing. `Eyes` gained a public `draw` field.
+- All five ways tried on a Quest 1 (2026-12-10): each comes up at 72 fps,
+  and the each-eye picture matches the multiview one.
+
 ### pk_xr: headsets other than Meta's (additive, 2026-12-08)
 
 - Where Meta's forward loader is absent, the OpenXR runtime named by the

@@ -386,3 +386,22 @@ two games would otherwise copy, so it is here.
 - **Costs**: only the Quest's runtime is known to work (the library name is
   Meta's); a PC headset through a desktop OpenXR loader is not covered.
 
+## D12 (2026-12-10). pk_xr: three ways to the runtime, three ways to draw the eyes
+
+The owner wants the Quest games on Valve's Steam Frame, which runs
+Android APKs in a container (Lepton) with its own OpenXR runtime and GL
+through Zink. Nobody here has one, so the APK must find its way there
+blind.
+
+- **Runtime:** Meta's forward loader first (no change on a Quest), then
+  the Khronos loader for Android carried in the APK (the standard way,
+  through the system's runtime broker), then a system
+  `active_runtime.json`. The loader is fetched pinned and hash-checked
+  from Maven Central at packaging, not committed: 1.6 MB of binary per
+  game in git, for a file anyone can fetch.
+- **Eyes:** multisampled multiview, else plain multiview, else each eye
+  drawn on its own. The shaders already took one view or two
+  (`gl::header`), so the last costs a client one loop.
+- Each way can be forced on a Quest (`prefer_loader`, `Eyes::drawn`), so
+  every path the Frame might take has run on real hardware here.
+

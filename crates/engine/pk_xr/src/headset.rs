@@ -26,7 +26,7 @@ use glam::{Quat, Vec2, Vec3};
 use khronos_egl as egl;
 use openxr as xr;
 
-pub use crate::runtime::Activity;
+pub use crate::runtime::{Activity, Loader, prefer_loader, runtime_found};
 use crate::runtime::{Platform, load, proc_addr};
 use crate::touch::{Hand, Touch, button};
 use crate::view::{Eye, Fov, Pose};
@@ -709,19 +709,61 @@ fn swapchain(
     Ok(chain)
 }
 
-/// The eyes' images: a two-layer swapchain, and a framebuffer per image
-/// that resolves its multisampling within the GPU's tiles. Draw both eyes
-/// at once with a [`crate::gl::header`] of two views.
+/// How the eyes are drawn, from the cheapest on a Quest to what any GLES 3
+/// driver can do.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Draw {
+    /// Both eyes at once (multiview), multisampled within the GPU's tiles
+    /// (`GL_OVR_multiview_multisampled_render_to_texture`): a Quest.
+    MultiviewMsaa,
+    /// Both eyes at once (`GL_OVR_multiview`), with no multisampling.
+    Multiview,
+    /// Each eye on its own into its layer, with no multisampling: a
+    /// [`crate::gl::header`] of one view, drawn twice.
+    EachEye,
+}
+
+impl Draw {
+    /// From its name in a test run's settings: `msaa`, `multiview`, `each`.
+    pub fn named(name: &str) -> Option<Draw> {
+        match name {
+            "msaa" => Some(Draw::MultiviewMsaa),
+            "multiview" => Some(Draw::Multiview),
+            "each" => Some(Draw::EachEye),
+            _ => None,
+        }
+    }
+
+    /// How many views its shaders draw at once.
+    pub fn views(self) -> u32 {
+        if self == Draw::EachEye { 1 } else { 2 }
+    }
+}
+
+/// The eyes' images: a two-layer swapchain, and for each image a
+/// framebuffer for both eyes at once (multiview, its multisampling
+/// resolved within the GPU's tiles where the driver can), or one for each
+/// eye. Draw both eyes at once with a [`crate::gl::header`] of two views,
+/// or each with one ([`Eyes::draw`]).
 pub struct Eyes {
     pub swapchain: xr::Swapchain<xr::OpenGlEs>,
     pub w: i32,
     pub h: i32,
+    /// Each image's framebuffer: both eyes, or (drawing each eye) the
+    /// left's.
     pub fbos: Vec<glow::Framebuffer>,
+    /// How they are drawn.
+    pub draw: Draw,
+    /// Drawing each eye: each image's right-eye framebuffer.
+    right: Vec<glow::Framebuffer>,
+    /// The image acquired.
+    current: usize,
 }
 
 impl Eyes {
     /// `scale` on the runtime's recommended size, `samples` of MSAA (4 is
-    /// usual), `foveation` 0 to 3.
+    /// usual), `foveation` 0 to 3. Both eyes at once: multisampled where
+    /// the driver can, else not.
     ///
     /// # Safety
     /// The headset's GL context is current.
@@ -731,6 +773,32 @@ impl Eyes {
         scale: f32,
         samples: i32,
         foveation: i32,
+    ) -> Result<Eyes, String> {
+        unsafe {
+            Self::drawn(
+                hs,
+                gl,
+                scale,
+                samples,
+                foveation,
+                &[Draw::MultiviewMsaa, Draw::Multiview],
+            )
+        }
+    }
+
+    /// As [`Eyes::new`], drawn the first way of `ways` the driver can: a
+    /// client that can draw each eye on its own ([`Draw::EachEye`]) runs
+    /// on a driver with no multiview (Valve's Steam Frame may have none).
+    ///
+    /// # Safety
+    /// The headset's GL context is current.
+    pub unsafe fn drawn(
+        hs: &Headset,
+        gl: &glow::Context,
+        scale: f32,
+        samples: i32,
+        foveation: i32,
+        ways: &[Draw],
     ) -> Result<Eyes, String> {
         use glow::HasContext as _;
         let system = e(
@@ -750,15 +818,45 @@ impl Eyes {
             size(v.recommended_image_rect_width),
             size(v.recommended_image_rect_height),
         );
+        type Multiview = extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
+        type Plain = extern "system" fn(u32, u32, u32, i32, i32, i32);
+        let has = gl.supported_extensions();
+        let ext = |name: &str, f: &str| {
+            if has.contains(name) { hs.proc(f) } else { None }
+        };
+        let msaa = ext(
+            "GL_OVR_multiview_multisampled_render_to_texture",
+            "glFramebufferTextureMultisampleMultiviewOVR",
+        );
+        let plain = ext("GL_OVR_multiview", "glFramebufferTextureMultiviewOVR")
+            .or_else(|| ext("GL_OVR_multiview2", "glFramebufferTextureMultiviewOVR"));
+        let draw = ways
+            .iter()
+            .copied()
+            .find(|d| match d {
+                Draw::MultiviewMsaa => msaa.is_some(),
+                Draw::Multiview => plain.is_some(),
+                Draw::EachEye => true,
+            })
+            .ok_or_else(|| format!("the driver can draw the eyes none of these ways: {ways:?}"))?;
+        crate::android::log(c"pk_xr", &format!("the eyes are drawn {draw:?}"));
         let swapchain = e("xrCreateSwapchain", swapchain(hs, w, h, foveation))?;
         let images = e("the swapchain's images", swapchain.enumerate_images())?;
-        type Multiview = extern "system" fn(u32, u32, u32, i32, i32, i32, i32);
-        let attach = hs
-            .proc("glFramebufferTextureMultisampleMultiviewOVR")
-            .ok_or("no GL_OVR_multiview_multisampled_render_to_texture")?;
-        // SAFETY: the extension's signature.
-        let attach: Multiview = unsafe { std::mem::transmute(attach) };
+        let (wi, hi) = (w as i32, h as i32);
         let mut fbos = Vec::new();
+        let mut right = Vec::new();
+        // Drawing each eye, one depth buffer serves both, one after the
+        // other.
+        let shared_depth = if draw == Draw::EachEye {
+            unsafe {
+                let rb = gl.create_renderbuffer()?;
+                gl.bind_renderbuffer(glow::RENDERBUFFER, Some(rb));
+                gl.renderbuffer_storage(glow::RENDERBUFFER, glow::DEPTH_COMPONENT24, wi, hi);
+                Some(rb)
+            }
+        } else {
+            None
+        };
         for img in images {
             unsafe {
                 let tex = std::num::NonZeroU32::new(img).ok_or("a null swapchain image")?;
@@ -771,59 +869,106 @@ impl Eyes {
                 ] {
                     gl.tex_parameter_i32(glow::TEXTURE_2D_ARRAY, k, v as i32);
                 }
+                let complete = |gl: &glow::Context| {
+                    let s = gl.check_framebuffer_status(glow::DRAW_FRAMEBUFFER);
+                    if s == glow::FRAMEBUFFER_COMPLETE {
+                        Ok(())
+                    } else {
+                        Err(format!(
+                            "the eyes' framebuffer is incomplete ({draw:?}): 0x{s:x}"
+                        ))
+                    }
+                };
+                if let Some(depth) = shared_depth {
+                    for eye in 0..2 {
+                        let fbo = gl.create_framebuffer()?;
+                        gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(fbo));
+                        gl.framebuffer_texture_layer(
+                            glow::DRAW_FRAMEBUFFER,
+                            glow::COLOR_ATTACHMENT0,
+                            Some(glow::NativeTexture(tex)),
+                            0,
+                            eye,
+                        );
+                        gl.framebuffer_renderbuffer(
+                            glow::DRAW_FRAMEBUFFER,
+                            glow::DEPTH_ATTACHMENT,
+                            glow::RENDERBUFFER,
+                            Some(depth),
+                        );
+                        complete(gl)?;
+                        if eye == 0 {
+                            fbos.push(fbo);
+                        } else {
+                            right.push(fbo);
+                        }
+                    }
+                    continue;
+                }
                 let depth = gl.create_texture()?;
                 gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(depth));
                 gl.tex_storage_3d(
                     glow::TEXTURE_2D_ARRAY,
                     1,
                     glow::DEPTH_COMPONENT24,
-                    w as i32,
-                    h as i32,
+                    wi,
+                    hi,
                     2,
                 );
                 let fbo = gl.create_framebuffer()?;
                 gl.bind_framebuffer(glow::DRAW_FRAMEBUFFER, Some(fbo));
-                attach(
-                    glow::DRAW_FRAMEBUFFER,
-                    glow::COLOR_ATTACHMENT0,
-                    img,
-                    0,
-                    samples,
-                    0,
-                    2,
-                );
-                attach(
-                    glow::DRAW_FRAMEBUFFER,
-                    glow::DEPTH_ATTACHMENT,
-                    depth.0.get(),
-                    0,
-                    samples,
-                    0,
-                    2,
-                );
-                let s = gl.check_framebuffer_status(glow::DRAW_FRAMEBUFFER);
-                if s != glow::FRAMEBUFFER_COMPLETE {
-                    return Err(format!("the eyes' framebuffer is incomplete: 0x{s:x}"));
+                for (at, t) in [
+                    (glow::COLOR_ATTACHMENT0, img),
+                    (glow::DEPTH_ATTACHMENT, depth.0.get()),
+                ] {
+                    match (draw, msaa, plain) {
+                        (Draw::MultiviewMsaa, Some(f), _) => {
+                            // SAFETY: the extension's signature.
+                            let f: Multiview = std::mem::transmute(f);
+                            f(glow::DRAW_FRAMEBUFFER, at, t, 0, samples, 0, 2);
+                        }
+                        (_, _, Some(f)) => {
+                            // SAFETY: the extension's signature.
+                            let f: Plain = std::mem::transmute(f);
+                            f(glow::DRAW_FRAMEBUFFER, at, t, 0, 0, 2);
+                        }
+                        _ => return Err("no multiview to draw with".into()),
+                    }
                 }
+                complete(gl)?;
                 fbos.push(fbo);
             }
         }
         Ok(Eyes {
             swapchain,
-            w: w as i32,
-            h: h as i32,
+            w: wi,
+            h: hi,
             fbos,
+            draw,
+            right,
+            current: 0,
         })
     }
 
-    /// The next image's framebuffer, once the compositor is done with it.
+    /// The next image's framebuffer, once the compositor is done with it
+    /// (drawing each eye, the left eye's: [`Eyes::eye`] has the right's).
     pub fn acquire(&mut self) -> Result<glow::Framebuffer, String> {
         let k = e("xrAcquireSwapchainImage", self.swapchain.acquire_image())?;
         e(
             "xrWaitSwapchainImage",
             self.swapchain.wait_image(xr::Duration::INFINITE),
         )?;
-        Ok(self.fbos[k as usize])
+        self.current = k as usize;
+        Ok(self.fbos[self.current])
+    }
+
+    /// Drawing each eye: the acquired image's framebuffer for eye `i` (0
+    /// the left). Drawing both at once: its one framebuffer.
+    pub fn eye(&self, i: usize) -> glow::Framebuffer {
+        match self.right.get(self.current) {
+            Some(&r) if i == 1 => r,
+            _ => self.fbos[self.current],
+        }
     }
 
     /// Hands the image drawn back to the compositor.

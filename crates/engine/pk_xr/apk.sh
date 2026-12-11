@@ -3,11 +3,14 @@
 # into a signed APK, and installs it if asked.
 #
 #   apk.sh --package <cargo package> --manifest <AndroidManifest.xml> \
-#          --out <file.apk> [--assets <dir>] [--install]
+#          --out <file.apk> [--assets <dir>] [--openxr-loader] [--install]
 #
 # Run it from anywhere in the workspace. The manifest's
 # `android.app.lib_name` must be the package's library name (its name with
 # `-` as `_`). Everything in --assets goes into the APK's assets/.
+# --openxr-loader puts the Khronos OpenXR loader for Android in the APK
+# (fetched once from Maven Central, checked, kept in ~/.cache/pk_xr): how
+# a headset other than a Quest (Valve's Steam Frame) is found by pk_xr.
 #
 # Needs: the aarch64-linux-android Rust target, cargo-ndk, and an Android SDK
 # (ANDROID_HOME, default ~/Android/Sdk) with an NDK, build-tools and any
@@ -15,7 +18,7 @@
 # runtime on the headset. QUEST_SERIAL picks a headset if adb sees several;
 # without it, the one whose model starts with "Quest".
 set -euo pipefail
-package= manifest= out= assets= install=0
+package= manifest= out= assets= install=0 loader=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --package) package=$2; shift 2 ;;
@@ -23,7 +26,8 @@ while [ $# -gt 0 ]; do
     --out) out=$(realpath -m "$2"); shift 2 ;;
     --assets) assets=$(realpath "$2"); shift 2 ;;
     --install) install=1; shift ;;
-    *) echo "usage: $0 --package <p> --manifest <xml> --out <apk> [--assets <dir>] [--install]" >&2; exit 2 ;;
+    --openxr-loader) loader=1; shift ;;
+    *) echo "usage: $0 --package <p> --manifest <xml> --out <apk> [--assets <dir>] [--openxr-loader] [--install]" >&2; exit 2 ;;
   esac
 done
 [ -n "$package" ] && [ -n "$manifest" ] && [ -n "$out" ] || {
@@ -58,6 +62,20 @@ mkdir -p "$work/stage/lib/arm64-v8a" "$work/stage/assets" "$(dirname "$out")"
 cp "$target/aarch64-linux-android/release/$lib" "$work/stage/lib/arm64-v8a/"
 "$(latest "$ANDROID_NDK_HOME"/toolchains/llvm/prebuilt/*/bin/llvm-strip)" "$work/stage/lib/arm64-v8a/$lib"
 [ -z "$assets" ] || cp -r "$assets"/. "$work/stage/assets/"
+if [ "$loader" = 1 ]; then
+  # The Khronos loader for Android, pinned: its version and the AAR's hash.
+  ver=1.1.65
+  sum=a298c326085b09181c85235fb04d37510939bd30938ed4322c093c09780e8643
+  cache=$HOME/.cache/pk_xr/openxr_loader_for_android-$ver.aar
+  if [ ! -f "$cache" ]; then
+    mkdir -p "$(dirname "$cache")"
+    curl -sfL -o "$cache.part" \
+      "https://repo1.maven.org/maven2/org/khronos/openxr/openxr_loader_for_android/$ver/openxr_loader_for_android-$ver.aar"
+    mv "$cache.part" "$cache"
+  fi
+  echo "$sum  $cache" | sha256sum -c --quiet || { echo "apk.sh: $cache is not the loader expected" >&2; rm -f "$cache"; exit 1; }
+  unzip -q -j -o "$cache" jni/arm64-v8a/libopenxr_loader.so -d "$work/stage/lib/arm64-v8a/"
+fi
 
 rm -f "$out" "$out.idsig"
 "$bt/aapt2" link --manifest "$manifest" -I "$platform" -o "$work/raw.apk"

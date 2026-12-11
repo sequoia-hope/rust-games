@@ -42,8 +42,9 @@ surveys of retail units [C]; where only the community says so, it is marked.
 
 ## Three routes
 
-**A. The APK, sideloaded** (recommended first). Steps 1 to 3 are done
-(2026-12-08, `crates/engine/CHANGELOG.md`); none of it has met a Frame.
+**A. The APK, sideloaded** (recommended first). Steps 1 to 3 and 5 are
+done (2026-12-08 and 2026-12-10, `crates/engine/CHANGELOG.md`); none of it
+has met a Frame.
 1. *Done.* `runtime.rs`: after the Meta library, fall back to the
    `active_runtime.json` of the system (`/product`, `/odm`, `/oem`,
    `/vendor`, `/system` under `etc/openxr/1/`) and load its `library_path`
@@ -57,9 +58,28 @@ surveys of retail units [C]; where only the community says so, it is marked.
    games/holodeck/quest.sh --install` (without the variable the script
    looks for a model named Quest), and launch it from the Android window
    [S]. Then `adb logcat -s pk_xr Holodeck` and send back what it says.
-5. If multisampled multiview is missing: a plain-multiview path. 0.5 to 1 day.
+   The first lines say how the runtime was found and how the eyes are
+   drawn.
+5. *Done (2026-12-10).* The APK also carries the Khronos loader for
+   Android (the standard way an Android OpenXR app reaches its runtime,
+   through the system's broker), tried after Meta's and before the
+   system manifest. Where multisampled multiview is missing the eyes are
+   drawn with plain multiview, and with no multiview at all, each eye on
+   its own. Every combination was tried on a Quest 1, forced through
+   `dev.txt` (`xr_loader=`, `eyes=`): all at 72 fps, the each-eye
+   picture the same as the multiview one.
 6. If the session comes up but the hands do nothing: bind the Frame's own
    controller profile beside Touch. 0.5 day.
+
+**Putting it on Steam** (after a sideload works). A Steam app can carry
+an Android depot: the APK at the depot's top level, the depot's OS set
+to Android, a launch option naming the APK [S, `apk_upload`]. Valve
+recommends Android 10 (API 29), which the games target. It needs a
+Steamworks partner account and the $100 Steam Direct fee for the app
+(returned once it earns $1,000); then keys for testers before any store
+page is public. Uploads go through SteamPipe (`steamcmd`), which a script
+can drive once the app and depot exist. Verified on Steam Frame asks for
+72 fps at 1728×1728 an eye [S, `compatibility`].
 
 **B. A native Linux ARM64 build on the headset.** `headset` un-gated for
 Linux (EGL display as `headless.rs` makes it, `XR_MNDX_egl_enable`), runtime
@@ -97,7 +117,11 @@ unverified).
 - [S] Valve, Steam Frame partner documentation:
   https://partner.steamgames.com/doc/steamhardware/steamframe/engines/custom ,
   `/input`, `/loadgames`, `/compatibility`, `/adb_lepton`, `/debugging`
-  under the same path.
+  under the same path; `/apk_upload` on Android depots.
+- Valve, Steam Direct fee:
+  https://partner.steamgames.com/doc/gettingstarted/appfee
+- Khronos, the OpenXR loader for Android: Maven Central,
+  `org.khronos.openxr:openxr_loader_for_android`.
 - [C] Community surveys of retail units:
   https://github.com/lostpanda85/frame-docs (`docs/openxr.md`,
   `docs/compatibility.md`, `docs/graphics.md`) and

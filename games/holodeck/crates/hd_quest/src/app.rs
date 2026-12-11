@@ -8,7 +8,7 @@ use glam::Vec3;
 use glow::HasContext as _;
 use hd_sim::Beat;
 use pk_xr::dev::Settings;
-use pk_xr::headset::{Activity, AppInfo, Eyes, Headset, Space};
+use pk_xr::headset::{Activity, AppInfo, Draw, Eyes, Headset, Loader, Space};
 use pk_xr::touch::{LEFT, RIGHT, Touch};
 use pk_xr::view::{Eye, Pose};
 use vp_quest::play::{controls, to_sim, to_xr};
@@ -68,13 +68,16 @@ fn head_of(eyes: &[Eye]) -> Pose {
 fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     // `dev.txt` beside the app's external files: options for a test run
     // (README): beat=<name>, stats=1, scale=, msaa=, ffr=,
+    // xr_loader=meta|khronos|system (the way to the runtime tried first),
+    // eyes=msaa|multiview|each (the way the eyes are drawn, if the driver
+    // can: the others a headset other than a Quest may need),
     // and any of vp_sim's tuning numbers.
     let dev = app
         .external_data_path()
         .map(|p| Settings::read(&p.join("dev.txt")))
         .unwrap_or_default();
     let mut tuning = Tuning::default();
-    let known = ["beat", "stats", "scale", "msaa", "ffr"];
+    let known = ["beat", "stats", "scale", "msaa", "ffr", "xr_loader", "eyes"];
     let unknown = tuning.apply(
         dev.0
             .iter()
@@ -99,7 +102,14 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         version: 1,
     };
     // SAFETY: this thread is attached and keeps the context.
+    if let Some(l) = dev.get("xr_loader").and_then(Loader::named) {
+        pk_xr::headset::prefer_loader(l);
+    }
     let (mut hs, gl) = unsafe { Headset::new(activity, info)? };
+    log(&format!(
+        "OpenXR runtime by {}",
+        pk_xr::headset::runtime_found().unwrap_or("?")
+    ));
     // SAFETY: a query on the current context.
     log(&unsafe { gl.get_parameter_string(glow::RENDERER) });
     // Which of the two-eye extensions the driver has: the first thing to
@@ -113,19 +123,29 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     multiview.sort_unstable();
     log(&format!("multiview: {}", multiview.join(" ")));
     // SAFETY: the context is current.
+    // Both eyes at once where the driver can; else each on its own.
+    let all = [Draw::MultiviewMsaa, Draw::Multiview, Draw::EachEye];
+    let ways: Vec<Draw> = match dev.get("eyes").and_then(Draw::named) {
+        Some(first) => std::iter::once(first)
+            .chain(all.into_iter().filter(|d| *d != first))
+            .collect(),
+        None => all.to_vec(),
+    };
     let mut eyes = unsafe {
-        Eyes::new(
+        Eyes::drawn(
             &hs,
             &gl,
             dev.num("scale", 1.0),
             dev.num("msaa", 4),
             dev.num("ffr", 2),
+            &ways,
         )?
     };
     log(&format!(
-        "{} × {} an eye; {}",
+        "{} × {} an eye, drawn {:?}; {}",
         eyes.w,
         eyes.h,
+        eyes.draw,
         if hs.stage.is_some() {
             "standing in the play area"
         } else {
@@ -133,7 +153,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         }
     ));
     // SAFETY: the context is current and stays so.
-    let mut r = unsafe { Renderer::new(gl, 2)? };
+    let mut r = unsafe { Renderer::new(gl, eyes.draw.views())? };
     let mut stage = Stage::new(&mut r)?;
     let mut audio = vp_audio::AudioEngine::with_clip_slots(hd_sim::lines::LINES.len());
     let mut play = Play::new(tuning);
@@ -240,27 +260,38 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         let placed_eyes = Eye::placed(to_xr(play.rig), &located);
         let (items, blobs) = stage.frame(&mut r, &play)?;
         let light = stage::light(&play);
-        let fbo = eyes.acquire()?;
-        // SAFETY: the context is current; the framebuffer is this image's.
-        unsafe {
-            r.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
-            r.gl.viewport(0, 0, eyes.w, eyes.h);
+        eyes.acquire()?;
+        // Both eyes at once, or each in turn with its own view.
+        let each = eyes.draw == Draw::EachEye;
+        for k in 0..(if each { 2 } else { 1 }) {
+            let fbo = eyes.eye(k);
+            // SAFETY: the context is current; the framebuffer is this image's.
+            unsafe {
+                r.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+                r.gl.viewport(0, 0, eyes.w, eyes.h);
+            }
+            let seen = if each {
+                &placed_eyes[k.min(placed_eyes.len() - 1)..][..1]
+            } else {
+                &placed_eyes[..]
+            };
+            r.draw(&Frame {
+                eyes: seen,
+                items: &items,
+                light: &light,
+                fade: 0.0,
+                blink: play.blink(),
+                passthrough: false,
+                time: play.time,
+                blobs: &blobs,
+            });
+            // SAFETY: as above. The depth never leaves the GPU's tiles.
+            unsafe {
+                r.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
+            }
         }
-        r.draw(&Frame {
-            eyes: &placed_eyes,
-            items: &items,
-            light: &light,
-            fade: 0.0,
-            blink: play.blink(),
-            passthrough: false,
-            time: play.time,
-            blobs: &blobs,
-        });
-        // SAFETY: as above. The depth never leaves the GPU's tiles.
-        unsafe {
-            r.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
-            r.gl.flush();
-        }
+        // SAFETY: as above.
+        unsafe { r.gl.flush() };
         eyes.release()?;
         hs.end_frame(now, space, Some((&eyes, &views)))?;
 

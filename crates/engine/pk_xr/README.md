@@ -12,7 +12,7 @@ hundredth of a desktop's GPU (Midnight Playground's D1258; the kit's D11).
 | `dev` | all | `Settings`: `key=value` lines, the options of a test run on a headset nobody is wearing |
 | `gl` | not wasm | `header(views, vertex)`: one GLSL source for one view or both eyes (`VIEW`, `VIEWS`); `program` |
 | `headless` | Linux | `Headless` (a surfaceless GLES 3.2 context: NVIDIA's EGL devices or Mesa's surfaceless platform), `Picture` (an offscreen sRGB target at 4× MSAA, read back top row first), `save_png` |
-| `headset` | Android | `Headset`: the OpenXR runtime with no loader library, the EGL context, the session; `Space::{Local, Stage}`; `begin_frame`, `locate`, `touch`, `rumble`, `end_frame`, `clocks`. `Eyes`: the two-layer sRGB swapchain with 4× MSAA multiview framebuffers and foveation |
+| `headset` | Android | `Headset`: the OpenXR runtime (Meta's forward loader, else the Khronos loader the APK may carry, else a system manifest's runtime: `Loader`, `prefer_loader`, `runtime_found`), the EGL context, the session; `Space::{Local, Stage}`; `begin_frame`, `locate`, `touch`, `rumble`, `end_frame`, `clocks`. `Eyes`: the two-layer sRGB swapchain with 4× MSAA multiview framebuffers and foveation, or (`Eyes::drawn`, `Draw`) plain multiview or each eye on its own where the driver lacks those |
 | `android` | Android | `log`: a line for logcat |
 
 The frame loop is in `headset`'s module doc. Rover's `rv_quest`
@@ -23,7 +23,8 @@ about 250 lines.
 
 ```sh
 crates/engine/pk_xr/apk.sh --package <cargo package> \
-    --manifest <AndroidManifest.xml> --out <file.apk> [--assets <dir>] [--install]
+    --manifest <AndroidManifest.xml> --out <file.apk> [--assets <dir>] \
+    [--openxr-loader] [--install]
 ```
 
 The package is a `cdylib` with an `android_main` (`android-activity`'s
@@ -35,9 +36,15 @@ runtime, which Android's public libraries include. It signs with Android's
 debug key, which sideloading accepts. The headset must be in developer
 mode; installed apps are in the library under *Unknown Sources*.
 
+`--openxr-loader` adds the Khronos OpenXR loader for Android (fetched
+once from Maven Central into `~/.cache/pk_xr`, its hash checked): how a
+headset other than a Quest, such as Valve's Steam Frame, offers its
+runtime. Its manifest then needs the loader's permissions and queries
+(`games/holodeck/crates/hd_quest/android/AndroidManifest.xml` has them).
+
 ## Not covered
 
-PC headsets through a desktop OpenXR loader; hand tracking.
+PC headsets through a desktop OpenXR loader; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
 
 ## Passthrough
 
