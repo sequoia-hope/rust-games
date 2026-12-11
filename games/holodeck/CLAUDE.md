@@ -52,7 +52,7 @@ a choice the code can't explain.
 
 | Where | What |
 |---|---|
-| `crates/hd_sim` | `level.rs` (the pad and shuttle, the pavilion, Deck 7 and its program's range at `PROGRAM`, the cafeteria, the land, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: day one's beats, the range's targets, the program's start and end, lunch) |
+| `crates/hd_sim` | `level.rs` (the pad and shuttle, the pavilion, Deck 7 and its program's range at `PROGRAM`, the cafeteria, the land, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: day one's beats, the range's targets, the program's start and end, lunch, Deck 5), `tentacle.rs` (day two's tentacles: a soft body of beads) |
 | `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics, the move into the program and back), `hud.rs` (subtitle, wrist and watch, menu, the day's cards), `sight.rs` (what blocks a line of sight), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands: the land, the pavilion, the shuttle, the crowd, the deck as a room and as a place), `app.rs` (Android loop); `holodeck-quest-shot` draws frames headless on Linux |
 | `crates/hd_quest/src/body.rs`, `bin/holodeck_quest_play.rs` | the scripted body and the tool that plays the game with it, a verb at a time; `playtests/*.txt` are whole runs, `tests/playthrough.rs` plays them |
 | `tools/`, `audio/` | the voices and sounds: how they are made (`tools/voices`), and what the APK carries (`audio/`) |

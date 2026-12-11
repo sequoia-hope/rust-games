@@ -2,7 +2,7 @@
 //! without a headset.
 //!
 //! `holodeck-quest-shot <out.png>
-//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|drift|ledge|birds|bell|reveal|lunch|serve|eat|daydone]
+//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|drift|ledge|birds|bell|reveal|lunch|serve|eat|daydone|tentacles]
 //! [scene=rest|bow|wrist|menu|aim|rope] [stand=<x>,<z>] [face=<deg>] [look=<yaw>,<pitch>]
 //! [secs=…] [t=…] [do="verb; verb; …"] [skill=1] [w=1280] [h=960] [fov=90]`
 //!

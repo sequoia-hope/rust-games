@@ -31,6 +31,8 @@ pub enum Pick {
     Close,
     /// The day's card again (the menu offers it once the day is done).
     Card,
+    /// On to day two: Deck 5, the tentacles.
+    DayTwo,
 }
 
 /// One body line of a panel, and what picking it does (nothing: it is
@@ -116,9 +118,14 @@ impl Panel {
                 row("Say that again", Pick::Repeat),
                 row("Back to where this part began", Pick::Checkpoint),
                 row("Start over", Pick::StartOver),
-                row("Close", Pick::Close),
             ]
             .into_iter()
+            // Deck 5 can be gone to from anywhere in day one.
+            .chain(
+                (game.beat() != hd_sim::Beat::Tentacles)
+                    .then(|| row("Skip to Deck 5 (tentacles)", Pick::DayTwo)),
+            )
+            .chain([row("Close", Pick::Close)])
             // Once the day is done, its card can be had again.
             .chain(
                 game.day_report()
@@ -126,7 +133,7 @@ impl Panel {
                     .then(|| row("How the day went", Pick::Card)),
             )
             .collect(),
-            size: (0.66, 0.42),
+            size: (0.66, 0.50),
             cap: 0.026,
             ..Panel::open(head)
         }
@@ -166,12 +173,13 @@ impl Panel {
                     plural(r.on_floor, "bit", "bits")
                 )),
                 text(format!("Since touchdown: {}:{:02}.", secs / 60, secs % 60)),
+                pick("On to Deck 5", Pick::DayTwo),
                 pick("Play it again", Pick::StartOver),
                 pick("Stay a while", Pick::Close),
             ],
             footer: "Deck 5 tomorrow.",
             stays: true,
-            size: (0.70, 0.56),
+            size: (0.70, 0.62),
             cap: 0.026,
             accent: [150, 230, 160],
             ..Panel::open(head)
@@ -786,11 +794,17 @@ mod tests {
         let picks = |p: &Panel| p.rows.iter().filter_map(|r| r.pick).collect::<Vec<_>>();
         assert_eq!(
             picks(&Panel::menu(head(), &g)),
-            vec![Pick::Repeat, Pick::Checkpoint, Pick::StartOver, Pick::Close]
+            vec![
+                Pick::Repeat,
+                Pick::Checkpoint,
+                Pick::StartOver,
+                Pick::DayTwo,
+                Pick::Close
+            ]
         );
         assert_eq!(
             picks(&Panel::day(head(), &day())),
-            vec![Pick::StartOver, Pick::Close]
+            vec![Pick::DayTwo, Pick::StartOver, Pick::Close]
         );
     }
 

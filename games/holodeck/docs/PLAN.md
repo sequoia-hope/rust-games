@@ -14,8 +14,12 @@ game*; DECISIONS H17). Each ends playable in the headset.
   to show the room; lunch in the cafeteria; the day done. Nothing goes
   wrong. *Built as the owner's second direction asked (H34 to H37), and
   played through by the scripted body (below); not worn.*
-- **Level 2 and on. More training decks** off the atrium (Decks 5 and 6
-  are there, shut): tentacle hands next (DESIGN.md), then a power drill
+- **Level 2. Deck 5, tentacles.** Day two: the arms are tentacles from a
+  little past the wrist, 18 inches past the hand to a blunt tip, a soft
+  body that sags and swings (H38). *Built as the bare feel of them, a
+  room and nothing to do yet: its training is to be designed with the
+  owner.*
+- **Level 3 and on. More training decks** off the atrium: a power drill
   and screws, rope skills. The owner's direction on the story comes
   first.
 - **Later: the Rule, the incident and the river.** The first chapter as
@@ -197,11 +201,38 @@ worn), the owner's second direction:
   (7:01: a scribble, a dropped watch, the right wrist, 29 arrows for 9
   targets, six bits on the floor) end at `DayDone`, as tests.
 
+**Level 2, Deck 5's first cut** (2026-12-10; played by the scripted
+body and pictured, not worn), the owner's direction: tentacles about a
+hand across that run 18 inches past the hand to a blunt point, flop with
+soft-body physics, up the forearm a bit past the wrist; no hands drawn;
+the watch on the tentacle (H38).
+
+- `hd_sim::tentacle`: a chain of beads, four held by the hand from past
+  the wrist to the knuckles, fourteen free; position-based dynamics with
+  a bend that is firm at the root and limp at the tip; kept out of
+  Deck 5's floor and walls and out of the other arm's tentacle; dragging
+  where it touches. Tests: it sags held level, swings behind a moving
+  hand and settles, comes down on the floor and never through it, the
+  two never pass through each other, a teleport carries it and a wild
+  arm never breaks it.
+- Deck 5 is Deck 7's room built again a kilometre north
+  (`level::DECK5`), its arch a shut door, its name on the far wall; the
+  guide stands in it. `Beat::Tentacles` is reached from the day's card
+  (*On to Deck 5*) or from the menu anywhere (*Skip to Deck 5*).
+- Drawn: a tube on a smooth curve through the beads, rounded at both
+  ends, wet (the shiny look), paler beneath, two rows of suckers from the
+  knuckles out; the hands are not drawn on a tentacle arm, and the
+  watch's strap is let out round it.
+- Four new lines for Tamsin, recorded (77 of 77).
+- For agent testers: a missed arrow now says how far it passed from the
+  target and which way (left or right, high or low); the body reads its
+  tentacles and can `swing` its arms; `tests/playthrough.rs` goes to
+  Deck 5 from the card and from the menu.
+
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's
 panel is the old wrist panel with an arrow beside it, not a face drawn
 on the watch; the case is a plain box; the guide outside the deck is a
 voice with no wrist figure, and inside the program she is drawn as the
-same hologram she is in the room; the new lines are not recorded yet;
-nothing here has been measured on a Quest 1 (the heaviest picture is
+same hologram she is in the room; nothing here has been measured on a Quest 1 (the heaviest picture is
 under 32,000 triangles of statics, by test).

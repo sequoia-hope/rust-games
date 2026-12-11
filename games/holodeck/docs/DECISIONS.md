@@ -617,3 +617,35 @@ to throw its food), the arc thrown from the free hand when the other
 holds the tray, slow turns with a tray, the nearest of a numbered
 kind, and a grab that comes up with what was on top (a bit of salad
 over the tofu) and says so.
+
+## H38. Tentacles: a chain of beads, held from past the wrist (2026-12-10)
+
+The owner asked for tentacles about a hand across that run 18 inches
+past the hand to a blunt point, flop from the hand with soft-body
+physics, and go up the forearm a bit past the wrist; the hands not
+drawn, the watch on the tentacle.
+
+- **Position-based dynamics on a chain of beads** (`hd_sim::tentacle`),
+  not Rapier: the playground's simulation stays as it is, and a chain of
+  eighteen beads is cheap enough to step four times a frame on a Quest
+  1. It is game logic, so it is in `hd_sim` and tested headless.
+- **Four beads are held by the hand**, from 9 cm past the watch to the
+  knuckles, low enough in the hand frame that the watch rests on top of
+  the tentacle as it rests on a wrist; the watch and its needle are
+  drawn where they always were, with a longer strap.
+- **The bend pulls each bead toward going on straight from the two
+  before it**, firm at the root (0.03 a pass) and all but limp at the
+  tip; the links are held both ends at once. A chain whose links only
+  moved the outer bead was tried first: it crumpled into stable zigzags
+  and never hung. Held out level, the tip hangs about 30 cm below the
+  knuckles and 20 cm out.
+- **It touches Deck 5's floor and walls and the other tentacle**, as
+  boxes and balls, with drag where it touches (wet, a little sticky).
+  It does not touch props yet: what a tentacle can do is the deck's
+  training, still to be designed with the owner. The simulation's hands
+  are still there, unseen, so the gloves still grab and the arc still
+  throws from where the hand is.
+- **Deck 5 is a place apart**, Deck 7's room again a kilometre north,
+  reached by a menu row so the owner can go straight to it; the day's
+  card offers it at the end of day one ("Deck 5 tomorrow").
+

@@ -154,6 +154,52 @@ pub fn in_program(p: Vec3) -> bool {
     p.z > RANGE.0.y - 50.0
 }
 
+// ---------------------------------------------------------------------
+// Deck 5: the tentacle deck. Its program changes the trainee, not the
+// room, so it is a bare room of grid, held a kilometre north of
+// everything as Deck 7's program is held south: the day-two pick stands
+// the player in it (`Beat::Tentacles`).
+// ---------------------------------------------------------------------
+
+const NZ: f32 = -1000.0;
+/// Where Deck 5 is held: a point in Deck 7's room is this far from the
+/// same point in Deck 5's, which is built the same.
+pub const DECK5: Vec3 = Vec3::new(0.0, 0.0, NZ);
+/// Where a trainee stands in it, and the way they face (west, into the
+/// room, the shut door behind).
+pub const DECK5_SPOT: Vec3 = Vec3::new(ROOM_MIDDLE.x + 1.5, 0.0, ROOM_MIDDLE.z + NZ);
+pub const DECK5_YAW: f32 = -FRAC_PI_2;
+
+/// Whether `p` is in Deck 5.
+pub fn in_deck5(p: Vec3) -> bool {
+    p.z < NZ + 50.0
+}
+
+/// Deck 5's pieces: Deck 7's room moved north, its arch shut by a door.
+fn deck5(out: &mut Vec<Piece>) {
+    let mut room = Vec::new();
+    deck(&mut room);
+    for mut p in room {
+        p.center += DECK5;
+        out.push(p);
+    }
+    let x1 = DECK_CENTER.x + DECK_HALF.x;
+    out.push(slab(
+        Vec3::new(x1, 0.0, ARCH_Z.0) + DECK5,
+        Vec3::new(x1 + WALL, ARCH_TOP, ARCH_Z.1) + DECK5,
+        Surface::Wall,
+        STEEL,
+    ));
+}
+
+/// Deck 5's floor and walls, for what is kept out of them (the
+/// tentacles), as boxes.
+pub fn deck5_blocks() -> Vec<(Vec3, Vec3)> {
+    let mut out = Vec::new();
+    deck5(&mut out);
+    out.into_iter().map(|p| (p.center, p.half)).collect()
+}
+
 /// The range's own pieces: its ground and the rock about it, the gate's
 /// frame, the bench, the ledge and the bell's rock.
 fn range(out: &mut Vec<Piece>) {
@@ -528,6 +574,9 @@ pub enum Part {
     /// Deck 7's program, the range: drawn only while it runs, by the
     /// client's own meshes.
     Range,
+    /// Deck 5, the tentacle deck: drawn only to whoever is in it, by the
+    /// client's own meshes.
+    Deck5,
 }
 
 /// Every fixed piece of the level and what it is: the complete collision
@@ -548,6 +597,9 @@ pub fn parts() -> Vec<(Piece, Part)> {
     let mut program = Vec::new();
     range(&mut program);
     out.extend(program.into_iter().map(|p| (p, Part::Range)));
+    let mut five = Vec::new();
+    deck5(&mut five);
+    out.extend(five.into_iter().map(|p| (p, Part::Deck5)));
     out
 }
 

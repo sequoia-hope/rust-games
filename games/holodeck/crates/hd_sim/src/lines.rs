@@ -268,6 +268,19 @@ pub const LINES: &[Line] = &[
         "done.2",
         "Tomorrow it's Deck Five. Wear something you don't mind getting a little wet.",
     ),
+    // Day two, Deck 5: the hands are tentacles.
+    guide(
+        "deck5.1",
+        "Morning! Deck Five. This one changes you, not the room.",
+    ),
+    guide(
+        "deck5.2",
+        "Have a look at your hands. Go on. Then give them a good shake.",
+    ),
+    guide(
+        "deck5.3",
+        "Heavier than they look, aren't they? That's normal. Mostly normal.",
+    ),
     // Remarks, once each.
     guide(
         "gloves.heavy",
@@ -345,6 +358,10 @@ pub const LINES: &[Line] = &[
     guide(
         "hint.eat",
         "Sit at a table, pick something up off your tray, and bring it to your mouth.",
+    ),
+    guide(
+        "hint.tentacles",
+        "Hold your arms out and swing them about. Get the feel of the weight.",
     ),
 ];
 
