@@ -155,10 +155,10 @@ pub fn in_program(p: Vec3) -> bool {
 }
 
 // ---------------------------------------------------------------------
-// Deck 5: the tentacle deck. Its program changes the trainee, not the
-// room, so it is a bare room of grid, held a kilometre north of
-// everything as Deck 7's program is held south: the day-two pick stands
-// the player in it (`Beat::Tentacles`).
+// Deck 5: the tentacle deck, held a kilometre north of everything as
+// Deck 7's program is held south: the day-two pick stands the player in
+// it (`Beat::Tentacles`). Its walls are the deck's; its program dresses
+// them as an ore bay on an asteroid (`hd_quest::mine_bay`, H47).
 // ---------------------------------------------------------------------
 
 const NZ: f32 = -1000.0;

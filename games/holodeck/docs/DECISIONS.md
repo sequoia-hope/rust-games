@@ -798,3 +798,30 @@ to chin), and speed goes with it.
   `draw.vary`), no more than once in 40 s.
 - **The hand feels it:** the string's buzz jumps to 0.5 at full draw
   (`vp_sim`, both games), so the stop can be felt.
+
+## H47. Deck 5's program is an ore bay on an asteroid (2026-12-11)
+
+The owner: Deck 5 needs an environment; space, asteroid mining or a
+dirty factory. It is all three: a grimy steel bay on an asteroid, with
+a long window onto its surface (`hd_quest::mine_bay`).
+
+- **The bay is the deck's room dressed**, its walls and floor where the
+  deck's are (the tentacles still meet those; nothing new to collide
+  with): worn steel plates with oil stains, hazard stripes along the
+  belt's foot, ribbed walls with pipes and amber work lights, girders
+  and two cold light strips overhead, a skip past the belt's end where
+  missed rocks would go, rubble, drums and the belt's lamp panel.
+- **The ore comes from somewhere**: a rusty tube runs from the nearest
+  rig across the surface, in through the wall, down to a hopper over the
+  belt's left end, where the rocks appear.
+- **Through the window**: the asteroid's surface, cratered and strewn
+  with boulders, curving away fast as a small world's does; lattice
+  rigs with lamps; a banded, ringed planet low on the right; the stars.
+- **Space's light** (`stage::light` in Deck 5): a black sky, no haze, a
+  hard white sun low through the window (the sky shader draws its
+  disc), and the bay's warm lamps as the light the sun misses.
+- No grid in Deck 5 now: the program is all round. Deck 7 keeps its
+  grid, as the place that is a deck.
+
+This is one prototype's dressing, not the game's look: the owner means
+to build more prototypes before the decks share a theme.

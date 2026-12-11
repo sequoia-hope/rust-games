@@ -11,6 +11,7 @@
 pub mod body;
 pub mod hud;
 pub mod meshes;
+pub mod mine_bay;
 pub mod play;
 pub mod sight;
 pub mod sound;

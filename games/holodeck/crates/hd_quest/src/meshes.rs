@@ -664,22 +664,10 @@ pub fn arch_opening() -> [Vec3; 4] {
     ]
 }
 
-/// Deck 5 as its trainee sees it: Deck 7's room built again a
-/// kilometre north (`level::DECK5`), its arch a shut door, its name over
-/// the far wall. Its grid is Deck 7's, moved.
+/// Deck 5 as its trainee sees it: its program, an ore bay on an
+/// asteroid (`mine_bay`), round the belt and its bins.
 pub fn deck5_room() -> Mesh {
-    let pieces: Vec<Piece> = level::parts()
-        .into_iter()
-        .filter(|(_, part)| *part == Part::Deck5)
-        .map(|(p, _)| p)
-        .collect();
-    let mut m = pieces_mesh(&pieces, &[]);
-    let west = DECK_CENTER.x - DECK_HALF.x;
-    let words = build_text_mesh("DECK 5", 0.22, 4.0, DECK_LIGHT);
-    m.append(&words.transformed(
-        Mat4::from_translation(Vec3::new(west + 0.01, 2.8, DECK_CENTER.y) + level::DECK5)
-            * Mat4::from_rotation_y(std::f32::consts::FRAC_PI_2),
-    ));
+    let mut m = crate::mine_bay::mine_bay();
     m.append(&mine_rig());
     m
 }

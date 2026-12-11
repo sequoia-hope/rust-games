@@ -272,12 +272,8 @@ impl Stage {
                 r.replace(self.board, &meshes::board_words(&text))?;
                 self.board_text = text;
             }
+            // No grid: the deck's program, the ore bay, is all round.
             items.push(fixed(self.board));
-            let mut grid = Item::new(self.grid, Mat4::from_translation(level::DECK5))
-                .cull_at(head)
-                .srgb(deck_color);
-            grid.color *= deck_level;
-            items.push(grid);
         } else if place {
             items.push(fixed(self.range));
             // In the program the guide is a person like any other, a
@@ -653,6 +649,20 @@ pub fn light(play: &Play) -> Light {
     });
     // The range is wide open: the air clearer, to see its hills.
     let open = if play.in_program() { 0.6 } else { 1.0 };
+    // Deck 5's program: space, airless and black, a hard low sun, the
+    // bay's lamps for what the sun misses.
+    if level::in_deck5(play.head.position) {
+        return Light {
+            sun: crate::mine_bay::sun(),
+            sun_color: Vec3::new(1.5, 1.45, 1.38),
+            exposure: 0.62,
+            zenith: Vec3::new(0.004, 0.005, 0.01),
+            horizon: Vec3::new(0.004, 0.005, 0.009),
+            fog: 0.0,
+            ground: Vec3::new(0.6, 0.5, 0.4),
+            wind: 0.0,
+        };
+    }
     Light {
         sun: Vec3::new(0.45, 0.8, 0.35).normalize(),
         sun_color: Vec3::new(1.95, 1.8, 1.55),
