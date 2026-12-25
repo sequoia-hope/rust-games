@@ -6793,6 +6793,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "sb_quest"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "cpal",
+ "glam 0.32.1",
+ "glow",
+ "jni 0.21.1",
+ "music",
+ "pk_canvas",
+ "pk_xr",
+ "sb_sim",
+]
+
+[[package]]
 name = "sb_radio"
 version = "0.1.0"
 dependencies = [
