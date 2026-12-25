@@ -29,6 +29,7 @@ pub fn run() {
     if let Some(pr) = page_number("pageDpr").and_then(|page| quality.pixel_ratio(page as f32)) {
         set_page_dpr(pr);
     }
+    crate::audio::set_latency(o.latency);
     let mut app = App::new();
     app.insert_resource(quality).insert_resource(device);
     crate::window(&mut app, &o);
@@ -156,7 +157,8 @@ pub fn gesture() {
     crate::audio::gesture();
 }
 
-/// The sound's state, as JSON (a test hook: `window.__sb.audio()`).
+/// The sound's state, as JSON (`window.__sb.audio()`: a test hook, and
+/// what the page's `?stats=1` readout and its reports show of the sound).
 #[wasm_bindgen]
 pub fn audio_status() -> String {
     crate::audio::status()

@@ -48,7 +48,8 @@ pub enum Clip {
 
 #[cfg(target_arch = "wasm32")]
 pub use web_audio::{
-    gesture, ready, save_radio, saved_radio, status, voice_prepare, voice_start, voice_stop,
+    gesture, ready, save_radio, saved_radio, set_latency, status, voice_prepare, voice_start,
+    voice_stop,
 };
 
 /// Whether sound can play yet (on the web, after the first gesture). The
@@ -180,6 +181,31 @@ mod web_audio {
 
     thread_local! {
         static SFX: RefCell<Option<Sfx>> = const { RefCell::new(None) };
+        /// The output buffer to ask the browser for, in seconds
+        /// (`?latency=`); unset, the browser's own for games.
+        static LATENCY: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Before the first gesture: the context is made with it.
+    pub fn set_latency(seconds: Option<f32>) {
+        LATENCY.with(|l| l.set(seconds));
+    }
+
+    /// The context, with the output buffer asked for. `latencyHint` as a
+    /// number is seconds: the browser rounds it to buffers its device
+    /// takes (Chrome up to 8192 frames) and says what it gave in
+    /// `baseLatency`.
+    fn context() -> Result<AudioContext, JsValue> {
+        let Some(seconds) = LATENCY.with(|l| l.get()) else {
+            return AudioContext::new();
+        };
+        let opts = js_sys::Object::new();
+        js_sys::Reflect::set(
+            &opts,
+            &"latencyHint".into(),
+            &JsValue::from_f64(seconds as f64),
+        )?;
+        AudioContext::new_with_context_options(opts.unchecked_ref())
     }
 
     fn make() -> Result<Sfx, JsValue> {
@@ -195,7 +221,7 @@ mod web_audio {
                 &JsValue::from_str("playback"),
             );
         }
-        let ctx = AudioContext::new()?;
+        let ctx = context()?;
         let master = ctx.create_gain()?;
         master.gain().set_value(0.8);
         master.connect_with_audio_node(&ctx.destination())?;
@@ -636,9 +662,41 @@ mod web_audio {
             .map(|(_, t)| *t)
     }
 
-    /// For tests: `{"music": "ready", "musicDb": -23.1, "clips": 198,
-    /// "played": 3}`: the music node's state and its level now (dBFS RMS,
-    /// before the setting's volume), the clips listed, and the clips played.
+    /// A number the context (or a thing of its) has, by name: some are not
+    /// in every browser (`outputLatency`, `playbackStats`).
+    fn number(of: &JsValue, key: &str) -> Option<f64> {
+        js_sys::Reflect::get(of, &JsValue::from_str(key))
+            .ok()
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite())
+    }
+
+    /// The device's side of the sound, as JSON fields: the context's rate
+    /// and clock, the buffers between it and the speaker in seconds, and
+    /// (Chrome's `playbackStats`) how often and for how long the device
+    /// ran out of sound to play, which is heard as crackling. `null` where
+    /// the browser does not say.
+    fn output(ctx: &AudioContext) -> String {
+        let field = |v: Option<f64>| v.map_or("null".to_owned(), |v| format!("{v:.4}"));
+        let stats = js_sys::Reflect::get(ctx, &JsValue::from_str("playbackStats"))
+            .ok()
+            .filter(|s| s.is_object());
+        let stat = |k: &str| stats.as_ref().and_then(|s| number(s, k));
+        format!(
+            "\"rate\": {}, \"time\": {:.3}, \"baseLatency\": {}, \"outputLatency\": {}, \"underruns\": {}, \"underrunSecs\": {}",
+            ctx.sample_rate(),
+            ctx.current_time(),
+            field(number(ctx, "baseLatency")),
+            field(number(ctx, "outputLatency")),
+            field(stat("underrunEvents")),
+            field(stat("underrunDuration")),
+        )
+    }
+
+    /// For tests and the page's readout: `{"music": "ready", "musicDb":
+    /// -23.1, "clips": 198, "played": 3, ..}`: the music node's state and
+    /// its level now (dBFS RMS, before the setting's volume), the clips
+    /// listed, the clips played, and the device's side ([`output`]).
     pub fn status() -> String {
         SFX.with(|s| {
             let s = s.borrow();
@@ -667,14 +725,15 @@ mod web_audio {
                 })
                 .collect();
             format!(
-                "{{\"music\": \"{music}\", \"musicDb\": {:.1}, \"clips\": {}, \"fetched\": {}, \"played\": {}, \"last\": \"{}\", \"decoded\": {{{}}}, \"context\": \"{:?}\"}}",
+                "{{\"music\": \"{music}\", \"musicDb\": {:.1}, \"clips\": {}, \"fetched\": {}, \"played\": {}, \"last\": \"{}\", \"decoded\": {{{}}}, \"context\": \"{:?}\", {}}}",
                 20.0 * rms.max(1e-6).log10(),
                 v.index.as_ref().map_or(0, |i| i.len()),
                 v.bytes.len(),
                 v.played,
                 v.last,
                 decoded.join(", "),
-                s.ctx.state()
+                s.ctx.state(),
+                output(&s.ctx)
             )
         })
     }
