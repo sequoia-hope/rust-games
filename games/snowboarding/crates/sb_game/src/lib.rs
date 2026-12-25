@@ -13,6 +13,8 @@
 //! - [`audio`]: Web Audio sound on the web: effects, the station's music
 //!   (`music` in an AudioWorklet) and the announcers' clips.
 //! - [`plugins`]: Bevy's default plugins less its 2D sprites.
+//! - [`quality`]: the quality tiers, the pick for a device, and the step
+//!   down when frames stay slow.
 //!
 //! The web build comes in two backends, WebGPU and WebGL2 (the `sb_webgl2`
 //! cfg), one wasm file each; the page picks.
@@ -26,6 +28,7 @@ pub mod menu;
 pub mod meshes;
 pub mod options;
 pub mod plugins;
+pub mod quality;
 pub mod radio;
 pub mod ride;
 pub mod rider_view;
@@ -77,13 +80,23 @@ pub struct Opts(pub Options);
 
 pub fn app(o: Options) -> App {
     let mut app = App::new();
+    window(&mut app, &o);
+    game(&mut app, o);
+    app
+}
+
+/// Bevy's plugins, with the game's window.
+pub fn window(app: &mut App, o: &Options) {
     #[cfg(target_arch = "wasm32")]
-    let window = Window {
-        title: "Snowboarding".into(),
-        canvas: Some("#game".into()),
-        fit_canvas_to_parent: true,
-        prevent_default_event_handling: true,
-        ..default()
+    let window = {
+        let _ = o;
+        Window {
+            title: "Snowboarding".into(),
+            canvas: Some("#game".into()),
+            fit_canvas_to_parent: true,
+            prevent_default_event_handling: true,
+            ..default()
+        }
     };
     #[cfg(not(target_arch = "wasm32"))]
     let window = Window {
@@ -95,8 +108,6 @@ pub fn app(o: Options) -> App {
         primary_window: Some(window),
         ..default()
     }));
-    game(&mut app, o);
-    app
 }
 
 /// The game itself on top of Bevy's plugins: its resources, its state and
@@ -116,6 +127,15 @@ pub fn game(app: &mut App, o: Options) {
         })
         .insert_resource(Opts(o.clone()))
         .init_state::<Screen>();
+    // The tier asked for, else High; the web build picks for the device
+    // it finds itself on (`web::run`) before the first frame.
+    if !app.world().contains_resource::<quality::Quality>() {
+        app.insert_resource(quality::Quality::for_device(
+            o.quality,
+            &quality::Device::default(),
+        ));
+    }
+    quality::plugin(app);
     status::plugin(app);
     ui::plugin(app);
     input::plugin(app);

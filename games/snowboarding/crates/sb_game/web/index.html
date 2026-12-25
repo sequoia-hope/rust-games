@@ -76,12 +76,44 @@
   // device-pixel box where the browser has one (Safari has not): hiding
   // that box makes both follow the cap, so touches still land where drawn.
   const realDpr = window.devicePixelRatio || 1;
-  const dpr = Math.min(realDpr, +params.get('dpr') || (matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
-  if (dpr !== realDpr) {
+  const pageDpr = Math.min(realDpr, +params.get('dpr') || (matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+  // The same number is how the game draws at a lower quality tier's ratio
+  // (crates/sb_game/src/web.rs calls setDpr; never above the cap). Only an
+  // Android phone, or a page asked for a quality, can come to draw at
+  // less than the cap: everywhere else, unless the cap itself bites, the
+  // browser's own ratio and device-pixel box are left alone, as ever.
+  const android = /Android/i.test(navigator.userAgent);
+  const asked = params.get('quality');
+  let dpr = pageDpr, hidden = false;
+  const hideRealDpr = () => {
+    if (hidden) return;
+    hidden = true;
     Object.defineProperty(window, 'devicePixelRatio', { get: () => dpr, configurable: true });
     try { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; } catch {}
-  }
-  Object.assign(sb, { dpr, realDpr });
+  };
+  if (dpr !== realDpr || android || (asked && asked !== 'high')) hideRealDpr();
+  Object.assign(sb, { dpr, realDpr, pageDpr });
+  sb.setDpr = (x) => {
+    dpr = Math.min(pageDpr, Math.max(0.25, +x || pageDpr));
+    sb.dpr = dpr;
+    if (dpr !== realDpr) hideRealDpr();
+  };
+
+  // What the game picks its quality tier by (crates/sb_game/src/quality.rs;
+  // ?quality=low|medium|high asks for one): only an Android phone gets
+  // less than everything, so only there is the GPU asked its name, on a
+  // context made for the question and dropped at once.
+  const gpuName = () => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return name;
+    } catch { return ''; }
+  };
+  sb.device = { android, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0,
+    renderer: android ? gpuName() : '' };
 
   // Reports to the server (tools/serve.py appends them to logs/client.jsonl):
   // what the page starts on, every crash with the console's last lines (a
@@ -124,6 +156,7 @@
   addEventListener('pageshow', (e) => { if (e.persisted) beat(false); });
   report('start', {
     ua: navigator.userAgent, secure: isSecureContext, dpr, realDpr, size: `${innerWidth}x${innerHeight}`,
+    device: sb.device,
     worklet: typeof AudioWorkletNode !== 'undefined', path: location.pathname + location.search,
     ...(last && !last.clean ? { vanished: { ...last, ago: +((Date.now() - last.at) / 1000).toFixed(0) } } : {}),
   });
@@ -297,6 +330,15 @@
       if ((sb.frames || 0) > 3) {
         $('loading').hidden = true; $('game').focus();
         report('up', { canvas: `${$('game').width}x${$('game').height}` });
+        // How it runs, half a minute and two minutes in: the quality tier
+        // it is on by then, and the frame time it holds there.
+        for (const s of [30, 120]) {
+          setTimeout(() => {
+            if (document.hidden || sb.state === 'crashed') return;
+            report('perf', { quality: sb.quality, ratio: sb.ratio, frameMs: +(sb.frameMs || 0).toFixed(1),
+              canvas: `${$('game').width}x${$('game').height}` });
+          }, s * 1000);
+        }
         return;
       }
       requestAnimationFrame(poll);

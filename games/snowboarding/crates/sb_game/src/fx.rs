@@ -11,6 +11,7 @@
 //! frame to a budget on every course.
 
 use crate::camera::{CamFocus, CamMode, MainCamera};
+use crate::quality::Quality;
 use crate::ride::Run;
 use crate::world::Built;
 use bevy::asset::RenderAssetUsages;
@@ -36,6 +37,7 @@ pub fn plugin(app: &mut App) {
         list: Vec::new(),
         rng: Rng::new(9),
         drawn: true,
+        share: 1.0,
     })
     .add_systems(Startup, spawn_mesh)
     .add_systems(Update, ensure_snowfall.after(crate::world::ensure_world))
@@ -67,6 +69,8 @@ pub struct Particles {
     rng: Rng,
     /// Whether the mesh holds any spray (so an empty list still clears it).
     drawn: bool,
+    /// The share of what is thrown that flies (`Tier::particles`).
+    share: f32,
 }
 
 const MAX: usize = 2500;
@@ -74,6 +78,14 @@ const MAX: usize = 2500;
 impl Particles {
     /// Snow thrown from `pos`, moving with `vel` and spread by `spread`.
     pub fn emit(&mut self, pos: Vec3, vel: Vec3, spread: f32, n: usize, size: f32) {
+        // A share of a count: its whole part, and one more as often as
+        // its fraction (so a trickle of one a frame still thins out).
+        let n = if self.share < 1.0 {
+            let want = n as f32 * self.share;
+            want as usize + usize::from(self.rng.f() < want.fract())
+        } else {
+            n
+        };
         for _ in 0..n {
             if self.list.len() >= MAX {
                 self.list.swap_remove(0);
@@ -204,8 +216,10 @@ fn puff(images: &mut Assets<Image>) -> Handle<Image> {
     ))
 }
 
+/// A soft white dot: the spray's, the snowfall's and the wind streaks'
+/// texture, and the blot under a rider.
 #[derive(Resource)]
-struct Puff(Handle<Image>);
+pub(crate) struct Puff(pub(crate) Handle<Image>);
 
 fn spawn_mesh(
     mut commands: Commands,
@@ -326,7 +340,8 @@ fn drive_wind(
     tr.scale = Vec3::new(1.0 + st.intensity, 1.0 + st.phase, 1.0 + speed.min(45.0));
 }
 
-fn step(time: Res<Time>, mut p: ResMut<Particles>) {
+fn step(time: Res<Time>, quality: Res<Quality>, mut p: ResMut<Particles>) {
+    p.share = quality.tier.particles();
     let dt = time.delta_secs().min(0.05);
     p.list.retain_mut(|q| {
         q.life -= dt;
@@ -340,16 +355,18 @@ fn step(time: Res<Time>, mut p: ResMut<Particles>) {
 /// The falling snow for the course on screen: made when the course
 /// changes, `amount × FLAKES` flakes at random in the box round the eye,
 /// each four corners of one quad with its sway phase and fall speed.
+#[allow(clippy::too_many_arguments)]
 fn ensure_snowfall(
     mut commands: Commands,
     built: Res<Built>,
+    quality: Res<Quality>,
     old: Query<Entity, With<Snowfall>>,
     puff: Res<Puff>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<SnowfallMaterial>>,
     mut made: Local<Option<f32>>,
 ) {
-    let amount = built.look.map_or(0.0, |l| l.snowfall);
+    let amount = built.look.map_or(0.0, |l| l.snowfall) * quality.tier.particles();
     if *made == Some(amount) {
         return;
     }

@@ -74,7 +74,9 @@ cargo xtask check             # the test suite; --web adds the browser checks (s
 URL options: `?course=crystal|timber|avalanche|pipe&mode=race|time|trick&rider=0..3`,
 `go` (skip the menu), `assist=0|1`, `radio=all|music|voices|off`, `auto` (the player's
 rider rides itself), `skip=<s>` (fast-forward the first run), `touch=1`, `backend=webgl2`,
-`dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere).
+`dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere),
+`quality=low|medium|high` (unset: high, except on an Android phone, where it is picked by the
+GPU, memory and cores and steps down if frames stay slow; `crates/sb_game/src/quality.rs`).
 
 On a phone, open the https address (`proj list` shows it:
 `https://<machine>.<tailnet>.ts.net/snowboarding/`): over plain http, Safari
@@ -105,13 +107,20 @@ the GPU, drives the real page:
 - `tools/radio-check.mjs` confirms the music sounds and the announcers
   talk, on a secure page and on a plain-http one.
 
+`tools/perf-phone.mjs` is not a check but a measurement: a cheap Android
+phone stood in for (its user agent, screen, memory and GPU name, the main
+thread slowed six times), every course ridden, with the frame time, draw
+calls, triangles, canvas size and heap at the quality tier the game picks.
+It needs no server.
+
 Crashes show a WIPEOUT screen with a reload button, rather than a frozen
 picture. The page also reports to the server, which appends to
 `logs/client.jsonl` and prints a line: what it started on (browser, backend,
 pixel ratio, whether it had AudioWorklet), every crash with the console's last
 lines, and a tab that vanished (the page is killed without leaving, as a
 phone does when it runs out of memory), with the screen and heap it was last
-seen on.
+seen on; and how it runs: the quality tier it began on, each step down, and
+the frame time half a minute and two minutes in.
 
 ## Layout
 
@@ -129,6 +138,9 @@ seen on.
   wind streaks, the HUD and menus, input (keyboard, gamepad, touch),
   captions, and Web Audio sound (effects, the music worklet and the
   announcers' clips, ducking the music under them).
+  `quality.rs` has the quality tiers: what a cheap Android phone is spared
+  (pixels, MSAA, shadows, per-pixel lighting of the snow, far detail), the
+  pick for a device, and the step down when frames stay slow.
 - `xtask`: `cargo xtask web` builds the WebGPU and WebGL2 wasm files,
   wasm-opt, precompression and `build.json`.
 
