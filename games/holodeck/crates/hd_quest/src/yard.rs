@@ -191,11 +191,10 @@ pub fn yard() -> Mesh {
     }
     // The pennant on the summit: what the climb is for, seen from the
     // ground.
-    let (_, back, top) = STEPS[2];
-    let pole = Vec3::new(DECK6.x - 2.6, top, back + 1.0);
+    let pole = level::PENNANT;
     m.append(&slab(
         pole + Vec3::new(-0.03, 0.0, -0.03),
-        pole + Vec3::new(0.03, 4.2, 0.03),
+        pole + Vec3::new(0.03, level::PENNANT_POLE, 0.03),
         STEEL,
         Look::Metal,
     ));

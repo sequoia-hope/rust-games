@@ -179,7 +179,11 @@ fn letting_go_is_a_fall_to_the_ground_and_nothing_worse() {
         })
         .expect("a fall");
     assert!((fell - high).abs() < 0.05, "fell {fell} from {high}");
-    assert_eq!(g.climb().tally.falls, 1);
+    assert_eq!(
+        g.climb().tally.falls,
+        0,
+        "the drop she asked for is not counted"
+    );
     assert_eq!(g.climb().stage, Stage::Top);
     assert!(g.may_teleport());
 }
@@ -274,24 +278,31 @@ fn the_line_gun_takes_the_other_two_steps() {
     // Stand back from the next face and take the gun off its stand.
     let back = Vec3::new(level::DECK6.x + 1.0, level::STEPS[0].2, -5.0);
     h.walk(&mut g, back, 0.6);
-    hook(&mut h, &mut g, anchors[0].plate);
+    hook(&mut h, &mut g, anchors[1].plate);
     assert!(h.said("deck6.hooked"));
     assert!(
-        (h.feet - anchors[0].stand).length() < 0.05,
+        (h.feet - anchors[1].stand).length() < 0.05,
         "set down at {} (the stand is {})",
         h.feet,
-        anchors[0].stand
+        anchors[1].stand
     );
     assert_eq!(g.climb().stage, Stage::Tower);
     assert!(g.sim.hooked().is_none(), "the hook let go");
     let back = Vec3::new(level::DECK6.x, level::STEPS[1].2, -9.0);
     h.walk(&mut g, back, 0.6);
-    hook(&mut h, &mut g, anchors[1].plate);
-    assert!((h.feet - anchors[1].stand).length() < 0.05);
+    hook(&mut h, &mut g, anchors[2].plate);
+    assert!((h.feet - anchors[2].stand).length() < 0.05);
     assert!(g.climb().done());
     assert!(h.said("deck6.done"));
     assert_eq!(g.climb().tally.hooks, 2);
     hear_out(&mut h, &mut g);
+    // The card waits for a hand on the pennant.
+    assert!(g.climb_report().is_none(), "no card over the view yet");
+    let pole = level::PENNANT + Vec3::Y * 1.3;
+    h.walk(&mut g, pole + Vec3::new(0.0, -1.3, 0.55), 1.0);
+    let to = h.grabbing(pole + Vec3::Z * 0.03);
+    h.glide(&mut g, LEFT, to, 0.4);
+    h.run(&mut g, 0.3);
     let card = g.climb_report().expect("the climb's card");
     assert!(card.climbed > 3.5, "climbed {} m by hand", card.climbed);
 }
@@ -302,7 +313,7 @@ fn the_hook_comes_back_from_bare_rock() {
     over_the_top(&mut h, &mut g);
     let back = Vec3::new(level::DECK6.x + 1.0, level::STEPS[0].2, -5.0);
     h.walk(&mut g, back, 0.6);
-    let bare = level::yard_anchors()[0].plate + Vec3::new(2.0, -1.5, 0.0);
+    let bare = level::yard_anchors()[1].plate + Vec3::new(2.0, -1.5, 0.0);
     hook(&mut h, &mut g, bare);
     assert!(
         (h.feet.y - level::STEPS[0].2).abs() < 1e-3,
@@ -329,4 +340,127 @@ fn the_yard_can_be_climbed_again() {
         g.sim.prop_pose(gun).position,
         level::gun_spot()
     );
+}
+
+/// Whoever will not let go when asked is still told how a top is got
+/// over, when a hand first takes the edge.
+#[test]
+fn the_edge_says_how_it_is_got_over() {
+    let (mut g, mut h) = at_the_wall();
+    let hand = climb_to(&mut h, &mut g, level::HOLDS - 1);
+    assert!(!h.said("deck6.over"));
+    let other = 1 - hand;
+    let lip = Vec3::new(
+        level::DECK6.x + if other == LEFT { -0.2 } else { 0.2 },
+        level::STEPS[0].2,
+        level::STEPS[0].0 + 0.05,
+    );
+    grip(&mut h, &mut g, other, lip);
+    h.run(&mut g, 0.5);
+    assert!(
+        h.said("deck6.over"),
+        "told at the edge: {:?}",
+        lines_said(&h)
+    );
+}
+
+/// With the gun, the ground is not the bottom of a climb again: a plate
+/// on the first step's face is hooked from the yard floor.
+#[test]
+fn the_first_step_is_hooked_from_the_ground_once_the_gun_is_had() {
+    let (mut g, mut h) = at_the_wall();
+    over_the_top(&mut h, &mut g);
+    let gun = g.props.gun;
+    h.take(&mut g, RIGHT, gun);
+    h.grip[RIGHT] = 0.0;
+    for z in [-3.0, -1.6, 2.0] {
+        // Off the edge, gun in hand.
+        let off = Vec3::new(h.feet.x, h.feet.y, level::STEPS[0].0 + 0.8);
+        h.walk(&mut g, off, 0.8);
+        h.run(&mut g, 2.0);
+        assert!(h.feet.y.abs() < 1e-3, "on the ground");
+        assert_eq!(g.sim.holding(RIGHT), Some(gun), "the gun came down too");
+        h.stand(&mut g, Vec3::new(level::DECK6.x + 1.5, 0.0, z), 0.0);
+        h.run(&mut g, 0.2);
+        let a = level::yard_anchors()[0];
+        hook(&mut h, &mut g, a.plate);
+        assert!(
+            (h.feet - a.stand).length() < 0.05,
+            "from z={z}: set down at {}",
+            h.feet
+        );
+    }
+}
+
+/// A hook sent at the guide gets a word, not the lecture on plates.
+#[test]
+fn she_minds_being_shot_at() {
+    let (mut g, mut h) = at_the_wall();
+    over_the_top(&mut h, &mut g);
+    hear_out(&mut h, &mut g);
+    let her = g.guide().at + Vec3::Y * 1.2;
+    let back = Vec3::new(level::DECK6.x + 1.0, level::STEPS[0].2, -5.0);
+    h.walk(&mut g, back, 0.6);
+    hook(&mut h, &mut g, her);
+    assert!(h.said("deck6.me"), "{:?}", lines_said(&h));
+    assert!(!h.said("deck6.refused"));
+}
+
+/// The top is got over with the hand still shut: the edge pulled down to
+/// the waist is enough.
+#[test]
+fn a_pull_on_the_edge_goes_over_it() {
+    let (mut g, mut h) = at_the_wall();
+    let hand = climb_to(&mut h, &mut g, level::HOLDS - 1);
+    let other = 1 - hand;
+    let lip = Vec3::new(
+        level::DECK6.x + if other == LEFT { -0.2 } else { 0.2 },
+        level::STEPS[0].2,
+        level::STEPS[0].0 + 0.05,
+    );
+    grip(&mut h, &mut g, other, lip);
+    h.grip[hand] = 0.0;
+    pull_down(&mut h, &mut g, other, 1.0);
+    assert_eq!(h.grip[other], 1.0, "the hand never opened");
+    let top = level::STEPS[0].2;
+    assert!((h.feet.y - top).abs() < 1e-3, "on the step: {}", h.feet.y);
+    assert!(h.feet.z < level::STEPS[0].0 - 0.2, "in from its edge");
+    assert!(!g.climb().off_the_ground());
+    h.run(&mut g, 1.0);
+    assert!((h.feet.y - top).abs() < 1e-3, "and stays there, hand shut");
+    h.grip[other] = 0.0;
+    h.run(&mut g, 0.5);
+    assert!((h.feet.y - top).abs() < 1e-3, "and with it open");
+}
+
+/// Whoever has fallen already is not asked to let go.
+#[test]
+fn nobody_is_asked_to_fall_twice() {
+    let (mut g, mut h) = at_the_wall();
+    let hand = climb_to(&mut h, &mut g, 3);
+    assert_eq!(g.climb().stage, Stage::Wall);
+    assert!(h.feet.y > 1.0, "{} m up", h.feet.y);
+    h.grip[hand] = 0.0;
+    h.run(&mut g, 2.0);
+    assert_eq!(g.climb().tally.falls, 1);
+    climb_to(&mut h, &mut g, 5);
+    assert_eq!(g.climb().stage, Stage::Top, "on, not down again");
+    assert!(h.said("deck6.on"));
+    assert!(!h.said("deck6.letgo"));
+}
+
+/// A hook aimed at a plate the rock hides is told so, not lectured on
+/// plates.
+#[test]
+fn a_plate_out_of_the_lines_way_is_said_to_be() {
+    let (mut g, mut h) = at_the_wall();
+    over_the_top(&mut h, &mut g);
+    hear_out(&mut h, &mut g);
+    hook(&mut h, &mut g, level::yard_anchors()[2].plate);
+    assert!(
+        (h.feet.y - level::STEPS[0].2).abs() < 1e-3,
+        "not pulled anywhere"
+    );
+    assert!(h.said("deck6.far"), "{:?}", lines_said(&h));
+    assert!(!h.said("deck6.refused"));
 }

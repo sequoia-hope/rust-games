@@ -25,13 +25,16 @@ grab right hold-8
 heave right
 grab left first-edge
 heave left
-let go
 wait 10
 # The line gun. A shot at bare rock first: it comes back.
 step to line-gun
 grab right line-gun
 fire right second-edge
-fire right plate-1
-wait 8
 fire right plate-2
-wait 14
+wait 8
+fire right plate-3
+wait 8
+# Seen enough: a hand on the pennant brings the card.
+step to pennant
+grab left pennant
+wait 4

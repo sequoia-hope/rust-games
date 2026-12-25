@@ -309,8 +309,10 @@ fn the_yard_is_climbed_fallen_off_and_topped_by_the_line() {
     assert_eq!(g.beat(), Beat::Climb);
     assert_eq!(g.climb().stage, Stage::Done);
     let t = g.climb().tally;
-    assert_eq!(t.falls, 1, "the one fall she asked for");
-    assert!(t.longest > 1.0 && t.longest < 4.0, "fell {} m", t.longest);
+    assert_eq!(
+        t.falls, 0,
+        "the drop she asked for is not counted as a fall"
+    );
     assert_eq!(t.hooks, 2);
     assert!(hd_sim::level::on_summit(b.eye().position));
     let heard = heard.borrow();

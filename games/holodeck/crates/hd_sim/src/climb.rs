@@ -34,11 +34,20 @@ pub const GRAVITY: f32 = 9.81;
 pub const TERMINAL: f32 = 9.0;
 /// How far below a ledge the feet may be for letting go, head over it, to
 /// be a step up onto it, m.
-pub const MANTLE: f32 = 1.4;
+pub const MANTLE: f32 = 1.7;
 /// How fast the line pulls, on average along the way, m/s.
 pub const PULL_SPEED: f32 = 5.0;
 /// The farthest the body is moved to follow a hand in one frame, m.
 const FOLLOW_MOST: f32 = 0.35;
+/// A hand on a ledge's edge, pulled down until the feet are this far
+/// under the ledge or less (the hand at the waist), takes the climber
+/// over the top, m.
+pub const PULL_OVER: f32 = 1.15;
+/// How long the summit's card waits for a hand on the pennant before
+/// it comes anyway, s.
+pub const CARD_AFTER: f32 = 45.0;
+/// How near the pennant's pole a palm is to be on it, m.
+const POLE_REACH: f32 = 0.16;
 /// A drop this far or more is a fall worth a word, m.
 pub const A_FALL: f32 = 1.0;
 
@@ -85,6 +94,10 @@ pub enum ClimbEvent {
     /// And set the player down there.
     PullEnded {
         anchor: usize,
+    },
+    /// Hand `hand` is on the summit's pennant.
+    Flagged {
+        hand: usize,
     },
     Stage(Stage),
 }
@@ -152,6 +165,8 @@ pub struct Climb {
     pub tally: Tally,
     pub events: Vec<ClimbEvent>,
     done_at: Option<f32>,
+    /// Whether a hand has been put on the summit's pennant.
+    flagged: bool,
 }
 
 impl Climb {
@@ -274,8 +289,13 @@ impl Game {
     /// How the climb went, once the summit is reached and the talking is
     /// done: for its card. `None` before then, and outside Deck 6.
     pub fn climb_report(&self) -> Option<Tally> {
+        let waited = self
+            .climb
+            .done_at
+            .is_some_and(|t| self.time - t > CARD_AFTER);
         (self.beat == Beat::Climb
             && self.climb.done()
+            && (self.climb.flagged || waited)
             && self.saying.is_none()
             && self.queue.is_empty())
         .then_some(self.climb.tally)
@@ -364,6 +384,20 @@ impl Game {
         self.climb.feet = Some(feet);
         self.climb.vy = 0.0;
         self.climb.from = feet;
+        // A ledge just behind the grip, and the hand pulled down to the
+        // waist: over the top, to stand a step in from its edge.
+        let ledge = level::yard_floor(grip.x, grip.z - 0.3);
+        if ledge > 0.5 && (grip.y - ledge).abs() < 0.3 && feet >= ledge - PULL_OVER {
+            let head = input.head.position + by;
+            let over = Vec3::new(0.0, ledge - feet, grip.z - 0.45 - head.z);
+            self.move_player(over);
+            self.climb.tally.climbed += over.y.max(0.0);
+            self.climb.grip = [None, None];
+            self.climb.feet = None;
+            self.climb.events.push(ClimbEvent::ToppedOut {
+                at: Vec3::new(head.x, ledge, head.z + over.z),
+            });
+        }
         true
     }
 
@@ -488,8 +522,11 @@ impl Game {
         self.climb.vy = 0.0;
         let fell = self.climb.from - ground;
         if fell >= 0.3 {
-            self.climb.tally.falls += 1;
-            self.climb.tally.longest = self.climb.tally.longest.max(fell);
+            // The drop she asks for is the lesson, not a fall to count.
+            if self.climb.stage != Stage::LetGo {
+                self.climb.tally.falls += 1;
+                self.climb.tally.longest = self.climb.tally.longest.max(fell);
+            }
             self.climb.events.push(ClimbEvent::Fell {
                 fell,
                 at: Vec3::new(at.x, ground, at.z),
@@ -513,6 +550,31 @@ impl Game {
         };
         let standing = !self.climb.off_the_ground();
         let before = self.climb.stage;
+        // A hand on the first step's lip: how a top is got over, if it
+        // has not been said (to whoever would not let go when asked).
+        let lip = level::STEPS[0].2 - 0.1;
+        if self.climb.stage <= Stage::Top
+            && self.climb.grip.iter().flatten().any(|g| g.y >= lip)
+            && !self.said.contains(&"deck6.over")
+        {
+            self.say_now("deck6.over");
+        }
+        // The hook sent at her.
+        // (She is a projection: the hook goes through her. It was sent at
+        // her if its way from the gun passed within half a metre.)
+        let guide = self.climb.stage.guide_spot() + Vec3::Y * 1.1;
+        let gun = self.sim.prop_pose(self.props.gun).position;
+        let at_her = |e: &Event| match *e {
+            Event::HookRefused { at, .. } => {
+                let way = at - gun;
+                let t = ((guide - gun).dot(way) / way.length_squared().max(1e-6)).clamp(0.0, 1.0);
+                (gun + way * t - guide).length() < 0.5
+            }
+            _ => false,
+        };
+        if self.sim.events.iter().any(at_her) {
+            self.react("deck6.me");
+        }
         match self.climb.stage {
             Stage::Wall => {
                 let high = self
@@ -525,6 +587,11 @@ impl Game {
                     self.say_now("deck6.early");
                     self.say("deck6.gun");
                     self.climb.stage = Stage::Gun;
+                } else if high && self.climb.tally.longest >= A_FALL {
+                    // Fallen already, and so knows: no drop to ask for.
+                    self.say_now("deck6.on");
+                    self.say("deck6.over");
+                    self.climb.stage = Stage::Top;
                 } else if high {
                     self.say_now("deck6.letgo");
                     self.climb.stage = Stage::LetGo;
@@ -553,13 +620,26 @@ impl Game {
                 }
             }
             Stage::Gun | Stage::Tower => {
-                if self
-                    .sim
-                    .events
-                    .iter()
-                    .any(|e| matches!(e, Event::HookRefused { .. }))
-                {
-                    self.react("deck6.refused");
+                // A hook that fell short of a plate, or met rock on its
+                // way to one, was well aimed: say what was wrong.
+                let plates = self.sim.anchors().to_vec();
+                let short = |at: Vec3| {
+                    let way = at - gun;
+                    let went = way.length();
+                    let dir = way / went.max(1e-6);
+                    plates.iter().any(|a| {
+                        let t = (a.plate - gun).dot(dir);
+                        t > went + 0.3 && (gun + dir * t - a.plate).length() < 0.6
+                    })
+                };
+                let refused = self.sim.events.iter().find_map(|e| match *e {
+                    Event::HookRefused { at, .. } if !at_her(e) => Some(at),
+                    _ => None,
+                });
+                match refused {
+                    Some(at) if short(at) => self.react("deck6.far"),
+                    Some(_) => self.react("deck6.refused"),
+                    None => {}
                 }
                 if events
                     .iter()
@@ -579,7 +659,19 @@ impl Game {
                     self.climb.stage = Stage::Tower;
                 }
             }
-            Stage::Done => {}
+            Stage::Done => {
+                if !self.climb.flagged {
+                    let pole = level::PENNANT;
+                    for h in 0..2 {
+                        let p = self.sim.palm(h);
+                        let off = Vec3::new(p.x - pole.x, 0.0, p.z - pole.z).length();
+                        if off < POLE_REACH && p.y > pole.y && p.y < pole.y + level::PENNANT_POLE {
+                            self.climb.flagged = true;
+                            self.climb.events.push(ClimbEvent::Flagged { hand: h });
+                        }
+                    }
+                }
+            }
         }
         if self.climb.stage != before {
             self.quiet = 0.0;

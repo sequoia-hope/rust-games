@@ -107,5 +107,8 @@
  "hint.climb.letgo": "breezy",
  "hint.climb.top": "brisk",
  "hint.climb.gun": "brisk",
- "deck6.over": "brisk"
+ "deck6.over": "brisk",
+ "deck6.me": "breezy",
+ "deck6.on": "brisk",
+ "deck6.far": "breezy"
 }

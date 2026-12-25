@@ -2425,6 +2425,10 @@ impl Game {
     pub fn skip_to(&mut self, beat: Beat) {
         self.queue.clear();
         self.saying = None;
+        // Out of Deck 6: its gun stays in the Yard, on its stand.
+        if self.beat == Beat::Climb && beat != Beat::Climb {
+            self.start_climb();
+        }
         let p = self.props.clone();
         if beat > Beat::Descent {
             self.touchdown.get_or_insert(self.time);

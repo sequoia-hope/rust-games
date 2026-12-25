@@ -265,7 +265,7 @@ impl Panel {
                 pick("Leave Deck 6", Pick::Leave),
                 pick("Stay a while", Pick::Close),
             ],
-            footer: "Hold on with the grips. Let go, and the deck catches you.",
+            footer: "Grip to hold on. Open your hands to drop.",
             stays: true,
             size: (0.70, 0.56),
             cap: 0.026,

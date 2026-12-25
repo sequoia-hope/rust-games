@@ -260,10 +260,16 @@ pub fn grips() -> Vec<(Vec3, Vec3)> {
 pub const GUN_STAND: Vec3 = Vec3::new(EX + 1.6, STEPS[0].2, -5.2);
 pub const GUN_STAND_HALF: Vec3 = Vec3::new(0.3, 0.45, 0.4);
 
-/// The plates the line gun's hook holds in: one high on the second
-/// step's face and one on the third's, and where each lands whoever it
-/// pulls up (on that step's top).
-pub fn yard_anchors() -> [vp_sim::room::Anchor; 2] {
+/// The pennant on the summit: the foot of its pole, and how tall the
+/// pole is. A hand on the pole says the climber has seen enough.
+pub const PENNANT: Vec3 = Vec3::new(EX - 0.9, STEPS[2].2, STEPS[2].0 - 2.6);
+pub const PENNANT_POLE: f32 = 4.2;
+
+/// The plates the line gun's hook holds in: one high on each step's
+/// face (the first step's is off to the side of its holds: the way back
+/// up for whoever has the gun and falls), and where each lands whoever
+/// it pulls up (on that step's top).
+pub fn yard_anchors() -> [vp_sim::room::Anchor; 3] {
     let plate = |step: usize, x: f32| {
         let (face, _, top) = STEPS[step];
         vp_sim::room::Anchor {
@@ -272,7 +278,7 @@ pub fn yard_anchors() -> [vp_sim::room::Anchor; 2] {
             stand: Vec3::new(EX + x, top, face - 0.9),
         }
     };
-    [plate(1, -0.9), plate(2, 0.9)]
+    [plate(0, 2.2), plate(1, -0.9), plate(2, 0.9)]
 }
 
 /// Where the line gun lies on its stand.

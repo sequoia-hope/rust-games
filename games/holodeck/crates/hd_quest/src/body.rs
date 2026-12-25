@@ -473,6 +473,10 @@ impl Body {
                             "The line sets you down on top of the rock by the plate, and the hook reels back into the gun."
                                 .into(),
                         ),
+                        C::Flagged { .. } => felt.push(
+                            "Your hand is on the pennant's pole: it hums under your palm, and a chime sounds."
+                                .into(),
+                        ),
                         C::Stage(_) => {}
                     }
                 }
@@ -828,6 +832,7 @@ impl Body {
                 0.3,
             );
             fixed("yard".into(), level::YARD_SPOT, 1.0);
+            fixed("pennant".into(), level::PENNANT + Vec3::Y * 1.3, 0.4);
             if !sim.is_stashed(props.gun) && !held(props.gun) {
                 out.push(Thing {
                     name: "line-gun".into(),
@@ -852,7 +857,10 @@ impl Body {
                     && level::in_deck5(t.at) == five
                     && level::in_deck6(t.at) == six)
         });
-        out.extend(pans);
+        // (The pans are the cafeteria's: nowhere near a deck's program.)
+        if !here && !five && !six {
+            out.extend(pans);
+        }
         out
     }
 
@@ -979,7 +987,12 @@ impl Body {
         }
         if level::in_deck6(eye) {
             let floor = level::yard_floor(eye.x, eye.z);
-            return if floor >= level::STEPS[2].2 - 0.1 {
+            let (lo, hi) = level::YARD;
+            return if eye.x < lo.x || eye.x > hi.x || eye.z < lo.y || eye.z > hi.y {
+                "out on the dry plateau above the quarry, outside the yard's walls: sand \
+                 and boulders, flat-topped hills far off, the pit behind you"
+                    .into()
+            } else if floor >= level::STEPS[2].2 - 0.1 {
                 "on the top of the highest rock, above the rim of the quarry: open country \
                  all round under a big sky, a dry plateau with flat-topped hills far off; a \
                  pennant on a pole beside you; the yard a long way down below"
@@ -989,7 +1002,7 @@ impl Body {
                  paved floor, and against the far wall three great steps of sandstone, each \
                  higher than the last, a pennant flying on the top one. A row of yellow \
                  holds runs up the face of the first step; an orange plate with a white \
-                 border is set high in the face of each of the other two"
+                 border is set high in the face of each step"
                     .into()
             };
         }
@@ -1131,6 +1144,7 @@ impl Body {
                     self.handful_of(h),
                     handful.len()
                 ),
+                None if g.climb().holds(h) => "closed on the rock, holding you up".into(),
                 None => "empty".into(),
             };
             s += &format!("{} HAND: {what}\n", side(h).to_uppercase());
@@ -1154,7 +1168,11 @@ impl Body {
                 Some(_) => "YOU ARE: in the air.\n".to_string(),
                 None => {
                     let floor = level::yard_floor(eye.position.x, eye.position.z);
-                    if floor > 0.5 {
+                    let (lo, hi) = level::YARD;
+                    let p = eye.position;
+                    if p.x < lo.x || p.x > hi.x || p.z < lo.y || p.z > hi.y {
+                        "YOU ARE: standing on the plateau's sand, outside the yard.\n".to_string()
+                    } else if floor > 0.5 {
                         format!(
                             "YOU ARE: standing on top of a rock, {floor:.1} m above the yard's ground.\n"
                         )
@@ -1210,7 +1228,25 @@ impl Body {
                 Some(PersonKind::Talking) => ", standing talking",
                 None => "",
             };
-            s += &format!(" {} ({:.1} m, {where_}{doing});", t.name, to.length());
+            // What a hand closes on to climb: whether an arm reaches it.
+            let grip =
+                t.name.starts_with("hold-") || t.name.ends_with("-edge") || t.name == "pennant";
+            let arms = [LEFT, RIGHT]
+                .into_iter()
+                .filter(|&h| grip && (t.at - self.shoulder(h)).length() <= REACH)
+                .map(side)
+                .collect::<Vec<_>>();
+            let reach = match arms.len() {
+                _ if !grip => String::new(),
+                0 => ", out of arm's reach".to_string(),
+                1 => format!(", in reach of your {} hand", arms[0]),
+                _ => ", in reach of either hand".to_string(),
+            };
+            s += &format!(
+                " {} ({:.1} m, {where_}{doing}{reach});",
+                t.name,
+                to.length()
+            );
             any = true;
         }
         if !any {
@@ -1867,6 +1903,9 @@ impl Body {
         if t.prop.is_none() && (t.name.starts_with("hold-") || t.name.ends_with("-edge")) {
             return self.grip_on(h, &t.name, t.at);
         }
+        if t.prop.is_none() && t.name == "pennant" {
+            return self.touch_pole(h, t.at);
+        }
         let Some(p) = t.prop else {
             return Err(format!("The {name} is not a thing a hand can pick up."));
         };
@@ -1949,7 +1988,8 @@ impl Body {
             self.counts.refused += 1;
             let up = at.y - self.shoulder(h).y;
             return Err(format!(
-                "The {name} is {far:.1} m from your shoulder ({up:.1} m above it): out of arm's reach."
+                "The {name} is {far:.1} m from your shoulder ({up:.1} m above it): out of reach of your arm, which is about {:.1} m long.",
+                REACH - 0.1
             ));
         }
         self.grip[h] = 0.0;
@@ -1973,6 +2013,30 @@ impl Body {
         }
     }
 
+    /// Puts hand `h` on the pennant's pole, at `at`.
+    fn touch_pole(&mut self, h: usize, at: Vec3) -> Result<String, String> {
+        self.look_at(at);
+        let far = (at - self.shoulder(h)).length();
+        if far > REACH {
+            self.counts.refused += 1;
+            return Err(format!(
+                "The pennant's pole is {far:.1} m from your shoulder: out of arm's reach."
+            ));
+        }
+        let back = (self.shoulder(h) - at) * Vec3::new(1.0, 0.0, 1.0);
+        let back = back.normalize_or(Vec3::Z);
+        self.glide(h, self.grabbing(at + back * 0.2), 0.3);
+        self.glide(h, self.grabbing(at + back * 0.02), 0.25);
+        self.grip[h] = 1.0;
+        self.run(0.3);
+        self.grip[h] = 0.0;
+        self.rest(h, 0.3);
+        Ok(format!(
+            "You put your {} hand on the pennant's pole and close it.",
+            side(h)
+        ))
+    }
+
     /// Pulls the hand that holds on down to the hip: the body goes up.
     pub fn heave(&mut self, h: usize) -> Result<String, String> {
         if !self.play.game.climb().holds(h) {
@@ -1983,7 +2047,8 @@ impl Body {
         }
         // One hand at a time: the other comes off the rock.
         let other = 1 - h;
-        if self.play.game.climb().holds(other) {
+        let freed = self.play.game.climb().holds(other);
+        if freed {
             self.grip[other] = 0.0;
             self.run(0.1);
             self.rest(other, 0.2);
@@ -1999,8 +2064,16 @@ impl Body {
         self.run(0.1);
         let rose = self.eye().position.y - was;
         let feet = self.play.game.climb().feet().unwrap_or(0.0);
+        let first = if freed {
+            format!(
+                "You open your {} hand and take it off the rock. ",
+                side(other)
+            )
+        } else {
+            String::new()
+        };
         Ok(format!(
-            "You pull your {} hand down to your hip, and your whole body goes up the rock with it: {rose:.1} m. Your feet hang about {feet:.1} m up.",
+            "{first}You pull your {} hand down to your hip, and your whole body goes up the rock with it: {rose:.1} m. Your feet hang about {feet:.1} m up.",
             side(h)
         ))
     }

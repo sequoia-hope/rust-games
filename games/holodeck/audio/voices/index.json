@@ -470,9 +470,9 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 6.69,
+   "secs": 8.24,
    "seed": 11,
-   "text": "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next.",
+   "text": "See the yellow holds on the rock? Step right up to it. Close your hand on a hold and pull it down, and up you go. Then reach for the next.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -498,9 +498,9 @@
     "?": 0.38
    },
    "ref": "91e9219b56+91e9219b56",
-   "secs": 6.29,
+   "secs": 6.89,
    "seed": 11,
-   "text": "And that's the top of the Yard! Have a look around, you've earned it. Climb it again, or call it a day.",
+   "text": "And that's the top of the Yard! Have a look around, you've earned it. Put a hand on the pennant's pole when you've seen enough.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -529,6 +529,20 @@
    "secs": 3.56,
    "seed": 11,
    "text": "Down you go! No harm done. Back up when you're ready.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
+  "deck6.far": {
+   "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 4.64,
+   "seed": 11,
+   "text": "Good aim, but the line can't get to that one from there. The nearer plate first.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -588,6 +602,20 @@
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
+  "deck6.me": {
+   "mood": "breezy",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "91e9219b56+91e9219b56",
+   "secs": 1.7,
+   "seed": 11,
+   "text": "Not at me, thank you!",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "deck6.next": {
    "mood": "brisk",
    "pauses": {
@@ -602,6 +630,20 @@
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
+  "deck6.on": {
+   "mood": "brisk",
+   "pauses": {
+    "!": 0.38,
+    ".": 0.3,
+    "?": 0.38
+   },
+   "ref": "9774493bdd+91e9219b56",
+   "secs": 3.49,
+   "seed": 11,
+   "text": "You've had your fall already, so on you go. All the way up.",
+   "timbre": "anchor",
+   "voice": "tamsin-crisp"
+  },
   "deck6.over": {
    "mood": "brisk",
    "pauses": {
@@ -610,9 +652,9 @@
     "?": 0.38
    },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 5.55,
+   "secs": 4.72,
    "seed": 11,
-   "text": "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it.",
+   "text": "At the top, grab the edge and pull it right down to your waist. That takes you over.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -1044,9 +1086,9 @@
     "?": 0.38
    },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 5.45,
+   "secs": 5.25,
    "seed": 11,
-   "text": "Climb the yellow holds to the edge at the top. Pull the edge down past your waist, then let go.",
+   "text": "Climb the yellow holds to the edge at the top. Grab the edge and pull it right down to your waist.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },
@@ -1058,9 +1100,9 @@
     "?": 0.38
    },
    "ref": "9774493bdd+91e9219b56",
-   "secs": 6.38,
+   "secs": 7.59,
    "seed": 11,
-   "text": "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand.",
+   "text": "Stand right at the rock. Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next with your other hand.",
    "timbre": "anchor",
    "voice": "tamsin-crisp"
   },

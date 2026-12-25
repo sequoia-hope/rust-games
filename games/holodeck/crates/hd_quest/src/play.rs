@@ -14,7 +14,7 @@
 //! their feet never moves (DECISIONS H35).
 
 use crate::sight::Solids;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use hd_sim::level::Food;
 use hd_sim::lines::Speaker;
 use hd_sim::{Beat, Game, GameEvent, level};
@@ -388,7 +388,17 @@ impl Play {
             && let Some(t) = self.game.climb_report()
         {
             self.climb_reported = true;
-            self.menu = Some(Panel::climb(self.head, &t));
+            // Beside the pennant's pole, not behind it, for whoever
+            // stands with a hand on it.
+            let mut head = self.head;
+            let to = level::PENNANT - head.position;
+            if Vec3::new(to.x, 0.0, to.z).length() < 1.5 {
+                let f = head.rotation * Vec3::NEG_Z;
+                let right = f.z * to.x - f.x * to.z <= 0.0;
+                let turn = if right { 0.6 } else { -0.6 };
+                head.rotation = Quat::from_rotation_y(turn) * head.rotation;
+            }
+            self.menu = Some(Panel::climb(head, &t));
         }
         let points = self.task_points();
         self.subtitle
@@ -438,6 +448,8 @@ impl Play {
             Pick::Leave => {
                 self.skip_to(Beat::DayDone, head);
                 self.menu = None;
+                // The day's card has been had, or was never earned.
+                self.reported = true;
                 self.notices.push("left the deck".into());
             }
             // Day three: Deck 6, wherever the day had got to.
@@ -589,6 +601,10 @@ impl Play {
                                 .push(format!("the line pulls to plate {anchor}"));
                         }
                         C::PullEnded { .. } => self.jolt = [0.4; 2],
+                        C::Flagged { hand } => {
+                            self.jolt[hand] = 0.7;
+                            self.notices.push("a hand on the pennant".into());
+                        }
                         C::Stage(s) => self.notices.push(format!("the climb: {s:?}")),
                     }
                 }
@@ -902,10 +918,10 @@ impl Play {
                     }
                     Stage::Gun => {
                         out.extend(lying(g.props.gun));
-                        out.push(anchors[0].plate);
+                        out.push(anchors[1].plate);
                     }
-                    Stage::Tower => out.push(anchors[1].plate),
-                    Stage::Done => {}
+                    Stage::Tower => out.push(anchors[2].plate),
+                    Stage::Done => out.push(level::PENNANT + Vec3::Y * 1.3),
                 }
             }
             // Your own arms, down to their tips.

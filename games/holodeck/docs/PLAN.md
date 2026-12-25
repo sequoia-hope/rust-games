@@ -301,7 +301,18 @@ headless-tested and played by the scripted body, none of it worn:
   where it is on the rock. `playtests/deck6.txt` is the run,
   `tests/playthrough.rs` plays it.
 
-**Known gaps**: nothing of H48 to H51 has been worn, so how the fall,
+Two blind players then played Deck 6 (PLAYTESTS, *Deck 6, round 1
+blind*); what they found is in: the edge is pulled over, the card waits
+for a hand on the pennant, a plate on the first step, three more of her
+lines.
+
+**Known gaps**: the changes made after the blind round have been played
+by the scripts but not by a second blind round; leaving Deck 6 sets the
+player down at lunch as Deck 5 does, with nothing said; the plateau
+round the yard can be stepped onto from the summit (a 2 m drop, and the
+teleport brings one back); the buttons ("the grip", "the trigger") are
+named but never shown on the controller; nothing of H48 to H51 has been
+worn, so how the fall,
 the line's pull and the climb feel (and whether they sit well) is not
 known; the Works cannot be gone down to; Deck 6 is entered from the
 menu, not through its door; the yard's rock is plain boxes; walkers go round the pad while the shuttle is still

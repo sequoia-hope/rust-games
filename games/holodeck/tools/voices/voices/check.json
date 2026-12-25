@@ -199,10 +199,10 @@
    "want": "Morning! Deck Six. We call this one the Yard. Today, you go up."
   },
   "deck6.2": {
-   "got": "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next.",
+   "got": "See the yellow holds on the rock? Step right up to it. Close your hand on a hold and pull it down and up. You go. Then reach for the next.",
    "ok": true,
    "score": 1.0,
-   "want": "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next."
+   "want": "See the yellow holds on the rock? Step right up to it. Close your hand on a hold and pull it down, and up you go. Then reach for the next."
   },
   "deck6.3": {
    "got": "Squeeze the grip to hold on. Open your hand to let go. That's all there is to it.",
@@ -211,10 +211,10 @@
    "want": "Squeeze the grip to hold on. Open your hand to let go. That's all there is to it."
   },
   "deck6.done": {
-   "got": "And that's the top of the yard. Have a look around. You've earned it. Climb it again, or call it a day.",
+   "got": "And that's the top of the yard. Have a look around. You've earned it. Put a hand on the penance pole when you've seen enough.",
    "ok": true,
-   "score": 1.0,
-   "want": "And that's the top of the Yard! Have a look around, you've earned it. Climb it again, or call it a day."
+   "score": 0.96,
+   "want": "And that's the top of the Yard! Have a look around, you've earned it. Put a hand on the pennant's pole when you've seen enough."
   },
   "deck6.early": {
    "got": "Straight over the top. Well, that was the next thing, anyway.",
@@ -227,6 +227,12 @@
    "ok": true,
    "score": 1.0,
    "want": "Down you go! No harm done. Back up when you're ready."
+  },
+  "deck6.far": {
+   "got": "Good aim, but the line can't get to that one from there. The nearer plate first.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Good aim, but the line can't get to that one from there. The nearer plate first."
   },
   "deck6.fell": {
    "got": "There. That's the worst it gets in here, and now you know.",
@@ -252,17 +258,29 @@
    "score": 1.0,
    "want": "That's high enough for now. Now let go. Both hands. Go on, the deck will catch you."
   },
+  "deck6.me": {
+   "got": "Not at me. Thank you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Not at me, thank you!"
+  },
   "deck6.next": {
    "got": "One more. There's a plate on the last rock, higher up. Same again.",
    "ok": true,
    "score": 1.0,
    "want": "One more. There's a plate on the last rock, higher up. Same again."
   },
-  "deck6.over": {
-   "got": "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it.",
+  "deck6.on": {
+   "got": "You've had your fall already, so on you go, all the way up.",
    "ok": true,
    "score": 1.0,
-   "want": "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it."
+   "want": "You've had your fall already, so on you go. All the way up."
+  },
+  "deck6.over": {
+   "got": "At the top, grab the edge and pull it right down to your waist. That takes you over.",
+   "ok": true,
+   "score": 1.0,
+   "want": "At the top, grab the edge and pull it right down to your waist. That takes you over."
   },
   "deck6.refused": {
    "got": "The hook only holds in the orange plates. Anywhere else, it just comes back.",
@@ -445,16 +463,16 @@
    "want": "Open both hands and let go. The deck will catch you."
   },
   "hint.climb.top": {
-   "got": "Climb. The yellow holds to the edge at the top. Pull the edge down past your waist, then let go.",
+   "got": "Climb. The yellow holds to the edge at the top. Grab the edge and pull it right down to your waist.",
    "ok": true,
    "score": 1.0,
-   "want": "Climb the yellow holds to the edge at the top. Pull the edge down past your waist, then let go."
+   "want": "Climb the yellow holds to the edge at the top. Grab the edge and pull it right down to your waist."
   },
   "hint.climb.wall": {
-   "got": "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand.",
+   "got": "Stand right at the rock. Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next with your other hand.",
    "ok": true,
    "score": 1.0,
-   "want": "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand."
+   "want": "Stand right at the rock. Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next with your other hand."
   },
   "hint.closer": {
    "got": "A bit far? Push a thumbstick forward, aim at the floor, and let go. Closer counts.",

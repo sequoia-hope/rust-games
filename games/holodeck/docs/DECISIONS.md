@@ -949,27 +949,39 @@ then a grappling hook.
   on one's own feet is a fall too. Nothing is hurt; a fall is counted
   and felt (a thump in both hands, the view dimmed a quarter while in
   the air).
-- **The top is got over by letting go**: with the feet no more than
-  1.4 m under a ledge and the head at it or just short, opening the
-  hands stands the player on it. A real mantle (pressing down on a
-  ledge) needs a body the game does not have.
+- **The top is got over by pulling its edge down to the waist**: with a
+  hand on a ledge's edge and the feet no more than 1.15 m under it, the
+  player is stood on the ledge, hand still shut. Letting go near the
+  top (feet no more than 1.7 m under, head at the ledge or just short)
+  does the same. The first build had only the letting go, and both
+  blind players hung at the edge not knowing it: opening the hands is
+  how you fall everywhere else on the rock. A real mantle (pressing
+  down on a ledge) needs a body the game does not have.
 - **She has the trainee fall on purpose first.** At the yellow band she
   says to let go; the lesson is that the deck catches you, learned at
-  2 m and not at 15. A trainee who goes straight over the top instead
-  is not stopped.
+  2 m and not at 15. That drop is not counted on the card. A trainee
+  who goes straight over the top instead is not stopped, and one who
+  has already fallen a metre is not asked to.
 - **The line gun is the playground's harpoon** (P36): the hook holds
-  only in the orange plates, one high on each of the upper steps, and a
-  held hook pulls its rider up over the edge to that step and lets go.
-  A shot from the ground reaches the first plate, so a fall after the
-  gun is not a climb again.
+  only in the orange plates, one high on each step's face, and a held
+  hook pulls its rider up over the edge to that step and lets go. The
+  first step's plate is beside its holds and is for whoever has the gun
+  and is on the ground again: a fall after the gun is not a climb
+  again. A hook aimed at a plate the rock hides, or one too far, is
+  told so ("the nearer plate first"), not lectured on plates; a hook
+  sent at the guide gets a word from her.
 - **Nobody teleports up** in the Yard (`Game::may_land`), nor at all
   while off the ground. Down is free.
 - **The summit looks out**: the walls stop at 13 m, so the last step
   stands above the rim and the land the yard is cut into is seen all
   round, with a pennant on a pole that is seen from the ground as the
-  thing to get to. Its card gives the time, the metres climbed by
-  hand and the falls.
+  thing to get to. A hand on the pennant's pole brings the card (the
+  time, the metres climbed by hand, the falls); left alone, the card
+  waits 45 s, so it does not come up over the view she has just said
+  to look at.
 
 Played by the scripted body from the ground to the card
 (`playtests/deck6.txt`), which has verbs for it: `grab` on a hold or an
-edge, `heave`, `let go`, `fire`.
+edge, `heave`, `let go`, `fire`; then by two agents who had not read
+the code (PLAYTESTS, *Deck 6, round 1 blind*), whose findings the
+entries above already carry.

@@ -321,7 +321,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "deck6.2",
-        "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next.",
+        "See the yellow holds on the rock? Step right up to it. Close your hand on a hold and pull it down, and up you go. Then reach for the next.",
     ),
     guide(
         "deck6.3",
@@ -341,7 +341,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "deck6.over",
-        "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it.",
+        "At the top, grab the edge and pull it right down to your waist. That takes you over.",
     ),
     guide(
         "deck6.early",
@@ -363,13 +363,22 @@ pub const LINES: &[Line] = &[
         "deck6.next",
         "One more. There's a plate on the last rock, higher up. Same again.",
     ),
+    guide("deck6.me", "Not at me, thank you!"),
+    guide(
+        "deck6.on",
+        "You've had your fall already, so on you go. All the way up.",
+    ),
+    guide(
+        "deck6.far",
+        "Good aim, but the line can't get to that one from there. The nearer plate first.",
+    ),
     guide(
         "deck6.fall",
         "Down you go! No harm done. Back up when you're ready.",
     ),
     guide(
         "deck6.done",
-        "And that's the top of the Yard! Have a look around, you've earned it. Climb it again, or call it a day.",
+        "And that's the top of the Yard! Have a look around, you've earned it. Put a hand on the pennant's pole when you've seen enough.",
     ),
     // Remarks at the belt, once each.
     guide(
@@ -473,7 +482,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "hint.climb.wall",
-        "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand.",
+        "Stand right at the rock. Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next with your other hand.",
     ),
     guide(
         "hint.climb.letgo",
@@ -481,7 +490,7 @@ pub const LINES: &[Line] = &[
     ),
     guide(
         "hint.climb.top",
-        "Climb the yellow holds to the edge at the top. Pull the edge down past your waist, then let go.",
+        "Climb the yellow holds to the edge at the top. Grab the edge and pull it right down to your waist.",
     ),
     guide(
         "hint.climb.gun",

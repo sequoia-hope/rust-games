@@ -170,6 +170,7 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
                     C::ToppedOut { at } => sfx(SoundId::Catch, Some(at), 0.6),
                     C::PullBegan { .. } => sfx(SoundId::ButtonOn, None, 0.5),
                     C::PullEnded { .. } => sfx(SoundId::Bump, None, 0.4),
+                    C::Flagged { hand } => sfx(SoundId::ButtonOn, palm(hand), 0.8),
                     C::Stage(_) => {}
                 }
             }
