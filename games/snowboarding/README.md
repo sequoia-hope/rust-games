@@ -101,7 +101,10 @@ rider rides itself), `skip=<s>` (fast-forward the first run), `touch=1`, `backen
 `dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere),
 `quality=auto|low|medium|high` (unset: what the menu's QUALITY row was left on, which starts
 on auto: high, except on an Android phone, where it is picked by the GPU, memory and cores and
-steps down if frames stay slow; `crates/sb_game/src/quality.rs`).
+steps down if frames stay slow; `crates/sb_game/src/quality.rs`), `stats=1` (two lines over
+the game: the quality tier, pixel ratio and frame time, and the sound's buffers and how often
+the device ran out of sound to play), `latency=<s>` (asks the browser for a sound buffer that
+long, at most 0.5: for a phone whose sound breaks up).
 
 On a phone, open the https address (`proj list` shows it:
 `https://<machine>.<tailnet>.ts.net/snowboarding/`): over plain http, Safari

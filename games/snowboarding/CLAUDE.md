@@ -117,7 +117,11 @@ which overrides what the menu kept. An asked tier stays, on any device.
   `logs/client.jsonl`: `start` has the `device` it saw (cores, memory, the
   GPU's name), `quality` the tier it began on and every step down with the
   frame time that asked for it, `perf` the tier, pixel ratio and frame time
-  30 s and 120 s in. Read those before guessing.
+  30 s and 120 s in (with `sound`: the device's audio buffers, and its
+  count of drop-outs, each one a crackle). Read those before guessing.
+  The public site keeps no log: there `?stats=1` shows the same figures
+  over the game, for the tester to read out, and `?latency=0.15` asks the
+  browser for a bigger sound buffer (to try, when the sound breaks up).
 - **A thing drawn as its own entity costs the CPU every frame**, in sight or
   not (Bevy's visibility, change checks, extraction): a course's 2300 trees
   were over half the frame on a phone's cores. Below High they are entities
