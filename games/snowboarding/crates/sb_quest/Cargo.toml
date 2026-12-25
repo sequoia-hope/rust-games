@@ -1,0 +1,39 @@
+[package]
+name = "sb_quest"
+description = "Snowboarding in the headset: the same simulation ridden in first person on a standalone Quest, steered by leaning and crouching or by the sticks, drawn in both eyes by a small GLES renderer; and the same frames as pictures and scripted rides on a desktop"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The headset's app is the cdylib (`quest.sh`); the picture and play-test
+# tools are the binaries.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "snowboarding-quest-shot"
+path = "src/bin/shot.rs"
+
+[[bin]]
+name = "snowboarding-quest-play"
+path = "src/bin/play.rs"
+
+[dependencies]
+sb_sim.workspace = true
+pk_xr.workspace = true
+# The HUD's panels: text drawn on the CPU into small textures, in the
+# game's own font.
+pk_canvas.workspace = true
+glam.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+glow = "0.17"
+# The radio (Ten-Eighty FM, the flat game's station table) and the sound
+# of the ride, mixed here and played through the system's output (AAudio
+# on the headset).
+music.workspace = true
+cpal = "0.18.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.21"

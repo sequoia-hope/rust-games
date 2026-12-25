@@ -23,17 +23,26 @@ table, `crates/sb_game/stations.json`.
    at `Course::mesh_rows`/`mesh_columns`; never invent terrain in the client.
 3. Only `sb_game` depends on Bevy. Keep `ClientPlugins` (`plugins.rs`) in
    step with Bevy features you turn on.
+4. **Two clients, one simulation.** `sb_game` (Bevy: the web and the
+   desktop) and `sb_quest` (the headset: its own GLES renderer on `pk_xr`,
+   first person, steered by leaning; `crates/sb_quest/README.md`) both
+   draw `sb_sim`. A change to a course's look (`world.rs` in each: the
+   light, the trees, the gates) goes in both; a change to how the game
+   plays goes in `sb_sim` and reaches both.
 
 ## Commands
 
 | What | Command |
 |---|---|
-| Tests (this game's crates; the whole workspace: root `CLAUDE.md`) | `cargo nextest run -p sb_sim -p sb_radio -p sb_game` |
-| Lints | `cargo clippy -p sb_sim -p sb_radio -p sb_game --all-targets` |
+| Tests (this game's crates; the whole workspace: root `CLAUDE.md`) | `cargo nextest run -p sb_sim -p sb_radio -p sb_game -p sb_quest` |
+| Lints | `cargo clippy -p sb_sim -p sb_radio -p sb_game -p sb_quest --all-targets` |
 | Web build into `dist/web/` | `cargo xtask web --release` (`--only webgpu\|webgl2`) |
 | Wasm sizes | `cargo xtask size` |
 | Headless CPU race, for tuning physics | `cargo run --release -p sb_sim --bin sb-sim -- <course> <mode>` |
 | Native client | `cargo run --release -p sb_game -- --course pipe --go [--auto]` |
+| The headset's APK, installed | `./quest.sh --install` (`crates/sb_quest/README.md`) |
+| Pictures of the headset's frames | `cargo run --release -p sb_quest --bin snowboarding-quest-shot -- out.png course=timber secs=12 look=0,-40` |
+| Whole headset runs by a scripted player (time, wipeouts, how calm the view stayed) | `cargo run --release -p sb_quest --bin snowboarding-quest-play -- style=body` |
 | The whole test suite (`--web`: also the browser checks, server up) | `cargo xtask check [--web]` |
 | Random screen changes in the browser, failing on errors, freezes, heap growth | `node tools/stress.mjs [--steps 200] [--seed 1] [--backend webgl2] [--touch --size 844x390]` |
 | The wasm heap across rides, restarts, course changes | `node tools/heap-probe.mjs [webgl2\|webgpu] [ride restart course long]` |
@@ -118,6 +127,15 @@ steps down by itself when frames stay over 36 ms (`quality::Governor`).
   (`__sb.setDpr`, `web::pixel_ratio`): winit reads `devicePixelRatio`, so
   the canvas, touches and clicks all follow. Not Bevy's scale factor
   override, which leaves winit's pointer positions at the old ratio.
+
+## The headset
+
+`sb_quest` has not been worn by anyone yet (2026-12-25): before asking the
+owner to try a change to it, ride it with `snowboarding-quest-play` and
+look at it with `snowboarding-quest-shot`, and say what only the headset
+can show (its README, "Not yet seen in a headset"). Every feel number is
+in `sb_quest/src/tuning.rs` and can be set in the headset's `dev.txt`
+without a rebuild: tune there first, then move the default.
 
 ## The owner's phone
 
