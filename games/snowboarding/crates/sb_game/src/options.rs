@@ -12,11 +12,19 @@
 //! - `radio`: all, music, voices or off (unset: as last chosen).
 //! - `quality`: auto, low, medium or high (unset: as last chosen in the
 //!   menu, which starts on auto, the device's own; see `crate::quality`).
+//! - `latency`: the sound's output buffer in seconds (the web; unset, the
+//!   browser's own for games). A bigger one rides out a slow device's
+//!   stalls, and every sound is that much later. For trying on a phone
+//!   whose sound breaks up; `?stats=1` shows the page's count of drop-outs.
 //! - natively, `--screenshot <file> --frames <n>` saves frame n and exits,
 //!   and `--size WxH` sets the window.
 
 use sb_sim::course::CourseId;
 use sb_sim::race::{CHARACTERS, Mode};
+
+/// The longest output buffer worth asking for: past it a landing's thump
+/// comes after the landing is old news.
+pub const MAX_LATENCY: f32 = 0.5;
 
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -36,6 +44,8 @@ pub struct Options {
     pub screenshot: Option<(String, u32)>,
     /// Seconds to fast-forward the run at its start (tests and pictures).
     pub skip: f32,
+    /// The sound's output buffer asked of the browser, in seconds.
+    pub latency: Option<f32>,
 }
 
 impl Default for Options {
@@ -54,6 +64,7 @@ impl Default for Options {
             height: 720,
             screenshot: None,
             skip: 0.0,
+            latency: None,
         }
     }
 }
@@ -84,6 +95,13 @@ impl Options {
             "skip" => self.skip = v.parse().unwrap_or(0.0),
             "radio" => self.radio = crate::radio::Radio::from_key(v),
             "quality" => self.quality = crate::quality::Choice::from_key(v),
+            "latency" => {
+                self.latency = v
+                    .parse()
+                    .ok()
+                    .filter(|l: &f32| l.is_finite() && *l > 0.0)
+                    .map(|l| l.min(MAX_LATENCY));
+            }
             "size" => {
                 if let Some((w, h)) = v.split_once('x') {
                     self.width = w.parse().unwrap_or(self.width);
@@ -160,6 +178,12 @@ mod tests {
             Some(Choice(None))
         );
         assert_eq!(Options::from_query("quality=ultra").quality, None);
+        assert_eq!(o.latency, None);
+        assert_eq!(Options::from_query("latency=0.15").latency, Some(0.15));
+        assert_eq!(Options::from_query("latency=9").latency, Some(MAX_LATENCY));
+        for bad in ["latency=0", "latency=-1", "latency=nan", "latency=big"] {
+            assert_eq!(Options::from_query(bad).latency, None, "{bad}");
+        }
         let o = Options::from_args(
             [
                 "--course",
