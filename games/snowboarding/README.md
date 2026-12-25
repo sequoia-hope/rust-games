@@ -33,6 +33,14 @@ squares the board up, levels a flip and lets go of the grab. Landings are a
 little more forgiving too. It nudges rather than taking over; the CPU riders
 never use it.
 
+## In a headset
+
+`crates/sb_quest` is the same mountain in a standalone Quest, in first
+person: you stand on the board, lean to carve, crouch and spring up to
+jump, and squeeze a grip to grab (or ride sitting down on the sticks).
+`./quest.sh --install` builds and installs it; its README has the controls
+and what is done for comfort.
+
 ## Ten-Eighty FM
 
 The game's radio, 108.0, broadcast from a shed at the summit. Its music is

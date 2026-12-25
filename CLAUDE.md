@@ -14,7 +14,7 @@ code you touch.
 | `crates/engine/` | **Playground Kit**, the shared engine (`pk_math` kernel/noise/rng, `pk_lockstep` deterministic simulation, `pk_canvas` 2D canvas, `pk_shell` the Bevy client shell, `pk_xtask` build tooling), plus `patches/` (the patched wgpu, wgpu-hal, bevy_ui_render every game builds on), `js/` (headless-Chrome tools), `template/` (a new game's skeleton), `skills/`, `docs/` (its plan and DECISIONS) |
 | `crates/music/` | the **music engine** (package `music`): the Music Lab's procedural music (instruments, sequencer, composer, genre grammars, mix) and the radio station player; also built as its own AudioWorklet wasm |
 | `games/midnight-playground/` | **Midnight Playground**, the street racer (`mp_*` crates, plus the frozen legacy JS game) |
-| `games/snowboarding/` | **Snowboarding**, the 1080°-style snowboarding game (`sb_*` crates) |
+| `games/snowboarding/` | **Snowboarding**, the 1080°-style snowboarding game (`sb_*` crates: the simulation, the Bevy client for the web, and `sb_quest`, the same mountain in first person in a Quest on `pk_xr`) |
 | `games/mech-works/` | **Mech Works**, a mech game whose mech walks on a learned locomotion policy (`mw_*` crates: the Rapier simulation, PPO training, the policy and its estimator in Rust, the Bevy demos; `docs/SPEC.md`) |
 | `games/vr-playground/` | the **VR Interaction Playground**, stations for hand interactions in a Quest (`vp_*` crates: the Rapier simulation, the headset client on `pk_xr`) |
 | `games/holodeck/` | **Holodeck** (working title), a VR adventure for a Quest about a holodeck that stops unmaking what it made (`hd_*` crates: its level and story over the playground's `vp_sim`, the headset client over `vp_quest`; `docs/DESIGN.md`) |
