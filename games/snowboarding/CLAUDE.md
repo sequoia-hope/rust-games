@@ -47,6 +47,7 @@ table, `crates/sb_game/stations.json`.
 | Random screen changes in the browser, failing on errors, freezes, heap growth | `node tools/stress.mjs [--steps 200] [--seed 1] [--backend webgl2] [--touch --size 844x390]` |
 | The wasm heap across rides, restarts, course changes | `node tools/heap-probe.mjs [webgl2\|webgpu] [ride restart course long]` |
 | Every course ridden, failing on heap growth or GPU buffers re-made every frame | `node tools/courses.mjs [--backend webgl2] [--touch --size 390x844]` |
+| A cheap Android phone stood in for: every course's frame time, draw calls, triangles, canvas and heap, at the quality tier the game picks for it (reads `dist/web/` from disk: no server, works in a worktree) | `node tools/perf-phone.mjs [--device low\|mid\|high] [--gpu software] [--query quality=high] [--runs 3] [--portrait]` |
 | The music sounds and the announcers talk (web) | `node tools/radio-check.mjs [--backend webgl2]` |
 | The announcers' script as JSON (after editing `sb_radio/src/script.rs`) | `cargo run -p sb_radio --example script > tools/announcers/lines.json` |
 | Record the announcers' new or changed lines; check them by ASR | `/mnt/carson/qwen3-speech-bench/tts-venv/bin/python tools/announcers/render.py`, then `.../asr-venv/bin/python tools/announcers/check.py --model /mnt/carson/qwen3-speech-bench/models/Qwen3-ASR-1.7B` |
@@ -93,6 +94,39 @@ Toolchain: Rust 1.99.0 with `wasm32-unknown-unknown` (`rust-toolchain.toml`),
   never in a generic one.
 - Audio is presentation: the announcers' director draws its own random
   numbers, never the session's.
+
+## Low-end Android: the quality tiers
+
+`crates/sb_game/src/quality.rs` has three tiers (its table says what each
+draws) and picks one for the device. **High is the game as it was tuned on
+the owner's iPhone and on desktops, and everything that is not an Android
+phone gets it: nothing may change what High draws.** Medium and Low are for
+Android phones, picked by the GPU's name, then memory and cores
+(`quality::pick`; `?quality=low|medium|high` asks for one); a picked tier
+steps down by itself when frames stay over 36 ms (`quality::Governor`).
+
+- **Measure before and after** with `tools/perf-phone.mjs` (its header says
+  what a desktop standing in for a phone can and cannot show). On the
+  hardware GPU it measures the CPU's frame; with `--gpu software` on two
+  cores (`taskset -c 0,1`), the pixels'. Other work on the machine slows a
+  run: use `--runs 3` and compare against a baseline taken the same hour.
+- **A real phone has the last word.** The page reports to
+  `logs/client.jsonl`: `start` has the `device` it saw (cores, memory, the
+  GPU's name), `quality` the tier it began on and every step down with the
+  frame time that asked for it, `perf` the tier, pixel ratio and frame time
+  30 s and 120 s in. Read those before guessing.
+- **A thing drawn as its own entity costs the CPU every frame**, in sight or
+  not (Bevy's visibility, change checks, extraction): a course's 2300 trees
+  were over half the frame on a phone's cores. Below High they are entities
+  only near the camera and one mesh a stretch beyond (`world::Forest`). A
+  new thing there is one per course or per stretch, never one per tree.
+- **The far snow is the same snow**: a coarser level of detail takes every
+  2nd or 4th of the course's own rows and columns (`world::SnowGrid::mesh`),
+  never heights of its own, and hangs a skirt where levels meet.
+- The lower tiers' pixel ratio is the page's own cap turned down
+  (`__sb.setDpr`, `web::pixel_ratio`): winit reads `devicePixelRatio`, so
+  the canvas, touches and clicks all follow. Not Bevy's scale factor
+  override, which leaves winit's pointer positions at the old ratio.
 
 ## The headset
 

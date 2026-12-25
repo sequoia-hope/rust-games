@@ -16,7 +16,9 @@
 use crate::hud::HudRoot;
 use crate::menu::{Panel, Showcase};
 use crate::options::Options;
+use crate::quality::{Governor, Quality, Tier};
 use crate::ride::{RiderSlot, Run};
+use crate::rider_view::Blot;
 use crate::world::{Built, CourseEntity};
 use crate::{Screen, Setup};
 use bevy::input::ButtonState;
@@ -32,8 +34,9 @@ use std::time::Duration;
 struct Harness {
     app: App,
     frame: u64,
-    /// The world's entity count for each course, once seen.
-    world_size: HashMap<CourseId, usize>,
+    /// The world's entity count for each course at each quality tier,
+    /// once seen.
+    world_size: HashMap<(CourseId, Tier), usize>,
     /// The most meshes seen, after the first run.
     meshes_after_warmup: Option<usize>,
     max_meshes: usize,
@@ -293,14 +296,37 @@ impl Harness {
             .as_ref()
             .map(|c| c.id);
         let want = self.app.world().resource::<Setup>().course;
+        let tier = self.app.world().resource::<Quality>().tier;
+        let built_for = self.app.world().resource::<Built>().tier;
         let size = self.count::<CourseEntity>();
         if let Some(id) = course
             && id == want
         {
-            let first = *self.world_size.entry(id).or_insert(size);
+            assert_eq!(
+                built_for,
+                Some(tier),
+                "frame {frame}: the world is drawn for another quality tier"
+            );
+            let first = *self.world_size.entry((id, tier)).or_insert(size);
             assert_eq!(
                 size, first,
-                "frame {frame}: {id:?}'s world has {size} entities, {first} the first time"
+                "frame {frame}: {id:?}'s world has {size} entities at {tier:?}, {first} the first time"
+            );
+        }
+
+        // A blot under every rider where the tier has no shadows, and
+        // none where it has (a frame behind a rider's coming or going).
+        let blots = self.count::<Blot>();
+        let bodies = self.count::<crate::rider_view::RiderPose>();
+        if tier.shadows().is_some() {
+            assert!(
+                blots <= bodies,
+                "frame {frame}: {blots} blots left under {bodies} riders with shadows on"
+            );
+        } else {
+            assert!(
+                blots.abs_diff(bodies) <= 2,
+                "frame {frame}: {blots} blots for {bodies} riders"
             );
         }
 
@@ -821,5 +847,132 @@ fn every_course_uploads_little_per_frame() {
             max <= 64.0,
             "{course:?}: {max:.1} KB of mesh written in one frame"
         );
+    }
+}
+
+/// The quality tiers: each one rides every course, with what it says it
+/// draws.
+#[test]
+fn every_tier_rides_every_course() {
+    use bevy::light::DirectionalLight;
+    use bevy::render::view::Msaa;
+    for tier in Tier::ALL {
+        for course in CourseId::ALL {
+            let mut h = Harness::query(&format!(
+                "go=1&auto=1&course={}&quality={}",
+                course.key(),
+                tier.key()
+            ));
+            h.seconds(5.0);
+            assert_eq!(h.screen(), Screen::Ride);
+            let q = *h.app.world().resource::<Quality>();
+            assert_eq!((q.tier, q.adaptive), (tier, false));
+            let w = h.world();
+            let msaa = w.query::<&Msaa>().single(w).copied().unwrap();
+            assert_eq!(msaa, tier.msaa(), "{tier:?}");
+            let sun = w.query::<&DirectionalLight>().single(w).unwrap();
+            assert_eq!(sun.shadow_maps_enabled, tier.shadows().is_some());
+            let riders = h.count::<RiderSlot>();
+            let blots = h.count::<Blot>();
+            assert_eq!(
+                blots,
+                if tier.shadows().is_some() { 0 } else { riders },
+                "{tier:?}: blots under {riders} riders"
+            );
+            // Of each chunk of snow's levels of detail, exactly one shows.
+            let mut lods = h.world().query::<(&crate::world::SnowLod, &Visibility)>();
+            let (mut all, mut shown) = (0, 0);
+            for (_, v) in lods.iter(h.app.world()) {
+                all += 1;
+                shown += usize::from(*v != Visibility::Hidden);
+            }
+            match tier.snow_lod() {
+                None => assert_eq!(all, 0, "{tier:?}: the snow has one level"),
+                Some(_) => assert!(
+                    all > 0 && shown * 3 == all,
+                    "{tier:?} {course:?}: {shown} of {all} chunk levels shown"
+                ),
+            }
+            // The trees: every one its own at High; below it only those
+            // near the camera, the rest in their stretches' far meshes.
+            let near = h.count::<crate::world::NearObstacle>();
+            let total = {
+                let c = h.app.world().resource::<Built>().course.clone().unwrap();
+                c.obstacles.len() + c.markers.len()
+            };
+            match tier.tree_range() {
+                None => assert_eq!(near, 0),
+                Some(_) => assert!(
+                    near > 0 && near < total / 2,
+                    "{tier:?} {course:?}: {near} of {total} trees, rocks and flags out"
+                ),
+            }
+            h.quit();
+            h.frames(5);
+            assert_eq!(
+                h.count::<crate::world::NearObstacle>() > 0,
+                tier.tree_range().is_some(),
+                "the menu's flyover has its trees too"
+            );
+        }
+    }
+}
+
+/// A step down in the middle of a run redraws the course it is on (the
+/// course itself is kept: the riders are on it) and leaves the run whole.
+#[test]
+fn stepping_down_mid_run_redraws_the_course() {
+    let mut h = Harness::query("go=1&auto=1&course=timber");
+    h.seconds(5.0);
+    let course = h.app.world().resource::<Built>().course.clone().unwrap();
+    {
+        let mut q = h.world().resource_mut::<Quality>();
+        assert_eq!(*q, Quality::fixed(Tier::High));
+        q.adaptive = true;
+    }
+    let mut seen = vec![];
+    loop {
+        h.seconds(1.0);
+        let q = *h.app.world().resource::<Quality>();
+        seen.push((q.tier, q.scale));
+        let now = h.app.world().resource::<Built>().course.clone().unwrap();
+        assert!(
+            std::sync::Arc::ptr_eq(&course, &now),
+            "the course was made again at {q:?}"
+        );
+        assert_eq!(h.run_state(), Some(State::Running));
+        if !h.world().resource_mut::<Quality>().step_down() {
+            break;
+        }
+    }
+    assert_eq!(seen.len(), 5, "{seen:?}");
+    h.warmed_up();
+    h.quit();
+    h.frames(5);
+    h.ride();
+    h.seconds(3.0);
+}
+
+/// Frames that stay slow step an adaptive quality down; a quality that
+/// was asked for stays where it is.
+#[test]
+fn slow_frames_step_only_an_adaptive_quality_down() {
+    for adaptive in [true, false] {
+        let mut h = Harness::query("go=1&auto=1&course=pipe");
+        h.world().resource_mut::<Quality>().adaptive = adaptive;
+        // Twenty frames a second.
+        h.world()
+            .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+                50,
+            )));
+        h.frames(20 * 16);
+        let q = *h.app.world().resource::<Quality>();
+        let ms = h.app.world().resource::<Governor>().frame_ms;
+        assert!((ms - 50.0).abs() < 1.0, "frames of {ms} ms");
+        if adaptive {
+            assert_eq!((q.tier, q.scale), (Tier::Low, 1.0), "two steps in 16 s");
+        } else {
+            assert_eq!(q, Quality::fixed(Tier::High));
+        }
     }
 }

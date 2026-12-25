@@ -18,7 +18,101 @@ use sb_sim::tricks::Grab;
 use std::f32::consts::{PI, TAU};
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(PostUpdate, pose_riders.before(TransformSystems::Propagate));
+    app.add_systems(
+        PostUpdate,
+        (pose_riders, blots).before(TransformSystems::Propagate),
+    );
+}
+
+/// The blot on the snow under a rider, where the quality tier has no sun
+/// shadows (`Tier::shadows`): without one a rider in the air hangs at no
+/// height at all, and a landing cannot be timed. A soft dark disc laid on
+/// the snow straight below, smaller the higher the rider is.
+#[derive(Component)]
+pub struct Blot {
+    of: Entity,
+    /// Where on the course the rider was last, for the search for the
+    /// snow under it.
+    s: f32,
+}
+
+/// One blot for each rider while the tier draws no shadows, none while it
+/// does. The disc and its material are made once and shared.
+#[allow(clippy::too_many_arguments)]
+fn blots(
+    mut commands: Commands,
+    quality: Res<crate::quality::Quality>,
+    built: Res<crate::world::Built>,
+    puff: Option<Res<crate::fx::Puff>>,
+    riders: Query<(Entity, &RiderPose)>,
+    mut blots: Query<(Entity, &mut Blot, &mut Transform), Without<RiderPose>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut made: Local<Option<(Handle<Mesh>, Handle<StandardMaterial>)>>,
+) {
+    let (Some(course), true, Some(puff)) = (&built.course, quality.tier.shadows().is_none(), puff)
+    else {
+        for (e, ..) in &blots {
+            commands.entity(e).despawn();
+        }
+        return;
+    };
+    let mut have = Vec::new();
+    for (e, mut blot, mut t) in &mut blots {
+        let Ok((_, pose)) = riders.get(blot.of) else {
+            commands.entity(e).despawn();
+            continue;
+        };
+        have.push(blot.of);
+        let g = course.ground(pose.pos, blot.s);
+        blot.s = g.s;
+        let height = (pose.pos.y - g.height).max(0.0);
+        let size = 1.5 / (1.0 + 0.16 * height);
+        *t = Transform {
+            // A hand's breadth off the snow, clear of its curve.
+            translation: Vec3::new(pose.pos.x, g.height, pose.pos.z) + g.normal * 0.07,
+            rotation: Quat::from_rotation_arc(Vec3::Y, g.normal),
+            scale: Vec3::splat(size),
+        };
+    }
+    for (rider, _) in &riders {
+        if have.contains(&rider) {
+            continue;
+        }
+        let (mesh, material) = made.get_or_insert_with(|| {
+            let mut b = MeshBuilder::default();
+            let c = [1.0; 4];
+            for (x, z) in [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)] {
+                b.vertex(Vec3::new(x, 0.0, z), Vec3::Y, c);
+            }
+            b.idx.extend([0, 1, 2, 0, 2, 3]);
+            let mut m = b.build();
+            m.insert_attribute(
+                Mesh::ATTRIBUTE_UV_0,
+                vec![[0.0f32, 0.0], [0.0, 1.0], [1.0, 1.0], [1.0, 0.0]],
+            );
+            (
+                meshes.add(m),
+                materials.add(StandardMaterial {
+                    base_color: Color::srgba(0.0, 0.02, 0.08, 0.5),
+                    base_color_texture: Some(puff.0.clone()),
+                    unlit: true,
+                    alpha_mode: AlphaMode::Blend,
+                    ..default()
+                }),
+            )
+        });
+        commands.spawn((
+            Blot {
+                of: rider,
+                s: course.start_s,
+            },
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            Transform::from_scale(Vec3::ZERO),
+            bevy::light::NotShadowCaster,
+        ));
+    }
 }
 
 /// What the body is doing, in the world.
