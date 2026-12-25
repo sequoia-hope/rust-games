@@ -16,7 +16,7 @@
 use crate::hud::HudRoot;
 use crate::menu::{Panel, Showcase};
 use crate::options::Options;
-use crate::quality::{Governor, Quality, Tier};
+use crate::quality::{Choice, Governor, Quality, Tier};
 use crate::ride::{RiderSlot, Run};
 use crate::rider_view::Blot;
 use crate::world::{Built, CourseEntity};
@@ -154,6 +154,15 @@ impl Harness {
             .query_filtered::<(), With<T>>()
             .iter(self.world())
             .count()
+    }
+
+    /// Every text on screen.
+    fn texts(&mut self) -> Vec<String> {
+        self.world()
+            .query::<&Text>()
+            .iter(self.world())
+            .map(|t| t.0.clone())
+            .collect()
     }
 
     fn panels(&mut self) -> Vec<Panel> {
@@ -367,6 +376,7 @@ impl Harness {
 }
 
 const COURSE_ROW: usize = 1;
+const QUALITY_ROW: usize = 5;
 
 #[test]
 fn boots_to_the_menu() {
@@ -532,9 +542,9 @@ fn spinning_through_the_courses_in_the_menu() {
 #[test]
 fn changing_rider_and_mode_in_the_menu() {
     let mut h = Harness::query("");
-    // Mode (row 0), rider (row 2), assist (row 3), radio (row 4), back
-    // and forth.
-    for (row, n) in [(0, 7), (2, 9), (3, 3), (4, 6)] {
+    // Mode (row 0), rider (row 2), assist (row 3), radio (row 4), quality
+    // (row 5), back and forth.
+    for (row, n) in [(0, 7), (2, 9), (3, 3), (4, 6), (QUALITY_ROW, 7)] {
         h.world().resource_mut::<crate::menu::Focus>().index = row;
         for i in 0..n {
             h.key(if i % 4 == 3 {
@@ -916,6 +926,125 @@ fn every_tier_rides_every_course() {
             );
         }
     }
+}
+
+/// The menu's QUALITY row: every choice draws the menu's course at its
+/// tier from the next frame on, back up as well as down, and the run that
+/// follows is drawn at the tier left chosen.
+#[test]
+fn the_quality_setting_cycles_in_the_menu() {
+    use bevy::light::DirectionalLight;
+    use bevy::render::view::Msaa;
+    let mut h = Harness::query("course=timber");
+    assert_eq!(*h.app.world().resource::<Choice>(), Choice(None));
+    assert_eq!(
+        *h.app.world().resource::<Quality>(),
+        Quality::fixed(Tier::High),
+        "auto, on a device nothing is known of"
+    );
+    let course = h.app.world().resource::<Built>().course.clone().unwrap();
+    h.world().resource_mut::<crate::menu::Focus>().index = QUALITY_ROW;
+    let mut seen = Vec::new();
+    // Right four times round, then left twice: high, medium.
+    for key in [KeyCode::ArrowRight; 4]
+        .into_iter()
+        .chain([KeyCode::ArrowLeft; 2])
+    {
+        h.key(key);
+        let choice = *h.app.world().resource::<Choice>();
+        let q = *h.app.world().resource::<Quality>();
+        assert_eq!(q, Quality::for_device(choice, &default()));
+        seen.push(choice.0);
+        let w = h.world();
+        let tier = q.tier;
+        assert_eq!(w.resource::<Built>().tier, Some(tier));
+        let now = w.resource::<Built>().course.clone().unwrap();
+        assert!(
+            std::sync::Arc::ptr_eq(&course, &now),
+            "the course itself was made again for {tier:?}"
+        );
+        let msaa = w.query::<&Msaa>().single(w).copied().unwrap();
+        assert_eq!(msaa, tier.msaa(), "{tier:?}");
+        let sun = w.query::<&DirectionalLight>().single(w).unwrap();
+        assert_eq!(sun.shadow_maps_enabled, tier.shadows().is_some());
+        assert_eq!(
+            h.count::<crate::world::NearObstacle>() > 0,
+            tier.tree_range().is_some(),
+            "{tier:?}"
+        );
+        h.seconds(0.5);
+    }
+    assert_eq!(
+        seen,
+        [
+            Some(Tier::Low),
+            Some(Tier::Medium),
+            Some(Tier::High),
+            None,
+            Some(Tier::High),
+            Some(Tier::Medium)
+        ]
+    );
+    // Enter on the row turns it too (to high), and does not start a run.
+    h.key(KeyCode::Enter);
+    assert_eq!(h.screen(), Screen::Menu);
+    assert_eq!(h.app.world().resource::<Choice>().0, Some(Tier::High));
+    h.key(KeyCode::ArrowLeft);
+    h.key(KeyCode::ArrowDown);
+    h.ride();
+    h.seconds(3.0);
+    assert_eq!(
+        *h.app.world().resource::<Quality>(),
+        Quality::fixed(Tier::Medium)
+    );
+    h.quit();
+}
+
+/// On an Android phone AUTO is the device's own pick, which steps down
+/// when frames stay slow; a tier chosen in the menu stays, and AUTO chosen
+/// again picks from the top.
+#[test]
+fn auto_in_the_menu_is_the_devices_own_pick() {
+    use crate::quality::Device;
+    let mut h = Harness::query("");
+    let phone = Device {
+        android: true,
+        cores: 8,
+        memory: 4.0,
+        renderer: "Mali-G76 MC4".into(),
+    };
+    h.world().insert_resource(phone.clone());
+    h.world().resource_mut::<crate::menu::Focus>().index = QUALITY_ROW;
+    // Round to AUTO again, now that the device is known.
+    for _ in 0..4 {
+        h.key(KeyCode::ArrowRight);
+    }
+    let picked = Quality::for_device(Choice(None), &phone);
+    assert_eq!((picked.tier, picked.adaptive), (Tier::Medium, true));
+    assert_eq!(*h.app.world().resource::<Quality>(), picked);
+    // Twenty frames a second: it steps down, and the menu says so.
+    h.world()
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_millis(
+            50,
+        )));
+    h.frames(20 * 8);
+    assert_eq!(h.app.world().resource::<Quality>().tier, Tier::Low);
+    assert!(
+        h.texts().iter().any(|t| t == "AUTO · LOW"),
+        "{:?}",
+        h.texts()
+    );
+    // HIGH, asked for, stays through the same slow frames.
+    h.key(KeyCode::ArrowLeft);
+    h.frames(20 * 16);
+    assert_eq!(
+        *h.app.world().resource::<Quality>(),
+        Quality::fixed(Tier::High)
+    );
+    assert!(h.texts().iter().any(|t| t == "HIGH"));
+    // AUTO again: the pick from the top, with the governor's grace anew.
+    h.key(KeyCode::ArrowRight);
+    assert_eq!(*h.app.world().resource::<Quality>(), picked);
 }
 
 /// A step down in the middle of a run redraws the course it is on (the

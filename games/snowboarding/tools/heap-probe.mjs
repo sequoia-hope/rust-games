@@ -36,7 +36,8 @@ for (const sc of scenarios) {
   const mem = () => page.evaluate(() => window.__sb.memMB());
   const out = [await mem()];
   if (sc === 'course') {
-    for (const k of ['ArrowUp', 'ArrowUp', 'ArrowUp']) await key(k);
+    // From DROP IN, the last row, down wraps to the first: mode, then course.
+    for (const k of ['ArrowDown', 'ArrowDown']) await key(k);
     for (let i = 0; i < 16; i++) { await key('ArrowRight'); await sleep(300); out.push(await mem()); }
   } else if (sc === 'ride') {
     for (let i = 0; i < 10; i++) {

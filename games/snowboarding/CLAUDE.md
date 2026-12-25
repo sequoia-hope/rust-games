@@ -102,8 +102,11 @@ draws) and picks one for the device. **High is the game as it was tuned on
 the owner's iPhone and on desktops, and everything that is not an Android
 phone gets it: nothing may change what High draws.** Medium and Low are for
 Android phones, picked by the GPU's name, then memory and cores
-(`quality::pick`; `?quality=low|medium|high` asks for one); a picked tier
-steps down by itself when frames stay over 36 ms (`quality::Governor`).
+(`quality::pick`); a picked tier steps down by itself when frames stay over
+36 ms (`quality::Governor`). Anyone can ask for a tier instead: the title
+menu's QUALITY row (AUTO, the pick, is where it starts; the web keeps the
+choice in `localStorage`, `sb.quality`), or `?quality=auto|low|medium|high`,
+which overrides what the menu kept. An asked tier stays, on any device.
 
 - **Measure before and after** with `tools/perf-phone.mjs` (its header says
   what a desktop standing in for a phone can and cannot show). On the
@@ -127,6 +130,10 @@ steps down by itself when frames stay over 36 ms (`quality::Governor`).
   (`__sb.setDpr`, `web::pixel_ratio`): winit reads `devicePixelRatio`, so
   the canvas, touches and clicks all follow. Not Bevy's scale factor
   override, which leaves winit's pointer positions at the old ratio.
+  Where the page had left the browser's own ratio alone (a desktop under
+  the cap), the menu's QUALITY row turns it down with the game running:
+  the page then answers winit's device-pixel box itself (`hideRealDpr`'s
+  `late`) rather than deleting it, which winit would crash on.
 
 ## The headset
 

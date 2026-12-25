@@ -1,6 +1,7 @@
-//! The screens around a run: the title menu (mode, course and rider, with
-//! the chosen rider standing at the course's start gate and the camera
-//! circling), the pause panel and the results.
+//! The screens around a run: the title menu (mode, course and rider, the
+//! landing assist, the radio and the drawing quality, with the chosen
+//! rider standing at the course's start gate and the camera circling), the
+//! pause panel and the results.
 //!
 //! Every panel is a column of buttons: arrows or the stick move the focus,
 //! left and right change a setting, Enter / Space / A choose; a click or a
@@ -9,6 +10,7 @@
 use crate::camera::{CamFocus, CamMode};
 use crate::hud::{PauseButton, despawn};
 use crate::input::Controls;
+use crate::quality::{Choice, Quality};
 use crate::radio::Radio;
 use crate::ride::{RideSet, Run};
 use crate::rider_view::{RiderPose, spawn_rider};
@@ -45,6 +47,7 @@ enum Action {
     Rider(i32),
     Assist,
     Radio(i32),
+    Quality(i32),
     Ride,
     Resume,
     Restart,
@@ -74,6 +77,7 @@ enum Value {
     Rider,
     Assist,
     Radio,
+    Quality,
     Info,
     Stats,
 }
@@ -90,7 +94,7 @@ pub(crate) struct Showcase;
 const MODES: [Mode; 3] = Mode::ALL;
 
 /// The DROP IN row; the settings are the rows above it.
-pub(crate) const RIDE_ROW: usize = 5;
+pub(crate) const RIDE_ROW: usize = 6;
 
 fn cycle<T: Copy + PartialEq>(all: &[T], now: T, d: i32) -> T {
     let i = all.iter().position(|x| *x == now).unwrap_or(0) as i32;
@@ -103,7 +107,7 @@ fn row_node() -> Node {
         align_items: AlignItems::Center,
         justify_content: JustifyContent::SpaceBetween,
         width: Val::Percent(100.0),
-        padding: UiRect::axes(Val::VMin(2.0), Val::VMin(0.9)),
+        padding: UiRect::axes(Val::VMin(2.0), Val::VMin(0.8)),
         border_radius: BorderRadius::all(Val::VMin(1.2)),
         border: UiRect::all(Val::VMin(0.35)),
         ..default()
@@ -122,19 +126,23 @@ fn spawn_menu(mut commands: Commands, fonts: Res<Fonts>, mut focus: ResMut<Focus
             root.spawn(Node {
                 position_type: PositionType::Absolute,
                 left: Val::VMin(5.0),
-                top: Val::VMin(3.0),
+                top: Val::VMin(2.0),
                 width: Val::VMin(70.0),
                 flex_direction: FlexDirection::Column,
-                row_gap: Val::VMin(1.2),
+                row_gap: Val::VMin(0.8),
                 ..default()
             })
             .with_children(|col| {
-                col.spawn((text(f, "SNOWBOARDING", 10.0, ui::WHITE, true), ui::shadow()));
+                // A landscape screen is 100 vmin tall, and the column
+                // (the title, six settings, DROP IN and the course's card)
+                // must end above the hint along its bottom, at 94: a row
+                // more needs its height found in these sizes and gaps.
+                col.spawn((text(f, "SNOWBOARDING", 8.0, ui::WHITE, true), ui::shadow()));
                 col.spawn((
                     text(f, "1080° STYLE  ·  RUST + BEVY + WASM", 2.8, ui::ICE, true),
                     ui::shadow(),
                     Node {
-                        margin: UiRect::bottom(Val::VMin(1.0)),
+                        margin: UiRect::bottom(Val::VMin(0.2)),
                         ..default()
                     },
                 ));
@@ -144,6 +152,7 @@ fn spawn_menu(mut commands: Commands, fonts: Res<Fonts>, mut focus: ResMut<Focus
                     ("RIDER", Value::Rider, Action::Rider(1)),
                     ("LANDING ASSIST", Value::Assist, Action::Assist),
                     ("RADIO", Value::Radio, Action::Radio(1)),
+                    ("QUALITY", Value::Quality, Action::Quality(1)),
                 ]
                 .into_iter()
                 .enumerate()
@@ -153,6 +162,7 @@ fn spawn_menu(mut commands: Commands, fonts: Res<Fonts>, mut focus: ResMut<Focus
                         Action::Course(_) => (Action::Course(-1), Action::Course(1)),
                         Action::Assist => (Action::Assist, Action::Assist),
                         Action::Radio(_) => (Action::Radio(-1), Action::Radio(1)),
+                        Action::Quality(_) => (Action::Quality(-1), Action::Quality(1)),
                         _ => (Action::Rider(-1), Action::Rider(1)),
                     };
                     col.spawn((Row(i, act), Button, row_node(), BackgroundColor(ui::PANEL), BorderColor::all(Color::NONE)))
@@ -195,8 +205,7 @@ fn spawn_menu(mut commands: Commands, fonts: Res<Fonts>, mut focus: ResMut<Focus
                         flex_direction: FlexDirection::Row,
                         justify_content: JustifyContent::SpaceBetween,
                         column_gap: Val::VMin(2.0),
-                        margin: UiRect::top(Val::VMin(0.5)),
-                        padding: UiRect::all(Val::VMin(2.0)),
+                        padding: UiRect::axes(Val::VMin(2.0), Val::VMin(1.4)),
                         border_radius: BorderRadius::all(Val::VMin(1.2)),
                         ..default()
                     },
@@ -241,7 +250,12 @@ fn bar(v: f32) -> String {
     format!("{}{}", "=".repeat(n), "-".repeat(10 - n))
 }
 
-fn refresh_menu(setup: Res<Setup>, mut q: Query<(&Value, &mut Text)>) {
+fn refresh_menu(
+    setup: Res<Setup>,
+    choice: Res<Choice>,
+    quality: Res<Quality>,
+    mut q: Query<(&Value, &mut Text)>,
+) {
     for (v, mut t) in &mut q {
         let s = match v {
             Value::Mode => {
@@ -254,6 +268,7 @@ fn refresh_menu(setup: Res<Setup>, mut q: Query<(&Value, &mut Text)>) {
             Value::Course => setup.course.name().to_uppercase(),
             Value::Assist => if setup.assist { "ON" } else { "OFF" }.into(),
             Value::Radio => setup.radio.label().into(),
+            Value::Quality => choice.label(quality.tier),
             Value::Rider => {
                 let c = &CHARACTERS[setup.character];
                 format!("{} · {}", c.name.to_uppercase(), c.style.to_uppercase())
@@ -528,6 +543,7 @@ fn navigate(
     clicks: Query<(&Click, &Interaction), Changed<Interaction>>,
     panels: Query<&Panel>,
     mut setup: ResMut<Setup>,
+    mut quality: ResMut<Choice>,
     mut next: ResMut<NextState<Screen>>,
     run: Option<ResMut<Run>>,
 ) {
@@ -569,6 +585,7 @@ fn navigate(
             Some(Action::Rider(_)) => Some(Action::Rider(d)),
             Some(Action::Assist) => Some(Action::Assist),
             Some(Action::Radio(_)) => Some(Action::Radio(d)),
+            Some(Action::Quality(_)) => Some(Action::Quality(d)),
             _ => None,
         };
     }
@@ -578,6 +595,7 @@ fn navigate(
             Some(Action::Mode(_) | Action::Course(_) | Action::Rider(_)) => Some(Action::Ride),
             Some(Action::Assist) => Some(Action::Assist),
             Some(Action::Radio(_)) => Some(Action::Radio(1)),
+            Some(Action::Quality(_)) => Some(Action::Quality(1)),
             other => other,
         };
     }
@@ -602,6 +620,9 @@ fn navigate(
             setup.radio = cycle(&Radio::ALL, setup.radio, d);
             crate::audio::save_radio(setup.radio);
         }
+        // `quality::choose` makes the quality for it, before the next
+        // frame's world.
+        Action::Quality(d) => *quality = cycle(&Choice::ALL, *quality, d),
         Action::Ride | Action::Restart => next.set(Screen::Ride),
         Action::Resume => {
             if let Some(mut r) = run

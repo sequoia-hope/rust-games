@@ -79,24 +79,39 @@
   const pageDpr = Math.min(realDpr, +params.get('dpr') || (matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
   // The same number is how the game draws at a lower quality tier's ratio
   // (crates/sb_game/src/web.rs calls setDpr; never above the cap). Only an
-  // Android phone, or a page asked for a quality, can come to draw at
-  // less than the cap: everywhere else, unless the cap itself bites, the
-  // browser's own ratio and device-pixel box are left alone, as ever.
+  // Android phone, a page asked for a quality, or a player who turns the
+  // menu's QUALITY row down can come to draw at less than the cap:
+  // everywhere else, unless the cap itself bites, the browser's own ratio
+  // and device-pixel box are left alone, as ever.
   const android = /Android/i.test(navigator.userAgent);
   const asked = params.get('quality');
   let dpr = pageDpr, hidden = false;
-  const hideRealDpr = () => {
+  // `late`: the game may be running (the menu's QUALITY row). winit asks
+  // once whether the browser has a device-pixel box and reads it on every
+  // resize from then on, so it can no longer be taken away: it is made to
+  // answer with the canvas's CSS box at the ratio drawn at instead (and
+  // with the browser's own again once the ratio is the screen's again).
+  const hideRealDpr = (late) => {
     if (hidden) return;
     hidden = true;
     Object.defineProperty(window, 'devicePixelRatio', { get: () => dpr, configurable: true });
-    try { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; } catch {}
+    try {
+      const proto = ResizeObserverEntry.prototype, key = 'devicePixelContentBoxSize';
+      const real = Object.getOwnPropertyDescriptor(proto, key);
+      if (!late) delete proto[key];
+      else if (real?.get) Object.defineProperty(proto, key, { configurable: true, get() {
+        if (dpr === realDpr) return real.get.call(this);
+        const css = this.contentBoxSize[0];
+        return [{ inlineSize: Math.round(css.inlineSize * dpr), blockSize: Math.round(css.blockSize * dpr) }];
+      } });
+    } catch {}
   };
-  if (dpr !== realDpr || android || (asked && asked !== 'high')) hideRealDpr();
+  if (dpr !== realDpr || android || (asked && !['high', 'auto'].includes(asked))) hideRealDpr(false);
   Object.assign(sb, { dpr, realDpr, pageDpr });
   sb.setDpr = (x) => {
     dpr = Math.min(pageDpr, Math.max(0.25, +x || pageDpr));
     sb.dpr = dpr;
-    if (dpr !== realDpr) hideRealDpr();
+    if (dpr !== realDpr) hideRealDpr(true);
   };
 
   // What the game picks its quality tier by (crates/sb_game/src/quality.rs;

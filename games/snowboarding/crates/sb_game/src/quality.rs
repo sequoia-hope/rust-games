@@ -17,16 +17,18 @@
 //! same rows and columns (`world::SnowGrid::mesh`), so what is drawn is still
 //! what is ridden.
 //!
-//! **The pick.** `quality=low|medium|high` in the options asks for one.
-//! Unasked, [`pick`] chooses for the device: everything but an Android
-//! phone gets High; an Android phone gets the tier of its GPU's name
-//! ([`gpu_class`]), then of its memory and cores. A picked tier (never an
-//! asked one, and never off Android) is also *adaptive*: [`Governor`]
-//! watches the frame time, and when it stays over budget for four seconds
-//! running the game takes a step down ([`Quality::step_down`]): High to
-//! Medium to Low, then Low at 0.85 and 0.7 of its pixels a side. It never
-//! steps back up: a phone that warmed up and slowed down would only cool
-//! and slow again.
+//! **The pick.** The title menu's QUALITY row asks for a tier, or for
+//! AUTO ([`Choice`]); the web keeps the answer for the next visit, and
+//! `quality=auto|low|medium|high` in the options overrides what it kept.
+//! On AUTO, which is where everybody starts, [`pick`] chooses for the
+//! device: everything but an Android phone gets High; an Android phone
+//! gets the tier of its GPU's name ([`gpu_class`]), then of its memory and
+//! cores. A picked tier (never an asked one, and never off Android) is
+//! also *adaptive*: [`Governor`] watches the frame time, and when it stays
+//! over budget for four seconds running the game takes a step down
+//! ([`Quality::step_down`]): High to Medium to Low, then Low at 0.85 and
+//! 0.7 of its pixels a side. It never steps back up by itself: a phone
+//! that warmed up and slowed down would only cool and slow again.
 
 use bevy::prelude::*;
 use bevy::render::view::Msaa;
@@ -62,6 +64,15 @@ impl Tier {
 
     pub fn from_key(k: &str) -> Option<Tier> {
         Tier::ALL.into_iter().find(|t| t.key() == k)
+    }
+
+    /// The tier's name on the menu.
+    pub fn label(self) -> &'static str {
+        match self {
+            Tier::Low => "LOW",
+            Tier::Medium => "MEDIUM",
+            Tier::High => "HIGH",
+        }
     }
 
     /// The most pixels per CSS pixel the canvas is drawn at; `None`: as
@@ -130,8 +141,70 @@ impl Tier {
     }
 }
 
+/// What the player asked for, in the menu's QUALITY row or the options: a
+/// tier, which then stays, or `None`, AUTO: the device's own ([`pick`]).
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Choice(pub Option<Tier>);
+
+impl Choice {
+    /// In the order the menu turns through them.
+    pub const ALL: [Choice; 4] = [
+        Choice(None),
+        Choice(Some(Tier::Low)),
+        Choice(Some(Tier::Medium)),
+        Choice(Some(Tier::High)),
+    ];
+
+    pub fn key(self) -> &'static str {
+        self.0.map_or("auto", Tier::key)
+    }
+
+    pub fn from_key(k: &str) -> Option<Choice> {
+        Choice::ALL.into_iter().find(|c| c.key() == k)
+    }
+
+    /// The menu's words for it; AUTO says which tier it is drawing at
+    /// (`drawn`), since that is the device's and may have stepped down.
+    pub fn label(self, drawn: Tier) -> String {
+        match self.0 {
+            Some(t) => t.label().into(),
+            None => format!("AUTO · {}", drawn.label()),
+        }
+    }
+}
+
+/// Where the web keeps the menu's choice.
+#[cfg(target_arch = "wasm32")]
+const SAVED: &str = "sb.quality";
+
+#[cfg(target_arch = "wasm32")]
+fn storage() -> Option<web_sys::Storage> {
+    web_sys::window()?.local_storage().ok()?
+}
+
+/// The QUALITY the player chose last time (the web keeps it); AUTO if
+/// they never did.
+pub fn saved() -> Choice {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(c) = storage()
+        .and_then(|s| s.get_item(SAVED).ok().flatten())
+        .and_then(|k| Choice::from_key(&k))
+    {
+        return c;
+    }
+    Choice::default()
+}
+
+fn save(c: Choice) {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(s) = storage() {
+        let _ = s.set_item(SAVED, c.key());
+    }
+    let _ = c;
+}
+
 /// What the page can tell of the device it runs on.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct Device {
     /// An Android phone or tablet (the user agent says so).
     pub android: bool,
@@ -270,8 +343,8 @@ impl Quality {
 
     /// The quality for a device: the tier asked for, else the pick, which
     /// may step down on an Android phone.
-    pub fn for_device(asked: Option<Tier>, d: &Device) -> Quality {
-        match asked {
+    pub fn for_device(asked: Choice, d: &Device) -> Quality {
+        match asked.0 {
             Some(t) => Quality::fixed(t),
             None => Quality {
                 tier: pick(d),
@@ -381,9 +454,31 @@ impl Governor {
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<Quality>()
+        .init_resource::<Choice>()
+        .init_resource::<Device>()
         .init_resource::<Governor>()
-        .add_systems(First, govern)
+        .add_systems(First, (choose, govern).chain())
         .add_systems(Update, apply_camera.before(crate::world::ensure_world));
+}
+
+/// The menu's QUALITY row was turned: the quality is made again for the
+/// choice (a tier, or the device's own pick from the top), the governor
+/// starts over (the world is about to be rebuilt), and the web keeps the
+/// choice. The quality the game started with is not touched here: the
+/// choice it was made from is not a change.
+fn choose(
+    choice: Res<Choice>,
+    device: Res<Device>,
+    mut q: ResMut<Quality>,
+    mut g: ResMut<Governor>,
+) {
+    if !choice.is_changed() || choice.is_added() {
+        return;
+    }
+    *q = Quality::for_device(*choice, &device);
+    *g = Governor::default();
+    save(*choice);
+    info!("quality chosen: {} ({:?})", choice.key(), *q);
 }
 
 /// Steps the quality down while frames stay slow (an adaptive quality
@@ -470,7 +565,7 @@ mod tests {
             },
         ] {
             assert_eq!(pick(&d), Tier::High, "{d:?}");
-            let q = Quality::for_device(None, &d);
+            let q = Quality::for_device(Choice::default(), &d);
             assert!(!q.adaptive, "{d:?} never steps down");
             assert_eq!(q.pixel_ratio(1.5), None, "{d:?}: the canvas is the page's");
         }
@@ -497,7 +592,7 @@ mod tests {
             (android("", 0.0, 0), Tier::Medium),
         ] {
             assert_eq!(pick(&d), tier, "{d:?}");
-            assert!(Quality::for_device(None, &d).adaptive);
+            assert!(Quality::for_device(Choice::default(), &d).adaptive);
         }
     }
 
@@ -505,7 +600,7 @@ mod tests {
     fn an_asked_tier_stays() {
         let d = android("Mali-G52", 2.0, 4);
         for t in Tier::ALL {
-            let q = Quality::for_device(Some(t), &d);
+            let q = Quality::for_device(Choice(Some(t)), &d);
             assert_eq!((q.tier, q.adaptive), (t, false));
             assert_eq!(Tier::from_key(t.key()), Some(t));
         }
@@ -513,8 +608,20 @@ mod tests {
     }
 
     #[test]
+    fn choices_have_keys_and_labels() {
+        for c in Choice::ALL {
+            assert_eq!(Choice::from_key(c.key()), Some(c));
+        }
+        assert_eq!(Choice::from_key("auto"), Some(Choice(None)));
+        assert_eq!(Choice::from_key("ultra"), None);
+        assert_eq!(Choice::default(), Choice(None), "nobody asked: AUTO");
+        assert_eq!(Choice(None).label(Tier::Medium), "AUTO · MEDIUM");
+        assert_eq!(Choice(Some(Tier::Low)).label(Tier::Low), "LOW");
+    }
+
+    #[test]
     fn steps_go_down_to_a_floor() {
-        let mut q = Quality::for_device(None, &android("Adreno (TM) 740", 8.0, 8));
+        let mut q = Quality::for_device(Choice::default(), &android("Adreno (TM) 740", 8.0, 8));
         let mut seen = vec![(q.tier, q.pixel_ratio(1.5))];
         while q.step_down() {
             seen.push((q.tier, q.pixel_ratio(1.5)));

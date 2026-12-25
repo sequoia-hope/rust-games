@@ -111,8 +111,9 @@ for (let i = 0; i < steps && !problems.length; i++) {
       for (const k of keys) await key(k);
       what = `menu: ${name}`;
     } else {
-      // Rows: mode 0, course 1, rider 2, assist 3, radio 4, ride 5. Enter
-      // on a setting row rides too (on assist and radio it changes them).
+      // Rows: mode 0, course 1, rider 2, assist 3, radio 4, quality 5,
+      // ride 6. Enter on a setting row rides too (on assist, radio and
+      // quality it changes them; a quality changed redraws the world).
       await key('Enter');
       rides++;
       what = 'menu: ride';

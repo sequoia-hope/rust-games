@@ -83,8 +83,9 @@ URL options: `?course=crystal|timber|avalanche|pipe&mode=race|time|trick&rider=0
 `go` (skip the menu), `assist=0|1`, `radio=all|music|voices|off`, `auto` (the player's
 rider rides itself), `skip=<s>` (fast-forward the first run), `touch=1`, `backend=webgl2`,
 `dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere),
-`quality=low|medium|high` (unset: high, except on an Android phone, where it is picked by the
-GPU, memory and cores and steps down if frames stay slow; `crates/sb_game/src/quality.rs`).
+`quality=auto|low|medium|high` (unset: what the menu's QUALITY row was left on, which starts
+on auto: high, except on an Android phone, where it is picked by the GPU, memory and cores and
+steps down if frames stay slow; `crates/sb_game/src/quality.rs`).
 
 On a phone, open the https address (`proj list` shows it:
 `https://<machine>.<tailnet>.ts.net/snowboarding/`): over plain http, Safari
