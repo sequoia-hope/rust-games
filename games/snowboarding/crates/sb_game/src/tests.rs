@@ -641,6 +641,58 @@ fn touch_through_a_run() {
     h.quit();
 }
 
+/// A grab is named on the HUD while it is held: the stick picks which of
+/// the eight it is, and the player has to be able to see what they got.
+#[test]
+fn a_held_grab_is_named_on_the_hud() {
+    use sb_sim::rider::Phase;
+    use sb_sim::tricks::Grab;
+    let rider = |h: &mut Harness| h.world().resource::<Run>().session.player().rider.clone();
+    for (stick, grab, name) in [
+        (None, Grab::Indy, "INDY GRAB"),
+        (Some(KeyCode::ArrowDown), Grab::Tail, "TAIL GRAB"),
+        (Some(KeyCode::ArrowUp), Grab::Nose, "NOSE GRAB"),
+    ] {
+        let mut h = Harness::query("go=1&mode=time&assist=0");
+        h.until(30.0, "riding", |h| h.run_state() == Some(State::Running));
+        h.seconds(1.0);
+        // A charged jump, and the grab as soon as the board is off the snow.
+        h.send_key(KeyCode::Space, ButtonState::Pressed);
+        h.seconds(0.5);
+        h.send_key(KeyCode::Space, ButtonState::Released);
+        h.until(1.0, "in the air", |h| rider(h).phase == Phase::Air);
+        assert!(!h.texts().iter().any(|t| t == name), "{name}: named early");
+        if let Some(k) = stick {
+            h.send_key(k, ButtonState::Pressed);
+        }
+        h.send_key(KeyCode::ShiftLeft, ButtonState::Pressed);
+        h.frames(2);
+        assert_eq!(rider(&mut h).grab, Some(grab));
+        assert!(
+            h.texts().iter().any(|t| t == name),
+            "{name} is not on the HUD: {:?}",
+            h.texts()
+        );
+        // Let go: the hand comes off, and the name fades rather than
+        // staying as if still held.
+        if let Some(k) = stick {
+            h.send_key(k, ButtonState::Released);
+        }
+        h.send_key(KeyCode::ShiftLeft, ButtonState::Released);
+        h.frames(2);
+        assert_eq!(rider(&mut h).grab, None);
+        h.until(20.0, "back on the snow", |h| {
+            rider(h).phase == Phase::Ground
+        });
+        h.seconds(3.0);
+        assert!(
+            !h.texts().iter().any(|t| t == name),
+            "{name} stayed on the HUD after the landing"
+        );
+        h.quit();
+    }
+}
+
 /// Presses at random, seeded, for a long while: anything a player could do
 /// in any order, keys mashed on every screen.
 #[test]

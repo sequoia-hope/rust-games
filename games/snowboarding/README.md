@@ -27,6 +27,22 @@ Land with the board along your direction of travel (forwards or switch) and
 level. If you land sideways or upside down, you crash. Let go of the grab
 before you land.
 
+**Grabs.** There are eight, and the one you get is where the stick (or the
+arrows, or the drag) points at the moment the grab button goes down. Its
+name shows while you hold it; the longer the hold, the more it scores, and
+the harder ones start higher.
+
+| stick as GRAB goes down | grab | | stick | grab |
+|---|---|---|---|---|
+| let go | Indy | | ↑ | Nose Grab |
+| ← | Melon | | ↓ | Tail Grab |
+| → or ↗ | Mute | | ↖ | Japan |
+| ↙ | Method | | ↘ | Stalefish |
+
+The stick still spins and flips while it points, so a grab off-centre comes
+with the start of a spin or a flip: let the stick go once the hand is on
+the board for a straight grab, or keep it over for a Backside 360 Method.
+
 **Landing assist** (the menu's fourth row; on by default once the screen is
 touched): just before you touch down with the stick let go, the rider
 squares the board up, levels a flip and lets go of the grab. Landings are a
