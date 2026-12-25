@@ -267,8 +267,14 @@ Both reached the summit (58 s and 77 s of game time). Both understood
 "go up", the holds, the ordered drop ("the best teaching in the
 session") and the line gun ("the best moment so far"). Scores out of 5,
 first-timer / explorer: knew my goal 4 / 4; knew how to do it 2 / 2;
-my actions mattered 3 / 2; the ending felt earned 3 / 2; would play the
+my actions mattered 2 / 2; the ending felt earned 2 / 2; would play the
 next chapter 3 / 4.
+
+(The first-timer was then told, wrongly, that day one's card after
+"Leave Deck 6" was a fault in the test setup, and rescored without it:
+mattered 3, earned 3. It was the game's, so the first scores stand
+here. Neither player saw a reason for the climb: "a lesson, not a
+story".)
 
 | Found | Done |
 |---|---|
@@ -284,6 +290,7 @@ next chapter 3 / 4.
 | The card's last line was cut off | Shortened |
 | Stepping off the back of the summit is a 2 m drop onto the plateau outside the yard | Left (the explorer was delighted); the body now says where it is |
 | "Which button is the grip?", never shown | Open |
+| The hands could not be seen on the wall in the pictures; the yard "reads as a hangar with the roof off, not a quarry" | Open: the first is for the headset to say, the second is the plain boxes PLAN lists |
 | No reason given for the climb; after the drop, height has no stakes | Open: the story's, not this round's |
 
 The harness's own: a hand holding the rock was reported "empty"; the
