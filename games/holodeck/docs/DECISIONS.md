@@ -852,3 +852,124 @@ a long window onto its surface (`hd_quest::mine_bay`).
 
 This is one prototype's dressing, not the game's look: the owner means
 to build more prototypes before the decks share a theme.
+
+## H48. The pavilion is the top of something much larger (2026-12-24)
+
+The owner: make it look as if there is a much larger facility
+underground; keep the river on one side, and let the other side, a wall
+of trees until now, go downhill and show more structure below.
+
+- **West of the pavilion the land ends at a rim** (`level::RIM_X`) and
+  falls 48 m to a valley (`level::hill_y`: steepest at the top, so the
+  rim is an edge). No arc lands on the hillside (it is `Surface::Wall`
+  slabs along the hill's line, `Part::Hill`); the far land beyond it
+  goes on as before.
+- **The Works** (`hd_quest::works`) is what the hill shows: five levels
+  stepped down it, each one's roof the next one's terrace (B1 to B5,
+  lit window bands, deck hulls on the roofs like the three above), then
+  yards on the valley floor: hangars, tanks, landing pads with a parked
+  shuttle, stacks with red beacons, a rail line, lamps. All drawn, none
+  of it collided with: it is a view, under 6,000 triangles (by test).
+- **It is seen three times before anyone goes looking**: from the
+  shuttle on the way down (the pilot says so), from the pad (the trees
+  between the pad and the rim are gone), and from the pavilion's upper
+  floor (H50).
+- **An overlook runs out from the rim over B1's roof** to its edge
+  (`level::OVERLOOK`), glass under a steel rail. From the rim itself the
+  first roof hid everything below it: a stair of roofs at 35 degrees is
+  steeper than the line of sight. A lift house by it, marked LOWER
+  LEVELS / STAFF ONLY, with its cars on rails down the hill, says how
+  the staff get down; the trainee does not, yet.
+- **The haze is thinner** (`stage::light`: 0.0042 from 0.0054 outside
+  the program), so the valley is seen and not guessed at.
+
+Nothing down there can be gone to. It is a promise the later levels can
+keep; where the story takes the trainee down is the owner's to say.
+
+## H49. A six-sided glass shuttle, and a pilot who waits (2026-12-24)
+
+The owner: the opening is flat; the cabin is too restrictive, a box;
+make it a hexagon with a lot of glass; and the pilot's line plays too
+early, before the player has looked round, and is not said right.
+
+- **The cabin is six-sided, 4 m across the flats** (`level::CABIN_HALF`
+  is its corner radius and its apothem; `cabin_side`, `cabin_window`,
+  `in_cabin_plan`), glass in every side from 0.42 m to 2.25 m and in the
+  hatch, six corner posts. The floor and roof collide as three crossed
+  boxes and are drawn as six-sided plates.
+- **The descent is 24 s** (from 16), so there is time to turn round in
+  it.
+- **Nobody speaks for the first 6 s** (`hd_sim::FIRST_WORD`): the game
+  begins with the land under glass and the engines. The pilot is done
+  more than a second before touchdown (`tests/arrival.rs`).
+- **The pilot's first line is new words, recorded again**, and names
+  what the hill shows: the pavilion is only the top of it. Its
+  intonation has been checked by a recogniser for its words only: how it
+  sounds is the owner's to judge in the headset.
+
+## H50. The pavilion has an upper floor (2026-12-24)
+
+The owner: add a second level to the main building.
+
+- **A gallery over the decks' hulls** along the west wall
+  (`level::GALLERY_Y`, 3.8 m up), a balcony out over the hall, glass
+  balustrades, benches, glass to the west and north: the place the hill
+  and the Works are looked at from indoors.
+- **The stair is a ramp** along the south wall (27 degrees, under the
+  playground's 30 for a landing), drawn with nosings as steps: a
+  teleport arc needs a floor to land on, and a flight of real steps has
+  no tread deep enough for a standing body. It is got up an arc at a
+  time (`tests/pavilion.rs`); nothing arcs onto the gallery from the
+  hall floor.
+- Nothing has to be done up there. It is somewhere to go that is not on
+  the watch.
+
+## H51. Deck 6 is the Yard: climbing, falling, and a line gun (2026-12-24)
+
+The owner: something with climbing and falling; basic climbing first,
+then a grappling hook.
+
+- **Deck 6 is a third training deck**, got to from the menu as Deck 5
+  is, its program a quarry yard open to the sky with three steps of
+  sandstone against its far wall (4.6, 9.6 and 15 m; `level::STEPS`).
+  The pavilion's new height was the other candidate; a deck was chosen
+  because a fall there needs no explaining (the deck catches you) and
+  the decks are where tools are taught. Whether the main building gets
+  something to climb is open.
+- **Climbing is the hand's own** (`hd_sim::climb`): a hand that closes
+  within 14 cm of a grip (a yellow hold, or the lip of a step) holds
+  it, and the game moves the player to keep that hand where it closed,
+  so pulling the hand down lifts the body. The last hand to close
+  leads; the other, if shut, holds on wherever it now is, so nothing
+  jumps when the leader opens. Nothing is simulated for it: there is no
+  body to collide, so it is pure arithmetic on the controllers, and
+  tested headless.
+- **Falling**: with neither hand on, off the ground, the body falls at
+  g to at most 9 m/s onto the floor under the head; a step walked off
+  on one's own feet is a fall too. Nothing is hurt; a fall is counted
+  and felt (a thump in both hands, the view dimmed a quarter while in
+  the air).
+- **The top is got over by letting go**: with the feet no more than
+  1.4 m under a ledge and the head at it or just short, opening the
+  hands stands the player on it. A real mantle (pressing down on a
+  ledge) needs a body the game does not have.
+- **She has the trainee fall on purpose first.** At the yellow band she
+  says to let go; the lesson is that the deck catches you, learned at
+  2 m and not at 15. A trainee who goes straight over the top instead
+  is not stopped.
+- **The line gun is the playground's harpoon** (P36): the hook holds
+  only in the orange plates, one high on each of the upper steps, and a
+  held hook pulls its rider up over the edge to that step and lets go.
+  A shot from the ground reaches the first plate, so a fall after the
+  gun is not a climb again.
+- **Nobody teleports up** in the Yard (`Game::may_land`), nor at all
+  while off the ground. Down is free.
+- **The summit looks out**: the walls stop at 13 m, so the last step
+  stands above the rim and the land the yard is cut into is seen all
+  round, with a pennant on a pole that is seen from the ground as the
+  thing to get to. Its card gives the time, the metres climbed by
+  hand and the falls.
+
+Played by the scripted body from the ground to the card
+(`playtests/deck6.txt`), which has verbs for it: `grab` on a hold or an
+edge, `heave`, `let go`, `fire`.

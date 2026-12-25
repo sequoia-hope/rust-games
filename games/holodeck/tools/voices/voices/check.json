@@ -192,6 +192,90 @@
    "score": 1.0,
    "want": "Wrong bin! Shiny on the right. Dull on the left."
   },
+  "deck6.1": {
+   "got": "Morning, deck six. We call this one the yard. Today, you go up.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Morning! Deck Six. We call this one the Yard. Today, you go up."
+  },
+  "deck6.2": {
+   "got": "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next.",
+   "ok": true,
+   "score": 1.0,
+   "want": "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next."
+  },
+  "deck6.3": {
+   "got": "Squeeze the grip to hold on. Open your hand to let go. That's all there is to it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Squeeze the grip to hold on. Open your hand to let go. That's all there is to it."
+  },
+  "deck6.done": {
+   "got": "And that's the top of the yard. Have a look around. You've earned it. Climb it again, or call it a day.",
+   "ok": true,
+   "score": 1.0,
+   "want": "And that's the top of the Yard! Have a look around, you've earned it. Climb it again, or call it a day."
+  },
+  "deck6.early": {
+   "got": "Straight over the top. Well, that was the next thing, anyway.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Straight over the top! Well, that was the next thing anyway."
+  },
+  "deck6.fall": {
+   "got": "Down you go. No harm done. Back up when you're ready.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Down you go! No harm done. Back up when you're ready."
+  },
+  "deck6.fell": {
+   "got": "There. That's the worst it gets in here, and now you know.",
+   "ok": true,
+   "score": 1.0,
+   "want": "There! That's the worst it gets in here, and now you know."
+  },
+  "deck6.gun": {
+   "got": "Now the easy way. Take the line gun from the stand, point it at the orange plate on the next rock up, and squeeze the trigger.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Now the easy way. Take the line gun from the stand. Point it at the orange plate on the next rock up, and squeeze the trigger."
+  },
+  "deck6.hooked": {
+   "got": "It's in. Keep hold of the gun. The line does the rest.",
+   "ok": true,
+   "score": 1.0,
+   "want": "It's in! Keep hold of the gun. The line does the rest."
+  },
+  "deck6.letgo": {
+   "got": "That's high enough for now. Now let go. Both hands. Go on. The deck will catch you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "That's high enough for now. Now let go. Both hands. Go on, the deck will catch you."
+  },
+  "deck6.next": {
+   "got": "One more. There's a plate on the last rock, higher up. Same again.",
+   "ok": true,
+   "score": 1.0,
+   "want": "One more. There's a plate on the last rock, higher up. Same again."
+  },
+  "deck6.over": {
+   "got": "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it.",
+   "ok": true,
+   "score": 1.0,
+   "want": "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it."
+  },
+  "deck6.refused": {
+   "got": "The hook only holds in the orange plates. Anywhere else, it just comes back.",
+   "ok": true,
+   "score": 1.0,
+   "want": "The hook only holds in the orange plates. Anywhere else, it just comes back."
+  },
+  "deck6.top": {
+   "got": "Back on the wall, and this time, go all the way up.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Back on the wall, and this time, go all the way up."
+  },
   "desk.ask": {
    "got": "Sign in, please. Close your hand on the pen by the sheet, and put a big X on the sheet in front of you.",
    "ok": true,
@@ -348,6 +432,30 @@
    "score": 1.0,
    "want": "The bow's on the bench, under the marker. Pick it up, or point at it, close your hand and flick."
   },
+  "hint.climb.gun": {
+   "got": "Hold the line gun pointed at an orange plate on the rock above you, and squeeze the trigger.",
+   "ok": true,
+   "score": 0.895,
+   "want": "Hold the line gun, point it at an orange plate on the rock above you, and squeeze the trigger."
+  },
+  "hint.climb.letgo": {
+   "got": "Open both hands and let go. The deck will catch you.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Open both hands and let go. The deck will catch you."
+  },
+  "hint.climb.top": {
+   "got": "Climb. The yellow holds to the edge at the top. Pull the edge down past your waist, then let go.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Climb the yellow holds to the edge at the top. Pull the edge down past your waist, then let go."
+  },
+  "hint.climb.wall": {
+   "got": "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand.",
+   "ok": true,
+   "score": 1.0,
+   "want": "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand."
+  },
   "hint.closer": {
    "got": "A bit far? Push a thumbstick forward, aim at the floor, and let go. Closer counts.",
    "ok": true,
@@ -439,10 +547,10 @@
    "want": "See the case up on that rock? There are no stairs. Stairs were last year's budget."
   },
   "pilot.1": {
-   "got": "Morning. That's the institute coming up through the haze. The big glass pavilion by the river.",
+   "got": "Morning. That's the institute down below us. The glass pavilion by the river is only the top of it. The rest goes down into the hill.",
    "ok": true,
    "score": 1.0,
-   "want": "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river."
+   "want": "Morning. That's the Institute, down below us. The glass pavilion by the river is only the top of it. The rest goes down into the hill."
   },
   "pilot.2": {
    "got": "Stay on your feet if you like. I do this twice a day, and nobody has spilled a thing.",

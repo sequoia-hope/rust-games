@@ -12,17 +12,27 @@ game*; DECISIONS H17). Each ends playable in the headset.
   its people, the X at the desk, the watch and its arrow; Deck 7 bigger
   on the inside (a trail of ranges ending at a bell), the program ending
   to show the room; lunch in the cafeteria; the day done. Nothing goes
-  wrong. *Built as the owner's second direction asked (H34 to H37), and
-  played through by the scripted body (below); not worn.*
+  wrong. *Built as the owner's second direction asked (H34 to H37);
+  worn by the owner on 2026-12-11, and what that found is in (H42, H45,
+  H46). Since then the opening is a six-sided glass shuttle with a
+  quiet first six seconds (H49), the land falls away west of the
+  pavilion to a much larger facility built down the hill (H48), and the
+  pavilion has an upper floor (H50): none of that worn yet.*
 - **Level 2. Deck 5, tentacles.** Day two: the trainee is in a mining
   suit whose arms are tentacles from the elbow, bending at the wrist with
   the hand and running on 18 inches past it, a spring-wire soft body
   (H38, H39). Its training is the owner's design: an ore belt, shiny
   rocks taken off it with the suckers at the right moment and dropped in
-  bins (H40). *Built and played by the scripted body; the belt not worn
-  yet.*
-- **Level 3 and on. More training decks** off the atrium: a power drill
-  and screws, rope skills. The owner's direction on the story comes
+  bins (H40). *Worn by the owner on 2026-12-11; what that found is in
+  (H43, H44, H47).*
+- **Level 3. Deck 6, the Yard.** Day three: climbing by the hands up a
+  rock face, a fall on purpose, over the top; then a line gun whose
+  hook holds in marked plates and pulls its rider up the next two rocks
+  to a summit over the quarry's rim (H51). *Built and played by the
+  scripted body; not worn.*
+- **Level 4 and on. More training decks** off the atrium: a power drill
+  and screws, rope skills; and somewhere for the facility down the hill
+  (H48) to be gone into. The owner's direction on the story comes
   first.
 - **Later: the Rule, the incident and the river.** The first chapter as
   it was built (M1) is cut from the game (H34) and is in the history.
@@ -265,7 +275,36 @@ suckers on the trigger, timed.
   a squeeze that bites on nothing says how far the nearest rock was.
   `tests/playthrough.rs` plays a shift through and runs another.
 
-**Known gaps**: walkers go round the pad while the shuttle is still
+**The facility, the opening, the upper floor and Deck 6** (2026-12-24),
+headless-tested and played by the scripted body, none of it worn:
+
+- The shuttle (H49): six sides of glass, a 24 s descent, the pilot
+  silent for the first 6 s and finished before touchdown; his first
+  line reworded and recorded again.
+- The hill and the Works (H48): `level::hill_y`, the rim at
+  `RIM_X`, hillside slabs no arc lands on; `hd_quest::works` draws five
+  stepped levels, the valley's yards, the lift's rails and cars; an
+  overlook out over the first roof; thinner haze.
+- The gallery (H50): the pavilion's upper floor over the decks' hulls,
+  a balcony, a ramp drawn as a stair.
+- Deck 6 (H51): `level::yard` (three steps, nine holds, the gun's
+  stand, two anchor plates), `hd_sim::climb` (grips, the body following
+  the hand, falling, standing up onto a ledge, the line's pull, the
+  lesson's six stages, a tally), 18 lines for Tamsin, recorded;
+  `hd_quest::yard` draws it, with the land round the rim and a pennant
+  on the summit; the menu skips to it, starts it again and leaves it;
+  its card at the top. The playground's harpoon now takes its plates
+  from the level (playground P36).
+- For agent testers: `grab` works on a hold or an edge, `heave` pulls
+  the holding hand down to the hip, `let go` opens both hands, `fire`
+  points what a hand holds at a thing and squeezes once; the body says
+  where it is on the rock. `playtests/deck6.txt` is the run,
+  `tests/playthrough.rs` plays it.
+
+**Known gaps**: nothing of H48 to H51 has been worn, so how the fall,
+the line's pull and the climb feel (and whether they sit well) is not
+known; the Works cannot be gone down to; Deck 6 is entered from the
+menu, not through its door; the yard's rock is plain boxes; walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's
 panel is the old wrist panel with an arrow beside it, not a face drawn
 on the watch; the case is a plain box; the guide outside the deck is a

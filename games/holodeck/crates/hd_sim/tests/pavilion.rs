@@ -3,11 +3,14 @@
 //! where it may not (through glass, into the river, out of a shut
 //! shuttle), and that the place is the size it is meant to be.
 
+mod common;
+
 use hd_sim::level::{self, ATRIUM, CABIN, DESK, DOORS_X, Part, RIVER_X, SHEET, SIGN_SPOT};
 use hd_sim::route::Net;
 use hd_sim::vp_sim::room::Surface;
 use hd_sim::vp_sim::{Tuning, Vec2, Vec3};
 use hd_sim::{Beat, Game};
+use std::f32::consts::PI;
 
 /// Where an arc thrown from chest height at `from` along `dir` comes down,
 /// if somewhere to stand.
@@ -247,9 +250,16 @@ fn the_pavilion_is_the_size_it_was_asked_to_be() {
         "it faces the signer, who is north of it"
     );
     assert!((SHEET.up().z - level::SHEET_TILT.cos()).abs() < 1e-4);
-    // The shuttle: a cabin 2.4 by 4 m, a step above its pad, the pad
-    // centred on it and the path running from the pad to the doors.
-    assert_eq!(level::CABIN_HALF, Vec2::new(1.2, 2.0));
+    // The shuttle: a six-sided cabin 4 m between its flat ends and wider
+    // between its corners, a step above its pad, the pad centred on it
+    // and the path running from the pad to the doors.
+    assert_eq!(level::CABIN_HALF.y, 2.0);
+    assert!((level::CABIN_HALF.x - 2.0 / (PI / 6.0).cos()).abs() < 1e-4);
+    assert!(
+        level::in_cabin_plan(CABIN.x + 2.2, CABIN.z, 0.0),
+        "a corner"
+    );
+    assert!(!level::in_cabin_plan(CABIN.x + 2.2, CABIN.z + 1.0, 0.0));
     let (p0, p1) = level::LANDING;
     assert_eq!(0.5 * (p0 + p1), Vec2::new(CABIN.x, CABIN.z));
     assert_eq!((level::PATH.0.y, level::PATH.1.y), (p1.y, a0.y));
@@ -266,14 +276,16 @@ fn glass_doors_and_the_shuttle_are_told_apart_and_all_of_it_collides() {
     assert_eq!(parts.len(), pieces.len());
     let count = |want: fn(&Part) -> bool| parts.iter().filter(|(_, p)| want(p)).count();
     // Panes: three in the north wall, three in the east (round the
-    // cafeteria's doorway), over the other decks, over the concourse's
-    // opening, and the cafeteria's window. Two windows in the shuttle.
-    assert_eq!(count(|p| *p == Part::Glass), 9);
-    assert_eq!(count(|p| *p == Part::ShuttleGlass), 2);
+    // cafeteria's doorway), over the concourse's opening, the
+    // cafeteria's window; the gallery's west and north glass and the two
+    // runs of its balcony's rail; the overlook's three rails. Seven in
+    // the shuttle: five whole sides and the two beside the hatch.
+    assert_eq!(count(|p| *p == Part::Glass), 15);
+    assert_eq!(count(|p| *p == Part::ShuttleGlass), 7);
     assert!(count(|p| *p == Part::Shuttle) >= 12);
     assert_eq!(count(|p| matches!(p, Part::DeckDoor(_))), 2);
     let glass = level::glass();
-    assert_eq!(glass.len(), 11);
+    assert_eq!(glass.len(), 22);
     for pane in &glass {
         assert!(pieces.contains(pane), "a pane the simulation does not hold");
         assert_eq!(pane.surface, Surface::Wall, "glass takes no landing");
@@ -298,18 +310,30 @@ fn glass_doors_and_the_shuttle_are_told_apart_and_all_of_it_collides() {
 fn the_land_goes_on_past_anything_seen_from_the_pad() {
     let g = Game::new(Tuning::default());
     let (l0, l1) = level::LAND;
-    // Ground a long way north and west of the pad; river and far bank
-    // beside it all the way up.
+    // Ground a long way north of the pad, and west as far as the rim;
+    // river and far bank beside it all the way up.
     for at in [
         Vec3::new(4.0, 0.0, l0.y + 2.0),
-        Vec3::new(l0.x + 2.0, 0.0, -34.0),
-        Vec3::new(l0.x + 2.0, 0.0, 10.0),
-        Vec3::new(-20.0, 0.0, -80.0),
+        Vec3::new(level::RIM_X + 2.0, 0.0, -50.0),
+        Vec3::new(level::RIM_X + 2.0, 0.0, 10.0),
+        Vec3::new(-10.0, 0.0, -80.0),
     ] {
         let l = g.sim.teleport_arc(at + Vec3::Y, Vec3::NEG_Y).landing;
         assert!(l.is_some_and(|l| l.ok()), "ground at {at}");
     }
+    // Over the rim the hill is there, and takes no landing.
     for at in [
+        Vec3::new(
+            level::RIM_X - 10.0,
+            level::hill_y(level::RIM_X - 10.0) + 2.0,
+            -60.0,
+        ),
+        Vec3::new(
+            level::RIM_X - 60.0,
+            level::hill_y(level::RIM_X - 60.0) + 2.0,
+            0.0,
+        ),
+        Vec3::new(l0.x + 2.0, level::VALLEY_Y + 2.0, 10.0),
         Vec3::new(0.5 * (RIVER_X.0 + RIVER_X.1), 0.0, l0.y + 2.0),
         Vec3::new(l1.x - 2.0, 1.0, l0.y + 2.0),
         Vec3::new(l1.x - 2.0, 1.0, 10.0),
@@ -428,4 +452,95 @@ fn a_level_takes_ink_on_its_own_board_and_none_without_one() {
     assert!(board == Some(SHEET) && strokes == 1 && rev > 0);
     let (board, strokes, rev) = write(None);
     assert!(board.is_none() && strokes == 0 && rev == 0);
+}
+
+/// The pavilion's upper floor is got to by its stair, an arc at a time,
+/// and stood on; and nobody arcs up onto it from the hall floor.
+#[test]
+fn the_gallery_is_reached_by_the_stair() {
+    let (mut g, mut h) = common::at(Beat::FindDeck);
+    let stair_z = ATRIUM.1.y - 0.5 * level::STAIR_WIDE;
+    h.go(
+        &mut g,
+        Vec3::new(level::STAIR_FOOT_X + 1.2, 0.0, stair_z),
+        0.8,
+    );
+    assert!(h.feet.y.abs() < 0.05, "at the stair's foot");
+    // Straight from the hall floor, nothing lands up there.
+    let eye = h.head().position;
+    for k in 0..=36 {
+        let a = (k as f32 * 2.5).to_radians();
+        for turn in [-0.6f32, -0.3, 0.0, 0.3] {
+            let dir = Vec3::new(-a.cos() * turn.cos(), a.sin(), a.cos() * turn.sin());
+            let from = h.feet + Vec3::new(-0.3, 1.9, 0.0);
+            if let Some(l) = g.sim.teleport_arc_seen(eye, from, dir).landing
+                && l.ok()
+                && g.may_land(l.at)
+            {
+                assert!(
+                    l.at.y < level::GALLERY_Y - 0.3,
+                    "an arc from the hall floor lands on the gallery at {}",
+                    l.at
+                );
+            }
+        }
+    }
+    // Up the stair: its middle, its head, and along the gallery.
+    let head_x = ATRIUM.0.x;
+    let at = |x: f32| {
+        let up = (level::STAIR_FOOT_X - x) / (level::STAIR_FOOT_X - head_x);
+        Vec3::new(x, level::GALLERY_Y * up.clamp(0.0, 1.0), stair_z)
+    };
+    h.go(&mut g, at(0.5 * (level::STAIR_FOOT_X + head_x)), 1.2);
+    assert!(h.feet.y > 0.8, "on the stair: {}", h.feet);
+    h.go(&mut g, at(head_x - 0.9), 1.0);
+    h.go(&mut g, level::GALLERY_SPOT, 1.0);
+    assert!(
+        (h.feet.y - level::GALLERY_Y).abs() < 0.05,
+        "on the gallery: {}",
+        h.feet
+    );
+    assert!(level::on_gallery(h.head().position));
+    assert!(level::in_atrium(h.head().position), "still in the pavilion");
+    assert!((level::floor_y(h.feet.x, h.feet.z) - level::GALLERY_Y).abs() < 1e-3);
+    // And down again, the way they came.
+    h.go(&mut g, at(head_x - 0.9), 1.0);
+    h.go(&mut g, at(0.5 * (level::STAIR_FOOT_X + head_x)), 1.2);
+    h.go(
+        &mut g,
+        Vec3::new(level::STAIR_FOOT_X + 1.2, 0.0, stair_z),
+        1.0,
+    );
+    assert!(h.feet.y.abs() < 0.05);
+}
+
+/// The terrace over the hill is walked out onto from the pad, and its
+/// rail is where the ground ends: no arc lands on the hillside.
+#[test]
+fn the_overlook_is_reached_and_the_hill_is_not() {
+    let (mut g, mut h) = common::at(Beat::FindDeck);
+    let (lo, hi) = level::LANDING;
+    h.stand(
+        &mut g,
+        Vec3::new(lo.x + 1.0, 0.0, 0.5 * (lo.y + hi.y)),
+        -PI / 2.0,
+    );
+    h.run(&mut g, 0.2);
+    h.go(&mut g, level::OVERLOOK_SPOT, 1.2);
+    assert!(h.feet.y.abs() < 0.05);
+    assert!(h.feet.x < level::RIM_X, "out over the hill: {}", h.feet);
+    let eye = h.head().position;
+    for k in 0..=30 {
+        let a = (-30.0 + k as f32 * 3.0f32).to_radians();
+        for turn in [-0.8f32, -0.4, 0.0, 0.4, 0.8] {
+            let dir = Vec3::new(-a.cos() * turn.cos(), a.sin(), a.cos() * turn.sin());
+            let from = h.feet + Vec3::new(-0.3, 1.3, 0.0);
+            if let Some(l) = g.sim.teleport_arc_seen(eye, from, dir).landing
+                && l.ok()
+                && g.may_land(l.at)
+            {
+                assert!(l.at.y > -0.2, "an arc lands down the hill at {}", l.at);
+            }
+        }
+    }
 }

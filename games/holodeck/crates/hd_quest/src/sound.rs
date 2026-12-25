@@ -158,6 +158,21 @@ pub fn story_sounds(game: &Game, head: Pose) -> Vec<AudioCommand> {
                     M::Whiffed { .. } => {}
                 }
             }
+            GameEvent::Climb(c) => {
+                use hd_sim::climb::ClimbEvent as C;
+                let palm = |h: usize| Some(game.sim.palm(h));
+                match c {
+                    C::Gripped { hand } => sfx(SoundId::Grab, palm(hand), 0.8),
+                    C::LetGo => sfx(SoundId::Release, None, 0.5),
+                    C::Fell { fell, at } => {
+                        sfx(SoundId::Bump, Some(at), (0.4 + 0.1 * fell).min(1.0))
+                    }
+                    C::ToppedOut { at } => sfx(SoundId::Catch, Some(at), 0.6),
+                    C::PullBegan { .. } => sfx(SoundId::ButtonOn, None, 0.5),
+                    C::PullEnded { .. } => sfx(SoundId::Bump, None, 0.4),
+                    C::Stage(_) => {}
+                }
+            }
             GameEvent::Beat(_)
             | GameEvent::Said(_)
             | GameEvent::Moved { .. }

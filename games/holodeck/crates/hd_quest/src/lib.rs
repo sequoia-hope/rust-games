@@ -15,6 +15,8 @@ pub mod mine_bay;
 pub mod play;
 pub mod sight;
 pub mod sound;
+pub mod works;
+pub mod yard;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stage;

@@ -424,3 +424,34 @@ fn the_same_morning_twice_is_the_same_morning() {
     let fresh = Game::new(Tuning::default());
     assert_ne!(a.people(), fresh.people());
 }
+
+/// Nobody speaks for the first seconds of the flight: there is the land
+/// to look at. And the pilot has finished before the shuttle is down.
+#[test]
+fn the_pilot_lets_the_player_look_before_speaking() {
+    let mut g = Game::new(Tuning::default());
+    let mut h = Hands::at(level::CABIN_START, level::CABIN_YAW);
+    let mut first = None;
+    let mut last_end = 0.0;
+    while !g.events.contains(&GameEvent::Touchdown) {
+        h.frame(&mut g);
+        if let Some(s) = g.saying() {
+            first.get_or_insert(g.time());
+            if ["pilot.1", "pilot.2"].contains(&s.line.id) {
+                last_end = g.time();
+            }
+        }
+        assert!(g.time() < 60.0);
+    }
+    let first = first.expect("the pilot spoke on the way down");
+    assert!(
+        first >= hd_sim::FIRST_WORD - 0.05,
+        "the first word came at {first} s"
+    );
+    assert!(lines_said(&h).starts_with(&["pilot.1", "pilot.2"]));
+    let down = g.time();
+    assert!(
+        last_end < down - 1.0,
+        "the pilot talks until {last_end} s; the shuttle is down at {down} s"
+    );
+}

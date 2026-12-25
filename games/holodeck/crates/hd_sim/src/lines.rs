@@ -81,7 +81,7 @@ pub const LINES: &[Line] = &[
     // The pilot, on the way down and on the pad.
     pilot(
         "pilot.1",
-        "Morning. That's the Institute coming up through the haze: the big glass pavilion by the river.",
+        "Morning. That's the Institute, down below us. The glass pavilion by the river is only the top of it. The rest goes down into the hill.",
     ),
     pilot(
         "pilot.2",
@@ -314,6 +314,63 @@ pub const LINES: &[Line] = &[
         "deck5.end",
         "And that's the shift! Not bad at all. Run it again, or call it a day.",
     ),
+    // Day three, Deck 6: the Yard. Climbing, falling, the line gun.
+    guide(
+        "deck6.1",
+        "Morning! Deck Six. We call this one the Yard. Today, you go up.",
+    ),
+    guide(
+        "deck6.2",
+        "See the yellow holds on the rock in front of you? Close your hand on one and pull yourself up. Then reach for the next.",
+    ),
+    guide(
+        "deck6.3",
+        "Squeeze the grip to hold on. Open your hand to let go. That's all there is to it.",
+    ),
+    guide(
+        "deck6.letgo",
+        "That's high enough for now. Now let go. Both hands. Go on, the deck will catch you.",
+    ),
+    guide(
+        "deck6.fell",
+        "There! That's the worst it gets in here, and now you know.",
+    ),
+    guide(
+        "deck6.top",
+        "Back on the wall, and this time, go all the way up.",
+    ),
+    guide(
+        "deck6.over",
+        "At the top, grab the edge, pull it down past your waist, and let go. You'll be standing on it.",
+    ),
+    guide(
+        "deck6.early",
+        "Straight over the top! Well, that was the next thing anyway.",
+    ),
+    guide(
+        "deck6.gun",
+        "Now the easy way. Take the line gun from the stand. Point it at the orange plate on the next rock up, and squeeze the trigger.",
+    ),
+    guide(
+        "deck6.hooked",
+        "It's in! Keep hold of the gun. The line does the rest.",
+    ),
+    guide(
+        "deck6.refused",
+        "The hook only holds in the orange plates. Anywhere else, it just comes back.",
+    ),
+    guide(
+        "deck6.next",
+        "One more. There's a plate on the last rock, higher up. Same again.",
+    ),
+    guide(
+        "deck6.fall",
+        "Down you go! No harm done. Back up when you're ready.",
+    ),
+    guide(
+        "deck6.done",
+        "And that's the top of the Yard! Have a look around, you've earned it. Climb it again, or call it a day.",
+    ),
     // Remarks at the belt, once each.
     guide(
         "deck5.ore",
@@ -413,6 +470,22 @@ pub const LINES: &[Line] = &[
     guide(
         "hint.eat",
         "Sit at a table, pick something up off your tray, and bring it to your mouth.",
+    ),
+    guide(
+        "hint.climb.wall",
+        "Close your hand on a yellow hold and pull it down to your waist. Then reach up for the next one with your other hand.",
+    ),
+    guide(
+        "hint.climb.letgo",
+        "Open both hands and let go. The deck will catch you.",
+    ),
+    guide(
+        "hint.climb.top",
+        "Climb the yellow holds to the edge at the top. Pull the edge down past your waist, then let go.",
+    ),
+    guide(
+        "hint.climb.gun",
+        "Hold the line gun, point it at an orange plate on the rock above you, and squeeze the trigger.",
     ),
     guide(
         "hint.tentacles",

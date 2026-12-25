@@ -45,6 +45,8 @@ use vp_sim::room::{Board, Level, Piece, PropKind, PropSpawn, Surface};
 pub const DECK: usize = 0;
 pub const WILD: usize = 1;
 pub const PAVILION: usize = 2;
+/// What Deck 6's yard holds (the line gun).
+pub const YARD_PROPS: usize = 3;
 
 /// Deck 7's inside: its middle, and half its width (x) and length (z).
 /// Seen only once its program has ended: a bare room of grid, bigger
@@ -198,6 +200,189 @@ pub fn deck5_blocks() -> Vec<(Vec3, Vec3)> {
     let mut out = Vec::new();
     deck5(&mut out);
     out.into_iter().map(|p| (p.center, p.half)).collect()
+}
+
+// ---------------------------------------------------------------------
+// Deck 6: the climbing deck, held a kilometre east of everything as the
+// others are held north and south (`Beat::Climb`). Its program is the
+// Yard: a walled yard open to the sky with three steps of rock in it,
+// each higher than the last. The first is climbed by its holds; the
+// other two are reached with the line gun (the playground's harpoon),
+// whose hook holds in the orange plate on each.
+// ---------------------------------------------------------------------
+
+const EX: f32 = 1000.0;
+/// Where Deck 6's program is held.
+pub const DECK6: Vec3 = Vec3::new(EX, 0.0, 0.0);
+/// Where a trainee stands in it, facing the first step (north).
+pub const YARD_SPOT: Vec3 = Vec3::new(EX, 0.0, -1.6);
+pub const YARD_YAW: f32 = 0.0;
+/// The yard's ground (x, z), and how high its walls are.
+pub const YARD: (Vec2, Vec2) = (Vec2::new(EX - 9.0, -17.0), Vec2::new(EX + 9.0, 6.0));
+pub const YARD_WALL: f32 = 13.0;
+/// The three steps: each from x to x, the z of its south face and of its
+/// north, and the height of its top. Each stands against the next.
+pub const STEPS: [(f32, f32, f32); 3] =
+    [(-4.0, -7.5, 4.6), (-7.5, -11.5, 9.6), (-11.5, -17.0, 15.0)];
+pub const STEP_X: (f32, f32) = (EX - 3.5, EX + 3.5);
+/// A hold on the first step's face: half its size. A hand closes on one
+/// from [`HOLD_REACH`] away.
+pub const HOLD_HALF: Vec3 = Vec3::new(0.09, 0.035, 0.05);
+pub const HOLD_REACH: f32 = 0.14;
+/// How many holds there are up the first step's face.
+pub const HOLDS: usize = 9;
+/// The band painted across that face: far enough up to be told to let
+/// go from.
+pub const BAND_Y: f32 = 2.9;
+
+/// Hold `k` of the first step's face, from the lowest: its middle. They
+/// zigzag up, a reach apart.
+pub fn hold(k: usize) -> Vec3 {
+    let side = if k.is_multiple_of(2) { -0.22 } else { 0.22 };
+    Vec3::new(EX + side, 1.0 + 0.42 * k as f32, STEPS[0].0 + HOLD_HALF.z)
+}
+
+/// Everything a hand can close on to climb: the holds, and the lip of
+/// each step's top (a rail along its south edge), as boxes (middle and
+/// half size).
+pub fn grips() -> Vec<(Vec3, Vec3)> {
+    let mut out: Vec<(Vec3, Vec3)> = (0..HOLDS).map(|k| (hold(k), HOLD_HALF)).collect();
+    for (face, _, top) in STEPS {
+        out.push((
+            Vec3::new(0.5 * (STEP_X.0 + STEP_X.1), top - 0.04, face - 0.02),
+            Vec3::new(0.5 * (STEP_X.1 - STEP_X.0), 0.06, 0.1),
+        ));
+    }
+    out
+}
+
+/// The line gun's stand on the first step, and where the gun lies on it.
+pub const GUN_STAND: Vec3 = Vec3::new(EX + 1.6, STEPS[0].2, -5.2);
+pub const GUN_STAND_HALF: Vec3 = Vec3::new(0.3, 0.45, 0.4);
+
+/// The plates the line gun's hook holds in: one high on the second
+/// step's face and one on the third's, and where each lands whoever it
+/// pulls up (on that step's top).
+pub fn yard_anchors() -> [vp_sim::room::Anchor; 2] {
+    let plate = |step: usize, x: f32| {
+        let (face, _, top) = STEPS[step];
+        vp_sim::room::Anchor {
+            plate: Vec3::new(EX + x, top - 0.75, face + 0.04),
+            normal: Vec3::Z,
+            stand: Vec3::new(EX + x, top, face - 0.9),
+        }
+    };
+    [plate(1, -0.9), plate(2, 0.9)]
+}
+
+/// Where the line gun lies on its stand.
+pub fn gun_spot() -> Vec3 {
+    GUN_STAND
+        + Vec3::new(
+            0.0,
+            2.0 * GUN_STAND_HALF.y + Model::Harpoon.rest_height() + 0.002,
+            0.14,
+        )
+}
+
+/// Which step's top is over (x, z).
+pub fn step_at(x: f32, z: f32) -> Option<usize> {
+    (x > STEP_X.0 && x < STEP_X.1)
+        .then(|| {
+            STEPS
+                .iter()
+                .position(|&(face, back, _)| z <= face && z > back)
+        })
+        .flatten()
+}
+
+/// How high the yard's floor is at (x, z): a step's top, or the ground.
+pub fn yard_floor(x: f32, z: f32) -> f32 {
+    let (lo, hi) = YARD;
+    if x < lo.x || x > hi.x || z < lo.y || z > hi.y {
+        // Out over the rim: the land the yard is cut into.
+        return YARD_WALL;
+    }
+    step_at(x, z).map_or(0.0, |k| STEPS[k].2)
+}
+
+/// The top of the last step: where the climb ends.
+pub fn on_summit(p: Vec3) -> bool {
+    let (face, back, top) = STEPS[2];
+    p.x > STEP_X.0 && p.x < STEP_X.1 && p.z < face && p.z > back && p.y > top - 0.3
+}
+
+/// Whether `p` is in Deck 6's yard.
+pub fn in_deck6(p: Vec3) -> bool {
+    p.x > EX - 50.0
+}
+
+/// The three steps' rock: sandstone, paler the higher it is.
+const YARD_ROCK: [[u8; 3]; 3] = [[172, 132, 96], [186, 148, 110], [198, 164, 126]];
+/// The yard's cut walls: grey, darker than the rock stood in it.
+const YARD_CUT: [u8; 3] = [98, 102, 106];
+
+/// The yard's pieces: its ground and walls, the three steps, the holds
+/// up the first, the gun's stand, the plates.
+fn yard(out: &mut Vec<Piece>) {
+    let (lo, hi) = YARD;
+    out.push(slab(
+        Vec3::new(lo.x, -0.4, lo.y),
+        Vec3::new(hi.x, 0.0, hi.y),
+        Surface::Floor,
+        CONCRETE,
+    ));
+    for (a, b) in [
+        (
+            Vec2::new(lo.x - 1.0, lo.y - 1.0),
+            Vec2::new(hi.x + 1.0, lo.y),
+        ),
+        (
+            Vec2::new(lo.x - 1.0, hi.y),
+            Vec2::new(hi.x + 1.0, hi.y + 1.0),
+        ),
+        (Vec2::new(lo.x - 1.0, lo.y), Vec2::new(lo.x, hi.y)),
+        (Vec2::new(hi.x, lo.y), Vec2::new(hi.x + 1.0, hi.y)),
+    ] {
+        out.push(slab(
+            Vec3::new(a.x, -0.4, a.y),
+            Vec3::new(b.x, YARD_WALL, b.y),
+            Surface::Wall,
+            YARD_CUT,
+        ));
+    }
+    for (k, (face, back, top)) in STEPS.into_iter().enumerate() {
+        out.push(slab(
+            Vec3::new(STEP_X.0, 0.0, back),
+            Vec3::new(STEP_X.1, top - 0.1, face),
+            Surface::Wall,
+            YARD_ROCK[k],
+        ));
+        out.push(slab(
+            Vec3::new(STEP_X.0, top - 0.1, back),
+            Vec3::new(STEP_X.1, top, face),
+            Surface::Floor,
+            STONE,
+        ));
+    }
+    for k in 0..HOLDS {
+        out.push(block(hold(k), HOLD_HALF, Surface::Wood, [236, 190, 60]));
+    }
+    out.push(block(
+        GUN_STAND + Vec3::Y * GUN_STAND_HALF.y,
+        GUN_STAND_HALF,
+        Surface::Metal,
+        STEEL,
+    ));
+    for a in yard_anchors() {
+        let h = vp_sim::room::ANCHOR_HALF;
+        out.push(block(
+            a.plate - a.normal * 0.02,
+            Vec3::new(h, h, 0.02),
+            Surface::Anchor,
+            [236, 120, 40],
+        ));
+    }
 }
 
 /// The range's own pieces: its ground and the rock about it, the gate's
@@ -577,6 +762,11 @@ pub enum Part {
     /// Deck 5, the tentacle deck: drawn only to whoever is in it, by the
     /// client's own meshes.
     Deck5,
+    /// The hillside below the rim: drawn by the client as the land it is
+    /// (`hd_quest::works`), not as this slab.
+    Hill,
+    /// Deck 6's yard: drawn only to whoever is in it.
+    Deck6,
 }
 
 /// Every fixed piece of the level and what it is: the complete collision
@@ -600,6 +790,9 @@ pub fn parts() -> Vec<(Piece, Part)> {
     let mut five = Vec::new();
     deck5(&mut five);
     out.extend(five.into_iter().map(|p| (p, Part::Deck5)));
+    let mut six = Vec::new();
+    yard(&mut six);
+    out.extend(six.into_iter().map(|p| (p, Part::Deck6)));
     out
 }
 
@@ -760,6 +953,8 @@ pub struct Props {
     /// Each food's bits ([`Food::ALL`]'s order): some in its pan, the
     /// rest out of sight until the pan wants filling.
     pub bits: [[usize; BITS]; FOODS],
+    /// Deck 6's line gun (the playground's harpoon), on its stand.
+    pub gun: usize,
 }
 
 impl Props {
@@ -959,9 +1154,18 @@ pub fn props() -> (Vec<PropSpawn>, Props) {
             )
         })
     });
+    let gun = put(
+        PropKind::Model(Model::Harpoon),
+        gun_spot(),
+        Quat::IDENTITY,
+        false,
+        YARD_PROPS,
+        [226, 120, 40],
+    );
     (
         out,
         Props {
+            gun,
             bow,
             arrows,
             rope_arrows,
@@ -990,6 +1194,7 @@ pub fn level() -> (Level, Props) {
             props,
             buttons: Vec::new(),
             board: Some(SHEET),
+            anchors: yard_anchors().to_vec(),
         },
         ids,
     )
@@ -1034,8 +1239,51 @@ pub fn gate_pose(open: f32) -> Pose {
 /// The whole of the land the simulation holds, from corner to corner
 /// (x, z): ground, river and far bank reach this far, so that nothing ends
 /// in view from the pad or the path. The client fogs the distance; from
-/// the shuttle on its way down the edges are 50 m and more off.
-pub const LAND: (Vec2, Vec2) = (Vec2::new(-60.0, -150.0), Vec2::new(80.0, 16.0));
+/// the shuttle on its way down the edges are 50 m and more off. West of
+/// [`RIM_X`] it is the hillside, which nobody stands on.
+pub const LAND: (Vec2, Vec2) = (Vec2::new(-104.0, -150.0), Vec2::new(80.0, 16.0));
+
+/// The rim: the pavilion stands on a shelf above a valley, and west of
+/// this line the ground falls away to the Works, the levels of the
+/// Institute that are built down the hill and into it, and the yards on
+/// the valley's floor ([`VALLEY_Y`], reached [`SLOPE_RUN`] m out).
+pub const RIM_X: f32 = -16.0;
+pub const VALLEY_Y: f32 = -48.0;
+pub const SLOPE_RUN: f32 = 88.0;
+/// How far back from the rim the ground stays level, m.
+pub const RIM_LIP: f32 = 2.0;
+
+/// How high the land is at `x`, the same all along the rim: level on the
+/// shelf, then over the lip a slope that is steepest at the top (some 45
+/// degrees: from the rim one looks down it) and eases onto the valley's
+/// floor.
+pub fn hill_y(x: f32) -> f32 {
+    let t = ((RIM_X - RIM_LIP - x) / (SLOPE_RUN - RIM_LIP)).clamp(0.0, 1.0);
+    GROUND_Y + (VALLEY_Y - GROUND_Y) * (1.0 - (1.0 - t).powf(1.7))
+}
+
+/// The overlook: a paved deck west of the pad that runs out from the rim
+/// over the roof of the first level below, to its edge (from the rim
+/// itself a hill this steep hides all that is on it), with a glass rail
+/// on the valley's side and at its ends, and the path to it from the
+/// pad. Nothing asks anyone to go there.
+pub const OVERLOOK_OUT: f32 = 12.4;
+pub const OVERLOOK: (Vec2, Vec2) = (
+    Vec2::new(RIM_X - OVERLOOK_OUT, -39.0),
+    Vec2::new(-11.5, -29.0),
+);
+pub const OVERLOOK_PATH: (Vec2, Vec2) = (Vec2::new(-11.5, -35.2), Vec2::new(-2.0, -32.8));
+/// The lift house at the rim, south of the overlook: the top of the lift
+/// down the hill to the lower levels (its middle on the ground, and half
+/// its size). Shut: staff only.
+pub const LIFT: Vec3 = Vec3::new(RIM_X + 1.6, 0.0, -26.6);
+pub const LIFT_HALF: Vec3 = Vec3::new(1.6, 1.6, 1.4);
+/// How high its rail is, and how thick.
+pub const RAIL_TOP: f32 = 1.1;
+pub const RAIL_THICK: f32 = 0.06;
+/// Where to stand at the rail to look down, and the way to face (west).
+pub const OVERLOOK_SPOT: Vec3 = Vec3::new(RIM_X - OVERLOOK_OUT + 0.8, 0.0, -34.0);
+pub const OVERLOOK_YAW: f32 = -FRAC_PI_2;
 
 /// The landing pad north of the pavilion (x, z), its top level with the
 /// path's and the atrium's floor (y = 0).
@@ -1044,25 +1292,29 @@ pub const LANDING: (Vec2, Vec2) = (Vec2::new(-2.0, -40.0), Vec2::new(10.0, -28.0
 pub const PATH: (Vec2, Vec2) = (Vec2::new(2.5, -28.0), Vec2::new(5.5, -21.5));
 
 /// The shuttle where it lands: the middle of its cabin's floor (a step
-/// above the pad), half the cabin's inside (x, z), its inside height, and
-/// how thick its hull is.
+/// above the pad). The cabin is six-sided, glass from the knee up on
+/// every side, flat to the north and to the south (the hatch): half its
+/// inside is [`CABIN_HALF`] (x: out to its east and west corners; z: to
+/// its flat ends), with its inside height and how thick its hull is.
 pub const CABIN: Vec3 = Vec3::new(4.0, 0.25, -34.0);
-pub const CABIN_HALF: Vec2 = Vec2::new(1.2, 2.0);
-pub const CABIN_HEIGHT: f32 = 2.3;
+pub const CABIN_HALF: Vec2 = Vec2::new(2.309_401, 2.0);
+pub const CABIN_HEIGHT: f32 = 2.6;
 pub const SHUTTLE_WALL: f32 = 0.1;
+/// How long each of its six sides is, inside.
+pub const CABIN_SIDE: f32 = CABIN_HALF.x;
 /// Where the new arrival stands in the cabin, and faces: the hatch (south,
 /// the way the shuttle flies in).
 pub const CABIN_START: Vec3 = Vec3::new(CABIN.x, CABIN.y, CABIN.z - 0.2);
 pub const CABIN_YAW: f32 = PI;
-/// The hatch's opening in the south wall: half its width, and its height
+/// The hatch's opening in the south side: half its width, and its height
 /// over the cabin's floor.
 pub const HATCH_HALF_WIDTH: f32 = 0.6;
 pub const HATCH_HEIGHT: f32 = 2.1;
 /// The hatch itself, a slab that fills the opening ([`hatch_pose`]): half
-/// its width, height and thickness. It has a window: in the slab's own
-/// frame, its middle (x, y) and half its width and height.
+/// its width, height and thickness. Most of it is window: in the slab's
+/// own frame, the window's middle (x, y) and half its width and height.
 pub const HATCH_HALF: Vec3 = Vec3::new(0.59, 1.04, 0.04);
-pub const HATCH_WINDOW: (Vec2, Vec2) = (Vec2::new(0.0, 0.3), Vec2::new(0.36, 0.42));
+pub const HATCH_WINDOW: (Vec2, Vec2) = (Vec2::new(0.0, 0.14), Vec2::new(0.45, 0.74));
 /// How far the hatch swings up about its top edge, radians: just past
 /// level, a canopy over the ramp.
 pub const HATCH_SWING: f32 = 1.66;
@@ -1070,16 +1322,39 @@ pub const HATCH_SWING: f32 = 1.66;
 /// half its width. Its slope is under 12 degrees.
 pub const RAMP_RUN: f32 = 1.2;
 pub const RAMP_HALF_WIDTH: f32 = 0.7;
-/// The windows in the cabin's two sides: from and to above its floor, and
-/// half their length about the cabin's middle.
-pub const SHUTTLE_WINDOW_Y: (f32, f32) = (0.85, 1.85);
-pub const SHUTTLE_WINDOW_HALF: f32 = 1.4;
+/// The glass in each of the cabin's sides: from and to above its floor.
+/// Below it is a sill to the knee, above it a rail's depth of hull.
+pub const SHUTTLE_WINDOW_Y: (f32, f32) = (0.42, 2.25);
+
+/// The way side `k` of the cabin faces, outward: 0 is the south side
+/// (the hatch), then round by the east (1 south-east, 2 north-east, 3
+/// north, 4 north-west, 5 south-west).
+pub fn cabin_side(k: usize) -> Quat {
+    Quat::from_rotation_y(k as f32 * PI / 3.0)
+}
+
+/// The middle of the glass in side `k` of the cabin (the south side's is
+/// the hatch's own window).
+pub fn cabin_window(k: usize) -> Vec3 {
+    Vec3::new(
+        CABIN.x,
+        CABIN.y + 0.5 * (SHUTTLE_WINDOW_Y.0 + SHUTTLE_WINDOW_Y.1),
+        CABIN.z,
+    ) + cabin_side(k) * Vec3::Z * CABIN_HALF.y
+}
+
+/// Whether (x, z) is within the cabin's six sides, `grown` m out from
+/// their inside faces.
+pub fn in_cabin_plan(x: f32, z: f32, grown: f32) -> bool {
+    let d = Vec3::new(x - CABIN.x, 0.0, z - CABIN.z);
+    (0..6).all(|k| d.dot(cabin_side(k) * Vec3::Z) < CABIN_HALF.y + grown)
+}
 
 /// The descent: where the cabin starts from its landed place (up, and
 /// back along its approach from the north), and how long it takes to come
 /// down, s.
 pub const DESCENT_FROM: Vec3 = Vec3::new(0.0, 40.0, -60.0);
-pub const DESCENT_SECS: f32 = 16.0;
+pub const DESCENT_SECS: f32 = 24.0;
 
 /// The cabin's offset from its landed place `t` seconds into the descent:
 /// a straight line down the glide slope with no turn in it, slowing all
@@ -1129,6 +1404,37 @@ pub const OTHER_DECK_DEPTH: f32 = 7.3;
 /// Half a deck door: thickness (x), height, width (z). Deck 7's own is a
 /// little thicker.
 pub const DECK_DOOR_HALF: Vec3 = Vec3::new(0.03, 1.1, 0.6);
+
+/// The pavilion's second level: a gallery along the atrium's west side,
+/// on the roofs of Decks 5 and 6, glass to the west (the valley and the
+/// Works below), with a balcony out over the atrium as far as
+/// [`BALCONY_X`] and a stair up to it along the atrium's south wall.
+/// Its floor's height, and its west edge.
+pub const GALLERY_Y: f32 = 3.8;
+pub const GALLERY_X: f32 = ATRIUM.0.x - OTHER_DECK_DEPTH;
+pub const BALCONY_X: f32 = -1.6;
+/// The stair: how wide it is (out from the south wall), and where its
+/// foot is (x). It rises west, to the gallery at the atrium's west wall,
+/// at under 28 degrees: a teleport arc lands on it.
+pub const STAIR_WIDE: f32 = 1.6;
+pub const STAIR_FOOT_X: f32 = 3.4;
+/// How high the gallery's and the stair's rails are.
+pub const BALUSTRADE: f32 = 1.1;
+/// Where to stand on the gallery to look out over the valley, and the
+/// way to face (west).
+pub const GALLERY_SPOT: Vec3 = Vec3::new(GALLERY_X + 0.9, GALLERY_Y, -13.5);
+pub const GALLERY_YAW: f32 = -FRAC_PI_2;
+
+/// Whether `p` is on the gallery or its balcony.
+pub fn on_gallery(p: Vec3) -> bool {
+    let (a0, a1) = ATRIUM;
+    p.y > GALLERY_Y - 0.5
+        && p.y < ATRIUM_HEIGHT
+        && p.x > GALLERY_X
+        && p.x < BALCONY_X
+        && p.z > a0.y
+        && p.z < a1.y
+}
 
 /// The sign-in desk: where it stands (the middle of its foot), and half
 /// its width, height and depth. The clerk stands behind it (south),
@@ -1199,19 +1505,103 @@ fn north(out: &mut Vec<(Piece, Part)>) {
     let mut plain = |lo: Vec3, hi: Vec3, surface: Surface, color: [u8; 3]| {
         out.push((slab(lo, hi, surface, color), Part::Plain));
     };
-    // The ground north of the old ground, and west of it.
+    // The ground north of the old ground, and west of it, as far as the
+    // rim.
     plain(
-        Vec3::new(l0.x, deep, l0.y),
+        Vec3::new(RIM_X, deep, l0.y),
         Vec3::new(g1.x, GROUND_Y, g0.y),
         Surface::Floor,
         GRASS,
     );
     plain(
-        Vec3::new(l0.x, deep, g0.y),
+        Vec3::new(RIM_X, deep, g0.y),
         Vec3::new(g0.x, GROUND_Y, g1.y),
         Surface::Floor,
         GRASS,
     );
+    // The hillside below the rim: tilted slabs along its line from the
+    // rim's lip to the valley's floor, and the floor on out, for whatever
+    // is thrown or shot over. No landing.
+    let mid_z = 0.5 * (l0.y + g1.y);
+    let wide = 0.5 * (g1.y - l0.y);
+    let outs = [
+        0.0,
+        RIM_LIP,
+        12.0,
+        26.0,
+        44.0,
+        64.0,
+        SLOPE_RUN,
+        SLOPE_RUN + 80.0,
+    ];
+    for pair in outs.windows(2) {
+        let at = |d: f32| Vec3::new(RIM_X - d, hill_y(RIM_X - d), mid_z);
+        let (top, foot) = (at(pair[0]), at(pair[1]));
+        let down = foot - top;
+        let turn = Quat::from_rotation_z((down.y / down.x).atan());
+        out.push((
+            Piece {
+                center: 0.5 * (top + foot) - turn * Vec3::Y * 0.5,
+                half: Vec3::new(0.5 * down.length(), 0.5, wide),
+                surface: Surface::Wall,
+                color: GRASS,
+                turn,
+            },
+            Part::Hill,
+        ));
+    }
+    let mut plain = |lo: Vec3, hi: Vec3, surface: Surface, color: [u8; 3]| {
+        out.push((slab(lo, hi, surface, color), Part::Plain));
+    };
+    // The overlook at the rim, its path from the pad, and its rail: along
+    // the valley's side and across both ends.
+    for (lo, hi) in [OVERLOOK, OVERLOOK_PATH] {
+        plain(
+            Vec3::new(lo.x, -0.1, lo.y),
+            Vec3::new(hi.x, 0.0, hi.y),
+            Surface::Floor,
+            PAVING,
+        );
+    }
+    plain(
+        LIFT - Vec3::new(LIFT_HALF.x, 0.1, LIFT_HALF.z),
+        LIFT + Vec3::new(LIFT_HALF.x, 2.0 * LIFT_HALF.y, LIFT_HALF.z),
+        Surface::Wall,
+        PLASTER,
+    );
+    plain(
+        LIFT + Vec3::new(-LIFT_HALF.x - 0.3, 2.0 * LIFT_HALF.y, -LIFT_HALF.z - 0.3),
+        LIFT + Vec3::new(
+            LIFT_HALF.x + 0.5,
+            2.0 * LIFT_HALF.y + 0.15,
+            LIFT_HALF.z + 0.3,
+        ),
+        Surface::Wall,
+        CONCRETE,
+    );
+    let (o0, o1) = OVERLOOK;
+    let t = RAIL_THICK;
+    let mut panes = Vec::new();
+    for (lo, hi) in [
+        (Vec2::new(o0.x, o0.y), Vec2::new(o0.x + t, o1.y)),
+        (Vec2::new(o0.x, o0.y), Vec2::new(RIM_X, o0.y + t)),
+        (Vec2::new(o0.x, o1.y - t), Vec2::new(RIM_X, o1.y)),
+    ] {
+        plain(
+            Vec3::new(lo.x, RAIL_TOP - 0.07, lo.y),
+            Vec3::new(hi.x, RAIL_TOP, hi.y),
+            Surface::Metal,
+            STEEL,
+        );
+        // Glass under the rail: nothing rolls off, and nobody's arc
+        // goes under it.
+        panes.push(slab(
+            Vec3::new(lo.x + 0.02, 0.0, lo.y + 0.02),
+            Vec3::new(hi.x - 0.02, RAIL_TOP - 0.07, hi.y - 0.02),
+            Surface::Wall,
+            PANE,
+        ));
+    }
     // The river on up, and the far bank on up and out east: no landing.
     plain(
         Vec3::new(RIVER_X.0, BED_Y - 0.2, l0.y),
@@ -1239,76 +1629,90 @@ fn north(out: &mut Vec<(Piece, Part)>) {
             color,
         );
     }
+    out.extend(panes.into_iter().map(|p| (p, Part::Glass)));
 }
 
-/// The shuttle on the pad: a cabin with a window in each side, a hatch's
-/// opening in its south end and a ramp down from it.
+/// The shuttle on the pad: a six-sided cabin, glass from the knee up all
+/// round, the hatch's opening in its south side and a ramp down from it.
 fn shuttle(out: &mut Vec<(Piece, Part)>) {
-    let (c, h, w) = (CABIN, CABIN_HALF, SHUTTLE_WALL);
-    let top = c.y + CABIN_HEIGHT;
-    let (x0, x1, z0, z1) = (c.x - h.x, c.x + h.x, c.z - h.y, c.z + h.y);
-    let mut hull = |lo: Vec3, hi: Vec3, surface: Surface| {
-        out.push((slab(lo, hi, surface, SHUTTLE_HULL), Part::Shuttle));
+    let (c, w) = (CABIN, SHUTTLE_WALL);
+    let (apothem, side) = (CABIN_HALF.y, CABIN_SIDE);
+    let top = CABIN_HEIGHT;
+    // A box in side `k`'s own frame: along the side from `u0` to `u1`,
+    // above the cabin's floor from `y0` to `y1`, `thick` through.
+    let wall = |k: usize, u: (f32, f32), y: (f32, f32), thick: f32, surface, part| {
+        let turn = cabin_side(k);
+        let mid = Vec3::new(0.5 * (u.0 + u.1), 0.5 * (y.0 + y.1), apothem + 0.5 * w);
+        (
+            Piece {
+                center: c + turn * mid,
+                half: Vec3::new(0.5 * (u.1 - u.0), 0.5 * (y.1 - y.0), 0.5 * thick),
+                surface,
+                color: if part == Part::ShuttleGlass {
+                    PANE
+                } else {
+                    SHUTTLE_HULL
+                },
+                turn,
+            },
+            part,
+        )
     };
-    // Floor, roof, the north end.
-    hull(
-        Vec3::new(x0 - w, 0.0, z0 - w),
-        Vec3::new(x1 + w, c.y, z1 + w),
-        Surface::Floor,
-    );
-    hull(
-        Vec3::new(x0 - w, top, z0 - w),
-        Vec3::new(x1 + w, top + w, z1 + w),
-        Surface::Metal,
-    );
-    hull(
-        Vec3::new(x0 - w, c.y, z0 - w),
-        Vec3::new(x1 + w, top, z0),
-        Surface::Metal,
-    );
-    // The south end, about the hatch.
-    let (hx, hy) = (HATCH_HALF_WIDTH, c.y + HATCH_HEIGHT);
-    hull(
-        Vec3::new(x0 - w, c.y, z1),
-        Vec3::new(c.x - hx, top, z1 + w),
-        Surface::Metal,
-    );
-    hull(
-        Vec3::new(c.x + hx, c.y, z1),
-        Vec3::new(x1 + w, top, z1 + w),
-        Surface::Metal,
-    );
-    hull(
-        Vec3::new(c.x - hx, hy, z1),
-        Vec3::new(c.x + hx, top, z1 + w),
-        Surface::Metal,
-    );
-    // The sides, about their windows.
-    let (wy0, wy1) = (c.y + SHUTTLE_WINDOW_Y.0, c.y + SHUTTLE_WINDOW_Y.1);
-    let (wz0, wz1) = (c.z - SHUTTLE_WINDOW_HALF, c.z + SHUTTLE_WINDOW_HALF);
-    let mut panes = Vec::new();
-    for (a, b) in [(x0 - w, x0), (x1, x1 + w)] {
-        hull(Vec3::new(a, c.y, z0), Vec3::new(b, wy0, z1), Surface::Metal);
-        hull(Vec3::new(a, wy1, z0), Vec3::new(b, top, z1), Surface::Metal);
-        hull(
-            Vec3::new(a, wy0, z0),
-            Vec3::new(b, wy1, wz0),
-            Surface::Metal,
-        );
-        hull(
-            Vec3::new(a, wy0, wz1),
-            Vec3::new(b, wy1, z1),
-            Surface::Metal,
-        );
-        panes.push(slab(
-            Vec3::new(a + 0.03, wy0, wz0),
-            Vec3::new(b - 0.03, wy1, wz1),
-            Surface::Wall,
-            PANE,
-        ));
+    // The floor and the roof: three boxes each, one across each pair of
+    // opposite sides, which together are the six-sided plate.
+    let out_to = apothem + w;
+    for k in 0..3 {
+        let turn = cabin_side(k);
+        for (y0, y1, surface) in [
+            (0.0, c.y, Surface::Floor),
+            (c.y + top, c.y + top + w, Surface::Metal),
+        ] {
+            out.push((
+                Piece {
+                    center: Vec3::new(c.x, 0.5 * (y0 + y1), c.z),
+                    half: Vec3::new(0.5 * side + 0.577 * w, 0.5 * (y1 - y0), out_to),
+                    surface,
+                    color: SHUTTLE_HULL,
+                    turn,
+                },
+                Part::Shuttle,
+            ));
+        }
     }
-    out.extend(panes.into_iter().map(|p| (p, Part::ShuttleGlass)));
+    // The sides: a sill, glass, and hull over it. The south side has the
+    // hatch's opening in its middle.
+    let (wy0, wy1) = SHUTTLE_WINDOW_Y;
+    let reach = 0.5 * side + 0.577 * w;
+    let hx = HATCH_HALF_WIDTH;
+    for k in 0..6 {
+        let spans: &[(f32, f32)] = if k == 0 {
+            &[(-reach, -hx), (hx, reach)]
+        } else {
+            &[(-reach, reach)]
+        };
+        for &u in spans {
+            out.push(wall(k, u, (0.0, wy0), w, Surface::Metal, Part::Shuttle));
+            out.push(wall(k, u, (wy1, top), w, Surface::Metal, Part::Shuttle));
+            out.push(wall(
+                k,
+                u,
+                (wy0, wy1),
+                w - 0.06,
+                Surface::Wall,
+                Part::ShuttleGlass,
+            ));
+        }
+    }
+    out.push(wall(
+        0,
+        (-hx, hx),
+        (HATCH_HEIGHT, top),
+        w,
+        Surface::Metal,
+        Part::Shuttle,
+    ));
     // The ramp: a floor, tilted down to the pad.
+    let z1 = c.z + apothem;
     let (rise, run) = (c.y, RAMP_RUN);
     let turn = Quat::from_rotation_x((rise / run).atan());
     let thick = 0.03;
@@ -1342,7 +1746,7 @@ fn atrium(out: &mut Vec<(Piece, Part)>) {
         Part::Plain,
     );
     put(
-        Vec3::new(a0.x - g, top, a0.y - g),
+        Vec3::new(GALLERY_X - g, top, a0.y - g),
         Vec3::new(a1.x + g, top + 0.2, a1.y + g),
         Surface::Wall,
         CONCRETE,
@@ -1402,13 +1806,104 @@ fn atrium(out: &mut Vec<(Piece, Part)>) {
             Part::DeckDoor(number),
         );
     }
+    // The gallery on their roofs: its floor, the balcony out over the
+    // atrium (short of the stair), glass to the west and the north, a
+    // wall to the south.
+    let (gx, gy) = (GALLERY_X, GALLERY_Y);
+    let stair_z = a1.y - STAIR_WIDE;
     put(
-        Vec3::new(a0.x - g, OTHER_DECK_HEIGHT, a0.y - g),
-        Vec3::new(a0.x, top, a1.y),
+        Vec3::new(gx, OTHER_DECK_HEIGHT, a0.y),
+        Vec3::new(a0.x, gy, a1.y),
+        Surface::Floor,
+        STONE,
+        Part::Plain,
+    );
+    put(
+        Vec3::new(a0.x, gy - 0.25, a0.y),
+        Vec3::new(BALCONY_X, gy, stair_z),
+        Surface::Floor,
+        STONE,
+        Part::Plain,
+    );
+    put(
+        Vec3::new(gx - g, gy, a0.y - g),
+        Vec3::new(gx, top, a1.y),
         Surface::Wall,
         PANE,
         Part::Glass,
     );
+    put(
+        Vec3::new(gx, gy, a0.y - g),
+        Vec3::new(a0.x, top, a0.y),
+        Surface::Wall,
+        PANE,
+        Part::Glass,
+    );
+    put(
+        Vec3::new(gx - g, OTHER_DECK_HEIGHT, a1.y),
+        Vec3::new(a0.x - g, top, a1.y + g),
+        Surface::Wall,
+        PLASTER,
+        Part::Plain,
+    );
+    // The balcony's glass rail, along its edge and back to the wall at
+    // the head of the stair.
+    put(
+        Vec3::new(BALCONY_X - 0.05, gy, a0.y),
+        Vec3::new(BALCONY_X, gy + BALUSTRADE, stair_z),
+        Surface::Wall,
+        PANE,
+        Part::Glass,
+    );
+    put(
+        Vec3::new(a0.x, gy, stair_z),
+        Vec3::new(BALCONY_X, gy + BALUSTRADE, stair_z + 0.05),
+        Surface::Wall,
+        PANE,
+        Part::Glass,
+    );
+    // Two benches at the west glass.
+    for z in [-17.4, -9.6] {
+        put(
+            Vec3::new(gx + 1.5, gy, z - 0.9),
+            Vec3::new(gx + 2.0, gy + 0.44, z + 0.9),
+            Surface::Wood,
+            TIMBER,
+            Part::Plain,
+        );
+    }
+    // The stair: to the simulation a ramp, from its foot up west to the
+    // gallery, and a rail along its open side.
+    let (foot, head) = (
+        Vec3::new(STAIR_FOOT_X, 0.0, a1.y - 0.5 * STAIR_WIDE),
+        Vec3::new(a0.x, gy, a1.y - 0.5 * STAIR_WIDE),
+    );
+    let rise = head - foot;
+    let turn = Quat::from_rotation_z(-(rise.y / -rise.x).atan());
+    let thick = 0.08;
+    out.push((
+        Piece {
+            center: 0.5 * (foot + head) - turn * Vec3::Y * thick,
+            half: Vec3::new(0.5 * rise.length(), thick, 0.5 * STAIR_WIDE),
+            surface: Surface::Floor,
+            color: STONE,
+            turn,
+        },
+        Part::Plain,
+    ));
+    out.push((
+        Piece {
+            center: 0.5 * (foot + head) + Vec3::new(0.0, BALUSTRADE, -0.5 * STAIR_WIDE),
+            half: Vec3::new(0.5 * rise.length(), 0.03, 0.03),
+            surface: Surface::Metal,
+            color: STEEL,
+            turn,
+        },
+        Part::Plain,
+    ));
+    let mut put = |lo: Vec3, hi: Vec3, surface: Surface, color: [u8; 3], part: Part| {
+        out.push((slab(lo, hi, surface, color), part));
+    };
     // South: the wall shared with Deck 7 (as thick as the gap between
     // them), a stub east of the concourse, and glass over the opening
     // above the concourse's roof.
@@ -1636,17 +2131,21 @@ fn cafeteria(out: &mut Vec<(Piece, Part)>) {
 /// Whether `p` is inside the atrium.
 pub fn in_atrium(p: Vec3) -> bool {
     let (a0, a1) = ATRIUM;
-    p.x > a0.x && p.x < a1.x && p.z > a0.y && p.z < a1.y && p.y > -0.5 && p.y < ATRIUM_HEIGHT
+    on_gallery(p)
+        || (p.x > a0.x
+            && p.x < a1.x
+            && p.z > a0.y
+            && p.z < a1.y
+            && p.y > -0.5
+            && p.y < ATRIUM_HEIGHT)
 }
 
 /// Whether `p` is inside the shuttle (its cabin and the thickness of its
 /// hull) where it stands on the pad.
 pub fn in_cabin(p: Vec3) -> bool {
-    let (c, h, w) = (CABIN, CABIN_HALF, SHUTTLE_WALL);
-    (p.x - c.x).abs() < h.x + w
-        && (p.z - c.z).abs() < h.y + w
+    in_cabin_plan(p.x, p.z, SHUTTLE_WALL)
         && p.y > 0.0
-        && p.y < c.y + CABIN_HEIGHT + w
+        && p.y < CABIN.y + CABIN_HEIGHT + SHUTTLE_WALL
 }
 
 /// How high the floor or the ground is at (x, z), for whoever walks
@@ -1657,18 +2156,22 @@ pub fn floor_y(x: f32, z: f32) -> f32 {
         DECK_CENTER - DECK_HALF - Vec2::splat(WALL),
         DECK_CENTER + DECK_HALF + Vec2::splat(WALL),
     );
-    let cabin = (
-        Vec2::new(CABIN.x, CABIN.z) - CABIN_HALF,
-        Vec2::new(CABIN.x, CABIN.z) + CABIN_HALF,
-    );
-    if within(cabin) {
+    if x > GALLERY_X && x < ATRIUM.0.x && z > ATRIUM.0.y && z < ATRIUM.1.y {
+        GALLERY_Y
+    } else if in_cabin_plan(x, z, 0.0) {
         CABIN.y
+    } else if within(OVERLOOK) {
+        0.0
+    } else if x < RIM_X {
+        hill_y(x)
     } else if within(LANDING)
+        || within(OVERLOOK_PATH)
         || within(PATH)
         || within(ATRIUM)
         || within(CONCOURSE)
         || within(CAFE)
         || within(deck)
+        || within(YARD)
         || within(RANGE)
     {
         0.0

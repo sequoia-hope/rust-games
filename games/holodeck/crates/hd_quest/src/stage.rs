@@ -52,6 +52,8 @@ pub struct Stage {
     portal_items: Vec<Item>,
     portal_plug: Vec<Item>,
     deck5: MeshId,
+    /// Deck 6's program, the Yard.
+    yard: MeshId,
     /// Built again each frame: the tentacles, in Deck 5.
     tentacles: MeshId,
     tentacle_band: MeshId,
@@ -104,6 +106,7 @@ impl Stage {
             portal_items: Vec::new(),
             portal_plug: Vec::new(),
             deck5: r.upload(&meshes::deck5_room())?,
+            yard: r.upload(&crate::yard::yard())?,
             tentacles: r.upload(&empty)?,
             tentacle_band: r.upload(&meshes::tentacle_band(hd_sim::tentacle::RADIUS))?,
             suit_cuff: r.upload(&meshes::suit_cuff(hd_sim::tentacle::RADIUS))?,
@@ -177,7 +180,9 @@ impl Stage {
         let place = play.in_program();
         // In Deck 5: its room, and nothing of the world either.
         let five = level::in_deck5(head);
-        let apart = place || five;
+        // In Deck 6: its yard.
+        let six = level::in_deck6(head);
+        let apart = place || five || six;
         let see_through = |a: f32| Vec4::new(0.0, 0.0, 0.0, a);
         // A mesh built about the world's origin, far from which the
         // player may stand: never culled by its origin's distance.
@@ -196,7 +201,8 @@ impl Stage {
                 k == ids.hatch || k == ids.door || k == ids.watch || k == ids.bell || ids.bird(k);
             let outside = p.held.is_none()
                 && (level::in_program(p.pose.position) != place
-                    || level::in_deck5(p.pose.position) != five);
+                    || level::in_deck5(p.pose.position) != five
+                    || level::in_deck6(p.pose.position) != six);
             if own || flying || outside {
                 p.hidden = true;
             }
@@ -221,6 +227,11 @@ impl Stage {
         }
         parts.extend(scene::impact_parts(&sim.impact_views()));
         parts.extend(scene::rope_parts(&sim.rope_views(), head));
+        // The line gun's hook and line, and where a hook fired now would
+        // go: green into a plate, red anywhere else.
+        if six {
+            parts.extend(scene::harpoon_parts(sim));
+        }
         if let Some(at) = play.marker() {
             parts.extend(scene::objective_marker_parts(at, head, play.time));
         }
@@ -240,6 +251,9 @@ impl Stage {
             let mut grid = fixed(self.grid).srgb(deck_color);
             grid.color *= deck_level * (1.0 + 2.5 * flare);
             items.push(grid);
+        }
+        if six {
+            items.push(fixed(self.yard));
         }
         if five {
             items.push(fixed(self.deck5));
@@ -647,8 +661,6 @@ pub fn light(play: &Play) -> Light {
     let high = play.game.descent().map_or(0.0, |o| {
         (o.length() / DESCENT_FROM.length()).clamp(0.0, 1.0)
     });
-    // The range is wide open: the air clearer, to see its hills.
-    let open = if play.in_program() { 0.6 } else { 1.0 };
     // Deck 5's program: space, airless and black, a hard low sun, the
     // bay's lamps for what the sun misses.
     if level::in_deck5(play.head.position) {
@@ -669,7 +681,9 @@ pub fn light(play: &Play) -> Light {
         exposure: 0.62,
         zenith: Vec3::new(0.26, 0.46, 0.74),
         horizon: Vec3::new(0.72, 0.82, 0.78),
-        fog: 0.009 * open + 0.012 * high,
+        // A little haze aloft, and no more: the way down is the one
+        // time the whole place is seen at once.
+        fog: if play.in_program() { 0.0054 } else { 0.0042 } + 0.001 * high,
         ground: Vec3::new(0.2, 0.26, 0.16),
         // A breeze.
         wind: 0.12,

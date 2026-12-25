@@ -60,12 +60,9 @@ wait 8
 look case
 arrow rope
 shoot case
-pull 16
-pull 4
+pull 20
 # Paper birds out of the case: three of them.
 wait 5
-arrow
-shoot bird
 arrow
 shoot bird
 arrow

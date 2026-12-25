@@ -629,3 +629,19 @@ the hands rather than taking one block of it.
   lumps collide as convex hulls. They grip (friction 1.0) and roll little
   (angular damping 3), so a tray carried with food on it keeps it.
 - **`Model::Tray`**: a plate with a 2.6 cm rim all round.
+
+## P36. A level brings its own anchor plates (2026-12-24)
+
+Holodeck's climbing deck uses the harpoon, and the harpoon's hook knew
+only the tower's three plates (`room::ANCHORS`).
+
+- **`room::Level::anchors`**: the plates a hook holds in, as the level
+  has them. `Level::playground()` carries `room::ANCHORS`, so the
+  playground is as it was; a level with none has nothing for a hook to
+  hold in. `Event::Hooked`'s `anchor` is an index into the level's.
+- **`Sim::anchors()`** gives them back, for a game that pulls its
+  player up to a plate's `stand` itself, as the playground's client
+  does.
+
+A `Level` built field by field needs the new field (or
+`..Level::default()`).

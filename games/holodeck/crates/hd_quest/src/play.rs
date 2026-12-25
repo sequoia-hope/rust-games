@@ -103,6 +103,8 @@ pub struct Play {
     reported: bool,
     /// How many shifts at the belt have had their card.
     shifts_reported: u32,
+    /// Whether this climb's card has been shown.
+    climb_reported: bool,
     /// How long since the program ended and the room showed, s (`None`
     /// before).
     pub revealed: Option<f32>,
@@ -139,6 +141,7 @@ impl Play {
             recorded: false,
             reported: false,
             shifts_reported: 0,
+            climb_reported: false,
             revealed: None,
             hide_down: false,
             solids: Solids::of_level(),
@@ -379,6 +382,14 @@ impl Play {
             self.shifts_reported = self.game.mine().shifts;
             self.menu = Some(Panel::shift(self.head, &t));
         }
+        // And a climb's, at the top.
+        if self.menu.is_none()
+            && !self.climb_reported
+            && let Some(t) = self.game.climb_report()
+        {
+            self.climb_reported = true;
+            self.menu = Some(Panel::climb(self.head, &t));
+        }
         let points = self.task_points();
         self.subtitle
             .step(self.game.saying(), self.head, &points, &self.solids, dt);
@@ -423,11 +434,26 @@ impl Play {
                 self.menu = None;
                 self.notices.push("another shift".into());
             }
-            // Out of Deck 5: back in the station, day one done.
+            // Out of a deck: back in the station, day one done.
             Pick::Leave => {
                 self.skip_to(Beat::DayDone, head);
                 self.menu = None;
-                self.notices.push("left Deck 5".into());
+                self.notices.push("left the deck".into());
+            }
+            // Day three: Deck 6, wherever the day had got to.
+            Pick::DayThree => {
+                self.skip_to(Beat::Climb, head);
+                self.menu = None;
+                self.reported = true;
+                self.climb_reported = false;
+                self.notices.push("on to Deck 6".into());
+            }
+            Pick::Climb => {
+                self.game.another_climb();
+                self.stand(level::YARD_SPOT, level::YARD_YAW, head);
+                self.menu = None;
+                self.climb_reported = false;
+                self.notices.push("the climb again".into());
             }
             Pick::Card => {
                 self.menu = self
@@ -536,9 +562,35 @@ impl Play {
                         if open { "opens" } else { "shuts" }
                     ));
                 }
+                // (A climber is moved every frame: nothing to note.)
                 GameEvent::Moved { by } => {
-                    self.notices
-                        .push(format!("moved by ({:.0}, {:.0}, {:.0})", by.x, by.y, by.z));
+                    if by.length() > 3.0 {
+                        self.notices
+                            .push(format!("moved by ({:.0}, {:.0}, {:.0})", by.x, by.y, by.z));
+                    }
+                }
+                GameEvent::Climb(c) => {
+                    use hd_sim::climb::ClimbEvent as C;
+                    match c {
+                        C::Gripped { hand } => self.jolt[hand] = self.jolt[hand].max(0.5),
+                        C::LetGo => {}
+                        C::Fell { fell, .. } => {
+                            let hard = (0.3 + 0.12 * fell).min(1.0);
+                            self.jolt = [hard; 2];
+                            self.notices.push(format!("fell {fell:.1} m"));
+                        }
+                        C::ToppedOut { .. } => {
+                            self.jolt = [0.4; 2];
+                            self.notices.push("up onto the ledge".into());
+                        }
+                        C::PullBegan { anchor } => {
+                            self.jolt = [0.6; 2];
+                            self.notices
+                                .push(format!("the line pulls to plate {anchor}"));
+                        }
+                        C::PullEnded { .. } => self.jolt = [0.4; 2],
+                        C::Stage(s) => self.notices.push(format!("the climb: {s:?}")),
+                    }
                 }
                 GameEvent::ProgramStarted => {
                     self.notices.push("into Deck 7's program".into());
@@ -628,7 +680,16 @@ impl Play {
             Some(t) if t < ROOM_IN => 1.0 - t / ROOM_IN,
             _ => 0.0,
         };
-        going.max(ending).max(room)
+        // A fall and a ride up the line: dimmed a little, for comfort.
+        let climb = self.game.climb();
+        let moved = if climb.pulled() {
+            vp_quest::play::PULL_DIM
+        } else if climb.falling() {
+            0.25
+        } else {
+            0.0
+        };
+        going.max(ending).max(room).max(moved)
     }
 
     /// The haptics this frame: amplitude a hand.
@@ -825,6 +886,27 @@ impl Play {
             }
             Beat::Eat => {
                 out.extend(lying(g.props.tray));
+            }
+            // The next thing to take: a hold, the lip, the gun, a plate.
+            Beat::Climb => {
+                use hd_sim::climb::Stage;
+                let anchors = level::yard_anchors();
+                match g.climb().stage {
+                    Stage::Wall | Stage::LetGo | Stage::Top => {
+                        let feet = g.climb().feet().unwrap_or(0.0);
+                        out.extend(
+                            (0..level::HOLDS)
+                                .map(level::hold)
+                                .filter(|h| h.y > feet + 0.8 && h.y < feet + 2.3),
+                        );
+                    }
+                    Stage::Gun => {
+                        out.extend(lying(g.props.gun));
+                        out.push(anchors[0].plate);
+                    }
+                    Stage::Tower => out.push(anchors[1].plate),
+                    Stage::Done => {}
+                }
             }
             // Your own arms, down to their tips.
             Beat::Tentacles => {

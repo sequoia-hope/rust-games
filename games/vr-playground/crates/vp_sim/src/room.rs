@@ -403,6 +403,11 @@ pub struct Level {
     /// put something solid behind its face (`Surface::Board` is slick).
     /// `None`: nothing takes ink.
     pub board: Option<Board>,
+    /// The anchor plates a harpoon's hook holds in (`Event::Hooked`'s
+    /// `anchor` is an index into these). The level's pieces should put a
+    /// plate where each one is ([`Surface::Anchor`], [`ANCHOR_HALF`]
+    /// square).
+    pub anchors: Vec<Anchor>,
 }
 
 impl Level {
@@ -413,6 +418,7 @@ impl Level {
             props: props(),
             buttons: buttons(),
             board: Some(BOARD),
+            anchors: ANCHORS.to_vec(),
         };
         level.pieces.extend(bow_pieces());
         level.pieces.extend(gun_pieces());

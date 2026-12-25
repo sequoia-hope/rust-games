@@ -184,9 +184,16 @@ fn wooded(x: f32, z: f32) -> bool {
     let pavilion =
         within(ATRIUM.0 - Vec2::X * OTHER_DECK_DEPTH, ATRIUM.1, 2.6) || within(CAFE.0, CAFE.1, 2.6);
     let pad = within(LANDING.0, LANDING.1, 3.2) || within(PATH.0, PATH.1, 2.6);
+    // Nothing grows on the hill below the rim, on the overlook or its
+    // path, or between the pad and the rim, where the valley is seen
+    // from.
+    let rim = x < RIM_X + 1.5
+        || within(OVERLOOK.0, OVERLOOK.1, 2.6)
+        || within(OVERLOOK_PATH.0, OVERLOOK_PATH.1, 2.2)
+        || (x < LANDING.0.x && z < ATRIUM.0.y - 1.0 && z > LANDING.0.y - 14.0);
     // The glide slope comes in from the north over the pad's middle.
     let approach = z < LANDING.1.y && (x - CABIN.x).abs() < 10.0;
-    !(deck || concourse || meadow || river || pavilion || pad || approach)
+    !(deck || concourse || meadow || river || pavilion || pad || approach || rim)
 }
 
 /// What a fixed piece is to the eye: Deck 7's own room (its floor, walls
@@ -442,9 +449,8 @@ pub fn statics() -> Mesh {
     let far = 420.0;
     let y = GROUND_Y - 0.01;
     for (lo, hi) in [
-        (Vec2::new(-far, g1.y), Vec2::new(RIVER_X.0, far)),
-        (Vec2::new(-far, l0.y), Vec2::new(l0.x, g1.y)),
-        (Vec2::new(-far, -far), Vec2::new(RIVER_X.0, l0.y)),
+        (Vec2::new(RIM_X, g1.y), Vec2::new(RIVER_X.0, far)),
+        (Vec2::new(RIM_X, -far), Vec2::new(RIVER_X.0, l0.y)),
     ] {
         m.append(&slab(
             Vec3::new(lo.x, y - 0.5, lo.y),
@@ -510,6 +516,10 @@ pub fn statics() -> Mesh {
         let a = i as f32 / 34.0 * std::f32::consts::TAU;
         let r = 1.0 + 0.1 * hash(i, 0, 6);
         let c = Vec3::new(10.0 + 58.0 * r * a.cos(), 0.0, -18.0 + 76.0 * r * a.sin());
+        // Not to the west: there the land falls away, and is seen.
+        if c.x < RIM_X + 10.0 {
+            continue;
+        }
         m.append(&shaped(
             Mesh::sphere(1.0, 3, 6).painted(LEAF[i as usize % 3], Look::Plain),
             Vec3::new(9.0, 9.0 + 5.0 * hash(i, 1, 6), 9.0),
@@ -586,6 +596,50 @@ pub fn statics() -> Mesh {
         );
     }
 
+    // The stair to the gallery: a nosing across the ramp at every step,
+    // posts under its rail, and a board at its foot.
+    let (a0, a1) = ATRIUM;
+    let (foot, head) = (
+        Vec3::new(STAIR_FOOT_X, 0.0, a1.y - STAIR_WIDE),
+        Vec3::new(a0.x, GALLERY_Y, a1.y - STAIR_WIDE),
+    );
+    let steps = 22;
+    for k in 0..=steps {
+        let at = foot.lerp(head, k as f32 / steps as f32);
+        m.append(&slab(
+            at + Vec3::new(-0.03, 0.0, 0.0),
+            at + Vec3::new(0.03, 0.012, STAIR_WIDE),
+            [96, 96, 92],
+            Look::Plain,
+        ));
+        if k % 4 == 0 {
+            m.append(&slab(
+                at + Vec3::new(-0.02, 0.0, -0.02),
+                at + Vec3::new(0.02, BALUSTRADE, 0.02),
+                MULLION,
+                Look::Metal,
+            ));
+        }
+    }
+    let up = build_text_mesh("GALLERY", 0.14, 0.0, [226, 232, 236]);
+    m.append(&up.transformed(Mat4::from_rotation_translation(
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::new(STAIR_FOOT_X + 0.9, 2.1, a1.y - 0.012),
+    )));
+    let view = build_text_mesh("THE WORKS", 0.12, 0.0, [226, 232, 236]);
+    m.append(&view.transformed(Mat4::from_rotation_translation(
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::new(0.5 * (GALLERY_X + a0.x), GALLERY_Y + 2.3, a1.y - 0.012),
+    )));
+    // West of the rim: the hill, and the Works down it.
+    m.append(&crate::works::works());
+    // The overlook's board, on its rail.
+    let (o0, o1) = OVERLOOK;
+    let board = build_text_mesh("THE WORKS  -  LEVELS B1 TO B5", 0.07, 0.0, [226, 232, 236]);
+    m.append(&board.transformed(Mat4::from_rotation_translation(
+        Quat::from_rotation_y(std::f32::consts::FRAC_PI_2) * Quat::from_rotation_x(-0.6),
+        Vec3::new(o0.x + 0.12, RAIL_TOP + 0.03, 0.5 * (o0.y + o1.y)),
+    )));
     // The deck's signs: over the arch outside, and on the wall the player
     // first faces.
     let arch_z = 0.5 * (ARCH_Z.0 + ARCH_Z.1);
@@ -1164,91 +1218,113 @@ fn tapered(half: Vec3, taper: f32) -> Mesh {
 }
 
 /// The shuttle where it lands: its hull and ramp (the level's pieces),
-/// and what makes it a craft: a tail with two engines, a wing over each
-/// window, a fin; inside, a rail overhead, lamps, and the intercom over
-/// the hatch.
+/// and what makes it a craft: a post at each of its six corners, a roof
+/// that overhangs, a skirt, a lift engine on each of four corners, a
+/// stripe under the glass; inside, a ring of light overhead, a rail to
+/// hold at the glass, and the intercom over the hatch.
 pub fn shuttle() -> Mesh {
     let hull: Vec<Piece> = level::parts()
         .into_iter()
         .filter(|(_, part)| *part == Part::Shuttle)
         .map(|(p, _)| p)
+        // The floor and the roof are three crossed boxes each to the
+        // simulation: drawn as one six-sided plate each, below.
+        .filter(|p| p.half.z <= CABIN_HALF.y)
         .collect();
     let mut m = pieces_mesh(&hull, &[]);
-    let (c, h, w) = (CABIN, CABIN_HALF, SHUTTLE_WALL);
+    let (c, w) = (CABIN, SHUTTLE_WALL);
+    let (apothem, corner) = (CABIN_HALF.y, CABIN_HALF.x);
     let top = c.y + CABIN_HEIGHT;
-    let (x0, x1, z0, z1) = (c.x - h.x, c.x + h.x, c.z - h.y, c.z + h.y);
+    let plate = (apothem + w) / (std::f32::consts::PI / 6.0).cos();
+    m.append(&at(
+        Mesh::cylinder(plate, c.y, 6).painted([198, 202, 208], Look::Floor),
+        Vec3::new(c.x, 0.5 * c.y, c.z),
+    ));
+    m.append(&at(
+        Mesh::cylinder(plate, w, 6).painted([198, 202, 208], Look::Metal),
+        Vec3::new(c.x, top + 0.5 * w, c.z),
+    ));
+    let z1 = c.z + apothem;
     let paint = [198, 202, 208];
-    // The tail, tapering north, with an engine either side of it.
-    let tall = 0.5 * (top + w);
-    let tail = tapered(Vec3::new(h.x + w, 0.9, tall), 0.45)
-        .transformed(Mat4::from_rotation_translation(
-            Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
-            Vec3::new(c.x, tall, z0 - w - 0.9),
-        ))
-        .painted(paint, Look::Metal);
-    m.append(&tail);
-    for side in [-1.0f32, 1.0] {
-        let x = c.x + side * (h.x + w + 0.34);
-        let pod = Mesh::cylinder(0.34, 2.4, 10)
+    let floor_mid = Vec3::new(c.x, 0.0, c.z);
+    // A box in side `k`'s frame (across, up from the pad, out from the
+    // cabin's middle).
+    let on_side = |k: usize, lo: Vec3, hi: Vec3, color: [u8; 3], look: Look| {
+        Mesh::cuboid(0.5 * (hi - lo))
             .transformed(Mat4::from_rotation_translation(
-                Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-                Vec3::new(x, top - 0.1, z0 + 0.5),
+                cabin_side(k),
+                floor_mid + cabin_side(k) * (0.5 * (lo + hi)),
             ))
-            .painted(HULL_DARK, Look::Metal);
-        m.append(&pod);
-        let glow = Mesh::cylinder(0.24, 0.04, 10)
-            .transformed(Mat4::from_rotation_translation(
-                Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-                Vec3::new(x, top - 0.1, z0 - 0.71),
-            ))
-            .painted([120, 200, 255], Look::Glow);
-        m.append(&glow);
-        // A wing over the window, out past the engine.
-        m.append(&slab(
-            Vec3::new(x.min(x + side * 1.9), top - 0.02, c.z - 1.3),
-            Vec3::new(x.max(x + side * 1.9), top + 0.07, c.z + 0.5),
-            paint,
-            Look::Metal,
-        ));
-        // A stripe along the side, under the window.
-        let face = c.x + side * (h.x + w + 0.004);
-        m.append(&slab(
-            Vec3::new(face.min(face + side * 0.004), c.y + 0.42, z0),
-            Vec3::new(face.max(face + side * 0.004), c.y + 0.6, z1),
+            .painted(color, look)
+    };
+    let (wy0, wy1) = (c.y + SHUTTLE_WINDOW_Y.0, c.y + SHUTTLE_WINDOW_Y.1);
+    let half = 0.5 * CABIN_SIDE;
+    for k in 0..6 {
+        // The post at this side's left corner, from the sill to the roof.
+        let post = Quat::from_rotation_y((k as f32 + 0.5) * std::f32::consts::FRAC_PI_3);
+        m.append(
+            &Mesh::cuboid(Vec3::new(0.05, 0.5 * (wy1 - wy0), 0.07))
+                .transformed(Mat4::from_rotation_translation(
+                    post,
+                    floor_mid + post * Vec3::Z * (corner + 0.04) + Vec3::Y * 0.5 * (wy0 + wy1),
+                ))
+                .painted(HULL_DARK, Look::Metal),
+        );
+        // A stripe round the sill, outside; a rail at the glass, inside.
+        m.append(&on_side(
+            k,
+            Vec3::new(-half - 0.06, c.y + 0.16, apothem + w),
+            Vec3::new(half + 0.06, c.y + 0.32, apothem + w + 0.006),
             [44, 96, 132],
             Look::Plain,
         ));
-    }
-    m.append(&slab(
-        Vec3::new(c.x - 0.05, top + w, z0 - 0.9),
-        Vec3::new(c.x + 0.05, top + w + 0.9, z0 + 0.5),
-        paint,
-        Look::Metal,
-    ));
-    // Inside: a grab rail along the ceiling each side, its hangers, a lamp
-    // strip between them.
-    for side in [-1.0f32, 1.0] {
-        let x = c.x + side * 0.62;
-        m.append(&slab(
-            Vec3::new(x - 0.014, top - 0.26, z0 + 0.3),
-            Vec3::new(x + 0.014, top - 0.232, z1 - 0.3),
-            [226, 190, 70],
-            Look::Metal,
-        ));
-        for z in [z0 + 0.35, c.z, z1 - 0.35] {
-            m.append(&slab(
-                Vec3::new(x - 0.01, top - 0.24, z - 0.01),
-                Vec3::new(x + 0.01, top, z + 0.01),
-                HULL_DARK,
+        if k != 0 {
+            m.append(&on_side(
+                k,
+                Vec3::new(-half + 0.12, wy0 + 0.5, apothem - 0.075),
+                Vec3::new(half - 0.12, wy0 + 0.53, apothem - 0.045),
+                [226, 190, 70],
                 Look::Metal,
             ));
+            for u in [-half + 0.14, half - 0.14] {
+                m.append(&on_side(
+                    k,
+                    Vec3::new(u - 0.012, wy0 + 0.505, apothem - 0.06),
+                    Vec3::new(u + 0.012, wy0 + 0.525, apothem),
+                    HULL_DARK,
+                    Look::Metal,
+                ));
+            }
         }
     }
-    m.append(&slab(
-        Vec3::new(c.x - 0.12, top - 0.012, z0 + 0.4),
-        Vec3::new(c.x + 0.12, top - 0.002, z1 - 0.4),
-        [255, 244, 220],
-        Look::Glow,
+    // The roof's overhang and the skirt under the floor: six-sided, as
+    // the cabin is.
+    m.append(&at(
+        Mesh::cylinder(corner + 0.42, 0.1, 6).painted(paint, Look::Metal),
+        Vec3::new(c.x, top + w + 0.05, c.z),
+    ));
+    m.append(&at(
+        Mesh::cylinder(corner + 0.2, 0.12, 6).painted(HULL_DARK, Look::Metal),
+        Vec3::new(c.x, c.y - 0.1, c.z),
+    ));
+    // Four lift engines, on the corners that are not over the hatch's
+    // way: a pod under the overhang and its glow.
+    for k in [1usize, 2, 4, 5] {
+        let out = Quat::from_rotation_y((k as f32 + 0.5) * std::f32::consts::FRAC_PI_3);
+        let spot = floor_mid + out * Vec3::Z * (corner + 0.5) + Vec3::Y * (top + w);
+        m.append(&at(
+            Mesh::cylinder(0.3, 0.5, 10).painted(HULL_DARK, Look::Metal),
+            spot,
+        ));
+        m.append(&at(
+            Mesh::cylinder(0.22, 0.04, 10).painted([120, 200, 255], Look::Glow),
+            spot - Vec3::Y * 0.26,
+        ));
+    }
+    // Inside: a ring of light in the ceiling.
+    m.append(&at(
+        Mesh::annulus(0.9, 1.08, 0.0, true, 24).painted([255, 244, 220], Look::Glow),
+        Vec3::new(c.x, top - 0.004, c.z),
     ));
     // The intercom over the hatch: a grille and a lamp that is lit.
     let hy = c.y + HATCH_HEIGHT;
@@ -1271,7 +1347,6 @@ pub fn shuttle() -> Mesh {
         HAZARD,
         Look::Plain,
     ));
-    let _ = (x0, x1);
     m
 }
 
@@ -2499,11 +2574,12 @@ mod tests {
         assert!(triangles(&s) > 5_000, "and there is a jungle");
         assert!(triangles(&grid()) < 2_500);
         assert!(triangles(&guide()) < 1_200);
-        // Level 1's own: small beside the land.
+        // Level 1's own: small beside the land. (The shuttle is glass on
+        // six sides, with a post at each corner.)
         let fixed = [deck_shell(), glass(), shuttle(), shuttle_glass(), hatch()];
         let fixed: usize = fixed.iter().map(triangles).sum();
         assert!(
-            fixed < 1_500,
+            fixed < 1_900,
             "{fixed} triangles of deck, glass and shuttle"
         );
         assert!(triangles(&range()) < 9_000, "{}", triangles(&range()));
@@ -2537,7 +2613,9 @@ mod tests {
                 + glass
                 + count(Part::Shuttle)
                 + count(Part::Range)
-                + count(Part::Deck5),
+                + count(Part::Deck5)
+                + count(Part::Deck6)
+                + count(Part::Hill),
             all
         );
     }

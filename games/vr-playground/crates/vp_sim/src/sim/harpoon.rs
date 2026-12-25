@@ -31,7 +31,7 @@ enum HookState {
     Flying {
         v: Vec3,
     },
-    /// In anchor plate `room::ANCHORS[k]`.
+    /// In anchor plate `k` of the level's.
     Holding(usize),
     Reeling,
 }
@@ -46,9 +46,9 @@ pub struct HookView {
     pub holding: bool,
 }
 
-/// The anchor plate a hook at `at` is in.
-fn anchor_at(at: Vec3) -> Option<usize> {
-    room::ANCHORS.iter().position(|a| {
+/// Which of `anchors` a hook at `at` is in.
+fn anchor_at(anchors: &[room::Anchor], at: Vec3) -> Option<usize> {
+    anchors.iter().position(|a| {
         let d = at - a.plate;
         d.dot(a.normal).abs() < 0.05
             && (d - a.normal * d.dot(a.normal)).abs().max_element() < room::ANCHOR_HALF + 0.02
@@ -94,7 +94,7 @@ impl Sim {
                 points.push(hit);
                 return Some(HookAim {
                     points,
-                    anchor: anchor_at(hit),
+                    anchor: anchor_at(&self.anchors, hit),
                 });
             }
             at += step;
@@ -115,6 +115,11 @@ impl Sim {
             pose: Pose::new(h.at, Quat::from_rotation_arc(Vec3::NEG_Z, h.dir)),
             holding: matches!(h.state, HookState::Holding(_)),
         })
+    }
+
+    /// The level's anchor plates.
+    pub fn anchors(&self) -> &[room::Anchor] {
+        &self.anchors
     }
 
     /// Which anchor the hook holds.
@@ -184,11 +189,11 @@ impl Sim {
                 if let Some((_, toi)) = hit {
                     let at = hook.at + step / len * toi;
                     hook.at = at;
-                    let anchor = anchor_at(at);
+                    let anchor = anchor_at(&self.anchors, at);
                     let distance = (at - mouth).length();
                     if let Some(k) = anchor {
                         hook.state = HookState::Holding(k);
-                        hook.dir = -room::ANCHORS[k].normal;
+                        hook.dir = -self.anchors[k].normal;
                         self.events.push(Event::Hooked {
                             anchor: k,
                             distance,

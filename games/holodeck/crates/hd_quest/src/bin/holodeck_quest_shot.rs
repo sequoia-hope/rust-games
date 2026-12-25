@@ -2,7 +2,7 @@
 //! without a headset.
 //!
 //! `holodeck-quest-shot <out.png>
-//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|drift|ledge|birds|bell|reveal|lunch|serve|eat|daydone|tentacles]
+//! [beat=descent|disembark|signin|watch|finddeck|arrive|balloons|drift|ledge|birds|bell|reveal|lunch|serve|eat|daydone|tentacles|climb]
 //! [scene=rest|bow|wrist|menu|aim|rope] [stand=<x>,<z>] [face=<deg>] [look=<yaw>,<pitch>]
 //! [secs=…] [t=…] [do="verb; verb; …"] [skill=1] [w=1280] [h=960] [fov=90]`
 //!
@@ -83,7 +83,11 @@ mod shot {
                 .get("face")
                 .and_then(|v| v.parse::<f32>().ok())
                 .map_or(yaw, f32::to_radians);
-            play.stand(Vec3::new(x, 0.0, z), yaw, head);
+            play.stand(
+                Vec3::new(x, hd_sim::level::floor_y(x, z).max(0.0), z),
+                yaw,
+                head,
+            );
         }
         let [yaw, pitch] = pair(o.get("look")).unwrap_or(match scene {
             "wrist" => [0.0, -40.0],
