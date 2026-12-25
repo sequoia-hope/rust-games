@@ -10,8 +10,8 @@
 //! - `assist`: the landing assist on (1) or off (0); unset, it comes on
 //!   when the screen is touched.
 //! - `radio`: all, music, voices or off (unset: as last chosen).
-//! - `quality`: low, medium or high (unset: picked for the device, see
-//!   `crate::quality`).
+//! - `quality`: auto, low, medium or high (unset: as last chosen in the
+//!   menu, which starts on auto, the device's own; see `crate::quality`).
 //! - natively, `--screenshot <file> --frames <n>` saves frame n and exits,
 //!   and `--size WxH` sets the window.
 
@@ -29,8 +29,8 @@ pub struct Options {
     /// The landing assist; unset, it comes on with touch.
     pub assist: Option<bool>,
     pub radio: Option<crate::radio::Radio>,
-    /// The quality tier asked for; unset, the device's.
-    pub quality: Option<crate::quality::Tier>,
+    /// The quality asked for; unset, as last chosen in the menu.
+    pub quality: Option<crate::quality::Choice>,
     pub width: u32,
     pub height: u32,
     pub screenshot: Option<(String, u32)>,
@@ -83,7 +83,7 @@ impl Options {
             "assist" => self.assist = Some(truthy(v)),
             "skip" => self.skip = v.parse().unwrap_or(0.0),
             "radio" => self.radio = crate::radio::Radio::from_key(v),
-            "quality" => self.quality = crate::quality::Tier::from_key(v),
+            "quality" => self.quality = crate::quality::Choice::from_key(v),
             "size" => {
                 if let Some((w, h)) = v.split_once('x') {
                     self.width = w.parse().unwrap_or(self.width);
@@ -152,9 +152,14 @@ mod tests {
         assert_eq!(o.character, 2);
         assert!(o.go && !o.auto);
         assert_eq!(o.quality, None);
+        use crate::quality::{Choice, Tier};
         let o = Options::from_query("quality=low");
-        assert_eq!(o.quality, Some(crate::quality::Tier::Low));
-        assert_eq!(Options::from_query("quality=auto").quality, None);
+        assert_eq!(o.quality, Some(Choice(Some(Tier::Low))));
+        assert_eq!(
+            Options::from_query("quality=auto").quality,
+            Some(Choice(None))
+        );
+        assert_eq!(Options::from_query("quality=ultra").quality, None);
         let o = Options::from_args(
             [
                 "--course",

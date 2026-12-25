@@ -127,11 +127,15 @@ pub fn game(app: &mut App, o: Options) {
         })
         .insert_resource(Opts(o.clone()))
         .init_state::<Screen>();
-    // The tier asked for, else High; the web build picks for the device
-    // it finds itself on (`web::run`) before the first frame.
+    // The quality asked for, else the one the menu's QUALITY row was left
+    // on. The web build has the device it finds itself on, and has made
+    // the quality for it before there was a window (`web::run`); without
+    // one, a device nothing is known of gets High.
+    let choice = o.quality.unwrap_or_else(quality::saved);
+    app.insert_resource(choice);
     if !app.world().contains_resource::<quality::Quality>() {
         app.insert_resource(quality::Quality::for_device(
-            o.quality,
+            choice,
             &quality::Device::default(),
         ));
     }

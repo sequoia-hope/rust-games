@@ -20,14 +20,17 @@ static SCREENSHOT: Mutex<Option<String>> = Mutex::new(None);
 pub fn run() {
     let window = web_sys::window().expect("a window");
     let search = window.location().search().unwrap_or_default();
-    let o = Options::from_query(&search);
-    let quality = Quality::for_device(o.quality, &device());
+    let mut o = Options::from_query(&search);
+    let choice = o.quality.unwrap_or_else(crate::quality::saved);
+    o.quality = Some(choice);
+    let device = device();
+    let quality = Quality::for_device(choice, &device);
     // Before there is a window: winit then makes the canvas at this ratio.
     if let Some(pr) = page_number("pageDpr").and_then(|page| quality.pixel_ratio(page as f32)) {
         set_page_dpr(pr);
     }
     let mut app = App::new();
-    app.insert_resource(quality);
+    app.insert_resource(quality).insert_resource(device);
     crate::window(&mut app, &o);
     crate::game(&mut app, o);
     app.add_systems(First, pixel_ratio.after(crate::quality::govern))
@@ -106,12 +109,20 @@ fn canvas_pixels(pr: f32) -> Option<(u32, u32)> {
 /// the same pixels into other logical ones, and leaves winit's touch
 /// positions scaled by the old ratio; Midnight Playground's D1195.)
 ///
-/// At High, which is everything that is not an Android phone, nothing
-/// here runs: `Quality::pixel_ratio` is `None`, and the canvas is the
-/// page's and winit's as it always was.
+/// At High, which is everything that is not an Android phone unless its
+/// player asks for less, nothing here runs: `Quality::pixel_ratio` is
+/// `None`, and the canvas is the page's and winit's as it always was. The
+/// one exception is High come back to: the menu's QUALITY row turned up
+/// from a lower tier, whose ratio the page still has (`__sb.dpr` under
+/// `__sb.pageDpr`), is the same step the other way, to the page's own.
 fn pixel_ratio(quality: Res<Quality>, mut windows: Query<&mut Window, With<PrimaryWindow>>) {
-    let Some(pr) = page_number("pageDpr").and_then(|page| quality.pixel_ratio(page as f32)) else {
+    let Some(page) = page_number("pageDpr").map(|p| p as f32) else {
         return;
+    };
+    let pr = match quality.pixel_ratio(page) {
+        Some(pr) => pr,
+        None if page_number("dpr").is_some_and(|now| (now as f32) < page - 1e-3) => page,
+        None => return,
     };
     let Ok(mut w) = windows.single_mut() else {
         return;
