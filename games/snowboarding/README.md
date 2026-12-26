@@ -104,7 +104,10 @@ on auto: high, except on an Android phone, where it is picked by the GPU, memory
 steps down if frames stay slow; `crates/sb_game/src/quality.rs`), `stats=1` (two lines over
 the game: the quality tier, pixel ratio and frame time, and the sound's buffers and how often
 the device ran out of sound to play), `latency=<s>` (asks the browser for a sound buffer that
-long, at most 0.5: for a phone whose sound breaks up).
+long, at most 0.5) and `rate=<Hz>` (asks for that sample rate, 16000 to 48000): for a phone
+whose sound breaks up. Unset, an Android phone picked below high gets a 0.1 s buffer and
+24000 Hz (low) or 32000 Hz (medium), which halves or cuts by a third what the music costs it,
+and everything else gets the browser's own; 0 asks for the browser's own anywhere.
 
 On a phone, open the https address (`proj list` shows it:
 `https://<machine>.<tailnet>.ts.net/snowboarding/`): over plain http, Safari

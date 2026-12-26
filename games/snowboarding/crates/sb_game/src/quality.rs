@@ -29,6 +29,22 @@
 //! ([`Quality::step_down`]): High to Medium to Low, then Low at 0.85 and
 //! 0.7 of its pixels a side. It never steps back up by itself: a phone
 //! that warmed up and slowed down would only cool and slow again.
+//!
+//! **The sound.** An Android phone picked below High also gets cheaper
+//! sound ([`sound`]), fixed when the page starts (a context keeps the rate
+//! and buffer it was made with): 24 kHz on Low, 32 kHz on Medium, and a
+//! 0.1 s output buffer on both. The radio's music is nine tenths of the
+//! sound thread's work: in Chrome it took 4.5 % of a core of a desktop
+//! (a Ryzen 9 9900X) that is ten to twenty times as fast as a cheap
+//! phone's, some songs cost twice the average, and a block that composes
+//! the next song took 3.6 ms there. The music's cost goes as the sample
+//! rate (half at 24 kHz, at the same level within 0.6 dB over forty
+//! songs), and the buffer rides out the composing. The price: nothing
+//! above 12 kHz (16 on Medium), and every sound 0.1 s later. These were
+//! set on 2026-12-26 from those desktop figures, after the announcers
+//! crackled on a cheap Android phone that was not at hand to measure:
+//! `?stats=1` on such a phone shows its drop-outs, and `rate=` and
+//! `latency=` try other figures.
 
 use bevy::prelude::*;
 use bevy::render::view::Msaa;
@@ -307,6 +323,43 @@ pub fn pick(d: &Device) -> Tier {
         Gpu::Strong => Tier::High,
         // No name to go by: the middle, and the governor from there.
         Gpu::Unknown => Tier::Medium,
+    }
+}
+
+/// What the sound's context asks the browser for; `None` is the browser's
+/// own, which is all an iPhone, a desktop and an Android phone picked High
+/// ever get.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Sound {
+    /// The output buffer, in seconds: every sound is that much later.
+    pub buffer: Option<f32>,
+    /// The sample rate, in Hz: nothing above half of it is heard.
+    pub rate: Option<f32>,
+}
+
+/// The output buffer an Android phone picked below High asks for: about
+/// what the music's slowest block (composing a song: 3.6 ms on the
+/// desktop of the module's notes) takes on such a phone.
+pub const PHONE_SOUND_BUFFER: f32 = 0.1;
+
+/// The sound for a device: what was asked for (`latency=`, `rate=`; 0 asks
+/// for the browser's own), else by the tier [`pick`] gives an Android
+/// phone. See the module's notes on the sound.
+pub fn sound(buffer: Option<f32>, rate: Option<f32>, d: &Device) -> Sound {
+    let own = match (d.android, pick(d)) {
+        (true, Tier::Low) => Sound {
+            buffer: Some(PHONE_SOUND_BUFFER),
+            rate: Some(24000.0),
+        },
+        (true, Tier::Medium) => Sound {
+            buffer: Some(PHONE_SOUND_BUFFER),
+            rate: Some(32000.0),
+        },
+        _ => Sound::default(),
+    };
+    Sound {
+        buffer: buffer.or(own.buffer).filter(|s| *s > 0.0),
+        rate: rate.or(own.rate).filter(|r| *r > 0.0),
     }
 }
 
@@ -594,6 +647,56 @@ mod tests {
             assert_eq!(pick(&d), tier, "{d:?}");
             assert!(Quality::for_device(Choice::default(), &d).adaptive);
         }
+    }
+
+    #[test]
+    fn a_weaker_android_phone_gets_cheaper_sound() {
+        let (low, medium) = (
+            Sound {
+                buffer: Some(PHONE_SOUND_BUFFER),
+                rate: Some(24000.0),
+            },
+            Sound {
+                buffer: Some(PHONE_SOUND_BUFFER),
+                rate: Some(32000.0),
+            },
+        );
+        // Unasked: only an Android phone picked below High.
+        for (d, want) in [
+            (android("Mali-G52 MC2", 4.0, 8), low),
+            (android("", 0.0, 4), low),
+            (android("Adreno (TM) 660", 8.0, 8), medium),
+            (android("", 0.0, 0), medium),
+            (android("Adreno (TM) 740", 8.0, 8), Sound::default()),
+            (Device::default(), Sound::default()),
+            (
+                Device {
+                    android: false,
+                    cores: 2,
+                    memory: 2.0,
+                    renderer: "Mali-G52".into(),
+                },
+                Sound::default(),
+            ),
+        ] {
+            assert_eq!(sound(None, None, &d), want, "{d:?}");
+        }
+        // Asked: that, on anything, each by itself; 0 is the browser's own.
+        let weak = android("Mali-G52 MC2", 4.0, 8);
+        let s = sound(Some(0.3), None, &weak);
+        assert_eq!((s.buffer, s.rate), (Some(0.3), Some(24000.0)));
+        let s = sound(None, Some(48000.0), &weak);
+        assert_eq!(
+            (s.buffer, s.rate),
+            (Some(PHONE_SOUND_BUFFER), Some(48000.0))
+        );
+        assert_eq!(sound(Some(0.0), Some(0.0), &weak), Sound::default());
+        let s = sound(Some(0.3), Some(24000.0), &Device::default());
+        assert_eq!((s.buffer, s.rate), (Some(0.3), Some(24000.0)));
+        assert_eq!(
+            sound(Some(0.0), Some(0.0), &Device::default()),
+            Sound::default()
+        );
     }
 
     #[test]

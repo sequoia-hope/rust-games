@@ -29,7 +29,7 @@ pub fn run() {
     if let Some(pr) = page_number("pageDpr").and_then(|page| quality.pixel_ratio(page as f32)) {
         set_page_dpr(pr);
     }
-    crate::audio::set_latency(o.latency);
+    crate::audio::set_output(crate::quality::sound(o.latency, o.rate, &device));
     let mut app = App::new();
     app.insert_resource(quality).insert_resource(device);
     crate::window(&mut app, &o);

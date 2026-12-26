@@ -120,8 +120,18 @@ which overrides what the menu kept. An asked tier stays, on any device.
   30 s and 120 s in (with `sound`: the device's audio buffers, and its
   count of drop-outs, each one a crackle). Read those before guessing.
   The public site keeps no log: there `?stats=1` shows the same figures
-  over the game, for the tester to read out, and `?latency=0.15` asks the
-  browser for a bigger sound buffer (to try, when the sound breaks up).
+  over the game, for the tester to read out, and `?latency=<s>` and
+  `?rate=<Hz>` ask the browser for a sound buffer that long and that
+  sample rate (0: the browser's own).
+- **The music is the sound thread's work, and a cheap phone has little to
+  spare.** An Android phone picked below High gets a 0.1 s buffer and
+  24 kHz (Low) or 32 kHz (Medium) sound unasked (`quality::sound`; the
+  module's notes have the figures). The announcers crackled on a cheap
+  one, and those defaults were set on 2026-12-26 from desktop measurements,
+  with no phone at hand and no drop-out count from one. If a phone's
+  `?stats=1` shows drop-outs at 0 while it still crackles, they are not
+  the cure: look elsewhere (the speaker, the clips' level), and take them
+  back out. High's sound, like its picture, is not to change.
 - **A thing drawn as its own entity costs the CPU every frame**, in sight or
   not (Bevy's visibility, change checks, extraction): a course's 2300 trees
   were over half the frame on a phone's cores. Below High they are entities

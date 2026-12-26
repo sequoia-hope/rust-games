@@ -48,7 +48,7 @@ pub enum Clip {
 
 #[cfg(target_arch = "wasm32")]
 pub use web_audio::{
-    gesture, ready, save_radio, saved_radio, set_latency, status, voice_prepare, voice_start,
+    gesture, ready, save_radio, saved_radio, set_output, status, voice_prepare, voice_start,
     voice_stop,
 };
 
@@ -181,31 +181,38 @@ mod web_audio {
 
     thread_local! {
         static SFX: RefCell<Option<Sfx>> = const { RefCell::new(None) };
-        /// The output buffer to ask the browser for, in seconds
-        /// (`?latency=`); unset, the browser's own for games.
-        static LATENCY: std::cell::Cell<Option<f32>> = const { std::cell::Cell::new(None) };
+        /// What to ask the browser for (`quality::sound`); unset, its own.
+        static OUTPUT: std::cell::Cell<crate::quality::Sound> =
+            const { std::cell::Cell::new(crate::quality::Sound { buffer: None, rate: None }) };
     }
 
     /// Before the first gesture: the context is made with it.
-    pub fn set_latency(seconds: Option<f32>) {
-        LATENCY.with(|l| l.set(seconds));
+    pub fn set_output(sound: crate::quality::Sound) {
+        OUTPUT.with(|o| o.set(sound));
     }
 
-    /// The context, with the output buffer asked for. `latencyHint` as a
-    /// number is seconds: the browser rounds it to buffers its device
-    /// takes (Chrome up to 8192 frames) and says what it gave in
-    /// `baseLatency`.
+    /// The context, with the output buffer and sample rate asked for.
+    /// `latencyHint` as a number is seconds: the browser rounds it to
+    /// buffers its device takes (Chrome up to 8192 frames) and says what it
+    /// gave in `baseLatency`. A browser that will not take what is asked
+    /// gives its own: sound comes first.
     fn context() -> Result<AudioContext, JsValue> {
-        let Some(seconds) = LATENCY.with(|l| l.get()) else {
+        let sound = OUTPUT.with(|o| o.get());
+        if sound.buffer.is_none() && sound.rate.is_none() {
             return AudioContext::new();
-        };
+        }
         let opts = js_sys::Object::new();
-        js_sys::Reflect::set(
-            &opts,
-            &"latencyHint".into(),
-            &JsValue::from_f64(seconds as f64),
-        )?;
-        AudioContext::new_with_context_options(opts.unchecked_ref())
+        for (key, v) in [("latencyHint", sound.buffer), ("sampleRate", sound.rate)] {
+            if let Some(v) = v {
+                js_sys::Reflect::set(&opts, &key.into(), &JsValue::from_f64(v as f64))?;
+            }
+        }
+        AudioContext::new_with_context_options(opts.unchecked_ref()).or_else(|e| {
+            log(&format!(
+                "the sound asked for was refused ({e:?}): the browser's own"
+            ));
+            AudioContext::new()
+        })
     }
 
     fn make() -> Result<Sfx, JsValue> {
