@@ -12,10 +12,15 @@
 //! - `radio`: all, music, voices or off (unset: as last chosen).
 //! - `quality`: auto, low, medium or high (unset: as last chosen in the
 //!   menu, which starts on auto, the device's own; see `crate::quality`).
-//! - `latency`: the sound's output buffer in seconds (the web; unset, the
-//!   browser's own for games). A bigger one rides out a slow device's
-//!   stalls, and every sound is that much later. For trying on a phone
-//!   whose sound breaks up; `?stats=1` shows the page's count of drop-outs.
+//! - `latency`: the sound's output buffer in seconds (the web). A bigger
+//!   one rides out a slow device's stalls, and every sound is that much
+//!   later. `rate`: the sound's sample rate in Hz (the web). A lower one
+//!   costs the device less, the music above all, and nothing above half
+//!   of it is heard. Unset, an Android phone picked below High gets 0.1 s
+//!   and 24000 or 32000 (`quality::sound`), and everything else the
+//!   browser's own; 0 asks for the browser's own anywhere. For trying on
+//!   a phone whose sound breaks up; `?stats=1` shows the page's count of
+//!   drop-outs.
 //! - natively, `--screenshot <file> --frames <n>` saves frame n and exits,
 //!   and `--size WxH` sets the window.
 
@@ -25,6 +30,10 @@ use sb_sim::race::{CHARACTERS, Mode};
 /// The longest output buffer worth asking for: past it a landing's thump
 /// comes after the landing is old news.
 pub const MAX_LATENCY: f32 = 0.5;
+
+/// The sample rates worth asking for: below, a voice is a telephone; above,
+/// nothing more is heard.
+pub const RATES: std::ops::RangeInclusive<f32> = 16000.0..=48000.0;
 
 #[derive(Clone, Debug)]
 pub struct Options {
@@ -44,8 +53,11 @@ pub struct Options {
     pub screenshot: Option<(String, u32)>,
     /// Seconds to fast-forward the run at its start (tests and pictures).
     pub skip: f32,
-    /// The sound's output buffer asked of the browser, in seconds.
+    /// The sound's output buffer asked of the browser, in seconds (0: the
+    /// browser's own); `None`: the device's (`quality::sound`).
     pub latency: Option<f32>,
+    /// The sound's sample rate asked of the browser, in Hz, likewise.
+    pub rate: Option<f32>,
 }
 
 impl Default for Options {
@@ -65,6 +77,7 @@ impl Default for Options {
             screenshot: None,
             skip: 0.0,
             latency: None,
+            rate: None,
         }
     }
 }
@@ -99,8 +112,14 @@ impl Options {
                 self.latency = v
                     .parse()
                     .ok()
-                    .filter(|l: &f32| l.is_finite() && *l > 0.0)
+                    .filter(|l: &f32| l.is_finite() && *l >= 0.0)
                     .map(|l| l.min(MAX_LATENCY));
+            }
+            "rate" => {
+                self.rate = v
+                    .parse()
+                    .ok()
+                    .filter(|r: &f32| *r == 0.0 || RATES.contains(r));
             }
             "size" => {
                 if let Some((w, h)) = v.split_once('x') {
@@ -181,7 +200,14 @@ mod tests {
         assert_eq!(o.latency, None);
         assert_eq!(Options::from_query("latency=0.15").latency, Some(0.15));
         assert_eq!(Options::from_query("latency=9").latency, Some(MAX_LATENCY));
-        for bad in ["latency=0", "latency=-1", "latency=nan", "latency=big"] {
+        assert_eq!(Options::from_query("latency=0").latency, Some(0.0));
+        assert_eq!(o.rate, None);
+        assert_eq!(Options::from_query("rate=24000").rate, Some(24000.0));
+        assert_eq!(Options::from_query("rate=0").rate, Some(0.0));
+        for bad in ["rate=8000", "rate=96000", "rate=-1", "rate=nan", "rate=cd"] {
+            assert_eq!(Options::from_query(bad).rate, None, "{bad}");
+        }
+        for bad in ["latency=-1", "latency=nan", "latency=big"] {
             assert_eq!(Options::from_query(bad).latency, None, "{bad}");
         }
         let o = Options::from_args(
