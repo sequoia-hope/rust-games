@@ -19,5 +19,7 @@ pub mod sound;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod stage;
 
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 mod app;
+#[cfg(target_os = "linux")]
+pub use app::linux_main;

@@ -1,14 +1,15 @@
-//! The app on the headset: Android's activity, the frame loop, the
-//! controllers to the game, the game to both eyes.
+//! The app in the headset: the frame loop, the controllers to the game, the
+//! game to both eyes; and the two systems it runs on, Android's activity
+//! (a Quest, a Steam Frame's Android apps) and a plain Linux program
+//! ([`linux_main`]: a desktop's OpenXR runtime, SteamOS in a headset).
 
 use std::time::{Duration, Instant};
 
-use android_activity::{AndroidApp, MainEvent, PollEvent};
 use glam::Vec3;
 use glow::HasContext as _;
 use hd_sim::Beat;
 use pk_xr::dev::Settings;
-use pk_xr::headset::{Activity, AppInfo, Draw, Eyes, Headset, Loader, Space};
+use pk_xr::headset::{AppInfo, Draw, Eyes, Headset, Space};
 use pk_xr::touch::{LEFT, RIGHT, Touch};
 use pk_xr::view::{Eye, Pose};
 use vp_quest::play::{controls, to_sim, to_xr};
@@ -18,16 +19,49 @@ use vp_sim::Tuning;
 use crate::play::Play;
 use crate::stage::{self, Stage};
 
+#[cfg(target_os = "android")]
 fn log(s: &str) {
     pk_xr::android::log(c"Holodeck", s);
+}
+
+#[cfg(not(target_os = "android"))]
+fn log(s: &str) {
+    eprintln!("Holodeck: {s}");
 }
 
 /// Where the eyes are taken to be above the floor when the runtime has no
 /// play area (its seated space starts at the head).
 const SEATED_EYES: f32 = 1.6;
 
+/// Makes the headset, its session up.
+type MakeHeadset<'a> = Box<dyn FnOnce(AppInfo) -> Result<(Headset, glow::Context), String> + 'a>;
+/// Reads a file the app carries, by its path among them.
+type ReadAsset = Box<dyn Fn(&str) -> Option<Vec<u8>> + Send>;
+
+/// What the loop needs of the system it runs on.
+struct Host<'a> {
+    /// The options of a test run (README): beat=<name>, stats=1, scale=,
+    /// msaa=, ffr=, eyes=msaa|multiview|each (the way the eyes are drawn,
+    /// if the driver can: the others a headset other than a Quest may
+    /// need), frames=<n> (stop after that many were shown; on Linux with
+    /// shot=<file.png>, the last one's two eyes as a picture), and any
+    /// of vp_sim's tuning numbers. On Android also
+    /// xr_loader=meta|khronos|system (the way to the runtime tried first).
+    dev: Settings,
+    /// The headset, its session made.
+    headset: MakeHeadset<'a>,
+    /// A file the app carries (`audio/`), by its path there.
+    read: ReadAsset,
+    /// Waits up to this long for the system's events; true once the app
+    /// should end.
+    quit: Box<dyn FnMut(Duration) -> bool + 'a>,
+}
+
+#[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: AndroidApp) {
+fn android_main(app: android_activity::AndroidApp) {
+    use android_activity::{MainEvent, PollEvent};
+    use pk_xr::headset::{Activity, Loader};
     std::panic::set_hook(Box::new(|p| log(&format!("{p}"))));
     let activity = Activity {
         vm: app.vm_as_ptr().cast(),
@@ -41,7 +75,44 @@ fn android_main(app: AndroidApp) {
         Ok(Err(e)) => return log(&format!("JNI: {e}")),
         Err(e) => return log(&format!("JNI: {e}")),
     };
-    if let Err(e) = run(&app, activity) {
+    // `dev.txt` beside the app's external files.
+    let dev = app
+        .external_data_path()
+        .map(|p| Settings::read(&p.join("dev.txt")))
+        .unwrap_or_default();
+    let first = dev.get("xr_loader").and_then(Loader::named);
+    // The recorded lines are among the APK's assets.
+    let assets = app.asset_manager();
+    let host = Host {
+        dev,
+        headset: Box::new(move |info| {
+            if let Some(l) = first {
+                pk_xr::headset::prefer_loader(l);
+            }
+            // SAFETY: this thread is attached and keeps the context.
+            let made = unsafe { Headset::new(activity, info) };
+            log(&format!(
+                "OpenXR runtime by {}",
+                pk_xr::headset::runtime_found().unwrap_or("?")
+            ));
+            made
+        }),
+        read: Box::new(move |rel| {
+            let name = std::ffi::CString::new(rel).ok()?;
+            let mut asset = assets.open(&name)?;
+            asset.buffer().ok().map(<[u8]>::to_vec)
+        }),
+        quit: Box::new(|wait| {
+            let mut quit = false;
+            app.poll_events(Some(wait), |ev| {
+                if let PollEvent::Main(MainEvent::Destroy) = ev {
+                    quit = true;
+                }
+            });
+            quit
+        }),
+    };
+    if let Err(e) = run(host) {
         log(&format!("stopped: {e}"));
     }
     // Whatever ended the loop, the activity goes, so that Android doesn't
@@ -51,6 +122,65 @@ fn android_main(app: AndroidApp) {
     let _ = env.call_method(&a, "finishAndRemoveTask", "()V", &[]);
     std::thread::sleep(Duration::from_millis(200));
     std::process::exit(0);
+}
+
+/// Holodeck as a Linux program, in the headset of the system's OpenXR
+/// runtime (`XR_RUNTIME_JSON`, else the active one). `args` are a test
+/// run's options as `key=value` (the same as `dev.txt` on Android, which is
+/// read here too, from the folder the program is started in; an argument
+/// wins), and `assets=<dir>`: the folder that holds what the APK carries as
+/// assets (`audio/`'s content), by default `audio` beside the program, else
+/// in the folder it is started in. The process's exit code.
+#[cfg(target_os = "linux")]
+pub fn linux_main(args: impl Iterator<Item = String>) -> i32 {
+    let mut dev = Settings::read(std::path::Path::new("dev.txt"));
+    for a in args {
+        match a.split_once('=') {
+            Some((k, v)) => {
+                dev.0.insert(k.trim().to_string(), v.trim().to_string());
+            }
+            None => {
+                eprintln!("holodeck [key=value ...] [assets=<dir>]: \"{a}\" is not key=value");
+                return 2;
+            }
+        }
+    }
+    let assets = dev.0.remove("assets").map_or_else(
+        || {
+            let beside = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(|d| d.join("audio")));
+            match beside {
+                Some(d) if d.is_dir() => d,
+                _ => "audio".into(),
+            }
+        },
+        std::path::PathBuf::from,
+    );
+    if !assets.is_dir() {
+        log(&format!(
+            "no recorded lines: {} is not a folder (assets=<dir>)",
+            assets.display()
+        ));
+    }
+    let host = Host {
+        dev,
+        headset: Box::new(Headset::new),
+        read: Box::new(move |rel| std::fs::read(assets.join(rel)).ok()),
+        // No window, so no events of the system's: the runtime says when
+        // the session ends.
+        quit: Box::new(|wait| {
+            std::thread::sleep(wait);
+            false
+        }),
+    };
+    match run(host) {
+        Ok(()) => 0,
+        Err(e) => {
+            log(&format!("stopped: {e}"));
+            1
+        }
+    }
 }
 
 /// The head: the middle of the eyes, looking the way they look.
@@ -65,19 +195,25 @@ fn head_of(eyes: &[Eye]) -> Pose {
     }
 }
 
-fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
-    // `dev.txt` beside the app's external files: options for a test run
-    // (README): beat=<name>, stats=1, scale=, msaa=, ffr=,
-    // xr_loader=meta|khronos|system (the way to the runtime tried first),
-    // eyes=msaa|multiview|each (the way the eyes are drawn, if the driver
-    // can: the others a headset other than a Quest may need),
-    // and any of vp_sim's tuning numbers.
-    let dev = app
-        .external_data_path()
-        .map(|p| Settings::read(&p.join("dev.txt")))
-        .unwrap_or_default();
+fn run(host: Host) -> Result<(), String> {
+    let Host {
+        dev,
+        headset,
+        read,
+        mut quit,
+    } = host;
     let mut tuning = Tuning::default();
-    let known = ["beat", "stats", "scale", "msaa", "ffr", "xr_loader", "eyes"];
+    let known = [
+        "beat",
+        "stats",
+        "scale",
+        "msaa",
+        "ffr",
+        "xr_loader",
+        "eyes",
+        "frames",
+        "shot",
+    ];
     let unknown = tuning.apply(
         dev.0
             .iter()
@@ -101,15 +237,8 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         name: "Holodeck",
         version: 1,
     };
-    // SAFETY: this thread is attached and keeps the context.
-    if let Some(l) = dev.get("xr_loader").and_then(Loader::named) {
-        pk_xr::headset::prefer_loader(l);
-    }
-    let (mut hs, gl) = unsafe { Headset::new(activity, info)? };
-    log(&format!(
-        "OpenXR runtime by {}",
-        pk_xr::headset::runtime_found().unwrap_or("?")
-    ));
+    let (mut hs, gl) = headset(info)?;
+    log(&format!("the runtime is {}", hs.runtime));
     // SAFETY: a query on the current context.
     log(&unsafe { gl.get_parameter_string(glow::RENDERER) });
     // Which of the two-eye extensions the driver has: the first thing to
@@ -157,15 +286,9 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     let mut stage = Stage::new(&mut r)?;
     let mut audio = vp_audio::AudioEngine::with_clip_slots(hd_sim::lines::LINES.len());
     let mut play = Play::new(tuning);
-    // The recorded lines, from the APK's assets (`audio/`), decoded on a
+    // The recorded lines, from what the app carries (`audio/`), decoded on a
     // low-priority thread; a line babbles until its recording is in.
     play.set_clips(std::sync::Arc::clone(audio.clip_bank()));
-    let assets = app.asset_manager();
-    let read = move |rel: &str| -> Option<Vec<u8>> {
-        let name = std::ffi::CString::new(rel).ok()?;
-        let mut asset = assets.open(&name)?;
-        asset.buffer().ok().map(<[u8]>::to_vec)
-    };
     let script = hd_sim::lines::LINES
         .iter()
         .map(|l| (l.id.to_owned(), l.text.to_owned()))
@@ -183,19 +306,16 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     let mut last: Option<i64> = None;
     let mut placed = false;
     let mut stats = Stats::default();
-    let mut quit = false;
-    while !quit {
+    // A test run's end: after this many frames were shown (0: never).
+    let frames: u64 = dev.num("frames", 0);
+    let mut shown = 0u64;
+    loop {
         let wait = if hs.running {
             Duration::ZERO
         } else {
             Duration::from_millis(50)
         };
-        app.poll_events(Some(wait), |ev| {
-            if let PollEvent::Main(MainEvent::Destroy) = ev {
-                quit = true;
-            }
-        });
-        if !hs.poll()? {
+        if quit(wait) || !hs.poll()? {
             break;
         }
         if !hs.running {
@@ -296,8 +416,37 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         }
         // SAFETY: as above.
         unsafe { r.gl.flush() };
+        #[cfg(target_os = "linux")]
+        if frames > 0
+            && shown + 1 >= frames
+            && let Some(path) = dev.get("shot")
+        {
+            // A test run's last frame as a picture: both eyes as the
+            // runtime gets them, the left one first.
+            // SAFETY: the context is current; the image is still ours.
+            let both = unsafe { (eyes.read(&r.gl, 0)?, eyes.read(&r.gl, 1)?) };
+            let row = eyes.w as usize * 4;
+            let side: Vec<u8> = both
+                .0
+                .chunks(row)
+                .zip(both.1.chunks(row))
+                .flat_map(|(l, r)| l.iter().chain(r).copied())
+                .collect();
+            pk_xr::headless::save_png(
+                std::path::Path::new(path),
+                eyes.w as u32 * 2,
+                eyes.h as u32,
+                &side,
+            )?;
+            log(&format!("the last frame's eyes are in {path}"));
+        }
         eyes.release()?;
         hs.end_frame(now, space, Some((&eyes, &views)))?;
+        shown += 1;
+        if frames > 0 && shown >= frames {
+            log(&format!("{shown} frames shown: the test run ends"));
+            break;
+        }
 
         stats.frame(
             dt,
@@ -310,6 +459,8 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
             stats = Stats::default();
         }
     }
+    // SAFETY: the context is current; nothing is drawn after this.
+    unsafe { eyes.delete(&r.gl) };
     Ok(())
 }
 

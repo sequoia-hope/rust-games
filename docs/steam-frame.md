@@ -25,6 +25,35 @@ surveys of retail units [C]; where only the community says so, it is marked.
   (Quest and Frame), a desktop OpenXR build that can be tested on a PC and
   streamed to a Frame from SteamVR, and a native Linux ARM64 build.
 
+## 2026-12-27: the headset module builds for Linux (route B, begun)
+
+The owner is putting SteamOS on a Quest 1 with
+[Quest1-SteamOS](https://github.com/nicolas-riera/Quest1-SteamOS), which
+is built from the Frame's own SteamOS image and runs the Frame's SteamVR
+(2.19.3). So a Quest 1 can stand in for part of a Frame: the same runtime
+and the same Linux, but Qualcomm's Vulkan 1.1 driver in place of Mesa's,
+and no OpenGL ES for a Linux program.
+
+- **Done:** `pk_xr::headset` builds for Linux (the system's OpenXR
+  loader, a surfaceless EGL context, the session through
+  `XR_MNDX_egl_enable`), and Holodeck has a Linux binary on it
+  (`games/holodeck/README.md`, *On Linux*; the kit's DECISIONS, D13).
+  Tried on Monado's simulated headset on a desktop: the frames arrive
+  in the runtime's images. Route C's Linux half is the same code.
+- **Read in that project's docs, not tried:** natively, a program's
+  default runtime there is Monado, which has no panels of its own;
+  SteamVR has them, and is named by `XR_RUNTIME_JSON=/opt/steamvr/
+  steamxr_linuxarm64.json`. The one native session those docs show
+  working on SteamVR is Vulkan (`helloxr -g Vulkan2`). Whether SteamVR
+  offers a native program `XR_MNDX_egl_enable` (this route's assumption
+  below) or any OpenGL at all is the open question: run
+  `cargo run -p pk_xr --example probe` there first. If it is Vulkan
+  only, the eyes need a Vulkan way to be drawn; the GL code that would
+  need a twin is small (about 250 calls over `pk_xr` and three
+  renderers).
+- **Android APKs there** run through that project's own engine (Encore),
+  not Lepton: an APK working in one says nothing about the other.
+
 ## What the code leans on today
 
 | Today | Where | On the Frame |

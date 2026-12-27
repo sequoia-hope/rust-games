@@ -5,7 +5,7 @@
 use glow::HasContext as _;
 use khronos_egl as egl;
 
-type Egl = egl::DynamicInstance<egl::EGL1_5>;
+pub(crate) type Egl = egl::DynamicInstance<egl::EGL1_5>;
 
 /// The context, current on the thread that made it, and the EGL library it
 /// came from (keep it as long as the context).
@@ -14,9 +14,18 @@ pub struct Headless {
     _egl: Egl,
 }
 
-impl Headless {
-    /// A surfaceless GLES 3.2 context, current on this thread.
-    pub fn new() -> Result<Headless, String> {
+/// A GLES 3.2 context with no surface, current on the thread that made it,
+/// and what it was made of: for a picture ([`Headless`]) or, on Linux, for a
+/// headset's session.
+pub(crate) struct Surfaceless {
+    pub egl: Egl,
+    pub display: egl::Display,
+    pub config: egl::Config,
+    pub context: egl::Context,
+}
+
+impl Surfaceless {
+    pub fn new() -> Result<Surfaceless, String> {
         let err = |e: egl::Error| format!("EGL: {e}");
         // SAFETY: the system's EGL library, loaded once.
         let e = unsafe { Egl::load_required() }.map_err(|e| format!("EGL: {e}"))?;
@@ -62,7 +71,7 @@ impl Headless {
             )
             .map_err(err)?
             .ok_or("no EGL config")?;
-        let ctx = e
+        let context = e
             .create_context(
                 display,
                 config,
@@ -76,16 +85,37 @@ impl Headless {
                 ],
             )
             .map_err(err)?;
-        e.make_current(display, None, None, Some(ctx))
+        e.make_current(display, None, None, Some(context))
             .map_err(err)?;
+        Ok(Surfaceless {
+            egl: e,
+            display,
+            config,
+            context,
+        })
+    }
+
+    /// The context's functions, for `glow`.
+    pub fn gl(&self) -> glow::Context {
         // SAFETY: the context is current; the loader is its own.
-        let gl = unsafe {
+        unsafe {
             glow::Context::from_loader_function(|n| {
-                e.get_proc_address(n)
+                self.egl
+                    .get_proc_address(n)
                     .map_or(std::ptr::null(), |f| f as *const _)
             })
-        };
-        Ok(Headless { gl, _egl: e })
+        }
+    }
+}
+
+impl Headless {
+    /// A surfaceless GLES 3.2 context, current on this thread.
+    pub fn new() -> Result<Headless, String> {
+        let s = Surfaceless::new()?;
+        Ok(Headless {
+            gl: s.gl(),
+            _egl: s.egl,
+        })
     }
 }
 

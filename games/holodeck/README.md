@@ -54,6 +54,33 @@ headset will need; and any of the playground's `Tuning` numbers.
 The APK carries the Khronos OpenXR loader, for the Steam Frame
 (`docs/steam-frame.md` at the repo root).
 
+## On Linux
+
+The same game as a plain Linux program, in the headset of the system's
+OpenXR runtime (a desktop's, or SteamOS in a headset): the same loop as
+the APK's, with no window of its own.
+
+```sh
+cargo build --release -p hd_quest --bin holodeck
+target/release/holodeck assets=games/holodeck/audio      # XR_RUNTIME_JSON=<manifest> for a runtime that is not the active one
+```
+
+Its arguments are `dev.txt`'s settings as `key=value` (a `dev.txt` in the
+folder it is started in is read too), and `assets=<dir>`, the folder of
+the recorded lines and sounds (`audio/` here): by default `audio` beside
+the program, else in the folder it is started in. It writes what the APK
+writes to logcat on standard error. The runtime must offer an OpenGL ES
+session on EGL (`XR_MNDX_egl_enable`: Monado does); if it does not, the
+first line says what it offers, and `cargo run -p pk_xr --example probe`
+lists everything about it.
+
+Without a headset: `frames=<n>` ends the run after that many frames and
+`shot=<file.png>` writes the last one's two eyes, read back from the
+runtime's own image, so a simulated headset will do (Monado's:
+`crates/engine/pk_xr/README.md`, *On Linux*). Tried that way only
+(2026-12-27): the picture is right, drawn each of the three ways; no
+controller has been in its hands, and it has run on no headset.
+
 ## Without a headset
 
 Pictures of any beat, from where the player stands, with the frame's
