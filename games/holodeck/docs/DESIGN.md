@@ -81,8 +81,9 @@ From the notes' verdict on the archery level, as rules:
 6. **Never put words between the eyes and the hands**, and never only on a
    panel across the room: near the player, in the gaze or on the wrist,
    and spoken.
-7. **System actions live in a menu on the menu button.** No gameplay
-   button exits, restarts or changes level.
+7. **System actions live in a menu on the menu button** (and on a click
+   of the left stick at rest, for a runtime that keeps the menu button:
+   DECISIONS H53). No gameplay button exits, restarts or changes level.
 8. **Chain three or four spaces, each teaching or twisting one tool**: a
    deck as the safe tutorial, the land as the test.
 9. **Block out, play until the shot and the pull feel good, add the twist,

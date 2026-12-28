@@ -94,13 +94,23 @@ pub struct Aim {
     pub yaw: f32,
 }
 
-/// The menu button opens the menu; the right stick flicks a turn. The
+/// How near its middle the left stick has to be for its click to be the
+/// menu's: a click with the stick pushed out is a thumb pressing too hard
+/// on a teleport, not a request.
+pub const MENU_CLICK_REST: f32 = 0.3;
+
+/// The menu button opens the menu, and so does a click of the left stick
+/// at rest ([`MENU_CLICK_REST`]): a runtime may keep the menu button for
+/// itself (SteamVR opens its dashboard with it for a native program, and
+/// the game never hears of the press). The right stick flicks a turn. The
 /// lower face buttons (X, A) are the game's alone (a rope arrow, a magazine
 /// out), and the upper ones hide the text near the player ([`HIDE`], read
 /// in `Play::update`): none of them leaves a game or changes station.
 pub fn controls(now: &Touch, before: &Touch) -> Controls {
+    let click =
+        now.pressed(before, button::LEFT_STICK) && now.hands[LEFT].stick.length() < MENU_CLICK_REST;
     Controls {
-        menu: now.pressed(before, button::MENU),
+        menu: now.pressed(before, button::MENU) || click,
         // Not while the stick is pushed forward: that is a teleport.
         turn: if now.hands[RIGHT].stick.y.abs() < 0.5 {
             now.flick(before, RIGHT, 0, 0.6)
@@ -115,7 +125,8 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
 /// wrist guide, the menu): the upper face button of either hand. They are
 /// the only face buttons with no part in any station: X and A (the lower
 /// ones) draw a rope arrow and drop a magazine, the sticks teleport and
-/// turn, the left menu button is the menu's, the right one the system's.
+/// turn, the left menu button and the left stick's click are the menu's,
+/// the right menu button the system's.
 /// A stray press costs one line's subtitle (press again and it is back;
 /// the line is still spoken, and is on the wrist and in the menu).
 pub const HIDE: u32 = button::B | button::Y;
@@ -1244,6 +1255,53 @@ mod tests {
         t.hands[RIGHT].pose = Some(to_xr(p.rig.inverse().then(grip)));
         t.hands[RIGHT].trigger = trigger;
         t
+    }
+
+    #[test]
+    fn a_click_of_the_left_stick_at_rest_opens_the_menu_and_closes_it() {
+        let mut p = Play::new(Tuning::default());
+        let head = head_pose(Vec3::new(0.0, 1.6, 0.0), 0.0);
+        let click = Touch {
+            buttons: button::LEFT_STICK,
+            ..Touch::default()
+        };
+        let c = controls(&click, &Touch::default());
+        assert!(c.menu, "a runtime that keeps the menu button leaves this");
+        p.update(1.0 / 72.0, &c, &click, head);
+        assert!(p.menu.is_some());
+        // Held, it is one press.
+        let held = controls(&click, &click);
+        assert!(!held.menu);
+        p.update(1.0 / 72.0, &held, &click, head);
+        assert!(p.menu.is_some());
+        let up = Touch::default();
+        p.update(1.0 / 72.0, &controls(&up, &click), &up, head);
+        p.update(1.0 / 72.0, &controls(&click, &up), &click, head);
+        assert!(p.menu.is_none(), "and again shuts it");
+    }
+
+    #[test]
+    fn a_click_with_the_left_stick_pushed_out_is_not_the_menu() {
+        for stick in [
+            glam::Vec2::new(0.0, 0.9),
+            glam::Vec2::new(0.0, MENU_CLICK_REST + 0.05),
+            glam::Vec2::new(-0.6, 0.0),
+        ] {
+            let mut now = Touch {
+                buttons: button::LEFT_STICK,
+                ..Touch::default()
+            };
+            now.hands[LEFT].stick = stick;
+            let mut before = Touch::default();
+            before.hands[LEFT].stick = stick;
+            assert!(!controls(&now, &before).menu, "stick at {stick}");
+        }
+        // The right stick's click is nobody's.
+        let right = Touch {
+            buttons: button::RIGHT_STICK,
+            ..Touch::default()
+        };
+        assert!(!controls(&right, &Touch::default()).menu);
     }
 
     /// Opens the menu with the menu button.

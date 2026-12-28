@@ -51,8 +51,11 @@ adb logcat -s Holodeck          # every line said, beat, teleport; frame times w
   your mouth.
 - **B or Y** hides the words for the line being said (again, and they
   are back; the next line shows). They do nothing else.
-- **The menu button** opens the menu: say that again, back to where this
-  part began, start over.
+- **The menu button**, or **a click of the left stick** while it is not
+  pushed, opens the menu: say that again, back to where this part began,
+  start over, skip to a later day. The stick's click is the one that
+  works in the Linux program under SteamVR, which keeps the menu button
+  for its own dashboard.
 
 `dev.txt` in `/sdcard/Android/data/games.holodeck.quest/files/` sets
 options for a run, one `key=value` a line: `beat=` to start at one
