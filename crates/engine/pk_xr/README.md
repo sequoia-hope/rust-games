@@ -66,6 +66,23 @@ frame back as the runtime got it. Holodeck's `holodeck` binary is a whole
 client (`games/holodeck/crates/hd_quest/src/app.rs`: one loop, and what
 Android and Linux each bring to it).
 
+### A folder for the headset
+
+```sh
+crates/engine/pk_xr/linux.sh --package <cargo package> --bin <name> \
+    --out <dir> [--arch aarch64|x86_64] [--assets <dir>] [--probe]
+```
+
+The program built for a headset's processor (arm64 unless said), with a
+copy of `--assets` beside it and, with `--probe`, the probe as
+`xr-probe`. It needs the Rust target (`rustup target add
+aarch64-unknown-linux-gnu`, in this repo's folder, for its toolchain),
+`cargo install cargo-zigbuild --locked` and pkg-config; Zig, which links
+it against glibc 2.36 (it runs on that or newer), and ALSA's arm64
+library are fetched once into `~/.cache/pk_xr` and checked. On the
+headset the program wants `libasound.so.2`, and at run time finds
+`libopenxr_loader.so.1` and `libEGL.so.1` by name.
+
 ## Not covered
 
 A runtime that takes Vulkan or desktop OpenGL only; Windows; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
