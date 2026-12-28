@@ -119,12 +119,21 @@ fn a_first_day_fumbler_is_helped_through_day_one() {
 #[test]
 fn day_one_plays_the_same_way_twice() {
     let script = include_str!("../../../playtests/arrival-fumbler.txt");
-    let (mut a, mut b) = (arrival(3.0), arrival(3.0));
-    run(&mut a, script);
-    run(&mut b, script);
-    assert_eq!(a.play.time, b.play.time);
-    assert_eq!(a.counts, b.counts);
-    assert_eq!(a.observe(), b.observe());
+    // Side by side, each on a thread of its own: one after the other is
+    // four minutes of a busy machine's five (nextest's limit).
+    let play = || {
+        let mut b = arrival(3.0);
+        run(&mut b, script);
+        (b.play.time, format!("{:?}", b.counts), b.observe())
+    };
+    let (a, b) = std::thread::scope(|s| {
+        let a = s.spawn(play);
+        let b = s.spawn(play);
+        (a.join().expect("a run"), b.join().expect("a run"))
+    });
+    assert_eq!(a.0, b.0);
+    assert_eq!(a.1, b.1);
+    assert_eq!(a.2, b.2);
 }
 
 /// The day's card is the only thing that says the day is over, so it is
