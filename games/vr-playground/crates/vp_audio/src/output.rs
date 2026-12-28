@@ -196,6 +196,31 @@ pub(crate) fn lower_thread_priority() {
 ))]
 pub(crate) fn lower_thread_priority() {}
 
+/// The output's buffer, in frames. Android's AAudio picks well by itself.
+/// On Linux the default is whatever ALSA's device says, and through
+/// PipeWire's ALSA device that starved the stream: measured on a Quest 1
+/// running SteamOS (2026-12-27, a recording of the output), 8 ms of
+/// silence every 40 ms with the default and with 512 frames, none with
+/// 1024 or 2048. So 1024 (21 ms) where the device takes it.
+#[cfg(not(target_arch = "wasm32"))]
+fn buffer_size(device: &cpal::Device) -> cpal::BufferSize {
+    use cpal::traits::DeviceTrait;
+    const LINUX_FRAMES: u32 = 1024;
+    let takes = |frames: u32| {
+        device
+            .default_output_config()
+            .is_ok_and(|c| match c.buffer_size() {
+                cpal::SupportedBufferSize::Range { min, max } => (*min..=*max).contains(&frames),
+                cpal::SupportedBufferSize::Unknown => false,
+            })
+    };
+    if cfg!(target_os = "linux") && takes(LINUX_FRAMES) {
+        cpal::BufferSize::Fixed(LINUX_FRAMES)
+    } else {
+        cpal::BufferSize::Default
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn start_cpal_stream(
     consumer: RingConsumer<AudioCommand, 256>,
@@ -203,7 +228,7 @@ fn start_cpal_stream(
     clips: Arc<ClipBank>,
 ) -> Option<(cpal::Stream, u32)> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-    use cpal::{BufferSize, SampleFormat, StreamConfig};
+    use cpal::{SampleFormat, StreamConfig};
 
     let host = cpal::default_host();
     let device = host.default_output_device()?;
@@ -251,7 +276,7 @@ fn start_cpal_stream(
     let config = StreamConfig {
         channels: config.channels,
         sample_rate,
-        buffer_size: BufferSize::Default,
+        buffer_size: buffer_size(&device),
     };
     let channels = config.channels.max(1) as usize;
 

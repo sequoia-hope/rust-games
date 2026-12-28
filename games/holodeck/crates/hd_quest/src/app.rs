@@ -552,6 +552,7 @@ fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Res
     // A test run's end: after this many frames were shown (0: never).
     let frames: u64 = dev.num("frames", 0);
     let mut shown = 0u64;
+    let (mut tick, mut said) = (0u64, String::new());
     loop {
         let wait = if hs.running {
             Duration::ZERO
@@ -587,6 +588,16 @@ fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Res
         }
         let head = to_sim(head_of(&located));
         let mut touch = hs.touch(now, space);
+        if tick % 72 == 0 {
+            // What the runtime makes of the controllers, said when it
+            // changes: the first thing to know when hands do nothing.
+            let now_said = hs.input_report(now, space);
+            if now_said != said {
+                log(&format!("controllers: {now_said}"));
+                said = now_said;
+            }
+        }
+        tick += 1;
         for h in &mut touch.hands {
             h.pose = h.pose.map(lifted);
         }

@@ -129,7 +129,9 @@ say) and then its own arguments, and keeps what the program says in
 `<name>.log` beside it. Start it over ssh, or add it to Steam's library
 as a non-Steam game. With nobody wearing the headset SteamVR shows 9
 frames a second: a frame rate read then says nothing (D15 has how it was
-measured, and the numbers).
+measured, and the numbers). The session has the controllers only while
+SteamVR's dashboard is hidden; `Headset::input_report` in a client's log
+says what the runtime makes of each hand.
 
 ## Not covered
 

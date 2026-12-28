@@ -95,6 +95,11 @@ struct Controls {
     squeeze: [xr::Action<f32>; 2],
     buttons: Vec<(u32, xr::Action<bool>)>,
     haptic: [xr::Action<xr::Haptic>; 2],
+    /// The hands' pose actions. Kept, though only their spaces are read:
+    /// a handle let go is destroyed, and SteamVR then no longer locates
+    /// the space made from it (OpenXR says it should; a Quest's runtime
+    /// and Monado do).
+    hand: [xr::Action<xr::Posef>; 2],
     grip: [xr::Space; 2],
 }
 
@@ -795,6 +800,56 @@ impl<G: xr::Graphics> Headset<G> {
         Touch { hands, buttons }
     }
 
+    /// The controllers as the runtime has them now, in a line: whether the
+    /// session has the input focus, and for each hand the interaction
+    /// profile the runtime chose, whether its pose is bound to anything
+    /// and whether it is located in `space` at `time`. For the log of a
+    /// client on a runtime it has not met; call it after
+    /// [`Headset::touch`], and log it when it changes.
+    pub fn input_report(&self, time: xr::Time, space: Space) -> String {
+        if !self.focused {
+            return "the session has no input focus".to_string();
+        }
+        let base = self.space(space);
+        let (s, c) = (&self.session, &self.controls);
+        let hand = |i: usize, name: &str| {
+            let profile = self
+                .instance
+                .string_to_path(&format!("/user/hand/{name}"))
+                .and_then(|p| s.current_interaction_profile(p))
+                .and_then(|p| {
+                    if p == xr::Path::NULL {
+                        Ok("no profile".to_string())
+                    } else {
+                        self.instance.path_to_string(p)
+                    }
+                })
+                .unwrap_or_else(|e| format!("profile: {e:?}"));
+            let bound = match c.hand[i].is_active(s, xr::Path::NULL) {
+                Ok(true) => "pose active".to_string(),
+                Ok(false) => "pose not active".to_string(),
+                Err(e) => format!("pose: {e:?}"),
+            };
+            let located = match c.grip[i].locate(base, time) {
+                Ok(l) => {
+                    let has = |f| l.location_flags.contains(f);
+                    match (
+                        has(xr::SpaceLocationFlags::POSITION_VALID),
+                        has(xr::SpaceLocationFlags::ORIENTATION_VALID),
+                    ) {
+                        (true, true) => "located".to_string(),
+                        (false, true) => "turned but not placed".to_string(),
+                        (true, false) => "placed but not turned".to_string(),
+                        (false, false) => "not located".to_string(),
+                    }
+                }
+                Err(e) => format!("locate: {e:?}"),
+            };
+            format!("{name}: {profile}, {bound}, {located}")
+        };
+        format!("{}; {}", hand(0, "left"), hand(1, "right"))
+    }
+
     /// A buzz in a hand ([`crate::touch::LEFT`] or `RIGHT`), 0..1 for
     /// `seconds`; an amplitude of 0 stops it.
     pub fn rumble(&self, hand: usize, amplitude: f32, seconds: f32) {
@@ -876,7 +931,7 @@ fn controls<G: xr::Graphics>(i: &xr::Instance, s: &xr::Session<G>) -> xr::Result
     s.attach_action_sets(&[&set])?;
     let buttons = buttons.into_iter().map(|(b, a, _)| (b, a)).collect();
     let space = |g: &xr::Action<xr::Posef>| g.create_space(s, xr::Path::NULL, xr::Posef::IDENTITY);
-    let grip = [space(&grip[0])?, space(&grip[1])?];
+    let spaces = [space(&grip[0])?, space(&grip[1])?];
     Ok(Controls {
         set,
         stick,
@@ -884,7 +939,8 @@ fn controls<G: xr::Graphics>(i: &xr::Instance, s: &xr::Session<G>) -> xr::Result
         squeeze,
         buttons,
         haptic,
-        grip,
+        hand: grip,
+        grip: spaces,
     })
 }
 

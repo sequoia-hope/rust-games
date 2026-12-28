@@ -6,6 +6,22 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the hands on SteamVR (2026-12-27)
+
+The first worn try of a native client on SteamVR (a Quest 1 running
+SteamOS) had no controllers.
+
+- **The hands' pose actions are kept for as long as the session.** They
+  were let go once their spaces were made, which destroys the handles;
+  OpenXR says the spaces stay locatable, and a Quest's runtime and
+  Monado agree, but SteamVR is the likely exception. Nothing changes
+  for a client's code. Not yet confirmed in a hand: the controllers
+  were out of the cameras' sight when it was run again.
+- **`Headset::input_report(time, space)`** (new): the controllers as the
+  runtime has them, in a line (input focus; each hand's interaction
+  profile, whether its pose is bound, whether it is located). Log it
+  when it changes: it is the first thing to read when hands do nothing.
+
 ### pk_xr: the eyes on Vulkan, on Linux (additive, 2026-12-27)
 
 What a native program needs on a Quest 1 running SteamOS, where SteamVR
