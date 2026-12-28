@@ -405,3 +405,40 @@ blind.
 - Each way can be forced on a Quest (`prefer_loader`, `Eyes::drawn`), so
   every path the Frame might take has run on real hardware here.
 
+## D13 (2026-12-27). pk_xr: the headset is a Linux program too
+
+The owner is putting SteamOS on a Quest 1 (the Steam Frame's own image,
+ported by a community project) and wants the games on a Frame in the
+long run. Both are Linux with an OpenXR runtime, and a desktop with
+Monado is a third: so `headset` is no longer Android's alone.
+
+- **One module, two systems.** What differs is small and stays in three
+  functions with a `cfg` each: where the runtime comes from (Android: the
+  three ways of D12; Linux: the system's OpenXR loader, which is how any
+  Linux program finds its runtime), the GLES context (Android's pbuffer;
+  on Linux the surfaceless one `headless` already made for pictures, so no
+  X11 or Wayland is asked for anything), and the session's graphics
+  binding. Everything after the session (spaces, controllers, the eyes'
+  swapchain and framebuffers, passthrough) is the same code.
+- **OpenGL ES through `XR_MNDX_egl_enable`.** It is the only way OpenXR
+  has to a GLES session off Android, and it is Monado's extension. The
+  `openxr` crate (0.22) has no session type for it, so `xrCreateSession`
+  is called by hand and wrapped with `Session::from_raw`. Whether SteamVR
+  on Linux offers it is not known: where it does not, `Headset::new`
+  says what the runtime offers instead, and the `probe` example lists
+  everything. If the answer is Vulkan only, the eyes need a second way to
+  be drawn; that is a later decision, with the headset's answer in hand.
+- **No window.** The app has no events of its own on Linux: the runtime's
+  session states say when to draw and when to stop.
+- **A driver's crash, worked round in the open.** NVIDIA's EGL (580)
+  crashes destroying a context whose multisampled multiview framebuffers
+  are still attached to a runtime's images. `Eyes::delete` is the client's
+  to call before it ends; the context itself is unbound and destroyed
+  when the headset is dropped, after the session.
+- **Tested without a headset:** Monado's service with its simulated
+  headset and no compositor window (`XRT_COMPOSITOR_NULL=1`,
+  `SIMULATED_ENABLE=1`), from Ubuntu's packages unpacked into a folder
+  and named by `XR_RUNTIME_JSON`, nothing installed. A client's
+  `frames=<n> shot=<file>` reads the last frame back out of the runtime's
+  own image (`Eyes::read`).
+

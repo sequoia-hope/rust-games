@@ -1,8 +1,9 @@
 # pk_xr: the headset shell
 
-For a game that draws itself in a standalone Android headset (an
-Oculus/Meta Quest) with a small GLES renderer of its own, and wants to look
-at the same frames on a desktop without one. No Bevy: a Quest 1 has about a
+For a game that draws itself in a headset with a small GLES renderer of its
+own: a standalone Android one (an Oculus/Meta Quest), or, as a plain Linux
+program, the headset of a desktop's OpenXR runtime or of SteamOS; and that
+wants to look at the same frames on a desktop without one. No Bevy: a Quest 1 has about a
 hundredth of a desktop's GPU (Midnight Playground's D1258; the kit's D11).
 
 | Module | Where | What |
@@ -12,7 +13,7 @@ hundredth of a desktop's GPU (Midnight Playground's D1258; the kit's D11).
 | `dev` | all | `Settings`: `key=value` lines, the options of a test run on a headset nobody is wearing |
 | `gl` | not wasm | `header(views, vertex)`: one GLSL source for one view or both eyes (`VIEW`, `VIEWS`); `program` |
 | `headless` | Linux | `Headless` (a surfaceless GLES 3.2 context: NVIDIA's EGL devices or Mesa's surfaceless platform), `Picture` (an offscreen sRGB target at 4× MSAA, read back top row first), `save_png` |
-| `headset` | Android | `Headset`: the OpenXR runtime (Meta's forward loader, else the Khronos loader the APK may carry, else a system manifest's runtime: `Loader`, `prefer_loader`, `runtime_found`), the EGL context, the session; `Space::{Local, Stage}`; `begin_frame`, `locate`, `touch`, `rumble`, `end_frame`, `clocks`. `Eyes`: the two-layer sRGB swapchain with 4× MSAA multiview framebuffers and foveation, or (`Eyes::drawn`, `Draw`) plain multiview or each eye on its own where the driver lacks those |
+| `headset` | Android, Linux | `Headset`: the OpenXR runtime (on Android Meta's forward loader, else the Khronos loader the APK may carry, else a system manifest's runtime: `Loader`, `prefer_loader`, `runtime_found`; on Linux the system's OpenXR loader: *On Linux*, below), the EGL context, the session; `Space::{Local, Stage}`; `begin_frame`, `locate`, `touch`, `rumble`, `end_frame`, `clocks`. `Eyes`: the two-layer sRGB swapchain with 4× MSAA multiview framebuffers and foveation, or (`Eyes::drawn`, `Draw`) plain multiview or each eye on its own where the driver lacks those |
 | `android` | Android | `log`: a line for logcat |
 
 The frame loop is in `headset`'s module doc. Rover's `rv_quest`
@@ -42,9 +43,32 @@ headset other than a Quest, such as Valve's Steam Frame, offers its
 runtime. Its manifest then needs the loader's permissions and queries
 (`games/holodeck/crates/hd_quest/android/AndroidManifest.xml` has them).
 
+## On Linux
+
+`Headset::new(app)` takes no activity there. The runtime is the one the
+system's OpenXR loader (`libopenxr_loader.so.1`) finds: `XR_RUNTIME_JSON`,
+else the active runtime's manifest. The GLES context has no surface and
+asks no window system for one; the session is made on it through
+`XR_MNDX_egl_enable`, the one way to an OpenGL ES session off Android
+(Monado has it). A runtime without it is refused, and the error names the
+graphics it offers instead (`headset::graphics_offered`). The app has no
+window, so no events of its own: `Headset::poll` says when it ends. Call
+`Eyes::delete` before the program ends by itself (the kit's DECISIONS, D13).
+
+```sh
+cargo run -p pk_xr --example probe      # the runtime, its extensions, the eyes, the GL driver
+```
+
+A headset is not needed to try a client: Monado's service runs a simulated
+one with no window (`XRT_COMPOSITOR_NULL=1 SIMULATED_ENABLE=1
+monado-service`, its standard input left open), and `Eyes::read` gives a
+frame back as the runtime got it. Holodeck's `holodeck` binary is a whole
+client (`games/holodeck/crates/hd_quest/src/app.rs`: one loop, and what
+Android and Linux each bring to it).
+
 ## Not covered
 
-PC headsets through a desktop OpenXR loader; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
+A runtime that takes Vulkan or desktop OpenGL only; Windows; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
 
 ## Passthrough
 

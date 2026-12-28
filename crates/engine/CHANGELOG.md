@@ -6,6 +6,36 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the headset on Linux (additive, 2026-12-27)
+
+- **`pk_xr::headset` builds for Linux as well as Android**, so a game's
+  headset client can be a plain Linux program: on a desktop's OpenXR
+  runtime, or on SteamOS in a headset. `Headset::new(app)` there takes
+  no activity: the runtime is the one the system's OpenXR loader
+  (`libopenxr_loader.so.1`, loaded at run time) finds, by
+  `XR_RUNTIME_JSON` or the active runtime's manifest; the GLES context
+  has no surface and no window system (as `headless` makes it); the
+  session is made on it through `XR_MNDX_egl_enable`. A runtime that
+  does not offer that with `XR_KHR_opengl_es_enable` is refused with
+  the graphics it does offer (`headset::graphics_offered`). `Activity`,
+  `Loader`, `prefer_loader` and `runtime_found` stay Android's.
+  Nothing changes on Android.
+- **`Headset::runtime`**: the runtime's own name and version, on both.
+- **`Eyes::read(gl, eye)`**: the acquired image as the compositor will
+  get it (RGBA, top row first), for a test run's picture.
+  **`Eyes::delete(gl)`**: deletes the eyes' framebuffers before a
+  program ends by itself; NVIDIA's EGL (580) crashes in
+  `eglDestroyContext` with multisampled multiview framebuffers still on
+  a runtime's images.
+- **`cargo run -p pk_xr --example probe`**: the runtime's name, every
+  extension, the graphics it offers, and, where a session comes up, the
+  eyes' sizes, the swapchain's formats and the GL driver.
+- Tried on Monado 25.0's simulated headset with NVIDIA's GLES
+  (2026-12-27): Holodeck's frames arrive in the runtime's images, drawn
+  each of the three ways. Not yet on a headset: no controller that takes
+  Touch bindings was there to try, and SteamVR (the Steam Frame's
+  runtime, natively) has not been asked what it offers.
+
 ### pk_xr: the Khronos loader, and eyes without multisampled multiview (additive, 2026-12-10)
 
 - **A third way to the runtime:** the Khronos OpenXR loader for Android,

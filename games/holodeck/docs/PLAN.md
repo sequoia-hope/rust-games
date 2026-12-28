@@ -265,6 +265,19 @@ suckers on the trigger, timed.
   a squeeze that bites on nothing says how far the nearest rock was.
   `tests/playthrough.rs` plays a shift through and runs another.
 
+**A Linux program too** (2026-12-27; drawn into a simulated headset's
+eyes, worn by nobody):
+- `holodeck` (`hd_quest`'s new binary) is the game on a Linux OpenXR
+  runtime: `app.rs` is one loop, with Android's activity or a plain
+  `main` under it (README, *On Linux*; the kit's DECISIONS, D13). For
+  SteamOS on a Quest 1 and, in the long run, a Steam Frame
+  (`docs/steam-frame.md`).
+- `frames=<n>` and, on Linux, `shot=<file.png>`: a test run that ends by
+  itself and leaves its last frame as the runtime got it.
+- Not done: a build for the headsets' processor (arm64 Linux), the hands
+  on a runtime that is not a Quest's, and SteamVR's answer to what
+  graphics it offers a native program.
+
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's
 panel is the old wrist panel with an arrow beside it, not a face drawn

@@ -9,6 +9,12 @@ publish.workspace = true
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# The game itself as a Linux program, in the headset of the system's OpenXR
+# runtime (README, *On Linux*).
+[[bin]]
+name = "holodeck"
+path = "src/bin/holodeck.rs"
+
 [[bin]]
 name = "holodeck-quest-shot"
 path = "src/bin/holodeck_quest_shot.rs"

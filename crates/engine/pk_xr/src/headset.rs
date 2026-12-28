@@ -1,6 +1,9 @@
 //! The headset: its OpenXR runtime, the EGL context, the session and its
 //! frame loop, the eyes' swapchain with its multisampled multiview
-//! framebuffers, and the Touch controllers.
+//! framebuffers, and the Touch controllers. On Android, and on Linux (a
+//! desktop's runtime, SteamOS in a headset): what differs is where the
+//! runtime comes from, the EGL context and the session's binding to it
+//! ([`Headset::new`]); the rest is the same.
 //!
 //! A frame, in a game's loop:
 //!
@@ -26,12 +29,39 @@ use glam::{Quat, Vec2, Vec3};
 use khronos_egl as egl;
 use openxr as xr;
 
+use crate::note;
+#[cfg(target_os = "android")]
 pub use crate::runtime::{Activity, Loader, prefer_loader, runtime_found};
+#[cfg(target_os = "android")]
 use crate::runtime::{Platform, load, proc_addr};
 use crate::touch::{Hand, Touch, button};
 use crate::view::{Eye, Fov, Pose};
 
+#[cfg(target_os = "android")]
 type Egl = egl::DynamicInstance<egl::EGL1_4>;
+#[cfg(target_os = "linux")]
+type Egl = crate::headless::Egl;
+
+/// The GLES context a session is made on, current on this thread.
+struct Gles {
+    egl: Egl,
+    display: egl::Display,
+    config: egl::Config,
+    context: egl::Context,
+}
+
+/// On Linux the context is put away when the headset goes (after the
+/// session, which is made on it): a driver that finds it still current as
+/// the process exits can crash in its own exit handler (NVIDIA's EGL,
+/// 580). On Android the process ends with the activity.
+#[cfg(target_os = "linux")]
+impl Drop for Gles {
+    fn drop(&mut self) {
+        let _ = self.egl.make_current(self.display, None, None, None);
+        let _ = self.egl.destroy_context(self.display, self.context);
+        let _ = self.egl.terminate(self.display);
+    }
+}
 
 /// Which of the headset's spaces poses are given in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -71,6 +101,9 @@ pub struct Headset {
     /// Every extension the runtime offers, by name (`XR_FB_passthrough`…):
     /// what this headset can do, for a game to log or test.
     pub extensions: Vec<String>,
+    /// The runtime's own name and version ("Oculus 60.0.0", "SteamVR/OpenXR
+    /// 2.19.3", "Monado(XRT) 25.0.0").
+    pub runtime: String,
     pub instance: xr::Instance,
     pub session: xr::Session<xr::OpenGlEs>,
     pub waiter: xr::FrameWaiter,
@@ -87,11 +120,27 @@ pub struct Headset {
     pub focused: bool,
     controls: Controls,
     events: xr::EventDataBuffer,
-    egl: Egl,
+    /// The last field: dropped after the session made on it.
+    gles: Gles,
 }
 
 fn e<T, E: std::fmt::Display>(what: &str, r: Result<T, E>) -> Result<T, String> {
     r.map_err(|e| format!("{what}: {e}"))
+}
+
+/// The graphics a runtime offers a session, by extension name: what to
+/// say when it is not the one asked for.
+pub fn graphics_offered(have: &xr::ExtensionSet) -> Vec<&'static str> {
+    [
+        (have.khr_opengl_es_enable, "XR_KHR_opengl_es_enable"),
+        (have.mndx_egl_enable, "XR_MNDX_egl_enable"),
+        (have.khr_opengl_enable, "XR_KHR_opengl_enable"),
+        (have.khr_vulkan_enable, "XR_KHR_vulkan_enable"),
+        (have.khr_vulkan_enable2, "XR_KHR_vulkan_enable2"),
+    ]
+    .into_iter()
+    .filter_map(|(on, name)| on.then_some(name))
+    .collect()
 }
 
 /// A pose from the runtime's.
@@ -113,69 +162,216 @@ pub fn fov(f: xr::Fovf) -> Fov {
     }
 }
 
+/// Android's EGL, and a context with a pbuffer nothing is drawn to: the
+/// eyes are the swapchain's.
+#[cfg(target_os = "android")]
+fn gles() -> Result<Gles, String> {
+    let egl = unsafe { Egl::load_required_from_filename("libEGL.so") };
+    let egl = e("EGL", egl)?;
+    let display = unsafe { egl.get_display(egl::DEFAULT_DISPLAY) }.ok_or("no EGL display")?;
+    e("eglInitialize", egl.initialize(display))?;
+    let config = egl.choose_first_config(
+        display,
+        &[
+            egl::SURFACE_TYPE,
+            egl::PBUFFER_BIT,
+            egl::RENDERABLE_TYPE,
+            egl::OPENGL_ES3_BIT,
+            egl::RED_SIZE,
+            8,
+            egl::GREEN_SIZE,
+            8,
+            egl::BLUE_SIZE,
+            8,
+            egl::ALPHA_SIZE,
+            8,
+            egl::DEPTH_SIZE,
+            0,
+            egl::SAMPLES,
+            0,
+            egl::NONE,
+        ],
+    );
+    let config = e("eglChooseConfig", config)?.ok_or("no EGL config")?;
+    let attrs = [egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE];
+    let context = e(
+        "eglCreateContext",
+        egl.create_context(display, config, None, &attrs),
+    )?;
+    let tiny = [egl::WIDTH, 16, egl::HEIGHT, 16, egl::NONE];
+    let surface = e(
+        "eglCreatePbufferSurface",
+        egl.create_pbuffer_surface(display, config, &tiny),
+    )?;
+    e(
+        "eglMakeCurrent",
+        egl.make_current(display, Some(surface), Some(surface), Some(context)),
+    )?;
+    Ok(Gles {
+        egl,
+        display,
+        config,
+        context,
+    })
+}
+
+/// A context with no surface at all, as the picture tools make it
+/// ([`crate::headless`]): no window system is asked for one.
+#[cfg(target_os = "linux")]
+fn gles() -> Result<Gles, String> {
+    let s = crate::headless::Surfaceless::new()?;
+    Ok(Gles {
+        egl: s.egl,
+        display: s.display,
+        config: s.config,
+        context: s.context,
+    })
+}
+
+/// The session, on Android's EGL.
+///
+/// # Safety
+/// `g`'s context is current on this thread and outlives the session.
+#[cfg(target_os = "android")]
+unsafe fn session(
+    instance: &xr::Instance,
+    system: xr::SystemId,
+    g: &Gles,
+) -> Result<
+    (
+        xr::Session<xr::OpenGlEs>,
+        xr::FrameWaiter,
+        xr::FrameStream<xr::OpenGlEs>,
+    ),
+    String,
+> {
+    e("xrCreateSession", unsafe {
+        instance.create_session::<xr::OpenGlEs>(
+            system,
+            &xr::opengles::SessionCreateInfo::Android {
+                display: g.display.as_ptr(),
+                config: g.config.as_ptr(),
+                context: g.context.as_ptr(),
+            },
+        )
+    })
+}
+
+/// The session, on an EGL context through `XR_MNDX_egl_enable`: the one
+/// way OpenXR has to an OpenGL ES session off Android. The `openxr` crate
+/// has no name for it (0.22), so the call is made by hand.
+///
+/// # Safety
+/// `g`'s context is current on this thread and outlives the session.
+#[cfg(target_os = "linux")]
+unsafe fn session(
+    instance: &xr::Instance,
+    system: xr::SystemId,
+    g: &Gles,
+) -> Result<
+    (
+        xr::Session<xr::OpenGlEs>,
+        xr::FrameWaiter,
+        xr::FrameStream<xr::OpenGlEs>,
+    ),
+    String,
+> {
+    use xr::sys::{self, Handle as _};
+    // The runtime asks EGL for its functions through the library's own
+    // `eglGetProcAddress`, kept loaded for the process's life.
+    let get_proc_address = unsafe {
+        let lib = e("libEGL.so.1", libloading::Library::new("libEGL.so.1"))?;
+        let f: sys::platform::EglGetProcAddressMNDX = *e(
+            "eglGetProcAddress",
+            lib.get::<sys::platform::EglGetProcAddressMNDX>(b"eglGetProcAddress\0"),
+        )?;
+        std::mem::forget(lib);
+        f
+    };
+    let binding = sys::GraphicsBindingEGLMNDX {
+        ty: sys::GraphicsBindingEGLMNDX::TYPE,
+        next: std::ptr::null(),
+        get_proc_address: Some(get_proc_address),
+        display: g.display.as_ptr(),
+        config: g.config.as_ptr(),
+        context: g.context.as_ptr(),
+    };
+    let info = sys::SessionCreateInfo {
+        ty: sys::SessionCreateInfo::TYPE,
+        next: &binding as *const _ as *const _,
+        create_flags: Default::default(),
+        system_id: system,
+    };
+    let mut raw = sys::Session::NULL;
+    // SAFETY: the structures are whole and outlive the call; the handle is
+    // the new session's only owner.
+    unsafe {
+        let r = (instance.fp().create_session)(instance.as_raw(), &info, &mut raw);
+        if r.into_raw() < 0 {
+            return Err(format!("xrCreateSession: {r:?}"));
+        }
+        Ok(xr::Session::from_raw(instance.clone(), raw, Box::new(())))
+    }
+}
+
 impl Headset {
     /// The runtime, a GLES 3 context for it (current on this thread from
     /// here on), a session, its spaces and the controllers.
     ///
     /// # Safety
     /// `a` is the running activity, and this thread is attached to its VM.
+    #[cfg(target_os = "android")]
     pub unsafe fn new(a: Activity, app: AppInfo) -> Result<(Headset, glow::Context), String> {
-        let egl = unsafe { Egl::load_required_from_filename("libEGL.so") };
-        let egl = e("EGL", egl)?;
-        let display = unsafe { egl.get_display(egl::DEFAULT_DISPLAY) }.ok_or("no EGL display")?;
-        e("eglInitialize", egl.initialize(display))?;
-        // The window this config would be for is never drawn to: the eyes
-        // are the swapchain's.
-        let config = egl.choose_first_config(
-            display,
-            &[
-                egl::SURFACE_TYPE,
-                egl::PBUFFER_BIT,
-                egl::RENDERABLE_TYPE,
-                egl::OPENGL_ES3_BIT,
-                egl::RED_SIZE,
-                8,
-                egl::GREEN_SIZE,
-                8,
-                egl::BLUE_SIZE,
-                8,
-                egl::ALPHA_SIZE,
-                8,
-                egl::DEPTH_SIZE,
-                0,
-                egl::SAMPLES,
-                0,
-                egl::NONE,
-            ],
-        );
-        let config = e("eglChooseConfig", config)?.ok_or("no EGL config")?;
-        let attrs = [egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE];
-        let context = e(
-            "eglCreateContext",
-            egl.create_context(display, config, None, &attrs),
-        )?;
-        let tiny = [egl::WIDTH, 16, egl::HEIGHT, 16, egl::NONE];
-        let surface = e(
-            "eglCreatePbufferSurface",
-            egl.create_pbuffer_surface(display, config, &tiny),
-        )?;
-        e(
-            "eglMakeCurrent",
-            egl.make_current(display, Some(surface), Some(surface), Some(context)),
-        )?;
-        let gl = unsafe {
-            glow::Context::from_loader_function(|n| {
-                egl.get_proc_address(n)
-                    .map_or(std::ptr::null(), |f| f as *const _)
-            })
-        };
-
+        let g = gles()?;
         let entry = unsafe {
             load(a)?;
             e(
                 "the runtime's entry points",
                 xr::Entry::from_get_instance_proc_addr(proc_addr, &Platform(a)),
             )?
+        };
+        Self::open(g, entry, &Platform(a), app)
+    }
+
+    /// The runtime, a GLES 3 context for it (current on this thread from
+    /// here on), a session, its spaces and the controllers.
+    ///
+    /// The runtime is the one the system's OpenXR loader
+    /// (`libopenxr_loader.so.1`) finds: `XR_RUNTIME_JSON`, else the active
+    /// runtime's manifest. It must offer an OpenGL ES session on EGL
+    /// (`XR_KHR_opengl_es_enable` with `XR_MNDX_egl_enable`); the error
+    /// names what it offers instead.
+    #[cfg(target_os = "linux")]
+    pub fn new(app: AppInfo) -> Result<(Headset, glow::Context), String> {
+        // SAFETY: the system's OpenXR loader.
+        let entry = e("the OpenXR loader (libopenxr_loader.so.1)", unsafe {
+            xr::Entry::load(&())
+        })?;
+        // Before a context is made: a runtime that cannot take one says so
+        // without the GPU's help.
+        let have = e("extensions", entry.enumerate_extensions())?;
+        if !(have.khr_opengl_es_enable && have.mndx_egl_enable) {
+            return Err(format!(
+                "the runtime offers no OpenGL ES session on EGL \
+                 (XR_KHR_opengl_es_enable with XR_MNDX_egl_enable); for graphics it offers: {}",
+                graphics_offered(&have).join(" ")
+            ));
+        }
+        Self::open(gles()?, entry, &(), app)
+    }
+
+    fn open(
+        g: Gles,
+        entry: xr::Entry,
+        platform: &impl xr::PlatformInfo,
+        app: AppInfo,
+    ) -> Result<(Headset, glow::Context), String> {
+        let gl = unsafe {
+            glow::Context::from_loader_function(|n| {
+                g.egl
+                    .get_proc_address(n)
+                    .map_or(std::ptr::null(), |f| f as *const _)
+            })
         };
         let have = e("extensions", entry.enumerate_extensions())?;
         if !have.khr_opengl_es_enable {
@@ -194,7 +390,14 @@ impl Headset {
         ext.khr_opengl_es_enable = true;
         // Enabled where offered; it costs nothing until started.
         ext.fb_passthrough = have.fb_passthrough;
-        ext.khr_android_create_instance = true;
+        #[cfg(target_os = "android")]
+        {
+            ext.khr_android_create_instance = true;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            ext.mndx_egl_enable = true;
+        }
         ext.ext_performance_settings = have.ext_performance_settings;
         ext.fb_swapchain_update_state = have.fb_swapchain_update_state;
         ext.fb_foveation = have.fb_foveation && have.fb_foveation_configuration;
@@ -208,8 +411,13 @@ impl Headset {
         };
         let instance = e(
             "xrCreateInstance",
-            entry.create_instance(&info, &ext, &[], &Platform(a)),
+            entry.create_instance(&info, &ext, &[], platform),
         )?;
+        let runtime = instance.properties().map_or_else(
+            |_| "?".into(),
+            |p| format!("{} {}", p.runtime_name, p.runtime_version),
+        );
+        note(&format!("the runtime is {runtime}"));
         let system = e(
             "xrGetSystem",
             instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY),
@@ -219,16 +427,8 @@ impl Headset {
             "graphics requirements",
             instance.graphics_requirements::<xr::OpenGlEs>(system),
         )?;
-        let (session, waiter, stream) = e("xrCreateSession", unsafe {
-            instance.create_session::<xr::OpenGlEs>(
-                system,
-                &xr::opengles::SessionCreateInfo::Android {
-                    display: display.as_ptr(),
-                    config: config.as_ptr(),
-                    context: context.as_ptr(),
-                },
-            )
-        })?;
+        // SAFETY: the context is current here and is kept in the headset.
+        let (session, waiter, stream) = unsafe { session(&instance, system, &g)? };
         let local = e(
             "xrCreateReferenceSpace",
             session.create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY),
@@ -248,6 +448,7 @@ impl Headset {
                 passthrough: None,
                 passthrough_on: false,
                 extensions,
+                runtime,
                 instance,
                 session,
                 waiter,
@@ -258,7 +459,7 @@ impl Headset {
                 focused: false,
                 controls,
                 events: xr::EventDataBuffer::new(),
-                egl,
+                gles: g,
             },
             gl,
         ))
@@ -274,7 +475,7 @@ impl Headset {
 
     /// A function of the GL extensions `glow` has no name for.
     pub fn proc(&self, name: &str) -> Option<extern "system" fn()> {
-        self.egl.get_proc_address(name)
+        self.gles.egl.get_proc_address(name)
     }
 
     /// The CPU's clocks held high (`busy`) or low; the GPU's high.
@@ -647,7 +848,7 @@ fn swapchain(
     // written on (the format below is asked for, not negotiated).
     if let Ok(formats) = hs.session.enumerate_swapchain_formats() {
         let list: Vec<String> = formats.iter().map(|f| format!("{f:#x}")).collect();
-        crate::android::log(c"pk_xr", &format!("swapchain formats: {}", list.join(" ")));
+        note(&format!("swapchain formats: {}", list.join(" ")));
     }
     let info = sys::SwapchainCreateInfo {
         ty: sys::SwapchainCreateInfo::TYPE,
@@ -703,7 +904,7 @@ fn swapchain(
                 check(unsafe { (f.update_swapchain)(raw, &state as *const _ as *const _) })
             });
         if let Err(e) = set {
-            crate::android::log(c"pk_xr", &format!("no foveation: {e:?}"));
+            note(&format!("no foveation: {e:?}"));
         }
     }
     Ok(chain)
@@ -756,6 +957,12 @@ pub struct Eyes {
     pub draw: Draw,
     /// Drawing each eye: each image's right-eye framebuffer.
     right: Vec<glow::Framebuffer>,
+    /// Each image's texture, the runtime's: two layers.
+    images: Vec<u32>,
+    /// The depth the framebuffers draw with, made here: a layered texture
+    /// for each image, or the one buffer both eyes share in turn.
+    depth_textures: Vec<glow::Texture>,
+    depth_buffer: Option<glow::Renderbuffer>,
     /// The image acquired.
     current: usize,
 }
@@ -839,12 +1046,13 @@ impl Eyes {
                 Draw::EachEye => true,
             })
             .ok_or_else(|| format!("the driver can draw the eyes none of these ways: {ways:?}"))?;
-        crate::android::log(c"pk_xr", &format!("the eyes are drawn {draw:?}"));
+        note(&format!("the eyes are drawn {draw:?}"));
         let swapchain = e("xrCreateSwapchain", swapchain(hs, w, h, foveation))?;
         let images = e("the swapchain's images", swapchain.enumerate_images())?;
         let (wi, hi) = (w as i32, h as i32);
         let mut fbos = Vec::new();
         let mut right = Vec::new();
+        let mut depth_textures = Vec::new();
         // Drawing each eye, one depth buffer serves both, one after the
         // other.
         let shared_depth = if draw == Draw::EachEye {
@@ -857,7 +1065,7 @@ impl Eyes {
         } else {
             None
         };
-        for img in images {
+        for &img in &images {
             unsafe {
                 let tex = std::num::NonZeroU32::new(img).ok_or("a null swapchain image")?;
                 gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(glow::NativeTexture(tex)));
@@ -906,6 +1114,7 @@ impl Eyes {
                     continue;
                 }
                 let depth = gl.create_texture()?;
+                depth_textures.push(depth);
                 gl.bind_texture(glow::TEXTURE_2D_ARRAY, Some(depth));
                 gl.tex_storage_3d(
                     glow::TEXTURE_2D_ARRAY,
@@ -946,8 +1155,84 @@ impl Eyes {
             fbos,
             draw,
             right,
+            images,
+            depth_textures,
+            depth_buffer: shared_depth,
             current: 0,
         })
+    }
+
+    /// What is in the acquired image for eye `i` (0 the left), as the
+    /// compositor will get it: RGBA, sRGB, the top row first. For a test
+    /// run's picture; call it after drawing and before [`Eyes::release`].
+    ///
+    /// # Safety
+    /// The headset's GL context is current.
+    pub unsafe fn read(&self, gl: &glow::Context, i: usize) -> Result<Vec<u8>, String> {
+        use glow::HasContext as _;
+        let tex = self
+            .images
+            .get(self.current)
+            .and_then(|&t| std::num::NonZeroU32::new(t))
+            .ok_or("no image to read")?;
+        let (w, h) = (self.w, self.h);
+        let mut px = vec![0u8; (w * h * 4) as usize];
+        // SAFETY: the texture is the runtime's image, this context's.
+        unsafe {
+            let f = gl.create_framebuffer()?;
+            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, Some(f));
+            gl.framebuffer_texture_layer(
+                glow::READ_FRAMEBUFFER,
+                glow::COLOR_ATTACHMENT0,
+                Some(glow::NativeTexture(tex)),
+                0,
+                i.min(1) as i32,
+            );
+            gl.read_pixels(
+                0,
+                0,
+                w,
+                h,
+                glow::RGBA,
+                glow::UNSIGNED_BYTE,
+                glow::PixelPackData::Slice(Some(&mut px)),
+            );
+            let err = gl.get_error();
+            gl.bind_framebuffer(glow::READ_FRAMEBUFFER, None);
+            gl.delete_framebuffer(f);
+            if err != glow::NO_ERROR {
+                return Err(format!("GL error 0x{err:x}"));
+            }
+        }
+        let row = (w * 4) as usize;
+        Ok(px.chunks(row).rev().flatten().copied().collect())
+    }
+
+    /// Deletes the framebuffers and the depth made for them, leaving the
+    /// swapchain: call it before the eyes are dropped where the program
+    /// goes on to end by itself (Linux). A driver may not survive its
+    /// context's end with multisampled multiview framebuffers still on a
+    /// runtime's images (NVIDIA's EGL, 580: a crash in `eglDestroyContext`).
+    /// Nothing may be drawn to the eyes afterwards.
+    ///
+    /// # Safety
+    /// The headset's GL context is current.
+    pub unsafe fn delete(&mut self, gl: &glow::Context) {
+        use glow::HasContext as _;
+        // SAFETY: the names are this context's, made in `drawn`.
+        unsafe {
+            gl.bind_framebuffer(glow::FRAMEBUFFER, None);
+            for f in self.fbos.drain(..).chain(self.right.drain(..)) {
+                gl.delete_framebuffer(f);
+            }
+            for t in self.depth_textures.drain(..) {
+                gl.delete_texture(t);
+            }
+            if let Some(b) = self.depth_buffer.take() {
+                gl.delete_renderbuffer(b);
+            }
+            gl.finish();
+        }
     }
 
     /// The next image's framebuffer, once the compositor is done with it

@@ -1,6 +1,8 @@
 //! Playground Kit's headset shell: what a game needs to draw itself in a
-//! standalone Android headset (an Oculus/Meta Quest) with its own small GLES
-//! renderer, and to look at the same frames on a desktop without one.
+//! headset with its own small GLES renderer (a standalone Android one, an
+//! Oculus/Meta Quest; or, as a Linux program, the headset of a desktop's
+//! OpenXR runtime or of SteamOS), and to look at the same frames on a
+//! desktop without one.
 //!
 //! - [`view`]: eyes, poses and the lens's asymmetric frustum (every target).
 //! - [`touch`]: the Touch controllers' state as plain data, so a game's
@@ -10,10 +12,10 @@
 //!   compiler (not on wasm).
 //! - [`headless`]: a surfaceless GLES context and an offscreen target with
 //!   a PNG writer, for pictures of the headset's renderer (Linux).
-//! - `headset` (Android): the OpenXR runtime with no loader library, the
-//!   EGL context, the session and its frame loop, the eyes' multiview
-//!   swapchain at 4× MSAA, the controllers and their rumble; `android`:
-//!   logcat.
+//! - `headset` (Android, Linux): the OpenXR runtime (on Android with no
+//!   loader library; on Linux through the system's), the EGL context, the
+//!   session and its frame loop, the eyes' multiview swapchain at 4× MSAA,
+//!   the controllers and their rumble; `android`: logcat.
 //!
 //! It is lifted from Midnight Playground's Quest 1 client (`mp_quest`,
 //! DECISIONS D1258) and made game-free: the game brings its renderer, its
@@ -29,7 +31,7 @@ pub mod view;
 
 #[cfg(target_os = "android")]
 pub mod android;
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 pub mod headset;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]
 mod manifest;
@@ -37,8 +39,18 @@ mod manifest;
 mod runtime;
 
 /// The OpenXR bindings this crate speaks, for what a game does beyond it.
-#[cfg(target_os = "android")]
+#[cfg(any(target_os = "android", target_os = "linux"))]
 pub use openxr;
+
+/// A line of this crate's own for the log: logcat under `pk_xr` on
+/// Android, standard error elsewhere.
+#[cfg(any(target_os = "android", target_os = "linux"))]
+pub(crate) fn note(s: &str) {
+    #[cfg(target_os = "android")]
+    android::log(c"pk_xr", s);
+    #[cfg(not(target_os = "android"))]
+    eprintln!("pk_xr: {s}");
+}
 
 /// The GLES bindings the contexts here are made for.
 #[cfg(not(target_arch = "wasm32"))]
