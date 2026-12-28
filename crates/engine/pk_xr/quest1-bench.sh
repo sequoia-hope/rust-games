@@ -15,8 +15,10 @@
 #       the program and prints its log and the frame times SteamVR counted
 #       for it.
 #   quest1-bench.sh apk <package> [--seconds <n>] [--press "<line>"]...
+#                   [--tags "<tag>|<tag>"]
 #       The same for an APK installed in Encore, that system's engine for
 #       a Quest's own apps: what a native client's speed is compared with.
+#       It prints the log lines with the app's tags (pk_xr unless said).
 #   quest1-bench.sh worn on [<limit s>] | off
 #       The panels and the cameras on as if the headset were worn, at the
 #       lowest brightness, and the system's hand tracking off, until `off`
@@ -46,7 +48,7 @@ command -v "${ssh_cmd%% *}" >/dev/null || {
   echo "quest1-bench.sh: no way to the headset: set PK_XR_QUEST1_SSH to a command that runs its arguments there as root" >&2
   exit 1
 }
-usage() { sed -n '2,42p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,44p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 [ $# -ge 1 ] || usage
 what=$1; shift
 
@@ -190,7 +192,6 @@ run)
 apk)
   worn
   log=/home/steamos/.local/share/encore/data/logs/$NAME.log
-  before=$(wc -l < "$log" 2>/dev/null || echo 0)
   # Encore's player wants its input open for as long as it plays.
   (cd /home/steamos && sleep $((SECONDS_ + 60)) | steamos timeout -s TERM $((SECONDS_ + 14)) /usr/local/lib/encore/encore-run play "$NAME" > /dev/null 2>&1 &)
   sleep 12
@@ -198,7 +199,8 @@ apk)
   press
   sleep "$SECONDS_"; sleep 5
   echo "== $NAME said:"
-  tail -n +$((before + 1)) "$log" | grep -E "^.{0,40}\[" | grep -vE "quest1_compat|PILOT" | cut -c1-400 | tail -60
+  # Encore begins the log anew at each run; the app's lines carry its tags.
+  grep -E "\[($TAGS)\]" "$log" | cut -c1-400 | head -200
   echo "== SteamVR counted: $(counted)"
   echo "== (SteamVR restarts after an APK: wait a minute before the next run)";;
 worn-on)
@@ -219,11 +221,12 @@ worn-off)
 esac
 HEADSET
 
-seconds=30 presses= options=
-parse() { # [--seconds n] [--press line]... [-- options]
+seconds=30 presses= options= tags=pk_xr
+parse() { # [--seconds n] [--press line]... [--tags a|b] [-- options]
   while [ $# -gt 0 ]; do
     case "$1" in
       --seconds) seconds=$2; shift 2 ;;
+      --tags) tags=$2; shift 2 ;;
       --press) presses+=${presses:+$'\n'}$2; shift 2 ;;
       --) shift; options=$(printf '%q ' "$@"); return ;;
       *) usage ;;
@@ -244,8 +247,8 @@ case "$what" in
   apk)
     [ $# -ge 1 ] || usage
     WHAT=apk NAME=$1; shift; parse "$@"
-    SECONDS_=$seconds PRESSES=$presses
-    remote WHAT NAME SECONDS_ PRESSES ;;
+    SECONDS_=$seconds PRESSES=$presses TAGS=$tags
+    remote WHAT NAME SECONDS_ PRESSES TAGS ;;
   worn)
     case "${1:-}" in
       on) WHAT=worn-on SECONDS_=${2:-1800}; remote WHAT SECONDS_ ;;
