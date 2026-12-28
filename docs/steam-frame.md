@@ -31,8 +31,8 @@ The owner is putting SteamOS on a Quest 1 with
 [Quest1-SteamOS](https://github.com/nicolas-riera/Quest1-SteamOS), which
 is built from the Frame's own SteamOS image and runs the Frame's SteamVR
 (2.19.3). So a Quest 1 can stand in for part of a Frame: the same runtime
-and the same Linux, but Qualcomm's Vulkan 1.1 driver in place of Mesa's,
-and no OpenGL ES for a Linux program.
+and the same Linux, but Qualcomm's Android drivers (Vulkan 1.1, GLES 3.2
+through libhybris) in place of Mesa's.
 
 - **Done:** `pk_xr::headset` builds for Linux (the system's OpenXR
   loader, a surfaceless EGL context, the session through
@@ -40,28 +40,43 @@ and no OpenGL ES for a Linux program.
   (`games/holodeck/README.md`, *On Linux*; the kit's DECISIONS, D13).
   Tried on Monado's simulated headset on a desktop: the frames arrive
   in the runtime's images. Route C's Linux half is the same code.
-- **Read in that project's docs, not tried:** natively, a program's
-  default runtime there is Monado, which has no panels of its own;
-  SteamVR has them, and is named by `XR_RUNTIME_JSON=/opt/steamvr/
-  steamxr_linuxarm64.json`. The one native session those docs show
-  working on SteamVR is Vulkan (`helloxr -g Vulkan2`). Whether SteamVR
-  offers a native program `XR_MNDX_egl_enable` (this route's assumption
-  below) or any OpenGL at all is the open question: run
-  `cargo run -p pk_xr --example probe` there first. If it is Vulkan
-  only, the eyes need a Vulkan way to be drawn; the GL code that would
-  need a twin is small (about 250 calls over `pk_xr` and three
-  renderers).
-- **The first session on that headset:** `games/holodeck/linux.sh`
-  builds a folder for it (arm64). Copy it over (ssh, or the headset's
-  share), and as its docs have it for a native program, with SteamVR
-  running:
-  `XR_RUNTIME_JSON=/opt/steamvr/steamxr_linuxarm64.json steamvr-q1 ./xr-probe`
-  (`steamvr-q1` is that project's launcher, which gives a program its
-  Vulkan; untried here). Its output is the answer to the question
-  above; `./holodeck frames=600` the same way is the next step if it
-  lists `XR_MNDX_egl_enable`.
-- **Android APKs there** run through that project's own engine (Encore),
-  not Lepton: an APK working in one says nothing about the other.
+- **Asked on the headset the same day** (the kit's DECISIONS, D14).
+  Natively, a program's default runtime there is Monado, which has no
+  panels of its own; SteamVR has them, and is named by
+  `XR_RUNTIME_JSON=/opt/steamvr/steamxr_linuxarm64.json`. SteamVR
+  offers a native program `XR_KHR_opengl_es_enable` with
+  `XR_MNDX_egl_enable` (and desktop OpenGL, and both Vulkans), and the
+  session comes up on the Adreno's GLES 3.2 with multiview. It then
+  cannot give the GL driver its images: it shares them from Vulkan with
+  `GL_EXT_memory_object_fd` and `GL_EXT_semaphore_fd`, and Qualcomm's
+  driver has no `GL_EXT_semaphore`. `xrCreateSwapchain` fails. So on a
+  Quest 1 the native program does not draw, and only a Vulkan session
+  would.
+- **What that leaves open for a Frame.** The runtime's side of route B
+  is confirmed: the extension is there. The driver's side is not: Mesa
+  has both extension pairs on a desktop, but a Frame has not said so.
+  `xr-probe` prints the four `GL sharing:` lines; that run is the
+  first thing to do with a Frame in hand.
+- **Running the native folder there.** `games/holodeck/linux.sh` builds
+  it (arm64). The environment a SteamVR client needs on that headset is
+  the one its Encore launcher sets, as the headset's user:
+  `LD_PRELOAD=/opt/hybris/lib/libbionictls.so
+  LD_LIBRARY_PATH=/usr/local/lib/quest1-vk-steam:/opt/hybris/lib:/opt/steamvr/bin/linuxarm64
+  QUEST1_STEAMVR_COMPAT=1 QUEST1_VKSHIM_EMULATE=1
+  XR_RUNTIME_JSON=/opt/steamvr/steamxr_linuxarm64.json ./xr-probe`.
+  (`steamvr-q1`, its launcher for SteamVR's own tools, runs a program
+  by its path under SteamVR's folder, so one elsewhere needs `../`s.)
+  SteamVR's side of a failure is in `/tmp/steamvr/logs/xrclient_<program>.txt`.
+- **The APK runs there** (2026-12-27), through that project's own
+  engine, Encore: Holodeck's `quest.sh` APK copied to the headset's
+  `~/Downloads`, added in Encore, started from Steam's library. A
+  session on SteamVR, the eyes drawn with multisampled multiview at
+  1216 × 1344 (Encore's size for a game it has no record of), the
+  arrival played to the landing pad. Seen in its log, not yet through
+  the lenses: frame rate, sound and the hands are unjudged. It needed
+  one fix in `pk_xr` (Encore's EGL has no `eglCopyBuffers`).
+  Encore is not Lepton: an APK working in one says nothing about the
+  other.
 
 ## What the code leans on today
 

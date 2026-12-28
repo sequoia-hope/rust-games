@@ -6,6 +6,32 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: an EGL that is not the whole of EGL (2026-12-27)
+
+Found on a Quest 1 running SteamOS (Quest1-SteamOS), the first headset
+the Linux work met. Nothing changes for a client's code.
+
+- **Android: the headset's context needs eight EGL functions, not all
+  of EGL 1.4.** It was made through a binding that refuses a `libEGL.so`
+  missing any function of the version; a compatibility layer that runs
+  an APK on Linux (that project's Encore) has no `eglCopyBuffers`, and
+  the game stopped there. `egl_android.rs` now finds by name the ones
+  it calls. With that, Holodeck's APK runs in Encore on that headset
+  (2026-12-27: a session on SteamVR 2.19.3, the eyes drawn
+  `MultiviewMsaa`, the first beats of the story). Not run on Horizon OS
+  since: the headset at hand no longer has it.
+- **Linux: an EGL 1.4 library will do.** The context was made on EGL
+  1.5 only (a platform display); libhybris's EGL, in front of an
+  Android driver, is 1.4. Its default display is used then, a GLES 3
+  context asked for without a minor version, and a pbuffer made current
+  where the driver wants a surface. NVIDIA's and Mesa's go the way they
+  did.
+- **`probe` says whether the GL driver can be given a Vulkan
+  compositor's images** (`GL sharing:` lines: `GL_EXT_memory_object`,
+  `_fd`, `GL_EXT_semaphore`, `_fd`, each listed or not and its first
+  function found or not). SteamVR on Linux needs all four for a GL
+  client: see D14.
+
 ### pk_xr: the headset on Linux (additive, 2026-12-27)
 
 - **`pk_xr::headset` builds for Linux as well as Android**, so a game's
@@ -36,8 +62,9 @@ migrate; notable additions too. Newest first.
   `--probe`, the probe as `xr-probe`. It cross-links with Zig
   (cargo-zigbuild) against glibc 2.36, with Zig and ALSA's arm64
   library fetched once into `~/.cache/pk_xr` and hash-checked; no
-  cross compiler or root is needed. The arm64 programs have run
-  nowhere yet.
+  cross compiler or root is needed. The arm64 programs run on a Quest 1
+  with SteamOS (the probe to the end; a game as far as its swapchain:
+  D14).
 - Tried on Monado 25.0's simulated headset with NVIDIA's GLES
   (2026-12-27): Holodeck's frames arrive in the runtime's images, drawn
   each of the three ways. Not yet on a headset: no controller that takes

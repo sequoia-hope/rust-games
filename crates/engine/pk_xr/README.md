@@ -81,7 +81,14 @@ aarch64-unknown-linux-gnu`, in this repo's folder, for its toolchain),
 it against glibc 2.36 (it runs on that or newer), and ALSA's arm64
 library are fetched once into `~/.cache/pk_xr` and checked. On the
 headset the program wants `libasound.so.2`, and at run time finds
-`libopenxr_loader.so.1` and `libEGL.so.1` by name.
+`libopenxr_loader.so.1` and `libEGL.so.1` by name (EGL 1.4 will do).
+
+Run `xr-probe` first on a headset. Beyond a session, a GLES client needs
+the runtime to be able to hand the GL driver its images: where the
+compositor is Vulkan's (SteamVR), the probe's four `GL sharing:` lines
+must all say *listed*. On a Quest 1 with SteamOS two do not, and a
+native client stops at its swapchain; the APK runs there instead, in
+that system's own Android layer (`docs/DECISIONS.md`, D14).
 
 ## Not covered
 

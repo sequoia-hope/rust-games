@@ -26,6 +26,7 @@
 //! ```
 
 use glam::{Quat, Vec2, Vec3};
+#[cfg(target_os = "linux")]
 use khronos_egl as egl;
 use openxr as xr;
 
@@ -37,17 +38,22 @@ use crate::runtime::{Platform, load, proc_addr};
 use crate::touch::{Hand, Touch, button};
 use crate::view::{Eye, Fov, Pose};
 
-#[cfg(target_os = "android")]
-type Egl = egl::DynamicInstance<egl::EGL1_4>;
-#[cfg(target_os = "linux")]
-type Egl = crate::headless::Egl;
-
 /// The GLES context a session is made on, current on this thread.
+#[cfg(target_os = "linux")]
 struct Gles {
-    egl: Egl,
+    egl: crate::headless::Egl,
     display: egl::Display,
     config: egl::Config,
     context: egl::Context,
+}
+
+/// The GLES context a session is made on, current on this thread.
+#[cfg(target_os = "android")]
+struct Gles {
+    egl: crate::egl_android::Egl,
+    display: crate::egl_android::Handle,
+    config: crate::egl_android::Handle,
+    context: crate::egl_android::Handle,
 }
 
 /// On Linux the context is put away when the headset goes (after the
@@ -166,47 +172,7 @@ pub fn fov(f: xr::Fovf) -> Fov {
 /// eyes are the swapchain's.
 #[cfg(target_os = "android")]
 fn gles() -> Result<Gles, String> {
-    let egl = unsafe { Egl::load_required_from_filename("libEGL.so") };
-    let egl = e("EGL", egl)?;
-    let display = unsafe { egl.get_display(egl::DEFAULT_DISPLAY) }.ok_or("no EGL display")?;
-    e("eglInitialize", egl.initialize(display))?;
-    let config = egl.choose_first_config(
-        display,
-        &[
-            egl::SURFACE_TYPE,
-            egl::PBUFFER_BIT,
-            egl::RENDERABLE_TYPE,
-            egl::OPENGL_ES3_BIT,
-            egl::RED_SIZE,
-            8,
-            egl::GREEN_SIZE,
-            8,
-            egl::BLUE_SIZE,
-            8,
-            egl::ALPHA_SIZE,
-            8,
-            egl::DEPTH_SIZE,
-            0,
-            egl::SAMPLES,
-            0,
-            egl::NONE,
-        ],
-    );
-    let config = e("eglChooseConfig", config)?.ok_or("no EGL config")?;
-    let attrs = [egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE];
-    let context = e(
-        "eglCreateContext",
-        egl.create_context(display, config, None, &attrs),
-    )?;
-    let tiny = [egl::WIDTH, 16, egl::HEIGHT, 16, egl::NONE];
-    let surface = e(
-        "eglCreatePbufferSurface",
-        egl.create_pbuffer_surface(display, config, &tiny),
-    )?;
-    e(
-        "eglMakeCurrent",
-        egl.make_current(display, Some(surface), Some(surface), Some(context)),
-    )?;
+    let (egl, display, config, context) = crate::egl_android::context()?;
     Ok(Gles {
         egl,
         display,
