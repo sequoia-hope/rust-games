@@ -14,7 +14,7 @@
 //! their feet never moves (DECISIONS H35).
 
 use crate::sight::Solids;
-use glam::Vec3;
+use glam::{Quat, Vec3};
 use hd_sim::level::Food;
 use hd_sim::lines::Speaker;
 use hd_sim::{Beat, Game, GameEvent, level};
@@ -103,6 +103,8 @@ pub struct Play {
     reported: bool,
     /// How many shifts at the belt have had their card.
     shifts_reported: u32,
+    /// Whether this climb's card has been shown.
+    climb_reported: bool,
     /// How long since the program ended and the room showed, s (`None`
     /// before).
     pub revealed: Option<f32>,
@@ -139,6 +141,7 @@ impl Play {
             recorded: false,
             reported: false,
             shifts_reported: 0,
+            climb_reported: false,
             revealed: None,
             hide_down: false,
             solids: Solids::of_level(),
@@ -379,6 +382,24 @@ impl Play {
             self.shifts_reported = self.game.mine().shifts;
             self.menu = Some(Panel::shift(self.head, &t));
         }
+        // And a climb's, at the top.
+        if self.menu.is_none()
+            && !self.climb_reported
+            && let Some(t) = self.game.climb_report()
+        {
+            self.climb_reported = true;
+            // Beside the pennant's pole, not behind it, for whoever
+            // stands with a hand on it.
+            let mut head = self.head;
+            let to = level::PENNANT - head.position;
+            if Vec3::new(to.x, 0.0, to.z).length() < 1.5 {
+                let f = head.rotation * Vec3::NEG_Z;
+                let right = f.z * to.x - f.x * to.z <= 0.0;
+                let turn = if right { 0.6 } else { -0.6 };
+                head.rotation = Quat::from_rotation_y(turn) * head.rotation;
+            }
+            self.menu = Some(Panel::climb(head, &t));
+        }
         let points = self.task_points();
         self.subtitle
             .step(self.game.saying(), self.head, &points, &self.solids, dt);
@@ -423,11 +444,28 @@ impl Play {
                 self.menu = None;
                 self.notices.push("another shift".into());
             }
-            // Out of Deck 5: back in the station, day one done.
+            // Out of a deck: back in the station, day one done.
             Pick::Leave => {
                 self.skip_to(Beat::DayDone, head);
                 self.menu = None;
-                self.notices.push("left Deck 5".into());
+                // The day's card has been had, or was never earned.
+                self.reported = true;
+                self.notices.push("left the deck".into());
+            }
+            // Day three: Deck 6, wherever the day had got to.
+            Pick::DayThree => {
+                self.skip_to(Beat::Climb, head);
+                self.menu = None;
+                self.reported = true;
+                self.climb_reported = false;
+                self.notices.push("on to Deck 6".into());
+            }
+            Pick::Climb => {
+                self.game.another_climb();
+                self.stand(level::YARD_SPOT, level::YARD_YAW, head);
+                self.menu = None;
+                self.climb_reported = false;
+                self.notices.push("the climb again".into());
             }
             Pick::Card => {
                 self.menu = self
@@ -536,9 +574,39 @@ impl Play {
                         if open { "opens" } else { "shuts" }
                     ));
                 }
+                // (A climber is moved every frame: nothing to note.)
                 GameEvent::Moved { by } => {
-                    self.notices
-                        .push(format!("moved by ({:.0}, {:.0}, {:.0})", by.x, by.y, by.z));
+                    if by.length() > 3.0 {
+                        self.notices
+                            .push(format!("moved by ({:.0}, {:.0}, {:.0})", by.x, by.y, by.z));
+                    }
+                }
+                GameEvent::Climb(c) => {
+                    use hd_sim::climb::ClimbEvent as C;
+                    match c {
+                        C::Gripped { hand } => self.jolt[hand] = self.jolt[hand].max(0.5),
+                        C::LetGo => {}
+                        C::Fell { fell, .. } => {
+                            let hard = (0.3 + 0.12 * fell).min(1.0);
+                            self.jolt = [hard; 2];
+                            self.notices.push(format!("fell {fell:.1} m"));
+                        }
+                        C::ToppedOut { .. } => {
+                            self.jolt = [0.4; 2];
+                            self.notices.push("up onto the ledge".into());
+                        }
+                        C::PullBegan { anchor } => {
+                            self.jolt = [0.6; 2];
+                            self.notices
+                                .push(format!("the line pulls to plate {anchor}"));
+                        }
+                        C::PullEnded { .. } => self.jolt = [0.4; 2],
+                        C::Flagged { hand } => {
+                            self.jolt[hand] = 0.7;
+                            self.notices.push("a hand on the pennant".into());
+                        }
+                        C::Stage(s) => self.notices.push(format!("the climb: {s:?}")),
+                    }
                 }
                 GameEvent::ProgramStarted => {
                     self.notices.push("into Deck 7's program".into());
@@ -628,7 +696,16 @@ impl Play {
             Some(t) if t < ROOM_IN => 1.0 - t / ROOM_IN,
             _ => 0.0,
         };
-        going.max(ending).max(room)
+        // A fall and a ride up the line: dimmed a little, for comfort.
+        let climb = self.game.climb();
+        let moved = if climb.pulled() {
+            vp_quest::play::PULL_DIM
+        } else if climb.falling() {
+            0.25
+        } else {
+            0.0
+        };
+        going.max(ending).max(room).max(moved)
     }
 
     /// The haptics this frame: amplitude a hand.
@@ -825,6 +902,27 @@ impl Play {
             }
             Beat::Eat => {
                 out.extend(lying(g.props.tray));
+            }
+            // The next thing to take: a hold, the lip, the gun, a plate.
+            Beat::Climb => {
+                use hd_sim::climb::Stage;
+                let anchors = level::yard_anchors();
+                match g.climb().stage {
+                    Stage::Wall | Stage::LetGo | Stage::Top => {
+                        let feet = g.climb().feet().unwrap_or(0.0);
+                        out.extend(
+                            (0..level::HOLDS)
+                                .map(level::hold)
+                                .filter(|h| h.y > feet + 0.8 && h.y < feet + 2.3),
+                        );
+                    }
+                    Stage::Gun => {
+                        out.extend(lying(g.props.gun));
+                        out.push(anchors[1].plate);
+                    }
+                    Stage::Tower => out.push(anchors[2].plate),
+                    Stage::Done => out.push(level::PENNANT + Vec3::Y * 1.3),
+                }
             }
             // Your own arms, down to their tips.
             Beat::Tentacles => {
@@ -1153,6 +1251,38 @@ mod tests {
         p.update(DT, &Controls::default(), &Touch::default(), walked);
         assert!((p.head.position - p.game.sim.head().position).length() < 0.05);
         assert!(level::in_program(p.head.position));
+    }
+
+    #[test]
+    fn an_arc_through_the_open_arch_is_good_and_lands_in_the_program() {
+        let mut p = Play::new(Tuning::default());
+        p.skip_to(Beat::FindDeck, head());
+        // Outside the arch, facing it, the door open.
+        let outside = Vec3::new(level::THRESHOLD_X + 1.6, 0.0, 1.0);
+        p.stand(outside, -std::f32::consts::FRAC_PI_2, head());
+        frames(
+            &mut p,
+            (hd_sim::DOOR_SECS / DT) as usize + 30,
+            &Controls::default(),
+            &Touch::default(),
+        );
+        assert_eq!(p.game.door(), 1.0);
+        // Thrown level, the arc goes through the arch and comes down on
+        // the room's floor: blue.
+        let (c, t) = throw(&p, 0.0);
+        frames(&mut p, 3, &c, &t);
+        let aim = p.aim.clone().expect("an arc");
+        let l = aim.arc.landing.expect("it comes down");
+        assert!(level::in_deck(l.at + Vec3::Y), "outside the deck: {}", l.at);
+        assert!(l.ok(), "refused: {:?}", l.refusal);
+        // Let go: the blink, the move, and the program round them.
+        let t = point(&p, p.head.position, p.head.position + Vec3::NEG_X, 0.0);
+        frames(&mut p, 40, &Controls::default(), &t);
+        assert!(p.in_program(), "into the range");
+        assert_eq!(p.game.beat(), Beat::Arrive);
+        let feet = p.head.position - level::PROGRAM;
+        let off = Vec3::new(feet.x - l.at.x, 0.0, feet.z - l.at.z).length();
+        assert!(off < 0.05, "{off} m from where the arc came down");
     }
 
     #[test]

@@ -1,0 +1,40 @@
+# Day three, Deck 6, the Yard: up the holds, a fall, over the top, and
+# the line gun's two plates to the summit. `new`, then the menu's
+# "Skip to Deck 6 (climbing)" (the playthrough test picks it), start here.
+# One verb a line (holodeck-quest-play help); the playthrough test runs it.
+wait 20
+go hold-1
+# Hand over hand, as far as she says.
+grab left hold-2
+heave left
+grab right hold-4
+heave right
+grab left hold-6
+heave left
+# "Now let go."
+let go
+wait 12
+# And again, all the way: the edge, and over it.
+grab left hold-2
+heave left
+grab right hold-4
+heave right
+grab left hold-6
+heave left
+grab right hold-8
+heave right
+grab left first-edge
+heave left
+wait 10
+# The line gun. A shot at bare rock first: it comes back.
+step to line-gun
+grab right line-gun
+fire right second-edge
+fire right plate-2
+wait 8
+fire right plate-3
+wait 8
+# Seen enough: a hand on the pennant brings the card.
+step to pennant
+grab left pennant
+wait 4

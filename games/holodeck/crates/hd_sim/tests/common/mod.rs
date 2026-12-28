@@ -18,6 +18,7 @@ pub struct Hands {
     /// The hands, in their own frame (palm down, fingers ahead).
     pub pose: [Pose; 2],
     pub grip: [f32; 2],
+    pub trigger: [f32; 2],
     pub button: [bool; 2],
     pub events: Vec<Event>,
     pub game_events: Vec<GameEvent>,
@@ -32,6 +33,7 @@ impl Hands {
             yaw,
             pose: [Pose::IDENTITY; 2],
             grip: [0.0; 2],
+            trigger: [0.0; 2],
             button: [false; 2],
             events: Vec::new(),
             game_events: Vec::new(),
@@ -81,6 +83,7 @@ impl Hands {
         for h in [LEFT, RIGHT] {
             i.hands[h] = HandInput::from_hand(h, self.pose[h], self.grip[h]);
             i.hands[h].button = self.button[h];
+            i.hands[h].trigger = self.trigger[h];
         }
         i
     }

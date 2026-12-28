@@ -549,8 +549,10 @@ the move to its rig, the way a teleport does, and the eye sees the same
 arch behind it, now standing in a meadow. When the program ends the
 player is moved back to the middle of the room (`ROOM_MIDDLE`),
 wherever on the range they were: the treadmill is implied by that and
-never said. A teleport into the deck from outside is refused (the arch
-must be walked), as is one out of the range's bounds (`RANGE`); props
+never said. A teleport into the deck from outside was refused at first
+(the arch had to be walked); since H52 an arc through the open arch
+lands in the program. One out of the range's bounds (`RANGE`) is
+refused; props
 that leave it are put back (`keep_in`). Not chosen: drawing the range
 over the room and fading the walls (H29: two worlds' triangles, and
 every collider of the room still in the way of a 70 m walk); a portal
@@ -852,3 +854,166 @@ a long window onto its surface (`hd_quest::mine_bay`).
 
 This is one prototype's dressing, not the game's look: the owner means
 to build more prototypes before the decks share a theme.
+
+## H48. The pavilion is the top of something much larger (2026-12-24)
+
+The owner: make it look as if there is a much larger facility
+underground; keep the river on one side, and let the other side, a wall
+of trees until now, go downhill and show more structure below.
+
+- **West of the pavilion the land ends at a rim** (`level::RIM_X`) and
+  falls 48 m to a valley (`level::hill_y`: steepest at the top, so the
+  rim is an edge). No arc lands on the hillside (it is `Surface::Wall`
+  slabs along the hill's line, `Part::Hill`); the far land beyond it
+  goes on as before.
+- **The Works** (`hd_quest::works`) is what the hill shows: five levels
+  stepped down it, each one's roof the next one's terrace (B1 to B5,
+  lit window bands, deck hulls on the roofs like the three above), then
+  yards on the valley floor: hangars, tanks, landing pads with a parked
+  shuttle, stacks with red beacons, a rail line, lamps. All drawn, none
+  of it collided with: it is a view, under 6,000 triangles (by test).
+- **It is seen three times before anyone goes looking**: from the
+  shuttle on the way down (the pilot says so), from the pad (the trees
+  between the pad and the rim are gone), and from the pavilion's upper
+  floor (H50).
+- **An overlook runs out from the rim over B1's roof** to its edge
+  (`level::OVERLOOK`), glass under a steel rail. From the rim itself the
+  first roof hid everything below it: a stair of roofs at 35 degrees is
+  steeper than the line of sight. A lift house by it, marked LOWER
+  LEVELS / STAFF ONLY, with its cars on rails down the hill, says how
+  the staff get down; the trainee does not, yet.
+- **The haze is thinner** (`stage::light`: 0.0042 from 0.0054 outside
+  the program), so the valley is seen and not guessed at.
+
+Nothing down there can be gone to. It is a promise the later levels can
+keep; where the story takes the trainee down is the owner's to say.
+
+## H49. A six-sided glass shuttle, and a pilot who waits (2026-12-24)
+
+The owner: the opening is flat; the cabin is too restrictive, a box;
+make it a hexagon with a lot of glass; and the pilot's line plays too
+early, before the player has looked round, and is not said right.
+
+- **The cabin is six-sided, 4 m across the flats** (`level::CABIN_HALF`
+  is its corner radius and its apothem; `cabin_side`, `cabin_window`,
+  `in_cabin_plan`), glass in every side from 0.42 m to 2.25 m and in the
+  hatch, six corner posts. The floor and roof collide as three crossed
+  boxes and are drawn as six-sided plates.
+- **The descent is 24 s** (from 16), so there is time to turn round in
+  it.
+- **Nobody speaks for the first 6 s** (`hd_sim::FIRST_WORD`): the game
+  begins with the land under glass and the engines. The pilot is done
+  more than a second before touchdown (`tests/arrival.rs`).
+- **The pilot's first line is new words, recorded again**, and names
+  what the hill shows: the pavilion is only the top of it. Its
+  intonation has been checked by a recogniser for its words only: how it
+  sounds is the owner's to judge in the headset.
+
+## H50. The pavilion has an upper floor (2026-12-24)
+
+The owner: add a second level to the main building.
+
+- **A gallery over the decks' hulls** along the west wall
+  (`level::GALLERY_Y`, 3.8 m up), a balcony out over the hall, glass
+  balustrades, benches, glass to the west and north: the place the hill
+  and the Works are looked at from indoors.
+- **The stair is a ramp** along the south wall (27 degrees, under the
+  playground's 30 for a landing), drawn with nosings as steps: a
+  teleport arc needs a floor to land on, and a flight of real steps has
+  no tread deep enough for a standing body. It is got up an arc at a
+  time (`tests/pavilion.rs`); nothing arcs onto the gallery from the
+  hall floor.
+- Nothing has to be done up there. It is somewhere to go that is not on
+  the watch.
+
+## H51. Deck 6 is the Yard: climbing, falling, and a line gun (2026-12-24)
+
+The owner: something with climbing and falling; basic climbing first,
+then a grappling hook.
+
+- **Deck 6 is a third training deck**, got to from the menu as Deck 5
+  is, its program a quarry yard open to the sky with three steps of
+  sandstone against its far wall (4.6, 9.6 and 15 m; `level::STEPS`).
+  The pavilion's new height was the other candidate; a deck was chosen
+  because a fall there needs no explaining (the deck catches you) and
+  the decks are where tools are taught. Whether the main building gets
+  something to climb is open.
+- **Climbing is the hand's own** (`hd_sim::climb`): a hand that closes
+  within 14 cm of a grip (a yellow hold, or the lip of a step) holds
+  it, and the game moves the player to keep that hand where it closed,
+  so pulling the hand down lifts the body. The last hand to close
+  leads; the other, if shut, holds on wherever it now is, so nothing
+  jumps when the leader opens. Nothing is simulated for it: there is no
+  body to collide, so it is pure arithmetic on the controllers, and
+  tested headless.
+- **Falling**: with neither hand on, off the ground, the body falls at
+  g to at most 9 m/s onto the floor under the head; a step walked off
+  on one's own feet is a fall too. Nothing is hurt; a fall is counted
+  and felt (a thump in both hands, the view dimmed a quarter while in
+  the air).
+- **The top is got over by pulling its edge down to the waist**: with a
+  hand on a ledge's edge and the feet no more than 1.15 m under it, the
+  player is stood on the ledge, hand still shut. Letting go near the
+  top (feet no more than 1.7 m under, head at the ledge or just short)
+  does the same. The first build had only the letting go, and both
+  blind players hung at the edge not knowing it: opening the hands is
+  how you fall everywhere else on the rock. A real mantle (pressing
+  down on a ledge) needs a body the game does not have.
+- **She has the trainee fall on purpose first.** At the yellow band she
+  says to let go; the lesson is that the deck catches you, learned at
+  2 m and not at 15. That drop is not counted on the card. A trainee
+  who goes straight over the top instead is not stopped, and one who
+  has already fallen a metre is not asked to.
+- **The line gun is the playground's harpoon** (P36): the hook holds
+  only in the orange plates, one high on each step's face, and a held
+  hook pulls its rider up over the edge to that step and lets go. The
+  first step's plate is beside its holds and is for whoever has the gun
+  and is on the ground again: a fall after the gun is not a climb
+  again. A hook aimed at a plate the rock hides, or one too far, is
+  told so ("the nearer plate first"), not lectured on plates; a hook
+  sent at the guide gets a word from her.
+- **Nobody teleports up** in the Yard (`Game::may_land`), nor at all
+  while off the ground. Down is free.
+- **The summit looks out**: the walls stop at 13 m, so the last step
+  stands above the rim and the land the yard is cut into is seen all
+  round, with a pennant on a pole that is seen from the ground as the
+  thing to get to. A hand on the pennant's pole brings the card (the
+  time, the metres climbed by hand, the falls); left alone, the card
+  waits 45 s, so it does not come up over the view she has just said
+  to look at.
+
+Played by the scripted body from the ground to the card
+(`playtests/deck6.txt`), which has verbs for it: `grab` on a hold or an
+edge, `heave`, `let go`, `fire`; then by two agents who had not read
+the code (PLAYTESTS, *Deck 6, round 1 blind*), whose findings the
+entries above already carry.
+
+## H52. An arc goes through Deck 7's open arch (2026-12-27)
+
+The owner, in the headset: at the first deck the walking teleport would
+not go inside, "which makes it awkward". It was a rule, not a bug
+(H18's and the program's notes: "the arch must be walked"), made when
+the only way to start the program was a head crossing the arch's plane.
+A player who moves by the stick everywhere else has no reason to guess
+that this one doorway wants a step of their own feet, and a seated one
+cannot take it.
+
+- **The landing is the room's, judged as the range's.** The arc is cast
+  in the room (it has to pass the arch, which only the room's walls
+  prove), and `Game::may_land` then asks whether the same spot of the
+  program is somewhere to stand (`stands_in_program`: an arc dropped on
+  it there): the room's floor is bare where the range has its bench and
+  its gate's posts.
+- **The program starts where they land**: `Game::story` starts it for a
+  head anywhere in the room while the door is open, not only one just
+  past the arch, and moves the player by `PROGRAM` as it always did. The
+  blink of the teleport covers the move.
+- **The arc is drawn with the range.** The room past the arch is hidden
+  by the portal's plug (H42), and the arc with it: what of the arc is
+  past the arch's plane, and its mark, are drawn solid in the portal's
+  pass (`stage::arc_through_arch`), over the range's ground, which is
+  where they will be.
+- **After the program the room is a room**: in and out by an arc while
+  its door is open (it was out only).
+
+Not changed: a shut door still refuses an arc both ways (H18).

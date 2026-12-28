@@ -7,7 +7,15 @@ arch into open country: a trail of ranges (balloons, drifting balloons,
 a case on a ledge to rope and haul down, paper birds, a bell on the
 ridge). Then the program ends, and you are standing in the middle of a
 bare room. Lunch is in the cafeteria: a tray, four pans, a cook, and
-three bites at a table by the window.
+three bites at a table by the window. West of the pavilion the land
+falls away, and the hill is built down in levels to yards in the valley:
+the pavilion is only the top of the place (an overlook by the pad, and
+the pavilion's upper floor, look out over it).
+
+Two more decks are in the menu: **Deck 5**, a mining suit whose arms are
+tentacles, at an ore belt; and **Deck 6**, the Yard, where you climb a
+rock face by its holds, let go and fall, get over the top, and then take
+a line gun whose hook pulls you up the next two rocks.
 
 The game is built a level at a time (`docs/PLAN.md`); the design is
 `docs/DESIGN.md`. The hands, the bow and the rope are the
@@ -26,6 +34,11 @@ adb logcat -s Holodeck          # every line said, beat, teleport; frame times w
 - **A rope arrow's line** hangs by the bow: close a hand on its end and
   haul, hand over hand. The bow goes over your shoulder while its hand is
   on the line, and comes back.
+- **Climbing** (Deck 6): close a hand (grip) on a yellow hold or the
+  edge of a rock and pull it down: you go up. Open both hands and you
+  fall; with your head at a ledge and your feet not far under it, you
+  are stood up on it instead. The line gun's trigger fires its hook: it
+  holds only in the orange plates, and then pulls you up.
 - **Getting about**: push either stick forward for a teleport arc, let go
   to go; the right stick flicks a turn. Not in the shuttle until it has
   landed.

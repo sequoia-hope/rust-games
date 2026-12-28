@@ -257,6 +257,51 @@ What the owner reported after playing it through, and what was done:
 | The tentacle level does not end, and its menu has no way out | The shift's card, "Leave Deck 5" (H43) |
 | A novice will not know a full draw is what flies true | The chin lesson and reminders (H45) |
 
+## Deck 6, round 1 blind (2026-12-24)
+
+Two agents with the play tool and `BLIND.md`, started in the Yard
+(`beat=climb`), neither having read the code: a careful first-timer and
+an explorer told to try what a curious player would.
+
+Both reached the summit (58 s and 77 s of game time). Both understood
+"go up", the holds, the ordered drop ("the best teaching in the
+session") and the line gun ("the best moment so far"). Scores out of 5,
+first-timer / explorer: knew my goal 4 / 4; knew how to do it 2 / 2;
+my actions mattered 2 / 2; the ending felt earned 2 / 2; would play the
+next chapter 3 / 4.
+
+(The first-timer was then told, wrongly, that day one's card after
+"Leave Deck 6" was a fault in the test setup, and rescored without it:
+mattered 3, earned 3. It was the game's, so the first scores stand
+here. Neither player saw a reason for the climb: "a lesson, not a
+story".)
+
+| Found | Done |
+|---|---|
+| Both hung at the top edge: nothing said opening the hands is the way over, and the explorer got over only by obeying "let go" meant for the drop | Pulling the edge down to the waist goes over, hand shut; her line and the watch's hint say so; whoever skips the drop is told at the edge |
+| On the summit, "call it a day" with no way to do it; then the card came up by itself over the view | A hand on the pennant's pole brings the card; she says so; the card hangs beside the pole |
+| The first try failed: "close your hand on one" from 2.4 m away | She says to step right up to the rock first |
+| The ordered drop was booked as a fall | Not counted |
+| Asked to let go 25 s after falling 2 m unasked | Whoever has fallen is sent on up |
+| A hook aimed at the far plate, hidden by the middle rock: "the hook only holds in the orange plates" | "Good aim, but the line can't get to that one from there." |
+| With the gun, on the ground again: no plate in reach | A plate on the first step, beside the holds |
+| A hook through the guide: nothing | "Not at me, thank you!" |
+| Leaving Deck 6 gave day one's card with day one's numbers, the gun still in hand | No card, and the gun stays in the Yard. Arriving at lunch with nothing said is still so |
+| The card's last line was cut off | Shortened |
+| Stepping off the back of the summit is a 2 m drop onto the plateau outside the yard | Left (the explorer was delighted); the body now says where it is |
+| "Which button is the grip?", never shown | Open |
+| The hands could not be seen on the wall in the pictures; the yard "reads as a hangar with the roof off, not a quarry" | Open: the first is for the headset to say, the second is the plain boxes PLAN lists |
+| No reason given for the climb; after the drop, height has no stakes | Open: the story's, not this round's |
+
+The harness's own: a hand holding the rock was reported "empty"; the
+canteen's pans were listed a kilometre off; a hold's listed distance was
+from the eye and the refusal's from the shoulder (each hold now says
+whether an arm reaches it); `heave` opened the other hand without
+saying.
+
+Not played blind since: every change in the table. The scripts and the
+tests play them.
+
 ## What only a headset can say
 
 Every round so far is text and flat pictures. Not exercised by any of

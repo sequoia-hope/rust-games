@@ -1,8 +1,11 @@
 # Holodeck: working rules for agents
 
-A VR adventure for the Quest 1 (working title): you arrive at Deck 7 of a
-mining company's training institute for orientation, the power goes, and
-what the holodeck made stops being unmade at its door. It lives in the
+A VR adventure for the Quest 1 (working title): you arrive at a mining
+company's training institute for orientation, and are trained a deck at
+a time (archery in Deck 7, a mining suit's tentacles in Deck 5, climbing
+in Deck 6). The story it began with (the power goes, and what the
+holodeck made stops being unmade at its door) is cut for now
+(DECISIONS H34) and kept for when the owner wants it. It lives in the
 rust-games monorepo at `games/holodeck/`. Read the root `CLAUDE.md` (two
 levels up) first: its rules (worktrees, `scripts/land.sh`, `status/`,
 ports) override anything here.
@@ -52,8 +55,8 @@ a choice the code can't explain.
 
 | Where | What |
 |---|---|
-| `crates/hd_sim` | `level.rs` (the pad and shuttle, the pavilion, Deck 7 and its program's range at `PROGRAM`, the cafeteria, the land, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: day one's beats, the range's targets, the program's start and end, lunch, Deck 5), `tentacle.rs` (day two's tentacles: a soft body of beads from the elbow), `mine.rs` (Deck 5's ore belt, its rocks and bins) |
-| `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics, the move into the program and back), `hud.rs` (subtitle, wrist and watch, menu, the day's cards), `sight.rs` (what blocks a line of sight), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands: the land, the pavilion, the shuttle, the crowd, the deck as a room and as a place), `app.rs` (the loop, and what Android's activity and a Linux program each bring to it: the APK, and the `holodeck` binary for a Linux OpenXR runtime); `holodeck-quest-shot` draws frames headless on Linux |
+| `crates/hd_sim` | `level.rs` (the pad and shuttle, the pavilion, Deck 7 and its program's range at `PROGRAM`, the cafeteria, the land, as `vp_sim::room` data), `lines.rs` (every spoken line; `examples/script.rs` prints them as JSON), `lib.rs` (`Game`: day one's beats, the range's targets, the program's start and end, lunch, Deck 5), `tentacle.rs` (day two's tentacles: a soft body of beads from the elbow), `mine.rs` (Deck 5's ore belt, its rocks and bins), `climb.rs` (Deck 6's yard: climbing by the hands, falling, the line gun's pull) |
+| `crates/hd_quest` | the headset client: `play.rs` (controllers to hands, teleport and turn, the panels, sounds, haptics, the move into the program and back), `hud.rs` (subtitle, wrist and watch, menu, the day's cards), `sight.rs` (what blocks a line of sight), `meshes.rs` + `stage.rs` (what is drawn beyond the playground's props and hands: the land, the pavilion, the shuttle, the crowd, the deck as a room and as a place), `works.rs` (the hill west of the pavilion and the facility built down it: a view), `mine_bay.rs` and `yard.rs` (Deck 5's and Deck 6's programs), `app.rs` (the loop, and what Android's activity and a Linux program each bring to it: the APK, and the `holodeck` binary for a Linux OpenXR runtime); `holodeck-quest-shot` draws frames headless on Linux |
 | `crates/hd_quest/src/body.rs`, `bin/holodeck_quest_play.rs` | the scripted body and the tool that plays the game with it, a verb at a time; `playtests/*.txt` are whole runs, `tests/playthrough.rs` plays them |
 | `tools/`, `audio/` | the voices and sounds: how they are made (`tools/voices`), and what the APK carries (`audio/`) |
 | `quest.sh` | builds `dist/quest/holodeck.apk` (`--install` puts it on the headset) |

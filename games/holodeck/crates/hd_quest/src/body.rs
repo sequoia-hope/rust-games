@@ -445,6 +445,41 @@ impl Body {
                         felt.push(f);
                     }
                 }
+                GameEvent::Climb(c) => {
+                    use hd_sim::climb::ClimbEvent as C;
+                    let over = g
+                        .events
+                        .iter()
+                        .any(|e| matches!(e, GameEvent::Climb(C::ToppedOut { .. })));
+                    match c {
+                        C::LetGo if over => {}
+                        C::Gripped { hand } => felt.push(format!(
+                            "Your {} hand closes on something solid in the rock, and it takes your weight.",
+                            side(hand)
+                        )),
+                        C::LetGo => felt.push("Nothing is holding you up. You drop.".into()),
+                        C::Fell { fell, .. } => felt.push(format!(
+                            "You land on your feet after a drop of about {fell:.0} m. A thump, and no worse: nothing hurts."
+                        )),
+                        C::ToppedOut { .. } => felt.push(
+                            "You come up over the edge and find yourself standing on top of the rock."
+                                .into(),
+                        ),
+                        C::PullBegan { .. } => felt.push(
+                            "The hook bites into the orange plate. The line snaps tight and hauls you up off your feet, through the air, toward it."
+                                .into(),
+                        ),
+                        C::PullEnded { .. } => felt.push(
+                            "The line sets you down on top of the rock by the plate, and the hook reels back into the gun."
+                                .into(),
+                        ),
+                        C::Flagged { .. } => felt.push(
+                            "Your hand is on the pennant's pole: it hums under your palm, and a chime sounds."
+                                .into(),
+                        ),
+                        C::Stage(_) => {}
+                    }
+                }
             }
         }
         for e in &g.sim.events {
@@ -515,6 +550,8 @@ impl Body {
             "pen".into()
         } else if p == props.watch {
             "watch".into()
+        } else if p == props.gun {
+            "line gun".into()
         } else if p == props.hatch {
             "hatch".into()
         } else if p == props.door {
@@ -757,14 +794,73 @@ impl Body {
                 });
             }
         }
+        // Deck 6's yard: the holds up the first rock, each rock's edge
+        // and top, the plates, the gun on its stand.
+        if g.beat() == Beat::Climb {
+            let eye = self.eye().position;
+            let mut fixed = |name: String, at: Vec3, size: f32| {
+                out.push(Thing {
+                    name,
+                    at,
+                    prop: None,
+                    size,
+                })
+            };
+            for k in 0..level::HOLDS {
+                fixed(
+                    format!("hold-{}", k + 1),
+                    level::hold(k) + Vec3::Z * level::HOLD_HALF.z,
+                    0.1,
+                );
+            }
+            let x = eye.x.clamp(level::STEP_X.0 + 0.4, level::STEP_X.1 - 0.4);
+            for (k, name) in ["first", "second", "third"].into_iter().enumerate() {
+                let (face, back, top) = level::STEPS[k];
+                fixed(format!("{name}-edge"), Vec3::new(x, top, face), 0.3);
+                fixed(
+                    format!("{name}-rock"),
+                    Vec3::new(level::DECK6.x, top, 0.5 * (face + back)),
+                    1.5,
+                );
+            }
+            for (k, a) in level::yard_anchors().into_iter().enumerate() {
+                fixed(format!("plate-{}", k + 1), a.plate, 0.3);
+            }
+            fixed(
+                "stand".into(),
+                level::GUN_STAND + Vec3::Y * 2.0 * level::GUN_STAND_HALF.y,
+                0.3,
+            );
+            fixed("yard".into(), level::YARD_SPOT, 1.0);
+            fixed("pennant".into(), level::PENNANT + Vec3::Y * 1.3, 0.4);
+            if !sim.is_stashed(props.gun) && !held(props.gun) {
+                out.push(Thing {
+                    name: "line-gun".into(),
+                    at: sim.prop_pose(props.gun).position,
+                    prop: Some(props.gun),
+                    size: 0.2,
+                });
+            }
+        }
         // Only what is in the same world as the eye: the range is a
-        // kilometre from everything else, and Deck 5 as far the other way.
+        // kilometre from everything else, Deck 5 as far the other way,
+        // and Deck 6 as far a third.
         let eye = self.eye().position;
-        let (here, five) = (level::in_program(eye), level::in_deck5(eye));
+        let (here, five, six) = (
+            level::in_program(eye),
+            level::in_deck5(eye),
+            level::in_deck6(eye),
+        );
         out.retain(|t| {
-            t.name == "marker" || (level::in_program(t.at) == here && level::in_deck5(t.at) == five)
+            t.name == "marker"
+                || (level::in_program(t.at) == here
+                    && level::in_deck5(t.at) == five
+                    && level::in_deck6(t.at) == six)
         });
-        out.extend(pans);
+        // (The pans are the cafeteria's: nowhere near a deck's program.)
+        if !here && !five && !six {
+            out.extend(pans);
+        }
         out
     }
 
@@ -851,9 +947,9 @@ impl Body {
         if let Some(off) = g.descent() {
             return if off != Vec3::ZERO {
                 format!(
-                    "standing in the cabin of a small shuttle in flight: a window along each \
-                     side, a hatch with a window in it in the end wall. Through the glass the \
-                     land is {} and coming up",
+                    "standing in the cabin of a small shuttle in flight: six-sided, glass \
+                     all the way round from knee to over your head, a hatch with a window in \
+                     it in one side. Through the glass the land is {} and coming up",
                     if off.y >= 1.5 {
                         format!("about {:.0} m below", off.y)
                     } else {
@@ -889,6 +985,27 @@ impl Body {
                     tube comes in from outside to a hopper over the belt's left end"
                 .into();
         }
+        if level::in_deck6(eye) {
+            let floor = level::yard_floor(eye.x, eye.z);
+            let (lo, hi) = level::YARD;
+            return if eye.x < lo.x || eye.x > hi.x || eye.z < lo.y || eye.z > hi.y {
+                "out on the dry plateau above the quarry, outside the yard's walls: sand \
+                 and boulders, flat-topped hills far off, the pit behind you"
+                    .into()
+            } else if floor >= level::STEPS[2].2 - 0.1 {
+                "on the top of the highest rock, above the rim of the quarry: open country \
+                 all round under a big sky, a dry plateau with flat-topped hills far off; a \
+                 pennant on a pole beside you; the yard a long way down below"
+                    .into()
+            } else {
+                "in a quarry yard open to the sky (Deck 6): sheer cut walls all round, a \
+                 paved floor, and against the far wall three great steps of sandstone, each \
+                 higher than the last, a pennant flying on the top one. A row of yellow \
+                 holds runs up the face of the first step; an orange plate with a white \
+                 border is set high in the face of each step"
+                    .into()
+            };
+        }
         if level::in_cafe(eye) {
             return "indoors, in a cafeteria: a serving counter with pans of food along one \
                     wall, a cook behind it, tables by a window onto the river"
@@ -918,6 +1035,15 @@ impl Body {
             "outdoors, on the landing pad by the shuttle".into()
         } else if on(level::PATH) {
             "outdoors, on the paved path between the landing pad and the glass pavilion".into()
+        } else if on(level::OVERLOOK) {
+            "outdoors, on a railed terrace that runs out over the edge of the hill: below, \
+             the hillside is built down in levels, roof under roof, to yards, tanks and \
+             landing pads in the valley"
+                .into()
+        } else if level::on_gallery(eye) {
+            "indoors, on the pavilion's upper floor: a gallery behind a glass balustrade, \
+             looking down into the hall on one side and out over the hill on the other"
+                .into()
         } else {
             "outdoors".into()
         }
@@ -1018,12 +1144,43 @@ impl Body {
                     self.handful_of(h),
                     handful.len()
                 ),
+                None if g.climb().holds(h) => "closed on the rock, holding you up".into(),
                 None => "empty".into(),
             };
             s += &format!("{} HAND: {what}\n", side(h).to_uppercase());
         }
         if g.beat() == Beat::Tentacles && level::in_deck5(eye.position) {
             s += &self.belt_report();
+        }
+        if g.beat() == Beat::Climb && level::in_deck6(eye.position) {
+            let c = g.climb();
+            let on = [LEFT, RIGHT]
+                .into_iter()
+                .filter(|&h| c.holds(h))
+                .map(side)
+                .collect::<Vec<_>>();
+            s += &match c.feet() {
+                Some(feet) if !on.is_empty() => format!(
+                    "YOU ARE: on the rock face, held up by your {} hand{}. Your feet hang {feet:.1} m above the ground.\n",
+                    on.join(" and "),
+                    if on.len() > 1 { "s" } else { "" }
+                ),
+                Some(_) => "YOU ARE: in the air.\n".to_string(),
+                None => {
+                    let floor = level::yard_floor(eye.position.x, eye.position.z);
+                    let (lo, hi) = level::YARD;
+                    let p = eye.position;
+                    if p.x < lo.x || p.x > hi.x || p.z < lo.y || p.z > hi.y {
+                        "YOU ARE: standing on the plateau's sand, outside the yard.\n".to_string()
+                    } else if floor > 0.5 {
+                        format!(
+                            "YOU ARE: standing on top of a rock, {floor:.1} m above the yard's ground.\n"
+                        )
+                    } else {
+                        "YOU ARE: standing on the yard's ground.\n".to_string()
+                    }
+                }
+            };
         }
         if let Some(h) = g.watch() {
             s += &format!(
@@ -1071,7 +1228,25 @@ impl Body {
                 Some(PersonKind::Talking) => ", standing talking",
                 None => "",
             };
-            s += &format!(" {} ({:.1} m, {where_}{doing});", t.name, to.length());
+            // What a hand closes on to climb: whether an arm reaches it.
+            let grip =
+                t.name.starts_with("hold-") || t.name.ends_with("-edge") || t.name == "pennant";
+            let arms = [LEFT, RIGHT]
+                .into_iter()
+                .filter(|&h| grip && (t.at - self.shoulder(h)).length() <= REACH)
+                .map(side)
+                .collect::<Vec<_>>();
+            let reach = match arms.len() {
+                _ if !grip => String::new(),
+                0 => ", out of arm's reach".to_string(),
+                1 => format!(", in reach of your {} hand", arms[0]),
+                _ => ", in reach of either hand".to_string(),
+            };
+            s += &format!(
+                " {} ({:.1} m, {where_}{doing}{reach});",
+                t.name,
+                to.length()
+            );
             any = true;
         }
         if !any {
@@ -1687,6 +1862,17 @@ impl Body {
             }
             hops += 1;
             self.counts.hops += 1;
+            // Into Deck 7 by the arc: the program starts round whoever
+            // lands there and they are in its range, a kilometre from
+            // where they aimed. Nothing more to hop toward.
+            let now = feet(self);
+            if level::in_program(now) != level::in_program(here) {
+                self.look_to(self.turn, 0.0);
+                return Ok(format!(
+                    "You teleport {:.1} m in {hops} hop(s), and the place is another place.",
+                    flat(land - start).length()
+                ));
+            }
         }
         // Eyes up on arriving: at the thing, not at the ground under it;
         // standing on the place itself, level, the way they came.
@@ -1725,6 +1911,12 @@ impl Body {
             return self.haul(1);
         }
         let t = self.find(name)?;
+        if t.prop.is_none() && (t.name.starts_with("hold-") || t.name.ends_with("-edge")) {
+            return self.grip_on(h, &t.name, t.at);
+        }
+        if t.prop.is_none() && t.name == "pennant" {
+            return self.touch_pole(h, t.at);
+        }
         let Some(p) = t.prop else {
             return Err(format!("The {name} is not a thing a hand can pick up."));
         };
@@ -1792,8 +1984,206 @@ impl Body {
         }
     }
 
+    /// Closes hand `h` on a hold or an edge of the rock, at `at`.
+    fn grip_on(&mut self, h: usize, name: &str, at: Vec3) -> Result<String, String> {
+        if let Some(q) = self.play.game.sim.holding(h) {
+            return Err(format!(
+                "Your {} hand already holds the {}.",
+                side(h),
+                self.name(q)
+            ));
+        }
+        self.look_at(at);
+        let far = (at - self.shoulder(h)).length();
+        if far > REACH - 0.1 {
+            self.counts.refused += 1;
+            let up = at.y - self.shoulder(h).y;
+            return Err(format!(
+                "The {name} is {far:.1} m from your shoulder ({up:.1} m above it): out of reach of your arm, which is about {:.1} m long.",
+                REACH - 0.1
+            ));
+        }
+        self.grip[h] = 0.0;
+        self.run(0.08);
+        // In from in front of the rock, the palm onto it.
+        self.glide(h, self.grabbing(at + Vec3::new(0.0, 0.0, 0.22)), 0.3);
+        self.glide(h, self.grabbing(at + Vec3::new(0.0, 0.0, 0.04)), 0.2);
+        self.grip[h] = 1.0;
+        self.run(0.15);
+        if self.play.game.climb().holds(h) {
+            Ok(format!(
+                "You close your {} hand on the {name}. It is solid: it would take your weight.",
+                side(h)
+            ))
+        } else {
+            self.grip[h] = 0.0;
+            self.rest(h, 0.3);
+            Err(format!(
+                "Your hand closes on nothing: it slips off the {name}."
+            ))
+        }
+    }
+
+    /// Puts hand `h` on the pennant's pole, at `at`.
+    fn touch_pole(&mut self, h: usize, at: Vec3) -> Result<String, String> {
+        self.look_at(at);
+        let far = (at - self.shoulder(h)).length();
+        if far > REACH {
+            self.counts.refused += 1;
+            return Err(format!(
+                "The pennant's pole is {far:.1} m from your shoulder: out of arm's reach."
+            ));
+        }
+        let back = (self.shoulder(h) - at) * Vec3::new(1.0, 0.0, 1.0);
+        let back = back.normalize_or(Vec3::Z);
+        self.glide(h, self.grabbing(at + back * 0.2), 0.3);
+        self.glide(h, self.grabbing(at + back * 0.02), 0.25);
+        self.grip[h] = 1.0;
+        self.run(0.3);
+        self.grip[h] = 0.0;
+        self.rest(h, 0.3);
+        Ok(format!(
+            "You put your {} hand on the pennant's pole and close it.",
+            side(h)
+        ))
+    }
+
+    /// Pulls the hand that holds on down to the hip: the body goes up.
+    pub fn heave(&mut self, h: usize) -> Result<String, String> {
+        if !self.play.game.climb().holds(h) {
+            return Err(format!(
+                "Your {} hand is not holding on to anything.",
+                side(h)
+            ));
+        }
+        // One hand at a time: the other comes off the rock.
+        let other = 1 - h;
+        let freed = self.play.game.climb().holds(other);
+        if freed {
+            self.grip[other] = 0.0;
+            self.run(0.1);
+            self.rest(other, 0.2);
+        }
+        let was = self.eye().position.y;
+        let from = self.hands[h].position;
+        let to = Vec3::new(from.x, 0.82, from.z.max(-0.3));
+        let frames = ((from - to).length() / 0.9 / FRAME).round().max(8.0) as usize;
+        for k in 1..=frames {
+            self.hands[h].position = from.lerp(to, k as f32 / frames as f32);
+            self.step();
+        }
+        self.run(0.1);
+        let rose = self.eye().position.y - was;
+        let feet = self.play.game.climb().feet().unwrap_or(0.0);
+        let first = if freed {
+            format!(
+                "You open your {} hand and take it off the rock. ",
+                side(other)
+            )
+        } else {
+            String::new()
+        };
+        Ok(format!(
+            "{first}You pull your {} hand down to your hip, and your whole body goes up the rock with it: {rose:.1} m. Your feet hang about {feet:.1} m up.",
+            side(h)
+        ))
+    }
+
+    /// Opens both hands (what sticks to a hand stays in it) and waits out
+    /// whatever follows.
+    pub fn let_go(&mut self) -> Result<String, String> {
+        let held = [LEFT, RIGHT]
+            .into_iter()
+            .any(|h| self.play.game.climb().holds(h));
+        self.grip = [0.0; 2];
+        self.run(0.15);
+        for _ in 0..40 {
+            if !self.play.game.climb().off_the_ground() {
+                break;
+            }
+            self.run(0.1);
+        }
+        for h in [LEFT, RIGHT] {
+            if self.play.game.sim.holding(h).is_none() {
+                self.rest(h, 0.2);
+            }
+        }
+        if held {
+            Ok("You open both hands.".into())
+        } else {
+            Err("Neither hand was holding on to anything.".into())
+        }
+    }
+
+    /// Points what hand `h` holds at a thing and squeezes its trigger
+    /// once; then waits for what comes of it.
+    pub fn fire(&mut self, h: usize, name: &str) -> Result<String, String> {
+        let t = self.find(name)?;
+        let g = &self.play.game;
+        let Some(gun) = g.sim.holding(h).filter(|&p| p == g.props.gun) else {
+            return Err(format!(
+                "Your {} hand holds nothing with a trigger to point.",
+                side(h)
+            ));
+        };
+        self.look_at(t.at);
+        let from = self.shoulder(h) + self.body().rotation * Vec3::new(0.0, 0.05, -0.4);
+        let d = (t.at - from).normalize();
+        let r = facing(d.x.atan2(-d.z)) * Quat::from_rotation_x(d.y.asin());
+        let grip = Model::Harpoon.grip(h).expect("a grip");
+        self.glide(h, Pose::new(from, r).then(grip.inverse()), 0.5);
+        self.run(0.3);
+        // As a player does: the line of light shows where it would go;
+        // bring it onto the thing.
+        let sway = self.skill.to_radians() * 0.35 * self.noise();
+        for _ in 0..4 {
+            let p = self.play.game.sim.prop_pose(gun);
+            let mouth = p.apply(vp_sim::model::HARPOON_MUZZLE);
+            let secs = (t.at - mouth).length() / 40.0;
+            let want = (t.at + Vec3::Y * 4.9 * secs * secs - mouth).normalize();
+            let turn = Quat::from_rotation_arc(p.rotation * Vec3::NEG_Z, want);
+            let c = self.hand(h);
+            self.set_hand(h, Pose::new(c.position, turn * c.rotation));
+            self.run(0.3);
+        }
+        if sway.abs() > 1e-4 {
+            let c = self.hand(h);
+            self.set_hand(
+                h,
+                Pose::new(c.position, Quat::from_rotation_y(sway) * c.rotation),
+            );
+            self.run(0.2);
+        }
+        let shown = match self.play.game.sim.hook_aim(h) {
+            Some(a) if a.anchor.is_some() => "The gun's line of light runs to it and shows green.",
+            Some(_) => "The gun's line of light runs out toward it and shows red.",
+            None => "",
+        };
+        self.trigger[h] = 1.0;
+        self.run(0.12);
+        self.trigger[h] = 0.0;
+        for _ in 0..80 {
+            self.run(0.1);
+            if self.play.game.sim.hook().is_none() && !self.play.game.climb().pulled() {
+                break;
+            }
+        }
+        self.rest(h, 0.3);
+        Ok(format!(
+            "You point the line gun at the {name}. {shown} You squeeze the trigger: the hook shoots out on its line."
+        ))
+    }
+
     /// Lets go of what hand `h` holds.
     pub fn drop(&mut self, h: usize) -> Result<String, String> {
+        if self.play.game.climb().holds(h) {
+            self.grip[h] = 0.0;
+            self.run(0.3);
+            if self.play.game.sim.holding(h).is_none() && !self.play.game.climb().off_the_ground() {
+                self.rest(h, 0.2);
+            }
+            return Ok(format!("You open your {} hand.", side(h)));
+        }
         if self.play.game.sim.holding(h).is_none() && !self.play.game.handful(h).is_empty() {
             let what = self.handful_of(h);
             self.grip[h] = 0.0;
@@ -2701,6 +3091,9 @@ impl Body {
             }
             ["grab", h, name] => self.grab(hand(h)?, name),
             ["drop", h] => self.drop(hand(h)?),
+            ["heave", h] => self.heave(hand(h)?),
+            ["let", "go"] => self.let_go(),
+            ["fire", h, name] => self.fire(hand(h)?, name),
             ["put", h, name] => self.put(hand(h)?, name),
             ["call", h, name] => self.call(hand(h)?, name),
             ["arrow"] => self.arrow(false),
@@ -2780,7 +3173,11 @@ You are in a VR headset with a controller in each hand. Things you can do, one p
   step to <thing>          walk over to it without turning, to arm's length (up to 3 m)
   follow [metres]          teleport the way the arrow on your watch points (4 m unless you say)
   grab left|right <thing>  reach out and close that hand on it (arm's reach only)
-  drop left|right          let go
+  drop left|right          open that hand: let go of what it holds
+  heave left|right         with that hand closed on something fixed (a hold, an edge), pull it
+                           down to your hip
+  let go                   open both hands
+  fire left|right <thing>  point what that hand holds at the thing and squeeze its trigger once
   put left|right <thing>   carry what that hand holds over the thing, lower it onto it, let go
   bring left|right <place> bring that hand, and what it holds, to a place on you:
                            left-wrist, right-wrist, chest, face, mouth, shoulder, hip

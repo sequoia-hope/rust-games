@@ -98,8 +98,7 @@ wait 8
 look case
 arrow rope
 shoot case
-pull 16
-pull 4
+pull 20
 wait 5
 look watch
 pull 8
@@ -107,6 +106,15 @@ wait 4
 go second-pennant
 pull 10
 wait 5
+# The bow went down in the scramble with the line: pick it up.
+step to bow
+grab left bow
+arrow
+shoot bird
+arrow
+shoot bird
+arrow
+shoot bird
 arrow
 shoot bird
 arrow
@@ -121,8 +129,6 @@ wait 3
 follow
 wait 4
 look bell
-arrow
-shoot bell
 arrow
 shoot bell
 arrow

@@ -22,6 +22,8 @@ use vp_sim::facing;
 use crate::hud::{HIDE_HINT, SUBTITLE_CAP, SUBTITLE_SIZE, WRIST_CAP, WRIST_SIZE};
 use crate::meshes::{self, DECK_LIGHT};
 use crate::play::Play;
+use vp_quest::play::Aim;
+use vp_sim::teleport::Arc;
 
 /// The panels whose text changes: each is rebuilt when its text does.
 const SUBTITLE: usize = 0;
@@ -52,6 +54,8 @@ pub struct Stage {
     portal_items: Vec<Item>,
     portal_plug: Vec<Item>,
     deck5: MeshId,
+    /// Deck 6's program, the Yard.
+    yard: MeshId,
     /// Built again each frame: the tentacles, in Deck 5.
     tentacles: MeshId,
     tentacle_band: MeshId,
@@ -104,6 +108,7 @@ impl Stage {
             portal_items: Vec::new(),
             portal_plug: Vec::new(),
             deck5: r.upload(&meshes::deck5_room())?,
+            yard: r.upload(&crate::yard::yard())?,
             tentacles: r.upload(&empty)?,
             tentacle_band: r.upload(&meshes::tentacle_band(hd_sim::tentacle::RADIUS))?,
             suit_cuff: r.upload(&meshes::suit_cuff(hd_sim::tentacle::RADIUS))?,
@@ -182,7 +187,9 @@ impl Stage {
         let place = play.in_program();
         // In Deck 5: its room, and nothing of the world either.
         let five = level::in_deck5(head);
-        let apart = place || five;
+        // In Deck 6: its yard.
+        let six = level::in_deck6(head);
+        let apart = place || five || six;
         let see_through = |a: f32| Vec4::new(0.0, 0.0, 0.0, a);
         // A mesh built about the world's origin, far from which the
         // player may stand: never culled by its origin's distance.
@@ -201,7 +208,8 @@ impl Stage {
                 k == ids.hatch || k == ids.door || k == ids.watch || k == ids.bell || ids.bird(k);
             let outside = p.held.is_none()
                 && (level::in_program(p.pose.position) != place
-                    || level::in_deck5(p.pose.position) != five);
+                    || level::in_deck5(p.pose.position) != five
+                    || level::in_deck6(p.pose.position) != six);
             if own || flying || outside {
                 p.hidden = true;
             }
@@ -226,6 +234,11 @@ impl Stage {
         }
         parts.extend(scene::impact_parts(&sim.impact_views()));
         parts.extend(scene::rope_parts(&sim.rope_views(), head));
+        // The line gun's hook and line, and where a hook fired now would
+        // go: green into a plate, red anywhere else.
+        if six {
+            parts.extend(scene::harpoon_parts(sim));
+        }
         if let Some(at) = play.marker() {
             parts.extend(scene::objective_marker_parts(at, head, play.time));
         }
@@ -245,6 +258,9 @@ impl Stage {
             let mut grid = fixed(self.grid).srgb(deck_color);
             grid.color *= deck_level * (1.0 + 2.5 * flare);
             items.push(grid);
+        }
+        if six {
+            items.push(fixed(self.yard));
         }
         if five {
             items.push(fixed(self.deck5));
@@ -404,6 +420,13 @@ impl Stage {
             self.portal_items
                 .push(Item::new(self.range, Mat4::from_translation(-level::PROGRAM)).cull_at(head));
             self.portal_plug.push(fixed(self.plug));
+            // An arc aimed through the arch: what of it is past the plug
+            // would be hidden with the room, so it is drawn with the
+            // range, where it will come down (H52).
+            if let Some(aim) = &play.aim {
+                self.portal_items
+                    .extend(self.base.items(&arc_through_arch(aim)));
+            }
         }
         // Where there is no portal (a headless shot told so), the curtain
         // of light it replaced (H36).
@@ -645,6 +668,31 @@ fn tentacle_radius(t: f32) -> f32 {
     r(i) + (r(j) - r(i)) * u
 }
 
+/// What of an arc being aimed lies past Deck 7's arch, from the piece
+/// that crosses its plane on, and its mark if it comes down in the room:
+/// solid, for the pass that draws the range through the arch
+/// ([`Stage::portal`] draws nothing see-through).
+fn arc_through_arch(aim: &Aim) -> Vec<Part> {
+    let plane = meshes::arch_opening()[0].x;
+    let inside = |p: &Vec3| p.x < plane;
+    let Some(first) = aim.arc.points.iter().position(inside) else {
+        return Vec::new();
+    };
+    let past = Aim {
+        hand: aim.hand,
+        arc: Arc {
+            points: aim.arc.points[first.saturating_sub(1)..].to_vec(),
+            landing: aim.arc.landing.filter(|l| inside(&l.at)),
+        },
+        yaw: aim.yaw,
+    };
+    let mut parts = scene::teleport_parts(&past);
+    for p in &mut parts {
+        p.tint.w = 1.0;
+    }
+    parts
+}
+
 /// The light: a fair day, in the land and in the range alike; and from
 /// the shuttle on its way down, the land coming up through haze that
 /// thins as it nears.
@@ -652,8 +700,6 @@ pub fn light(play: &Play) -> Light {
     let high = play.game.descent().map_or(0.0, |o| {
         (o.length() / DESCENT_FROM.length()).clamp(0.0, 1.0)
     });
-    // The range is wide open: the air clearer, to see its hills.
-    let open = if play.in_program() { 0.6 } else { 1.0 };
     // Deck 5's program: space, airless and black, a hard low sun, the
     // bay's lamps for what the sun misses.
     if level::in_deck5(play.head.position) {
@@ -674,9 +720,61 @@ pub fn light(play: &Play) -> Light {
         exposure: 0.62,
         zenith: Vec3::new(0.26, 0.46, 0.74),
         horizon: Vec3::new(0.72, 0.82, 0.78),
-        fog: 0.009 * open + 0.012 * high,
+        // A little haze aloft, and no more: the way down is the one
+        // time the whole place is seen at once.
+        fog: if play.in_program() { 0.0054 } else { 0.0042 } + 0.001 * high,
         ground: Vec3::new(0.2, 0.26, 0.16),
         // A breeze.
         wind: 0.12,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use vp_sim::teleport::Landing;
+
+    fn aim(points: Vec<Vec3>, landing: Option<Vec3>) -> Aim {
+        Aim {
+            hand: 0,
+            arc: Arc {
+                points,
+                landing: landing.map(|at| Landing {
+                    at,
+                    normal: Vec3::Y,
+                    refusal: None,
+                }),
+            },
+            yaw: 0.0,
+        }
+    }
+
+    #[test]
+    fn an_arc_past_the_arch_is_drawn_with_what_shows_through_it() {
+        let x = meshes::arch_opening()[0].x;
+        let p = |dx: f32, y: f32| Vec3::new(x + dx, y, 1.0);
+        // From outside, across the plane, down to the room's floor: the
+        // piece that crosses, the two past it, and the mark, all solid.
+        let through = aim(
+            vec![
+                p(1.0, 1.2),
+                p(0.5, 1.3),
+                p(0.1, 1.2),
+                p(-0.3, 0.9),
+                p(-0.7, 0.4),
+                p(-1.0, 0.0),
+            ],
+            Some(p(-1.0, 0.0)),
+        );
+        let parts = arc_through_arch(&through);
+        assert_eq!(parts.len(), 4);
+        assert!(parts.iter().all(|part| part.tint.w >= 1.0));
+        assert_eq!(parts.last().map(|m| m.shape), Some(Shape::TeleportMark));
+        // One that comes down short of the arch is the atrium's alone.
+        let short = aim(
+            vec![p(1.0, 1.2), p(0.6, 0.6), p(0.4, 0.0)],
+            Some(p(0.4, 0.0)),
+        );
+        assert!(arc_through_arch(&short).is_empty());
     }
 }

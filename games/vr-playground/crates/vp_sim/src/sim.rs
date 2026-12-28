@@ -354,7 +354,8 @@ pub enum Event {
     HookOut {
         hand: usize,
     },
-    /// The hook bit in anchor plate `room::ANCHORS[anchor]`, this far out.
+    /// The hook bit in anchor plate `anchor` of the level's
+    /// (`Sim::anchors`), this far out.
     Hooked {
         anchor: usize,
         distance: f32,
@@ -813,6 +814,8 @@ pub struct Sim {
     /// Popped balloons, and when.
     popped: Vec<(usize, f32)>,
     hook: Option<harpoon::Hook>,
+    /// The level's anchor plates (`room::Level::anchors`).
+    anchors: Vec<room::Anchor>,
     /// Which way the body faces: the head's yaw, followed slowly (the
     /// holsters go with it, not with every glance).
     pub(crate) body_yaw: f32,
@@ -1035,6 +1038,7 @@ impl Sim {
             archery: ArcheryStats::default(),
             popped: Vec::new(),
             hook: None,
+            anchors: level.anchors.clone(),
             body_yaw: 0.0,
             bow_game: crate::minigame::MinigameTracker::new(
                 crate::minigame::MinigameId::Bow,

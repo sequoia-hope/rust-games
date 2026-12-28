@@ -50,6 +50,7 @@
 //! - **The end**: [`Game::day_report`] is `Some` when the day is done and
 //!   said.
 
+pub mod climb;
 pub mod level;
 pub mod lines;
 pub mod mine;
@@ -126,6 +127,9 @@ pub enum Beat {
     /// Nothing to do yet but get the feel of them: its training is still
     /// to be designed.
     Tentacles,
+    /// Day three, Deck 6: the Yard. Climb, fall, and the line gun
+    /// ([`climb`]).
+    Climb,
 }
 
 impl Beat {
@@ -149,6 +153,7 @@ impl Beat {
             Beat::Eat => "Sit at a table. Eat three handfuls.",
             Beat::DayDone => "That is day one.",
             Beat::Tentacles => "Deck 5. Sort the rocks: shiny ore right, dull slag left.",
+            Beat::Climb => "Deck 6. Climb to the top of the Yard.",
         }
     }
 
@@ -170,6 +175,7 @@ impl Beat {
             Beat::Serve => Some("hint.serve"),
             Beat::Eat => Some("hint.eat"),
             Beat::Tentacles => Some("hint.tentacles"),
+            Beat::Climb => Some("hint.climb.wall"),
             Beat::Reveal | Beat::DayDone => None,
         }
     }
@@ -194,6 +200,7 @@ impl Beat {
             "eat" => Beat::Eat,
             "daydone" => Beat::DayDone,
             "tentacles" => Beat::Tentacles,
+            "climb" => Beat::Climb,
             _ => return None,
         })
     }
@@ -217,6 +224,7 @@ impl Beat {
             Beat::Serve => (level::SERVE_SPOT, level::SERVE_YAW),
             Beat::Eat | Beat::DayDone => (level::seat(0), level::SEAT_YAW),
             Beat::Tentacles => (level::DECK5_SPOT, level::DECK5_YAW),
+            Beat::Climb => (level::YARD_SPOT, level::YARD_YAW),
         }
     }
 }
@@ -273,6 +281,8 @@ pub enum GameEvent {
     ProgramStarted,
     /// At Deck 5's ore belt.
     Mine(mine::MineEvent),
+    /// In Deck 6's yard.
+    Climb(climb::ClimbEvent),
     /// The program begins to end ([`Game::program_fade`]).
     ProgramEnding,
     /// Deck 7's program ended: its things were taken back (a
@@ -331,6 +341,9 @@ pub const HINT_AFTER: f32 = 35.0;
 /// After touchdown, how long until the hatch begins to open, and how long
 /// it takes to open, s; how long a deck door takes.
 pub const HATCH_AFTER: f32 = 1.6;
+/// How long the game says nothing after it begins, s: time to look
+/// round before anyone speaks.
+pub const FIRST_WORD: f32 = 6.0;
 pub const HATCH_SECS: f32 = 1.5;
 pub const DOOR_SECS: f32 = 1.0;
 /// How near the desk the clerk asks for the X, m (flat).
@@ -561,6 +574,8 @@ pub struct Game {
     tentacles: [Option<tentacle::Tentacle>; 2],
     /// Deck 5's ore belt.
     mine: mine::Mine,
+    /// Deck 6's yard.
+    climb: climb::Climb,
     /// What happened during the last `advance`.
     pub events: Vec<GameEvent>,
 }
@@ -650,12 +665,10 @@ impl Game {
             waypoint_t: -1.0,
             tentacles: [None, None],
             mine: mine::Mine::default(),
+            climb: climb::Climb::default(),
             events: Vec::new(),
         };
         game.set_lunch();
-        for id in ["pilot.1", "pilot.2"] {
-            game.say(id);
-        }
         game
     }
 
@@ -693,14 +706,15 @@ impl Game {
     /// Whether the player may teleport at all: not in the shuttle on its
     /// way down, nor while the program ends round them.
     pub fn may_teleport(&self) -> bool {
-        self.beat != Beat::Descent && self.ending.is_none()
+        self.beat != Beat::Descent && self.ending.is_none() && !self.climb.off_the_ground()
     }
 
     /// Whether a teleport from where the head is may land at `at` (a
     /// landing `vp_sim`'s arc found good): not across Deck 7's door while
-    /// it is anything but open, in or out; not through the gate the wrong
-    /// way; not on the clerk; nowhere while [`Game::may_teleport`] is
-    /// false.
+    /// it is anything but open, in or out; into the deck before its
+    /// program only where the program has ground to stand on (the spot
+    /// is the range's a frame later); not on the clerk; nowhere while
+    /// [`Game::may_teleport`] is false.
     pub fn may_land(&self, at: Vec3) -> bool {
         if !self.may_teleport() {
             return false;
@@ -710,16 +724,38 @@ impl Game {
         if level::in_program(head) != level::in_program(there) {
             return false;
         }
+        // In the Yard nobody teleports up: up is climbed, or the line's.
+        if level::in_deck6(head) && at.y > level::yard_floor(head.x, head.z) + 0.5 {
+            return false;
+        }
         if self.door < 1.0 && level::in_deck(head) != level::in_deck(there) {
             return false;
         }
-        // Into the room by an arc, not through its arch: the arch is
-        // walked through (or teleported to just short of).
-        if !self.program && !level::in_deck(head) && level::in_deck(there) {
+        // Through the open arch by an arc, as on foot (DECISIONS H52):
+        // once the program has ended the room is a room; before it, what
+        // is past the arch is the range, and the landing must be good
+        // there too (not under its bench, not in a post of its gate).
+        if !self.program
+            && !self.ended
+            && !level::in_deck(head)
+            && level::in_deck(there)
+            && !self.stands_in_program(at)
+        {
             return false;
         }
         let clerk = at - level::CLERK;
         Vec2::new(clerk.x, clerk.z).length() >= CLERK_ROOM
+    }
+
+    /// Whether the spot of Deck 7's room at `at` is somewhere to stand in
+    /// its program: an arc dropped on the same spot of the range comes
+    /// down on its ground, at the room's level, with room for a body.
+    fn stands_in_program(&self, at: Vec3) -> bool {
+        let over = at + level::PROGRAM + Vec3::Y * 1.2;
+        self.sim
+            .teleport_arc(over, Vec3::NEG_Y)
+            .landing
+            .is_some_and(|l| l.ok() && (l.at.y - at.y).abs() < 0.05)
     }
 
     /// The shuttle's hatch: 0 shut, 1 open (eased over [`HATCH_SECS`]).
@@ -906,6 +942,8 @@ impl Game {
             (level::ROOM_MIDDLE + Vec3::new(-2.0, 0.0, -1.5), 1.0)
         } else if self.beat == Beat::Tentacles && level::in_deck5(head) {
             (level::DECK5_SPOT + Vec3::new(-1.6, 0.0, 1.9), 1.0)
+        } else if self.beat == Beat::Climb && level::in_deck6(head) {
+            (self.climb.stage.guide_spot(), 1.0)
         } else {
             (level::GUIDE_SPOT, 0.0)
         };
@@ -1023,6 +1061,7 @@ impl Game {
         self.pavilion(dt);
         self.lunch(dt);
         self.grow(dt);
+        self.ascend(dt, input);
         self.talk(dt);
         for s in &mut self.shimmers {
             s.age += dt / SHIMMER;
@@ -1514,7 +1553,12 @@ impl Game {
         let head = self.sim.head().position;
         // Through the arch, into the program; a program that is ending,
         // gone.
-        if !self.program && !self.ended && self.beat == Beat::FindDeck && level::through_arch(head)
+        // (On foot, the head past the arch's plane; by an arc through the
+        // open arch, wherever in the room it came down.)
+        if !self.program
+            && !self.ended
+            && self.beat == Beat::FindDeck
+            && (level::through_arch(head) || (self.door >= 1.0 && level::in_deck(head)))
         {
             self.start_program();
             return;
@@ -1528,8 +1572,14 @@ impl Game {
         let near = |spot: Vec3| Vec2::new(head.x - spot.x, head.z - spot.z).length() < AT_STOP;
         match self.beat {
             Beat::Descent => {
-                // Nothing to nag about on the way down.
+                // Nothing to nag about on the way down, and nothing said
+                // at all until whoever has just put the headset on has
+                // had a look round the cabin and out of its glass.
                 self.quiet = 0.0;
+                if self.beat_t >= FIRST_WORD && !self.said.contains(&"pilot.1") {
+                    self.say("pilot.1");
+                    self.say("pilot.2");
+                }
                 if self.touchdown.is_none() && self.beat_t >= level::DESCENT_SECS {
                     self.touchdown = Some(self.time);
                     self.events.push(GameEvent::Touchdown);
@@ -1688,7 +1738,7 @@ impl Game {
                 }
             }
             // Lunch's own frame moves these on (`lunch`).
-            Beat::Serve | Beat::Eat | Beat::DayDone | Beat::Tentacles => {}
+            Beat::Serve | Beat::Eat | Beat::DayDone | Beat::Tentacles | Beat::Climb => {}
         }
         self.drift(dt);
         self.birds();
@@ -2023,6 +2073,7 @@ impl Game {
                 "Follow the flags to the big rock."
             }
             Beat::Serve if !self.lunch.tray_taken => "Take a tray from the end of the counter.",
+            Beat::Climb => self.climb.stage.objective(),
             b => b.objective(),
         }
     }
@@ -2378,7 +2429,11 @@ impl Game {
             } else {
                 self.quiet += dt;
                 if self.quiet > HINT_AFTER
-                    && let Some(id) = self.beat.hint()
+                    && let Some(id) = if self.beat == Beat::Climb {
+                        self.climb.stage.hint()
+                    } else {
+                        self.beat.hint()
+                    }
                 {
                     self.say(id);
                     self.quiet = 0.0;
@@ -2394,6 +2449,10 @@ impl Game {
     pub fn skip_to(&mut self, beat: Beat) {
         self.queue.clear();
         self.saying = None;
+        // Out of Deck 6: its gun stays in the Yard, on its stand.
+        if self.beat == Beat::Climb && beat != Beat::Climb {
+            self.start_climb();
+        }
         let p = self.props.clone();
         if beat > Beat::Descent {
             self.touchdown.get_or_insert(self.time);
@@ -2481,6 +2540,18 @@ impl Game {
             self.tentacles = [None, None];
             self.mine = mine::Mine::default();
             for id in ["deck5.1", "deck5.2", "deck5.3"] {
+                self.say(id);
+            }
+        }
+        if beat == Beat::Climb {
+            for h in [LEFT, RIGHT] {
+                if let Some(p) = self.sim.holding(h) {
+                    self.sim.vanish(p);
+                }
+            }
+            self.tentacles = [None, None];
+            self.start_climb();
+            for id in ["deck6.1", "deck6.2", "deck6.3"] {
                 self.say(id);
             }
         }

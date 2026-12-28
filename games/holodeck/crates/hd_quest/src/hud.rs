@@ -37,6 +37,10 @@ pub enum Pick {
     Shift,
     /// Out of Deck 5, back to the station where day one ended.
     Leave,
+    /// On to day three: Deck 6, the Yard.
+    DayThree,
+    /// The Yard again, from the ground.
+    Climb,
 }
 
 /// One body line of a panel, and what picking it does (nothing: it is
@@ -138,6 +142,16 @@ impl Panel {
             .chain(
                 (game.beat() == hd_sim::Beat::Tentacles).then(|| row("Leave Deck 5", Pick::Leave)),
             )
+            // And Deck 6, the same way.
+            .chain(
+                (game.beat() != hd_sim::Beat::Climb)
+                    .then(|| row("Skip to Deck 6 (climbing)", Pick::DayThree)),
+            )
+            .chain(
+                (game.beat() == hd_sim::Beat::Climb)
+                    .then(|| row("Start the climb again", Pick::Climb)),
+            )
+            .chain((game.beat() == hd_sim::Beat::Climb).then(|| row("Leave Deck 6", Pick::Leave)))
             .chain([row("Close", Pick::Close)])
             // Once the day is done, its card can be had again.
             .chain(
@@ -225,6 +239,37 @@ impl Panel {
             size: (0.70, 0.56),
             cap: 0.026,
             accent: [235, 190, 70],
+            ..Panel::open(head)
+        }
+    }
+
+    /// The card at the top of the Yard: how the climb went, and what
+    /// next.
+    pub fn climb(head: Pose, t: &hd_sim::climb::Tally) -> Panel {
+        let text = |t: String| Row {
+            text: t.into(),
+            pick: None,
+        };
+        let pick = |t: &'static str, pick| Row {
+            text: t.into(),
+            pick: Some(pick),
+        };
+        let (m, s) = ((t.secs / 60.0) as u32, t.secs as u32 % 60);
+        Panel {
+            title: "TOP OF THE YARD",
+            rows: vec![
+                text(format!("Time: {m}:{s:02}.")),
+                text(format!("Climbed by hand: {:.0} m.", t.climbed)),
+                text(format!("Falls: {}. Longest: {:.0} m.", t.falls, t.longest)),
+                pick("Climb it again", Pick::Climb),
+                pick("Leave Deck 6", Pick::Leave),
+                pick("Stay a while", Pick::Close),
+            ],
+            footer: "Grip to hold on. Open your hands to drop.",
+            stays: true,
+            size: (0.70, 0.56),
+            cap: 0.026,
+            accent: [236, 150, 60],
             ..Panel::open(head)
         }
     }
@@ -842,6 +887,7 @@ mod tests {
                 Pick::Checkpoint,
                 Pick::StartOver,
                 Pick::DayTwo,
+                Pick::DayThree,
                 Pick::Close
             ]
         );
@@ -989,10 +1035,10 @@ mod tests {
     fn the_subtitle_comes_in_front_of_a_wall_and_looks_the_same_size() {
         let dt = 1.0 / 72.0;
         let solids = Solids::of_level();
-        // In the shuttle's cabin, 2.4 m wide: 1.8 m to the side is
+        // In the shuttle's cabin, a step from the hatch: 1.8 m on is
         // outside the hull.
         let (at, yaw) = hd_sim::Beat::Descent.spot();
-        let h = Pose::new(at + Vec3::Y * 1.6, facing(yaw));
+        let h = Pose::new(at + Vec3::new(0.0, 1.6, 1.3), facing(yaw));
         let mut f = Follow::default();
         f.step(saying(0), h, &[], &solids, dt);
         assert!(f.distance < SUBTITLE_AHEAD, "nearer: {}", f.distance);
