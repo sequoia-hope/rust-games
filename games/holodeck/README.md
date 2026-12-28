@@ -79,6 +79,11 @@ For a headset (arm64: SteamOS on a Quest 1, a Steam Frame),
 `audio/` and `xr-probe`. Copy the folder over and run `./xr-probe` there
 first, then `./holodeck` from inside it; what the first says decides
 whether the second can draw (`docs/steam-frame.md` at the repo root).
+On a Quest 1 with SteamOS it cannot (2026-12-27: SteamVR gives the
+session and then no images, for want of a GL extension in Qualcomm's
+driver). There the game is the APK: `./quest.sh`, the APK copied to the
+headset's `~/Downloads`, added in that system's Encore and started from
+Steam's library, where it runs.
 `./linux.sh --arch x86_64` is the same folder for a desktop.
 
 Without a headset: `frames=<n>` ends the run after that many frames and
@@ -86,7 +91,7 @@ Without a headset: `frames=<n>` ends the run after that many frames and
 runtime's own image, so a simulated headset will do (Monado's:
 `crates/engine/pk_xr/README.md`, *On Linux*). Tried that way only
 (2026-12-27): the picture is right, drawn each of the three ways; no
-controller has been in its hands, and it has run on no headset.
+controller has been in its hands, and it has drawn in no headset.
 
 ## Without a headset
 

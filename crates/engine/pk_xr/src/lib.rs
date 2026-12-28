@@ -31,6 +31,8 @@ pub mod view;
 
 #[cfg(target_os = "android")]
 pub mod android;
+#[cfg(target_os = "android")]
+mod egl_android;
 #[cfg(any(target_os = "android", target_os = "linux"))]
 pub mod headset;
 #[cfg_attr(not(target_os = "android"), allow(dead_code))]

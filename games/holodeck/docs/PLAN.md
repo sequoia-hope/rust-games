@@ -275,9 +275,15 @@ eyes, worn by nobody):
 - `frames=<n>` and, on Linux, `shot=<file.png>`: a test run that ends by
   itself and leaves its last frame as the runtime got it.
 - `linux.sh` builds it for the headsets' processor (arm64 Linux) into a
-  folder to copy over, with `xr-probe`; that program has run nowhere yet.
-- Not done: the hands on a runtime that is not a Quest's, and SteamVR's
-  answer to what graphics it offers a native program.
+  folder to copy over, with `xr-probe`.
+- On a Quest 1 with SteamOS (2026-12-27): the native program gets a
+  GLES session from SteamVR and no images to draw to (Qualcomm's driver
+  lacks `GL_EXT_semaphore`; the kit's DECISIONS, D14), so it would need
+  Vulkan there. The APK runs there instead, in that system's Encore,
+  after a fix to `pk_xr`'s EGL loading: started from its log's
+  evidence, not yet played through the lenses.
+- Not done: the hands on a runtime that is not a Quest's; a Frame's
+  answer to the probe's `GL sharing:` lines.
 
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's

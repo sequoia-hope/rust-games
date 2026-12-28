@@ -70,6 +70,29 @@ fn main() {
         .collect();
     multiview.sort_unstable();
     println!("GL multiview: {}", multiview.join(" "));
+    // What a runtime whose compositor draws with Vulkan needs of the GL
+    // driver to give a GL client its images (SteamVR on Linux asks for all
+    // four): the extension listed, and its first function found.
+    for (ext, f) in [
+        ("GL_EXT_memory_object", "glCreateMemoryObjectsEXT"),
+        ("GL_EXT_memory_object_fd", "glImportMemoryFdEXT"),
+        ("GL_EXT_semaphore", "glGenSemaphoresEXT"),
+        ("GL_EXT_semaphore_fd", "glImportSemaphoreFdEXT"),
+    ] {
+        println!(
+            "GL sharing: {ext}: {}, {f}: {}",
+            if gl.supported_extensions().contains(ext) {
+                "listed"
+            } else {
+                "not listed"
+            },
+            if hs.proc(f).is_some() {
+                "found"
+            } else {
+                "not found"
+            },
+        );
+    }
     if let Ok(system) = hs.instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY)
         && let Ok(views) = hs
             .instance

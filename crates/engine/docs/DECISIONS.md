@@ -442,3 +442,41 @@ Monado is a third: so `headset` is no longer Android's alone.
   `frames=<n> shot=<file>` reads the last frame back out of the runtime's
   own image (`Eyes::read`).
 
+## D14 (2026-12-27). pk_xr: what SteamVR on a Quest 1 answered, and the APK there
+
+D13 left one question for the first headset: does SteamVR on Linux give a
+native program an OpenGL ES session. Asked the same day, on a Quest 1
+running SteamOS (Quest1-SteamOS: the Steam Frame's image and SteamVR
+2.19.3, Qualcomm's Android drivers through libhybris), with
+`linux.sh`'s arm64 folder and that project's environment for a SteamVR
+client.
+
+- **It offers it, and the session comes up.** SteamVR lists
+  `XR_KHR_opengl_es_enable` and `XR_MNDX_egl_enable` (and desktop OpenGL
+  and both Vulkans). The context is libhybris's EGL 1.4 on the Adreno 540
+  (GLES 3.2, all three multiview extensions), which is why `headless`
+  now loads a 1.4 library; the eyes are 1496 × 1664.
+- **It cannot give that driver its images.** SteamVR's compositor draws
+  with Vulkan and hands a GL client each swapchain image as shared
+  memory with a shared semaphore, through `GL_EXT_memory_object_fd` and
+  `GL_EXT_semaphore_fd`. This driver lists the first pair and not the
+  second, and its Vulkan has no `VK_KHR_timeline_semaphore`: SteamVR's
+  log has `vkImportSemaphoreFdKHR` failing for every image, and
+  `xrCreateSwapchain` then fails (with a foveated swapchain) or gives
+  null images (without). So a native GLES client does not draw on this
+  headset, and nothing in `pk_xr` can change that: the way there is a
+  Vulkan session, as that project's own programs use.
+- **This says little about a Frame.** There the GL is Mesa's (Zink on
+  Turnip), which has both extension pairs on a desktop. The `probe`
+  example now prints the four, so a Frame's answer is one run.
+- **The APK is this headset's way meanwhile.** That project's Encore
+  runs a Quest APK's arm64 code on SteamVR, with ANGLE under its GLES:
+  the client's renderer is untouched. It stopped in our EGL loader (no
+  `eglCopyBuffers` in Encore's `libEGL.so`), which is why Android's
+  context is now made with the eight functions it calls, found by name,
+  and not through a binding of the whole version. A client has no
+  business needing what it does not call, on any Android.
+- **Not decided: a Vulkan way to draw the eyes.** It is the one way to a
+  native program on this headset, and what every APK reported working
+  on a Frame uses. It waits for a Frame's own answer to the probe: if
+  GLES draws there, Vulkan buys only the Quest 1, which the APK serves.
