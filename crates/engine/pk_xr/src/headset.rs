@@ -184,6 +184,50 @@ pub fn graphics_offered(have: &xr::ExtensionSet) -> Vec<&'static str> {
 }
 
 /// A pose from the runtime's.
+/// A space as the runtime wrote it, flags and all.
+struct Located {
+    flags: xr::SpaceLocationFlags,
+    pose: xr::Posef,
+}
+
+impl Located {
+    fn turned(&self) -> bool {
+        let q = self.pose.orientation;
+        let n = q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w;
+        self.flags
+            .contains(xr::SpaceLocationFlags::ORIENTATION_VALID)
+            && (n - 1.0).abs() < 0.1
+    }
+
+    /// The runtime vouches for the position.
+    fn placed(&self) -> bool {
+        self.flags.contains(xr::SpaceLocationFlags::POSITION_VALID)
+    }
+
+    /// It wrote a position all the same: finite, and not the zeros it
+    /// was handed.
+    fn wrote_a_place(&self) -> bool {
+        let p = self.pose.position;
+        [p.x, p.y, p.z].iter().all(|v| v.is_finite()) && (p.x != 0.0 || p.y != 0.0 || p.z != 0.0)
+    }
+
+    /// The pose a hand is held at, if this is enough for one.
+    fn held(&self) -> Option<Pose> {
+        (self.turned() && (self.placed() || self.wrote_a_place())).then(|| pose(self.pose))
+    }
+
+    /// In words, for [`Headset::input_report`].
+    fn place(&self) -> &'static str {
+        match (self.placed(), self.turned()) {
+            (true, true) => "located",
+            (false, true) if self.wrote_a_place() => "located (the position not vouched for)",
+            (false, true) => "turned but not placed",
+            (true, false) => "placed but not turned",
+            (false, false) => "not located",
+        }
+    }
+}
+
 pub fn pose(p: xr::Posef) -> Pose {
     let (o, q) = (p.position, p.orientation);
     Pose::new(
@@ -766,8 +810,45 @@ impl<G: xr::Graphics> Headset<G> {
         self.passthrough_on
     }
 
+    /// `space` in `base` at `time`, as the runtime wrote it: the binding's
+    /// own `locate` blanks whatever the flags do not vouch for, and a
+    /// hand needs to see that ([`Located::held`]).
+    fn locate_raw(
+        &self,
+        space: &xr::Space,
+        base: &xr::Space,
+        time: xr::Time,
+    ) -> xr::Result<Located> {
+        // Zeroed, so that a position the runtime did not write reads as none.
+        let mut l = xr::sys::SpaceLocation {
+            ty: xr::sys::SpaceLocation::TYPE,
+            next: std::ptr::null_mut(),
+            location_flags: xr::SpaceLocationFlags::EMPTY,
+            pose: xr::Posef::IDENTITY,
+        };
+        // SAFETY: both spaces are this session's and alive, and `l` is a
+        // whole XrSpaceLocation for the call to write.
+        let r = unsafe {
+            (self.instance.fp().locate_space)(space.as_raw(), base.as_raw(), time, &mut l)
+        };
+        if r.into_raw() < 0 {
+            return Err(r);
+        }
+        Ok(Located {
+            flags: l.location_flags,
+            pose: l.pose,
+        })
+    }
+
     /// The controllers now, their hands located in `space` at `time`.
     /// Everything reads as at rest while the app is not focused.
+    ///
+    /// A hand has a pose when the runtime gives its orientation and a
+    /// position: one it vouches for, or failing that one it wrote
+    /// without the flag. SteamVR does the latter for every controller
+    /// whose driver says it drifts in yaw (flags 5 of 15, the position
+    /// the driver's own all the same), and a hand at the runtime's best
+    /// guess is better than none.
     pub fn touch(&self, time: xr::Time, space: Space) -> Touch {
         let space = self.space(space);
         let c = &self.controls;
@@ -783,14 +864,10 @@ impl<G: xr::Graphics> Headset<G> {
             }),
             trigger: f(&c.trigger[i]),
             squeeze: f(&c.squeeze[i]),
-            pose: c.grip[i].locate(space, time).ok().and_then(|l| {
-                l.location_flags
-                    .contains(
-                        xr::SpaceLocationFlags::POSITION_VALID
-                            | xr::SpaceLocationFlags::ORIENTATION_VALID,
-                    )
-                    .then(|| pose(l.pose))
-            }),
+            pose: self
+                .locate_raw(&c.grip[i], space, time)
+                .ok()
+                .and_then(|l| l.held()),
         });
         let buttons = c
             .buttons
@@ -830,24 +907,49 @@ impl<G: xr::Graphics> Headset<G> {
                 Ok(false) => "pose not active".to_string(),
                 Err(e) => format!("pose: {e:?}"),
             };
-            let located = match c.grip[i].locate(base, time) {
-                Ok(l) => {
-                    let has = |f| l.location_flags.contains(f);
-                    match (
-                        has(xr::SpaceLocationFlags::POSITION_VALID),
-                        has(xr::SpaceLocationFlags::ORIENTATION_VALID),
-                    ) {
-                        (true, true) => "located".to_string(),
-                        (false, true) => "turned but not placed".to_string(),
-                        (true, false) => "placed but not turned".to_string(),
-                        (false, false) => "not located".to_string(),
-                    }
-                }
+            let located = match self.locate_raw(&c.grip[i], base, time) {
+                Ok(l) => l.place().to_string(),
                 Err(e) => format!("locate: {e:?}"),
             };
             format!("{name}: {profile}, {bound}, {located}")
         };
         format!("{}; {}", hand(0, "left"), hand(1, "right"))
+    }
+
+    /// Each hand's pose as the runtime gives it at `time`, raw, in the
+    /// play area's space and in the seated one: its flags (`O` and `P`
+    /// for a valid orientation and position, `o` and `p` for tracked
+    /// ones, `-` for each that is missing) and the position the runtime
+    /// wrote, whatever the flags say. For finding out why a runtime's hands are not where
+    /// they should be; [`Headset::input_report`] is the line for a log.
+    pub fn hands_raw(&self, time: xr::Time) -> String {
+        use xr::SpaceLocationFlags as F;
+        let one = |i: usize, base: &xr::Space| match self.locate_raw(
+            &self.controls.grip[i],
+            base,
+            time,
+        ) {
+            Ok(l) => {
+                let bit = |f, c: char| if l.flags.contains(f) { c } else { '-' };
+                let p = l.pose.position;
+                format!(
+                    "{}{}{}{} {:+.2} {:+.2} {:+.2}",
+                    bit(F::ORIENTATION_VALID, 'O'),
+                    bit(F::ORIENTATION_TRACKED, 'o'),
+                    bit(F::POSITION_VALID, 'P'),
+                    bit(F::POSITION_TRACKED, 'p'),
+                    p.x,
+                    p.y,
+                    p.z
+                )
+            }
+            Err(e) => format!("{e:?}"),
+        };
+        let hand = |i: usize| match &self.stage {
+            Some(stage) => format!("stage {} | local {}", one(i, stage), one(i, &self.local)),
+            None => format!("local {}", one(i, &self.local)),
+        };
+        format!("left: {}; right: {}", hand(0), hand(1))
     }
 
     /// A buzz in a hand ([`crate::touch::LEFT`] or `RIGHT`), 0..1 for
@@ -1377,5 +1479,63 @@ impl Eyes {
     /// Hands the image drawn back to the compositor.
     pub fn release(&mut self) -> Result<(), String> {
         e("xrReleaseSwapchainImage", self.swapchain.release_image())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use xr::SpaceLocationFlags as F;
+
+    fn located(flags: F, at: [f32; 3]) -> Located {
+        let mut pose = xr::Posef::IDENTITY;
+        pose.position = xr::Vector3f {
+            x: at[0],
+            y: at[1],
+            z: at[2],
+        };
+        Located { flags, pose }
+    }
+
+    #[test]
+    fn a_hand_the_runtime_vouches_for_is_held() {
+        let l = located(F::ORIENTATION_VALID | F::POSITION_VALID, [0.2, 1.1, -0.4]);
+        assert_eq!(
+            l.held().map(|p| p.position),
+            Some(Vec3::new(0.2, 1.1, -0.4))
+        );
+        assert_eq!(l.place(), "located");
+    }
+
+    /// SteamVR for a controller whose driver says it drifts in yaw: flags
+    /// 5, and the driver's position in the answer.
+    #[test]
+    fn a_position_written_without_its_flag_still_holds_a_hand() {
+        let l = located(
+            F::ORIENTATION_VALID | F::ORIENTATION_TRACKED,
+            [0.2, 1.1, -0.4],
+        );
+        assert_eq!(
+            l.held().map(|p| p.position),
+            Some(Vec3::new(0.2, 1.1, -0.4))
+        );
+        assert_eq!(l.place(), "located (the position not vouched for)");
+    }
+
+    #[test]
+    fn no_position_written_is_no_hand() {
+        let l = located(F::ORIENTATION_VALID | F::ORIENTATION_TRACKED, [0.0; 3]);
+        assert_eq!(l.held(), None);
+        assert_eq!(l.place(), "turned but not placed");
+        let l = located(F::ORIENTATION_VALID, [f32::NAN, 1.0, 0.0]);
+        assert_eq!(l.held(), None);
+    }
+
+    #[test]
+    fn a_place_without_a_turn_is_no_hand() {
+        let l = located(F::POSITION_VALID, [0.2, 1.1, -0.4]);
+        assert_eq!(l.held(), None);
+        assert_eq!(l.place(), "placed but not turned");
+        assert_eq!(located(F::EMPTY, [0.0; 3]).place(), "not located");
     }
 }

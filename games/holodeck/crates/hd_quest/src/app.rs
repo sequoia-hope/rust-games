@@ -188,6 +188,44 @@ pub fn linux_main(args: impl Iterator<Item = String>) -> i32 {
     }
 }
 
+/// What the game has from the controllers and what it makes of it, in a
+/// line that changes only when something a player would notice does: each
+/// hand's stick, trigger and grip (to a half) and whether it has a pose,
+/// the buttons held, a teleport being aimed, and where the rig stands (to
+/// 10 cm) and faces (to 5 degrees). The `hands` setting logs it at each change: with controllers
+/// that a bench simulates, it is the proof that they reach the game.
+fn input_line(touch: &Touch, play: &Play) -> String {
+    let half = |v: f32| (v * 2.0).round() / 2.0;
+    let hand = |i: usize, name: &str| {
+        let h = &touch.hands[i];
+        format!(
+            "{name} stick {:+.1} {:+.1} trigger {:.1} grip {:.1} {}",
+            half(h.stick.x),
+            half(h.stick.y),
+            half(h.trigger),
+            half(h.squeeze),
+            if h.pose.is_some() { "held" } else { "no pose" }
+        )
+    };
+    let aim = match &play.aim {
+        Some(a) if a.arc.landing.is_some_and(|l| l.ok()) => ", aiming at a good spot",
+        Some(_) => ", aiming at nowhere good",
+        None => "",
+    };
+    let at = play.rig.position;
+    let facing = (play.rig.rotation * Vec3::NEG_Z).with_y(0.0);
+    format!(
+        "{}; {}; buttons {:#x}{aim}; rig at {:+.1} {:+.1} {:+.1} facing {:.0} deg",
+        hand(LEFT, "left"),
+        hand(RIGHT, "right"),
+        touch.buttons,
+        (at.x * 10.0).round() / 10.0,
+        (at.y * 10.0).round() / 10.0,
+        (at.z * 10.0).round() / 10.0,
+        (facing.x.atan2(-facing.z).to_degrees() / 5.0).round() * 5.0
+    )
+}
+
 /// The head: the middle of the eyes, looking the way they look.
 fn head_of(eyes: &[Eye]) -> Pose {
     match eyes {
@@ -453,6 +491,7 @@ fn run(host: Host) -> Result<(), String> {
         "frames",
         "shot",
         "gfx",
+        "hands",
     ];
     let unknown = tuning.apply(
         dev.0
@@ -552,7 +591,7 @@ fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Res
     // A test run's end: after this many frames were shown (0: never).
     let frames: u64 = dev.num("frames", 0);
     let mut shown = 0u64;
-    let (mut tick, mut said) = (0u64, String::new());
+    let (mut tick, mut said, mut said_input) = (0u64, String::new(), String::new());
     loop {
         let wait = if hs.running {
             Duration::ZERO
@@ -597,6 +636,9 @@ fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Res
                 said = now_said;
             }
         }
+        if dev.on("hands") && tick % 36 == 0 {
+            log(&format!("hands: {}", hs.hands_raw(now)));
+        }
         tick += 1;
         for h in &mut touch.hands {
             h.pose = h.pose.map(lifted);
@@ -613,6 +655,13 @@ fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Res
         // not a long step.
         let dt = ((dt as f64 * 1e-9) as f32).min(0.1);
         play.update(dt, &c, &touch, head);
+        if dev.on("hands") {
+            let line = input_line(&touch, &play);
+            if line != said_input {
+                log(&format!("input: {line}"));
+                said_input = line;
+            }
+        }
         play.pump_audio(&mut audio);
         let buzz = play.rumble();
         for hand in [LEFT, RIGHT] {
