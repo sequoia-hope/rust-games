@@ -290,8 +290,13 @@ eyes, worn by nobody):
   `scale=0.7` (the launcher's default there), as fast as that system
   runs the APK. Checked by its own picture and SteamVR's counts with
   the panels forced on; worn by nobody.
-- Not done: the hands and the sound of the native program in a headset;
-  a Frame's answers (does GLES draw there, how fast is Vulkan).
+- The first worn try found no controllers and choppy sound (D15): the
+  sound's buffer is fixed and measured clean; the hands' pose actions
+  are now kept alive, the likely cause, unconfirmed in a hand. The log
+  has a `controllers:` line whenever what the runtime says of them
+  changes.
+- Not done: the hands of the native program confirmed in a headset; a
+  Frame's answers (does GLES draw there, how fast is Vulkan).
 
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's

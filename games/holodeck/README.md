@@ -92,8 +92,11 @@ on that system, starts the game at `scale=0.7` and keeps its log in
 with the panels on, half their 72, which is that system's speed for this
 game: the APK in its Encore (`./quest.sh`, the APK copied to
 `~/Downloads`, added in Encore, started from Steam) costs the GPU about
-the same. Nobody has worn either yet; the sound and the controllers of
-the native one are untried.
+the same. The owner's first try of the native one (2026-12-27) had no
+controllers and choppy sound: the sound is fixed (measured from the
+headset's output), the controllers have a likely fix that no hand has
+confirmed, and the log's `controllers:` lines say what SteamVR makes of
+each hand.
 `./linux.sh --arch x86_64` is the same folder for a desktop.
 
 Without a headset: `frames=<n>` ends the run after that many frames and

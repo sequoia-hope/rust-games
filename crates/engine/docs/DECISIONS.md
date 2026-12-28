@@ -544,8 +544,26 @@ Vulkan 1.1.128):
   APK in Encore, on Qualcomm's own GLES at 1216 × 1344, is counted
   20 ms. So half rate is this system's speed for this game either way,
   and Holodeck's launcher there starts it at 0.7.
-- Not known: the sound (the program said nothing against it), the
-  controllers in a hand, how it looks through the lenses.
+- **The first worn try** (the owner, the same evening): no
+  controllers, and choppy sound.
+  - The sound was measured from a recording of the headset's output:
+    8 ms of silence in every 40. It is the output's buffer, left to
+    ALSA's default through PipeWire; 1024 frames has no gaps (512 has
+    them all), so `vp_audio` asks for that on Linux.
+  - The controllers: SteamVR had the right profile and bindings and gave
+    the session the input focus. What stands out on our side is that
+    the hands' pose actions were destroyed once their spaces were made
+    (allowed, but the spaces then depend on the runtime honouring it).
+    They are kept now, and `Headset::input_report` says in the log what
+    the runtime makes of each hand. Run again with nobody holding them,
+    it reads the Touch profile and an active pose for both hands, not
+    located (the driver had lost both controllers on the table): the fix
+    waits for a hand.
+  - A session has the input focus only while SteamVR's dashboard is
+    hidden: a script gets there through Steam's own interface,
+    `SteamClient.OpenVR.VROverlay.HideDashboard()` (`vrcmd` lists a
+    `--hidedashboard` too, untried).
+- Not known: the controllers in a hand, how it looks through the lenses.
 
 **Not done.** Vulkan on Android (the module is Linux's; an APK that
 draws with Vulkan is the next step if a Frame wants one); a scale that
