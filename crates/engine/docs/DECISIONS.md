@@ -405,3 +405,214 @@ blind.
 - Each way can be forced on a Quest (`prefer_loader`, `Eyes::drawn`), so
   every path the Frame might take has run on real hardware here.
 
+## D13 (2026-12-27). pk_xr: the headset is a Linux program too
+
+The owner is putting SteamOS on a Quest 1 (the Steam Frame's own image,
+ported by a community project) and wants the games on a Frame in the
+long run. Both are Linux with an OpenXR runtime, and a desktop with
+Monado is a third: so `headset` is no longer Android's alone.
+
+- **One module, two systems.** What differs is small and stays in three
+  functions with a `cfg` each: where the runtime comes from (Android: the
+  three ways of D12; Linux: the system's OpenXR loader, which is how any
+  Linux program finds its runtime), the GLES context (Android's pbuffer;
+  on Linux the surfaceless one `headless` already made for pictures, so no
+  X11 or Wayland is asked for anything), and the session's graphics
+  binding. Everything after the session (spaces, controllers, the eyes'
+  swapchain and framebuffers, passthrough) is the same code.
+- **OpenGL ES through `XR_MNDX_egl_enable`.** It is the only way OpenXR
+  has to a GLES session off Android, and it is Monado's extension. The
+  `openxr` crate (0.22) has no session type for it, so `xrCreateSession`
+  is called by hand and wrapped with `Session::from_raw`. Whether SteamVR
+  on Linux offers it is not known: where it does not, `Headset::new`
+  says what the runtime offers instead, and the `probe` example lists
+  everything. If the answer is Vulkan only, the eyes need a second way to
+  be drawn; that is a later decision, with the headset's answer in hand.
+- **No window.** The app has no events of its own on Linux: the runtime's
+  session states say when to draw and when to stop.
+- **A driver's crash, worked round in the open.** NVIDIA's EGL (580)
+  crashes destroying a context whose multisampled multiview framebuffers
+  are still attached to a runtime's images. `Eyes::delete` is the client's
+  to call before it ends; the context itself is unbound and destroyed
+  when the headset is dropped, after the session.
+- **Tested without a headset:** Monado's service with its simulated
+  headset and no compositor window (`XRT_COMPOSITOR_NULL=1`,
+  `SIMULATED_ENABLE=1`), from Ubuntu's packages unpacked into a folder
+  and named by `XR_RUNTIME_JSON`, nothing installed. A client's
+  `frames=<n> shot=<file>` reads the last frame back out of the runtime's
+  own image (`Eyes::read`).
+
+## D14 (2026-12-27). pk_xr: what SteamVR on a Quest 1 answered, and the APK there
+
+D13 left one question for the first headset: does SteamVR on Linux give a
+native program an OpenGL ES session. Asked the same day, on a Quest 1
+running SteamOS (Quest1-SteamOS: the Steam Frame's image and SteamVR
+2.19.3, Qualcomm's Android drivers through libhybris), with
+`linux.sh`'s arm64 folder and that project's environment for a SteamVR
+client.
+
+- **It offers it, and the session comes up.** SteamVR lists
+  `XR_KHR_opengl_es_enable` and `XR_MNDX_egl_enable` (and desktop OpenGL
+  and both Vulkans). The context is libhybris's EGL 1.4 on the Adreno 540
+  (GLES 3.2, all three multiview extensions), which is why `headless`
+  now loads a 1.4 library; the eyes are 1496 × 1664.
+- **It cannot give that driver its images.** SteamVR's compositor draws
+  with Vulkan and hands a GL client each swapchain image as shared
+  memory with a shared semaphore, through `GL_EXT_memory_object_fd` and
+  `GL_EXT_semaphore_fd`. This driver lists the first pair and not the
+  second, and its Vulkan has no `VK_KHR_timeline_semaphore`: SteamVR's
+  log has `vkImportSemaphoreFdKHR` failing for every image, and
+  `xrCreateSwapchain` then fails (with a foveated swapchain) or gives
+  null images (without). So a native GLES client does not draw on this
+  headset, and nothing in `pk_xr` can change that: the way there is a
+  Vulkan session, as that project's own programs use.
+- **This says little about a Frame.** There the GL is Mesa's (Zink on
+  Turnip), which has both extension pairs on a desktop. The `probe`
+  example now prints the four, so a Frame's answer is one run.
+- **The APK is this headset's way meanwhile.** That project's Encore
+  runs a Quest APK's arm64 code on SteamVR, with ANGLE under its GLES:
+  the client's renderer is untouched. It stopped in our EGL loader (no
+  `eglCopyBuffers` in Encore's `libEGL.so`), which is why Android's
+  context is now made with the eight functions it calls, found by name,
+  and not through a binding of the whole version. A client has no
+  business needing what it does not call, on any Android.
+- **Not decided: a Vulkan way to draw the eyes.** It is the one way to a
+  native program on this headset, and what every APK reported working
+  on a Frame uses. It waits for a Frame's own answer to the probe: if
+  GLES draws there, Vulkan buys only the Quest 1, which the APK serves.
+
+## D15 (2026-12-27). pk_xr: a Vulkan way to draw the eyes, on Linux
+
+D14 left it undecided until a Frame answered. The owner asked for the
+native program on the Quest 1 now, and that is the one way there; it is
+also what removes the main risk `docs/steam-frame.md` names (no GLES
+client is known to draw on a Frame). So it is built, beside OpenGL ES
+and not in its place.
+
+- **`Headset<G>`, OpenGL ES by default.** The session, the frame stream
+  and a swapchain carry their graphics in the type; everything else in
+  the module does not care. A default parameter keeps every client's
+  `Headset` meaning what it meant. The graphics-specific half is small:
+  how the session is made and which `Eyes` `end_frame` takes.
+- **The runtime makes the device.** `XR_KHR_vulkan_enable2`: the runtime
+  is handed our create-infos and adds what it needs, so nothing here
+  lists SteamVR's extensions. Refused below Vulkan 1.1 or without
+  multiview: one pass for both eyes is the only way written.
+- **`ash` and `naga`, not wgpu.** wgpu cannot be given a runtime's
+  instance and device together with multiview and a multisampled
+  resolve into somebody else's image without its unstable half. The raw
+  binding is some 1000 lines for the session and the eyes. Both crates
+  were already built for every game (wgpu's own dependencies), so the
+  lock did not grow.
+- **One shader source.** A renderer's GLSL stays one text: a header per
+  graphics turns the few differences into macros (`VARYING`, the eye's
+  index, the loose uniforms of a draw becoming a push-constant block).
+  naga compiles it when the program starts, 4 stages in well under a
+  frame's time, which keeps a shader compiler out of the build. naga's
+  GLSL has no `gl_ViewIndex`: the header declares a stand-in vertex
+  input and `spirv()` rebinds it to the built-in.
+- **Clip space is fixed on the CPU.** `clip()` flips y and halves depth
+  into 0..1, multiplied into each eye's matrix. The picture is then the
+  right way up with the winding it had: front faces stay
+  counter-clockwise (the first try reversed them and drew rooms
+  inside out).
+- **A game's renderer is its own.** The playground's is
+  `vp_quest::render_vk` (four pipelines, the same draw order and the
+  portal's scissor and depth clear), behind a `MeshStore` trait the
+  scene code uploads through, so `draw.rs` and Holodeck's stage do not
+  know which one they fill. Holodeck's loop takes a `Screen`; on Linux
+  it tries Vulkan first and falls back to OpenGL ES (`gfx=` says which).
+
+**On the Quest 1 with SteamOS** (2026-12-27, SteamVR 2.19.3, Adreno 540,
+Vulkan 1.1.128):
+
+- It draws: a session, 1496 × 1664 an eye recommended, format
+  `R8G8B8A8_SRGB`, depth `X8_D24`, 4 samples, both eyes read back from
+  SteamVR's own image and right. Started from Steam's library as a
+  non-Steam shortcut on the launcher `linux.sh` writes.
+- `VK_EXT_fragment_density_map` is there, on images that are not
+  subsampled, and the picture shows it (coarse toward the edges); it
+  buys 3 to 5 ms of some 25.
+- **Speed, with the panels on and the dashboard hidden** (nobody
+  wearing it: `quest1-bench.sh worn on`, which sets
+  `QUEST1_IGNORE_PROX=1` for Monado; without it SteamVR shows 9 frames a
+  second and every number is meaningless). Holodeck's first scene, the
+  shuttle's descent, 4 samples, for some 45 s from the start; the frame
+  rate is the client's own once loaded, the reprojected share SteamVR's
+  count over the whole run, loading included:
+
+  | Eyes | Foveation | Frames a second | Reprojected |
+  |---|---|---|---|
+  | 0.7 of the recommended size, 1048 × 1164 | 2 | 71.8 | 22 % |
+  | 0.7 | 3 | 71.8 | 18 % |
+  | 0.76, 1136 × 1264 | 2 | 68 | 44 % |
+  | 0.76 | 3 | 71.8 | 21 % |
+  | 0.82, 1228 × 1364 | 0 | 37 | 60 % |
+  | 0.82 | 2 | 47 | 66 % |
+  | 0.82 | 3 | 66 | 55 % |
+  | 0.82, 2 samples | 2 | 49 | 64 % |
+  | 1.0, 1496 × 1664 | 2 | 36 | not kept |
+  | the APK in Encore, 1216 × 1344 | its own | not said | 54 to 55 % |
+
+  So at the APK's size the Vulkan client with foveation 3 is as smooth
+  as the APK, and at 0.7, where Holodeck's launcher starts it, it holds
+  the panels' 72 where the APK does not: from the beats `descent`,
+  `arrive`, `finddeck`, `ledge` and `birds`, 0 to 3 late frames in 360
+  once loaded. From `arrive` it holds 72 at 0.82 too.
+- **The first measurements were wrong by half**, and this entry said for
+  some hours that half rate was this system's speed: they were taken
+  with SteamVR's dashboard up, which is drawn over the scene with GPU
+  time the game needs. A player does not have it up while playing. The
+  bench hides it before it measures.
+- **The first worn try** (the owner, the same evening): no
+  controllers, and choppy sound.
+  - The sound was measured from a recording of the headset's output:
+    8 ms of silence in every 40. It is the output's buffer, left to
+    ALSA's default through PipeWire; 1024 frames has no gaps (512 has
+    them all), so `vp_audio` asks for that on Linux.
+  - The controllers: SteamVR had the right profile and bindings and gave
+    the session the input focus. The first guess was the hands' pose
+    actions, destroyed once their spaces were made (allowed, but the
+    spaces then depend on the runtime honouring it). They are kept now;
+    it was not that.
+  - A session has the input focus only while SteamVR's dashboard is
+    hidden: a script gets there through Steam's own interface,
+    `SteamClient.OpenVR.VROverlay.HideDashboard()`.
+- **The second worn try**: "no hands or tracking and no ability to use
+  the stick to walk, though I can snap turn". The log's
+  `Headset::input_report` line read *turned but not placed* for both
+  hands with the controllers held: SteamVR gave each hand's orientation
+  as valid and tracked and its position as not valid (flags 5). That
+  system's driver told SteamVR that every Touch controller drifts in
+  yaw, and SteamVR's OpenXR then withholds the position's flag while
+  still writing the driver's position (the project's own notes of that
+  day say so, for the games it runs in Encore, and its next version
+  stops saying it). The `openxr` crate's `locate` blanks a position
+  without its flag, so the game had none, and without a hand there is
+  no teleport arc: the stick "did not walk". `Headset::touch` reads the
+  location raw now and takes a written position with a valid
+  orientation as the hand's. A runtime's best guess at a hand is worth
+  more to a player than no hand, so this is not only for that driver.
+- **Proved with nobody in the headset** (`quest1-bench.sh`, with the
+  driver's simulated controllers; Holodeck's `hands=1` logs what it
+  gets): both hands *located (the position not vouched for)*; the
+  game's right hand follows the simulated one's swing (x from -0.10 to
+  +0.02 m, y from 0.46 to 0.55); a stick pushed forward on either hand
+  aims *at a good spot* and letting go moves the rig (z 1002.0, 1001.3,
+  1000.5); trigger, grip, A and a snap turn (the rig's facing -145 to
+  -115 degrees) arrive; the picture of the last frame has both hands
+  and the arc in it. The owner's real controllers, lying in the
+  cameras' sight, read at the table's height (0.69 m) the same way.
+  - The APK has the same code and had the same fault in Encore, which
+    passes SteamVR's answer on: rebuilt, its log reads *located (the
+    position not vouched for)* for both simulated hands too.
+  - What the bench needs of that system: the panels held on (unworn, no
+    controller has a place), and its hand tracking off (with it on,
+    controllers that lie still are given up for hands nobody shows, and
+    a simulated controller gets no pose either). `worn on` does both
+    and `worn off` undoes both; each restarts SteamVR.
+- Not known: how it all feels in real hands and through the lenses.
+
+**Not done.** Vulkan on Android (the module is Linux's; an APK that
+draws with Vulkan is the next step if a Frame wants one); a scale that
+follows the measured frame time; the other games' renderers.

@@ -5,7 +5,8 @@
 use glow::HasContext as _;
 use khronos_egl as egl;
 
-type Egl = egl::DynamicInstance<egl::EGL1_5>;
+/// EGL 1.4 is enough to load: what 1.5 adds is used where it is there.
+pub(crate) type Egl = egl::DynamicInstance<egl::EGL1_4>;
 
 /// The context, current on the thread that made it, and the EGL library it
 /// came from (keep it as long as the context).
@@ -14,38 +15,57 @@ pub struct Headless {
     _egl: Egl,
 }
 
-impl Headless {
-    /// A surfaceless GLES 3.2 context, current on this thread.
-    pub fn new() -> Result<Headless, String> {
+/// A GLES 3 context (3.2 where it can be asked for) with no window, current
+/// on the thread that made it, and what it was made of: for a picture ([`Headless`]) or, on Linux, for a
+/// headset's session.
+pub(crate) struct Surfaceless {
+    pub egl: Egl,
+    pub display: egl::Display,
+    pub config: egl::Config,
+    pub context: egl::Context,
+}
+
+impl Surfaceless {
+    pub fn new() -> Result<Surfaceless, String> {
         let err = |e: egl::Error| format!("EGL: {e}");
         // SAFETY: the system's EGL library, loaded once.
         let e = unsafe { Egl::load_required() }.map_err(|e| format!("EGL: {e}"))?;
         const PLATFORM_SURFACELESS: egl::Enum = 0x31DD;
         const PLATFORM_DEVICE: egl::Enum = 0x313F;
         type Query = unsafe extern "system" fn(i32, *mut *mut std::ffi::c_void, *mut i32) -> u32;
-        let device = e.get_proc_address("eglQueryDevicesEXT").and_then(|f| {
-            // SAFETY: the function's type is the extension's.
-            let f: Query = unsafe { std::mem::transmute(f) };
-            let (mut d, mut n) = ([std::ptr::null_mut(); 1], 0);
-            // SAFETY: room for one device, as said.
-            (unsafe { f(1, d.as_mut_ptr(), &mut n) } != 0 && n > 0).then_some(d[0])
+        // A display that is no window system's is EGL 1.5's to give: one of
+        // NVIDIA's devices, or Mesa's surfaceless platform.
+        let modern = e.upcast::<egl::EGL1_5>();
+        let platform = modern.and_then(|e5| {
+            let device = e5.get_proc_address("eglQueryDevicesEXT").and_then(|f| {
+                // SAFETY: the function's type is the extension's.
+                let f: Query = unsafe { std::mem::transmute(f) };
+                let (mut d, mut n) = ([std::ptr::null_mut(); 1], 0);
+                // SAFETY: room for one device, as said.
+                (unsafe { f(1, d.as_mut_ptr(), &mut n) } != 0 && n > 0).then_some(d[0])
+            });
+            device
+                .and_then(|d| {
+                    // SAFETY: the display is this device's.
+                    unsafe { e5.get_platform_display(PLATFORM_DEVICE, d, &[egl::ATTRIB_NONE]) }.ok()
+                })
+                .or_else(|| {
+                    // SAFETY: the surfaceless platform takes no native display.
+                    unsafe {
+                        e5.get_platform_display(
+                            PLATFORM_SURFACELESS,
+                            std::ptr::null_mut(),
+                            &[egl::ATTRIB_NONE],
+                        )
+                    }
+                    .ok()
+                })
         });
-        let display = device
-            .and_then(|d| {
-                // SAFETY: the display is this device's.
-                unsafe { e.get_platform_display(PLATFORM_DEVICE, d, &[egl::ATTRIB_NONE]) }.ok()
-            })
-            .or_else(|| {
-                // SAFETY: the surfaceless platform takes no native display.
-                unsafe {
-                    e.get_platform_display(
-                        PLATFORM_SURFACELESS,
-                        std::ptr::null_mut(),
-                        &[egl::ATTRIB_NONE],
-                    )
-                }
-                .ok()
-            })
+        // An EGL 1.4 library (libhybris's, in front of an Android driver)
+        // has its default display only.
+        let display = platform
+            // SAFETY: the default display needs no native handle.
+            .or_else(|| unsafe { e.get_display(egl::DEFAULT_DISPLAY) })
             .ok_or("no EGL display")?;
         e.initialize(display).map_err(err)?;
         e.bind_api(egl::OPENGL_ES_API).map_err(err)?;
@@ -62,30 +82,61 @@ impl Headless {
             )
             .map_err(err)?
             .ok_or("no EGL config")?;
-        let ctx = e
-            .create_context(
-                display,
-                config,
-                None,
-                &[
-                    egl::CONTEXT_MAJOR_VERSION,
-                    3,
-                    egl::CONTEXT_MINOR_VERSION,
-                    2,
-                    egl::NONE,
-                ],
-            )
+        // GLES 3.2 where a minor version can be asked for (1.5); else 3,
+        // which a driver answers with the newest it has.
+        let version: &[egl::Int] = if modern.is_some() {
+            &[
+                egl::CONTEXT_MAJOR_VERSION,
+                3,
+                egl::CONTEXT_MINOR_VERSION,
+                2,
+                egl::NONE,
+            ]
+        } else {
+            &[egl::CONTEXT_CLIENT_VERSION, 3, egl::NONE]
+        };
+        let context = e
+            .create_context(display, config, None, version)
             .map_err(err)?;
-        e.make_current(display, None, None, Some(ctx))
-            .map_err(err)?;
+        // No surface where the driver does without one; else a pbuffer
+        // nothing is drawn to.
+        if e.make_current(display, None, None, Some(context)).is_err() {
+            let tiny = [egl::WIDTH, 16, egl::HEIGHT, 16, egl::NONE];
+            let surface = e
+                .create_pbuffer_surface(display, config, &tiny)
+                .map_err(err)?;
+            e.make_current(display, Some(surface), Some(surface), Some(context))
+                .map_err(err)?;
+        }
+        Ok(Surfaceless {
+            egl: e,
+            display,
+            config,
+            context,
+        })
+    }
+
+    /// The context's functions, for `glow`.
+    pub fn gl(&self) -> glow::Context {
         // SAFETY: the context is current; the loader is its own.
-        let gl = unsafe {
+        unsafe {
             glow::Context::from_loader_function(|n| {
-                e.get_proc_address(n)
+                self.egl
+                    .get_proc_address(n)
                     .map_or(std::ptr::null(), |f| f as *const _)
             })
-        };
-        Ok(Headless { gl, _egl: e })
+        }
+    }
+}
+
+impl Headless {
+    /// A surfaceless GLES 3.2 context, current on this thread.
+    pub fn new() -> Result<Headless, String> {
+        let s = Surfaceless::new()?;
+        Ok(Headless {
+            gl: s.gl(),
+            _egl: s.egl,
+        })
     }
 }
 

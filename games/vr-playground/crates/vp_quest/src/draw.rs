@@ -3,7 +3,7 @@
 
 use crate::char_mesh;
 use crate::mesh;
-use crate::render::{Item, MeshId, Renderer};
+use crate::render::{Item, MeshId, MeshStore};
 use crate::scene::{Part, Shape};
 use crate::text;
 
@@ -20,7 +20,7 @@ pub struct Scene {
 
 impl Scene {
     /// The playground's scene.
-    pub fn new(r: &mut Renderer) -> Result<Scene, String> {
+    pub fn new(r: &mut dyn MeshStore) -> Result<Scene, String> {
         Self::build(r, None)
     }
 
@@ -28,11 +28,11 @@ impl Scene {
     /// pieces (`mesh::pieces_mesh`), drawn as [`Shape::Statics`]; the
     /// playground's room, its story areas and their weather stay empty.
     /// The props, hands, marks and panels are the playground's.
-    pub fn for_level(r: &mut Renderer, statics: &mesh::Mesh) -> Result<Scene, String> {
+    pub fn for_level(r: &mut dyn MeshStore, statics: &mesh::Mesh) -> Result<Scene, String> {
         Self::build(r, Some(statics))
     }
 
-    fn build(r: &mut Renderer, level: Option<&mesh::Mesh>) -> Result<Scene, String> {
+    fn build(r: &mut dyn MeshStore, level: Option<&mesh::Mesh>) -> Result<Scene, String> {
         let p = mesh::props();
         let own = level.is_none();
         let or_empty = |m: fn() -> mesh::Mesh| if own { m() } else { mesh::Mesh::default() };
@@ -123,7 +123,11 @@ impl Scene {
 
     /// Rebuilds any 3D UI text panel whose content changed since last frame
     /// (`panels::panel_texts` says what each one reads).
-    pub fn panels(&mut self, r: &mut Renderer, play: &crate::play::Play) -> Result<(), String> {
+    pub fn panels(
+        &mut self,
+        r: &mut dyn MeshStore,
+        play: &crate::play::Play,
+    ) -> Result<(), String> {
         for (idx, p) in crate::panels::panel_texts(play).into_iter().enumerate() {
             let key = format!("{}\n{}\n{}", p.title, p.body, p.footer);
             if self.panel_keys[idx] != key {
@@ -139,7 +143,7 @@ impl Scene {
     /// time (`rev`: `Sim::ink_rev`).
     pub fn ink(
         &mut self,
-        r: &mut Renderer,
+        r: &mut dyn MeshStore,
         strokes: &[vp_sim::Stroke],
         rev: u64,
     ) -> Result<(), String> {
@@ -155,7 +159,7 @@ impl Scene {
     /// [`Part`] (`<= 1` draw call total, `None` when no beacon is lit).
     pub fn smoke(
         &mut self,
-        r: &mut Renderer,
+        r: &mut dyn MeshStore,
         sim: &vp_sim::Sim,
         eye_pos: glam::Vec3,
         time: f32,

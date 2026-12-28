@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Snowboarding in the headset (sb_quest). The Quest 1's last system (v50) is
+     Android 10: API 29. Built by crates/engine/pk_xr/apk.sh (games/snowboarding/quest.sh). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="games.snowboarding.quest"
+    android:versionCode="1"
+    android:versionName="0.1.0"
+    android:installLocation="auto">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="29" />
+    <uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1" />
+    <uses-feature android:glEsVersion="0x00030002" android:required="true" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <application
+        android:label="Snowboarding"
+        android:hasCode="false"
+        android:allowBackup="false"
+        android:extractNativeLibs="true">
+        <!-- Only names a Quest 1 runtime knows: the owner's aborts the app
+             on "quest3" ("Unknown device to support"), tried 2026-12-06. -->
+        <meta-data android:name="com.oculus.supportedDevices" android:value="quest|quest2" />
+        <meta-data android:name="com.samsung.android.vr.application.mode" android:value="vr_only" />
+        <activity
+            android:name="android.app.NativeActivity"
+            android:label="Snowboarding"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:launchMode="singleTask"
+            android:screenOrientation="landscape"
+            android:excludeFromRecents="false"
+            android:resizeableActivity="false"
+            android:configChanges="density|keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|uiMode">
+            <meta-data android:name="android.app.lib_name" android:value="sb_quest" />
+            <meta-data android:name="com.oculus.vr.focusaware" android:value="true" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.oculus.intent.category.VR" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

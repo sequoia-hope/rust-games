@@ -176,6 +176,13 @@ banned = "no_engine"
 allowed = ["sb_sim", "sb_radio", "music"]
 banned = []
 
+# The headset client: its own GLES renderer on pk_xr, no Bevy (a Quest's
+# GPU budget, as Rover's R3). Its words are drawn with pk_canvas, its
+# radio is the music engine.
+[crates.sb_quest]
+allowed = ["sb_sim", "pk_xr", "pk_canvas", "music"]
+banned = "no_bevy"
+
 [crates.sb_xtask]
 allowed = []
 banned = "no_bevy"

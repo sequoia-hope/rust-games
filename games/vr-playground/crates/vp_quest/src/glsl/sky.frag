@@ -1,5 +1,5 @@
-in vec3 v_dir;
-out vec4 o_color;
+VARYING(0) in vec3 v_dir;
+layout(location = 0) out vec4 o_color;
 
 void main() {
     vec3 d = normalize(v_dir);

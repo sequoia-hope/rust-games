@@ -6,6 +6,148 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the hands on SteamVR (2026-12-27)
+
+The first worn tries of a native client on SteamVR (a Quest 1 running
+SteamOS) had no hands: nothing drawn, no teleport (its arc starts at a
+hand), though the sticks and buttons answered.
+
+- **A hand has a pose when the runtime gives its orientation and writes
+  a position, vouched for or not** (`Headset::touch`). SteamVR answers
+  `xrLocateSpace` with flags 5 of 15 (orientation valid and tracked, the
+  position not valid) for every controller whose driver says it drifts
+  in yaw, with the driver's own position in the answer all the same;
+  that system's driver said so of every Touch controller (its own notes
+  of the same day name it, and fix it in a later version). The binding's
+  `locate` blanks whatever a flag does not vouch for, so pk_xr reads the
+  location raw. A position that was not written (zeros, or not finite)
+  is still no hand. A client's code does not change; one that wanted
+  `None` for a hand the runtime only guesses at no longer gets it.
+- **`Headset::input_report(time, space)`** (new): the controllers as the
+  runtime has them, in a line (input focus; each hand's interaction
+  profile, whether its pose is bound, and whether it is *located*,
+  *located (the position not vouched for)*, *turned but not placed* or
+  *not located*). Log it when it changes: it is the first thing to read
+  when hands do nothing.
+- **`Headset::hands_raw(time)`** (new): each hand's flags and the
+  position the runtime wrote, in the play area's space and the seated
+  one, for finding out why hands are not where they should be.
+- **`quest1-bench.sh`** (new, beside `linux.sh`): a bench for a client
+  on that system with nobody in the headset. It copies a build over,
+  starts it with SteamVR's input focus, plays controllers that the
+  system's driver simulates (held or moving in front of the head; any
+  trigger, grip, stick or button, timed), and brings back the client's
+  log and SteamVR's count of presented and reprojected frames; `apk`
+  does the same for an APK in Encore, and `worn on` holds the panels and
+  cameras on for it. `README.md`, "On a Quest 1 running SteamOS".
+- The hands' pose actions are kept for as long as the session (they
+  were let go once their spaces were made). That was the first guess at
+  the cause and was not it; it stays, as what OpenXR's wording is
+  surest about.
+
+### pk_xr: the eyes on Vulkan, on Linux (additive, 2026-12-27)
+
+What a native program needs on a Quest 1 running SteamOS, where SteamVR
+cannot give Qualcomm's GL driver its images (D14), and what every APK
+reported working on a Steam Frame draws with. Android is as it was.
+
+- **`Headset` has a graphics parameter, OpenGL ES by default:**
+  `Headset<G: xr::Graphics = xr::OpenGlEs>`. `Headset` alone still names
+  the one there was, and `Headset::new`, `open`, `proc` and
+  `end_frame(time, space, Option<(&Eyes, &[xr::View])>)` are its own, so
+  a client's code does not change. Everything else (`poll`,
+  `begin_frame`, `locate`, `touch`, `rumble`, passthrough) is on every
+  `Headset<G>`. New on all of them: `skip_frame(time, space)`, a frame
+  ended with nothing drawn (`end_frame(.., None)` without naming an
+  `Eyes` type).
+- **`pk_xr::vulkan`** (Linux): `Headset::vulkan(app)` gives a
+  `Headset<xr::Vulkan>` and its `Arc<Gpu>` (the instance and device the
+  runtime asked for, through `XR_KHR_vulkan_enable2`; Vulkan 1.1 with
+  multiview is the least it takes). `Eyes::new(&hs, &gpu, &EyesInfo)` is
+  the eyes' swapchain and its render pass: both eyes in one pass
+  (multiview), multisampled into the swapchain's image, foveated where
+  the device has `VK_EXT_fragment_density_map`. `acquire()` gives the
+  frame's command buffer inside the pass, `submit()` and `release()` end
+  it, `read(eye)` gives a test run its picture, and
+  `hs.end_frame(time, space, Some((&eyes, &views)))` shows it.
+- **`pk_xr::vulkan::shader`**: one GLSL source for both graphics.
+  `header(vertex)` is what goes before a stage's text for Vulkan
+  (`VULKAN` defined, `VIEW` for the eye, `VARYING(n)` for a location),
+  `spirv(name, vertex, source)` compiles it at program start (naga), and
+  `clip()` is the matrix that makes a GL projection Vulkan's.
+- **`pk_xr::ash`** is the Vulkan binding the module speaks, for a
+  renderer's pipelines.
+- **`linux.sh --quest1-steamos "<options>"`** also writes
+  `<name>-quest1-steamos.sh` into an arm64 folder: the program started
+  with the environment a SteamVR client needs on that system.
+- New dependencies on Linux only: `ash` 0.38 and `naga` 29 (GLSL in,
+  SPIR-V out), both already in the workspace's lock for wgpu.
+
+### pk_xr: an EGL that is not the whole of EGL (2026-12-27)
+
+Found on a Quest 1 running SteamOS (Quest1-SteamOS), the first headset
+the Linux work met. Nothing changes for a client's code.
+
+- **Android: the headset's context needs eight EGL functions, not all
+  of EGL 1.4.** It was made through a binding that refuses a `libEGL.so`
+  missing any function of the version; a compatibility layer that runs
+  an APK on Linux (that project's Encore) has no `eglCopyBuffers`, and
+  the game stopped there. `egl_android.rs` now finds by name the ones
+  it calls. With that, Holodeck's APK runs in Encore on that headset
+  (2026-12-27: a session on SteamVR 2.19.3, the eyes drawn
+  `MultiviewMsaa`, the first beats of the story). Not run on Horizon OS
+  since: the headset at hand no longer has it.
+- **Linux: an EGL 1.4 library will do.** The context was made on EGL
+  1.5 only (a platform display); libhybris's EGL, in front of an
+  Android driver, is 1.4. Its default display is used then, a GLES 3
+  context asked for without a minor version, and a pbuffer made current
+  where the driver wants a surface. NVIDIA's and Mesa's go the way they
+  did.
+- **`probe` says whether the GL driver can be given a Vulkan
+  compositor's images** (`GL sharing:` lines: `GL_EXT_memory_object`,
+  `_fd`, `GL_EXT_semaphore`, `_fd`, each listed or not and its first
+  function found or not). SteamVR on Linux needs all four for a GL
+  client: see D14.
+
+### pk_xr: the headset on Linux (additive, 2026-12-27)
+
+- **`pk_xr::headset` builds for Linux as well as Android**, so a game's
+  headset client can be a plain Linux program: on a desktop's OpenXR
+  runtime, or on SteamOS in a headset. `Headset::new(app)` there takes
+  no activity: the runtime is the one the system's OpenXR loader
+  (`libopenxr_loader.so.1`, loaded at run time) finds, by
+  `XR_RUNTIME_JSON` or the active runtime's manifest; the GLES context
+  has no surface and no window system (as `headless` makes it); the
+  session is made on it through `XR_MNDX_egl_enable`. A runtime that
+  does not offer that with `XR_KHR_opengl_es_enable` is refused with
+  the graphics it does offer (`headset::graphics_offered`). `Activity`,
+  `Loader`, `prefer_loader` and `runtime_found` stay Android's.
+  Nothing changes on Android.
+- **`Headset::runtime`**: the runtime's own name and version, on both.
+- **`Eyes::read(gl, eye)`**: the acquired image as the compositor will
+  get it (RGBA, top row first), for a test run's picture.
+  **`Eyes::delete(gl)`**: deletes the eyes' framebuffers before a
+  program ends by itself; NVIDIA's EGL (580) crashes in
+  `eglDestroyContext` with multisampled multiview framebuffers still on
+  a runtime's images.
+- **`cargo run -p pk_xr --example probe`**: the runtime's name, every
+  extension, the graphics it offers, and, where a session comes up, the
+  eyes' sizes, the swapchain's formats and the GL driver.
+- **`pk_xr/linux.sh`**, beside `apk.sh`: builds a client's Linux binary
+  for a headset's processor (`--arch aarch64`, the default) or a
+  desktop's into a folder to copy over, with its assets and, with
+  `--probe`, the probe as `xr-probe`. It cross-links with Zig
+  (cargo-zigbuild) against glibc 2.36, with Zig and ALSA's arm64
+  library fetched once into `~/.cache/pk_xr` and hash-checked; no
+  cross compiler or root is needed. The arm64 programs run on a Quest 1
+  with SteamOS (the probe to the end; a game as far as its swapchain:
+  D14).
+- Tried on Monado 25.0's simulated headset with NVIDIA's GLES
+  (2026-12-27): Holodeck's frames arrive in the runtime's images, drawn
+  each of the three ways. Not yet on a headset: no controller that takes
+  Touch bindings was there to try, and SteamVR (the Steam Frame's
+  runtime, natively) has not been asked what it offers.
+
 ### pk_xr: the Khronos loader, and eyes without multisampled multiview (additive, 2026-12-10)
 
 - **A third way to the runtime:** the Khronos OpenXR loader for Android,

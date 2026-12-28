@@ -1,4 +1,4 @@
-out vec3 v_dir;
+VARYING(0) out vec3 v_dir;
 
 void main() {
     // One triangle over the whole view.

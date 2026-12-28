@@ -18,6 +18,16 @@ khronos-egl = { version = "6", features = ["dynamic"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 png = "0.18"
+# The headset on Linux (a desktop's runtime, or SteamOS in a headset): the
+# system's OpenXR loader, loaded at run time, and EGL's own
+# `eglGetProcAddress` for the runtime.
+openxr = "0.22"
+libloading = "0.9"
+# The Vulkan way to draw the eyes (`src/vulkan`): the versions wgpu brings
+# into the workspace. naga turns the games' GLSL into SPIR-V as a program
+# starts.
+ash = "0.38"
+naga = { version = "29", features = ["glsl-in", "spv-out"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Without a loader library: the headset's own runtime, through the system

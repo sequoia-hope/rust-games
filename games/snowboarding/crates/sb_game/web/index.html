@@ -36,6 +36,10 @@
   #nogpu p, #crashed p { max-width: 34em; margin: 0; color: #c9d6ea; font-family: system-ui, sans-serif; }
   #crashed code { display: block; max-width: 46em; max-height: 30vh; overflow: auto; text-align: left;
                   font: 12px/1.4 ui-monospace, monospace; color: #ff9a8a; white-space: pre-wrap; }
+  /* ?stats=1: the readout, over the game and out of the fingers' way. */
+  #stats { position: fixed; left: 50%; top: 0; transform: translateX(-50%); z-index: 5; pointer-events: none;
+           padding: 2px 8px; border-radius: 0 0 6px 6px; background: rgba(0,0,0,.6); color: #fff;
+           font: 11px/1.35 ui-monospace, monospace; white-space: pre; text-align: center; }
   #crashed button { font: 700 22px Rajdhani, system-ui, sans-serif; letter-spacing: .1em; padding: 10px 28px;
                     border-radius: 10px; border: 2px solid #8fd8ff; background: #12305a; color: #fff; }
 </style>
@@ -76,12 +80,59 @@
   // device-pixel box where the browser has one (Safari has not): hiding
   // that box makes both follow the cap, so touches still land where drawn.
   const realDpr = window.devicePixelRatio || 1;
-  const dpr = Math.min(realDpr, +params.get('dpr') || (matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
-  if (dpr !== realDpr) {
+  const pageDpr = Math.min(realDpr, +params.get('dpr') || (matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
+  // The same number is how the game draws at a lower quality tier's ratio
+  // (crates/sb_game/src/web.rs calls setDpr; never above the cap). Only an
+  // Android phone, a page asked for a quality, or a player who turns the
+  // menu's QUALITY row down can come to draw at less than the cap:
+  // everywhere else, unless the cap itself bites, the browser's own ratio
+  // and device-pixel box are left alone, as ever.
+  const android = /Android/i.test(navigator.userAgent);
+  const asked = params.get('quality');
+  let dpr = pageDpr, hidden = false;
+  // `late`: the game may be running (the menu's QUALITY row). winit asks
+  // once whether the browser has a device-pixel box and reads it on every
+  // resize from then on, so it can no longer be taken away: it is made to
+  // answer with the canvas's CSS box at the ratio drawn at instead (and
+  // with the browser's own again once the ratio is the screen's again).
+  const hideRealDpr = (late) => {
+    if (hidden) return;
+    hidden = true;
     Object.defineProperty(window, 'devicePixelRatio', { get: () => dpr, configurable: true });
-    try { delete ResizeObserverEntry.prototype.devicePixelContentBoxSize; } catch {}
-  }
-  Object.assign(sb, { dpr, realDpr });
+    try {
+      const proto = ResizeObserverEntry.prototype, key = 'devicePixelContentBoxSize';
+      const real = Object.getOwnPropertyDescriptor(proto, key);
+      if (!late) delete proto[key];
+      else if (real?.get) Object.defineProperty(proto, key, { configurable: true, get() {
+        if (dpr === realDpr) return real.get.call(this);
+        const css = this.contentBoxSize[0];
+        return [{ inlineSize: Math.round(css.inlineSize * dpr), blockSize: Math.round(css.blockSize * dpr) }];
+      } });
+    } catch {}
+  };
+  if (dpr !== realDpr || android || (asked && !['high', 'auto'].includes(asked))) hideRealDpr(false);
+  Object.assign(sb, { dpr, realDpr, pageDpr });
+  sb.setDpr = (x) => {
+    dpr = Math.min(pageDpr, Math.max(0.25, +x || pageDpr));
+    sb.dpr = dpr;
+    if (dpr !== realDpr) hideRealDpr(true);
+  };
+
+  // What the game picks its quality tier by (crates/sb_game/src/quality.rs;
+  // ?quality=low|medium|high asks for one): only an Android phone gets
+  // less than everything, so only there is the GPU asked its name, on a
+  // context made for the question and dropped at once.
+  const gpuName = () => {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2') || document.createElement('canvas').getContext('webgl');
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+      return name;
+    } catch { return ''; }
+  };
+  sb.device = { android, cores: navigator.hardwareConcurrency || 0, memory: navigator.deviceMemory || 0,
+    renderer: android ? gpuName() : '' };
 
   // Reports to the server (tools/serve.py appends them to logs/client.jsonl):
   // what the page starts on, every crash with the console's last lines (a
@@ -124,6 +175,7 @@
   addEventListener('pageshow', (e) => { if (e.persisted) beat(false); });
   report('start', {
     ua: navigator.userAgent, secure: isSecureContext, dpr, realDpr, size: `${innerWidth}x${innerHeight}`,
+    device: sb.device,
     worklet: typeof AudioWorkletNode !== 'undefined', path: location.pathname + location.search,
     ...(last && !last.clean ? { vanished: { ...last, ago: +((Date.now() - last.at) / 1000).toFixed(0) } } : {}),
   });
@@ -292,11 +344,62 @@
     // __sb.audio(): the sound's state (a test hook).
     sb.audio = () => JSON.parse(glue.audio_status());
 
+    // The sound as the device plays it, for the reports and for ?stats=1:
+    // the context's rate, the buffers between it and the speaker, how
+    // often the device ran out of sound to play (Chrome's count: each is
+    // a crackle), and how far the sound's clock has fallen behind the
+    // wall's while the page was in sight (any browser: a context that is
+    // starved stops its clock, so this is the sound that never played).
+    // The clock moves a buffer at a time, so a reading is late by up to
+    // one: the least of the last five is the true gap, near enough.
+    let gaps = [], first = null, carried = 0, behind = 0;
+    document.addEventListener('visibilitychange', () => { carried = behind; gaps = []; first = null; });
+    const sound = () => {
+      let a;
+      try { a = sb.audio(); } catch { return null; }
+      if (!a || !a.rate) return null;
+      if (a.context !== 'Running' || document.hidden) { carried = behind; gaps = []; first = null; return { context: a.context }; }
+      gaps.push(performance.now() / 1000 - a.time);
+      if (gaps.length > 5) gaps.shift();
+      if (gaps.length === 5) {
+        const gap = Math.min(...gaps);
+        if (first === null) first = gap;
+        behind = Math.max(behind, carried + gap - first);
+      }
+      const ms = (x) => (x == null ? null : Math.round(x * 1000));
+      return { rate: a.rate, bufferMs: ms(a.baseLatency), outputMs: ms(a.outputLatency), underruns: a.underruns,
+        underrunMs: ms(a.underrunSecs), behindMs: ms(behind), music: a.music };
+    };
+    setInterval(sound, 1000);
+    // ?stats=1: two lines over the game, for a phone with no console: the
+    // quality tier, pixel ratio and frame time, and the sound's figures.
+    if (params.has('stats') && params.get('stats') !== '0') {
+      const box = document.body.appendChild(document.createElement('div'));
+      box.id = 'stats';
+      const n = (x, unit = '') => (x == null ? '?' : x + unit);
+      setInterval(() => {
+        const a = sound();
+        const first = `${String(sb.quality || '?').toUpperCase()}  x${(+sb.ratio || 0).toFixed(2)}  ${(+sb.frameMs || 0).toFixed(0)} ms  ${$('game').width}x${$('game').height}`;
+        const second = !a ? 'sound: not started (tap)' : !a.rate ? `sound: ${String(a.context).toLowerCase()}`
+          : `sound ${a.rate / 1000}k  buffer ${n(a.bufferMs)}+${n(a.outputMs)} ms  dropouts ${n(a.underruns)} (${n(a.underrunMs, ' ms')})  behind ${n(a.behindMs, ' ms')}  music ${a.music}`;
+        box.textContent = first + '\n' + second;
+      }, 1000);
+    }
+
     const poll = () => {
       if (sb.state === 'failed') return;
       if ((sb.frames || 0) > 3) {
         $('loading').hidden = true; $('game').focus();
         report('up', { canvas: `${$('game').width}x${$('game').height}` });
+        // How it runs, half a minute and two minutes in: the quality tier
+        // it is on by then, and the frame time it holds there.
+        for (const s of [30, 120]) {
+          setTimeout(() => {
+            if (document.hidden || sb.state === 'crashed') return;
+            report('perf', { quality: sb.quality, ratio: sb.ratio, frameMs: +(sb.frameMs || 0).toFixed(1),
+              canvas: `${$('game').width}x${$('game').height}`, sound: sound() });
+          }, s * 1000);
+        }
         return;
       }
       requestAnimationFrame(poll);

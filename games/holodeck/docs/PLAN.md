@@ -306,6 +306,44 @@ blind*); what they found is in: the edge is pulled over, the card waits
 for a hand on the pennant, a plate on the first step, three more of her
 lines.
 
+**A Linux program too** (2026-12-27; drawn into a simulated headset's
+eyes, worn by nobody):
+- `holodeck` (`hd_quest`'s new binary) is the game on a Linux OpenXR
+  runtime: `app.rs` is one loop, with Android's activity or a plain
+  `main` under it (README, *On Linux*; the kit's DECISIONS, D13). For
+  SteamOS on a Quest 1 and, in the long run, a Steam Frame
+  (`docs/steam-frame.md`).
+- `frames=<n>` and, on Linux, `shot=<file.png>`: a test run that ends by
+  itself and leaves its last frame as the runtime got it.
+- `linux.sh` builds it for the headsets' processor (arm64 Linux) into a
+  folder to copy over, with `xr-probe`.
+- On a Quest 1 with SteamOS (2026-12-27): the native program gets a
+  GLES session from SteamVR and no images to draw to (Qualcomm's driver
+  lacks `GL_EXT_semaphore`; the kit's DECISIONS, D14), so it would need
+  Vulkan there. The APK runs there too, in that system's Encore,
+  after a fix to `pk_xr`'s EGL loading: started from its log's
+  evidence, not yet played through the lenses.
+- **It draws with Vulkan** (the same day; the kit's DECISIONS, D15):
+  `app.rs`'s loop takes a `Screen`, OpenGL ES's or Vulkan's
+  (`vp_quest::render_vk` on `pk_xr::vulkan`), Vulkan first on Linux,
+  `gfx=` to say. On the Quest 1 the native program now runs under
+  SteamVR, from Steam's library, at the panels' 72 frames a second at
+  `scale=0.7` (the launcher's default there) in every beat tried, where
+  the APK in Encore, at 1216 × 1344, has over half its frames
+  reprojected; at that size the native one matches it with `ffr=3`.
+  Measured with the panels held on and the dashboard hidden (the first
+  figure, half rate, was taken with the dashboard up).
+- The first worn tries found choppy sound and no hands (D15). The
+  sound's buffer is fixed and measured clean. The hands: SteamVR there
+  writes a controller's position without vouching for it, and the game
+  dropped it; `pk_xr` takes it now. Proved unworn with the driver's
+  simulated controllers (`crates/engine/pk_xr/quest1-bench.sh`, and
+  `hands=1` here): hands located and following, a teleport from each
+  hand, trigger, grip, a button and a snap turn, and a picture with both
+  hands and the arc.
+- Not done: the native program played by a person since the fix; a
+  Frame's answers (does GLES draw there, how fast is Vulkan).
+
 **Known gaps**: the changes made after the blind round have been played
 by the scripts but not by a second blind round; leaving Deck 6 sets the
 player down at lunch as Deck 5 does, with nothing said; the plateau

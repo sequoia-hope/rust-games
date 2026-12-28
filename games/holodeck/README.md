@@ -59,13 +59,91 @@ options for a run, one `key=value` a line: `beat=` to start at one
 (`descent`, `disembark`, `signin`, `watch`, `finddeck`, `arrive`,
 `balloons`, `drift`, `ledge`, `birds`, `bell`, `reveal`, `lunch`,
 `serve`, `eat`, `daydone`); `stats=1`,
-`scale=`, `msaa=`, `ffr=`; `xr_loader=meta|khronos|system` (the way
+`scale=`, `msaa=`, `ffr=`; `hands=1` (logs each hand as the runtime
+gives it, and a line at each change of what the game has from the
+controllers and where it put the player); `xr_loader=meta|khronos|system` (the way
 to the runtime tried first) and `eyes=msaa|multiview|each` (the way the
 eyes are drawn, if the driver can), to try on a Quest what another
 headset will need; and any of the playground's `Tuning` numbers.
 
 The APK carries the Khronos OpenXR loader, for the Steam Frame
 (`docs/steam-frame.md` at the repo root).
+
+## On Linux
+
+The same game as a plain Linux program, in the headset of the system's
+OpenXR runtime (a desktop's, or SteamOS in a headset): the same loop as
+the APK's, with no window of its own.
+
+```sh
+cargo build --release -p hd_quest --bin holodeck
+target/release/holodeck assets=games/holodeck/audio      # XR_RUNTIME_JSON=<manifest> for a runtime that is not the active one
+```
+
+Its arguments are `dev.txt`'s settings as `key=value` (a `dev.txt` in the
+folder it is started in is read too), and `assets=<dir>`, the folder of
+the recorded lines and sounds (`audio/` here): by default `audio` beside
+the program, else in the folder it is started in. It writes what the APK
+writes to logcat on standard error. It draws with Vulkan where the
+runtime gives a Vulkan session (1.1 with multiview), and else with
+OpenGL ES, on EGL (`XR_MNDX_egl_enable`: Monado has both); `gfx=vulkan`
+or `gfx=gles` asks for one and stops without it. `cargo run -p pk_xr
+--example probe` lists everything about a runtime.
+
+For a headset (arm64: SteamOS on a Quest 1, a Steam Frame),
+`./linux.sh` builds `dist/linux/holodeck-aarch64/`: the program, its
+`audio/`, `xr-probe` and `holodeck-quest1-steamos.sh`. Copy the folder
+over and run `./xr-probe` there first on a headset this has not met
+(`docs/steam-frame.md` at the repo root), then `./holodeck` from inside
+it.
+
+On a Quest 1 with SteamOS (2026-12-27) it draws, on Vulkan: OpenGL ES
+gets a session there and no images. Start `./holodeck-quest1-steamos.sh`
+(over ssh, or as a non-Steam game in Steam's library: "Holodeck
+(native)" on the owner's headset): it sets what a SteamVR client needs
+on that system, starts the game at `scale=0.7` and keeps its log in
+`holodeck.log` beside it; more options go after its name. At that size
+(1048 × 1164 an eye, 4 samples, foveated) it holds the panels' 72 frames
+a second in every beat tried, with the panels on and SteamVR's dashboard
+hidden (the first figure here, 35, was measured with the dashboard up).
+The APK in that system's Encore (`./quest.sh`, the APK copied to
+`~/Downloads`, added in Encore, started from Steam) draws 1216 × 1344
+and has over half its frames reprojected in the opening scene; the
+native one at that size is as smooth with `scale=0.82 ffr=3`
+(`crates/engine/docs/DECISIONS.md`, D15, has the table).
+
+The owner's first tries of the native one (2026-12-27) had choppy sound
+and no hands. The sound is fixed (measured from the headset's output).
+The hands: that system's SteamVR gives a controller's position without
+vouching for it, and the game threw it away, so nothing was drawn and no
+teleport arc had a hand to start from; `pk_xr` takes it now. Proved with
+nobody in the headset, on controllers its driver simulates:
+
+```sh
+B=../../crates/engine/pk_xr/quest1-bench.sh
+$B put dist/linux/holodeck-aarch64
+$B worn on
+$B run holodeck-aarch64 holodeck --seconds 24 \
+    --press "left connected 28" --press "right moving 28" \
+    --press "left stick-y 1 3 3" --press "right stick-y 1 3 9" \
+    --press "right trigger 1 1 14" --press "left grip 1 1 16" -- hands=1 beat=arrive
+$B worn off
+```
+
+The log then has both hands *located*, the right one following the
+simulated swing, each stick push *aiming at a good spot* and the rig
+moved when it is let go, and the trigger and grip. The log's
+`controllers:` lines say what SteamVR makes of each hand in any run.
+`./linux.sh --arch x86_64` is the same folder for a desktop.
+
+Without a headset: `frames=<n>` ends the run after that many frames and
+`shot=<file.png>` writes the last one's two eyes, read back from the
+runtime's own image, so a simulated headset will do (Monado's:
+`crates/engine/pk_xr/README.md`, *On Linux*). Tried that way only
+(2026-12-27): the picture is right, drawn each of the three GLES ways
+and with Vulkan (the same scenes side by side, the doorway into a
+program among them). Monado's simulated headset has no controllers:
+the hands were proved on the Quest 1 (above).
 
 ## Without a headset
 

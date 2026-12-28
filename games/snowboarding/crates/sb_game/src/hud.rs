@@ -12,7 +12,7 @@ use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 use sb_sim::race::{Mode, SessionEvent, State};
 use sb_sim::rider::Event;
-use sb_sim::tricks::Landing;
+use sb_sim::tricks::{Grab, Landing};
 
 pub fn plugin(app: &mut App) {
     app.init_resource::<HudState>()
@@ -84,6 +84,8 @@ struct HudState {
     trick: String,
     points: String,
     trick_t: f32,
+    /// The trick line is the name of a grab in hand, not a landed trick.
+    trick_is_grab: bool,
     split: String,
     split_t: f32,
     age: f32,
@@ -263,7 +265,7 @@ fn spawn_hud(
                     HudText::Hint,
                     text(
                         f,
-                        "ARROWS steer · spin · flip    SPACE hold to crouch, release to jump    SHIFT grab    UP tuck · DOWN brake",
+                        "ARROWS steer · spin · flip    SPACE hold to crouch, release to jump    SHIFT (+ ARROW) grab    UP tuck · DOWN brake",
                         2.6,
                         ui::WHITE,
                         false,
@@ -356,6 +358,18 @@ fn events(time: Res<Time>, feed: Res<Feed>, run: Option<Res<Run>>, mut st: ResMu
         st.msg_t = 0.0;
         st.msg_len = len;
     };
+    // The grab in hand, by name, for as long as it is held: which of the
+    // eight it is depends on where the stick pointed as the button went
+    // down, and nothing else tells the player before the landing.
+    if let Some(g) = s.player().rider.grab {
+        let name = grab_label(g);
+        if st.trick != name {
+            st.trick = name;
+        }
+        st.points.clear();
+        st.trick_t = 0.0;
+        st.trick_is_grab = true;
+    }
     for ev in &feed.0 {
         match ev {
             SessionEvent::Count(n) => say(&mut st, &n.to_string(), None, 0.9),
@@ -364,6 +378,7 @@ fn events(time: Res<Time>, feed: Res<Feed>, run: Option<Res<Run>>, mut st: ResMu
                 st.trick = t.name.to_uppercase();
                 st.points = format!("+{}", thousands(t.points));
                 st.trick_t = 0.0;
+                st.trick_is_grab = false;
             }
             SessionEvent::Rider(
                 0,
@@ -372,10 +387,13 @@ fn events(time: Res<Time>, feed: Res<Feed>, run: Option<Res<Run>>, mut st: ResMu
                     ..
                 },
             ) => {
-                if st.trick_t > 0.1 {
+                // Unless a trick was named this frame (a grab's name,
+                // still up from the air, is not one).
+                if st.trick_t > 0.1 || st.trick_is_grab {
                     st.trick = "SLOPPY LANDING".into();
                     st.points = String::new();
                     st.trick_t = 0.0;
+                    st.trick_is_grab = false;
                 }
             }
             SessionEvent::Rider(0, Event::Crash { tree }) => say(
@@ -407,6 +425,17 @@ fn events(time: Res<Time>, feed: Res<Feed>, run: Option<Res<Run>>, mut st: ResMu
             }
             _ => {}
         }
+    }
+}
+
+/// A grab's name as the HUD shows it in the air: `NOSE GRAB`, `INDY GRAB`
+/// (what [`sb_sim::tricks::evaluate`] calls a jump that was only a grab).
+pub fn grab_label(g: Grab) -> String {
+    let name = g.name().to_uppercase();
+    if name.ends_with("GRAB") {
+        name
+    } else {
+        name + " GRAB"
     }
 }
 

@@ -76,7 +76,7 @@ js-sys.workspace = true
 web-sys = { workspace = true, features = [
     "console", "Response", "AudioWorklet", "Worklet", "AudioWorkletNode", "AudioWorkletNodeOptions", "AudioParamMap",
     "Window", "Document", "Element", "HtmlElement", "Navigator", "Location", "Storage", "Performance",
-    "AudioContext", "BaseAudioContext", "AudioContextState", "AudioNode", "AudioParam", "AudioDestinationNode",
+    "AudioContext", "AudioContextOptions", "BaseAudioContext", "AudioContextState", "AudioNode", "AudioParam", "AudioDestinationNode",
     "AudioBuffer", "AudioBufferSourceNode", "AudioScheduledSourceNode", "BiquadFilterNode", "BiquadFilterType",
     "GainNode", "OscillatorNode", "OscillatorType", "StereoPannerNode", "Gamepad", "GamepadButton", "AnalyserNode",
     "ScriptProcessorNode", "AudioProcessingEvent",

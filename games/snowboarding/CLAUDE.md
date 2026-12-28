@@ -23,21 +23,31 @@ table, `crates/sb_game/stations.json`.
    at `Course::mesh_rows`/`mesh_columns`; never invent terrain in the client.
 3. Only `sb_game` depends on Bevy. Keep `ClientPlugins` (`plugins.rs`) in
    step with Bevy features you turn on.
+4. **Two clients, one simulation.** `sb_game` (Bevy: the web and the
+   desktop) and `sb_quest` (the headset: its own GLES renderer on `pk_xr`,
+   first person, steered by leaning; `crates/sb_quest/README.md`) both
+   draw `sb_sim`. A change to a course's look (`world.rs` in each: the
+   light, the trees, the gates) goes in both; a change to how the game
+   plays goes in `sb_sim` and reaches both.
 
 ## Commands
 
 | What | Command |
 |---|---|
-| Tests (this game's crates; the whole workspace: root `CLAUDE.md`) | `cargo nextest run -p sb_sim -p sb_radio -p sb_game` |
-| Lints | `cargo clippy -p sb_sim -p sb_radio -p sb_game --all-targets` |
+| Tests (this game's crates; the whole workspace: root `CLAUDE.md`) | `cargo nextest run -p sb_sim -p sb_radio -p sb_game -p sb_quest` |
+| Lints | `cargo clippy -p sb_sim -p sb_radio -p sb_game -p sb_quest --all-targets` |
 | Web build into `dist/web/` | `cargo xtask web --release` (`--only webgpu\|webgl2`) |
 | Wasm sizes | `cargo xtask size` |
 | Headless CPU race, for tuning physics | `cargo run --release -p sb_sim --bin sb-sim -- <course> <mode>` |
 | Native client | `cargo run --release -p sb_game -- --course pipe --go [--auto]` |
+| The headset's APK, installed | `./quest.sh --install` (`crates/sb_quest/README.md`) |
+| Pictures of the headset's frames | `cargo run --release -p sb_quest --bin snowboarding-quest-shot -- out.png course=timber secs=12 look=0,-40` |
+| Whole headset runs by a scripted player (time, wipeouts, how calm the view stayed) | `cargo run --release -p sb_quest --bin snowboarding-quest-play -- style=body` |
 | The whole test suite (`--web`: also the browser checks, server up) | `cargo xtask check [--web]` |
 | Random screen changes in the browser, failing on errors, freezes, heap growth | `node tools/stress.mjs [--steps 200] [--seed 1] [--backend webgl2] [--touch --size 844x390]` |
 | The wasm heap across rides, restarts, course changes | `node tools/heap-probe.mjs [webgl2\|webgpu] [ride restart course long]` |
 | Every course ridden, failing on heap growth or GPU buffers re-made every frame | `node tools/courses.mjs [--backend webgl2] [--touch --size 390x844]` |
+| A cheap Android phone stood in for: every course's frame time, draw calls, triangles, canvas and heap, at the quality tier the game picks for it (reads `dist/web/` from disk: no server, works in a worktree) | `node tools/perf-phone.mjs [--device low\|mid\|high] [--gpu software] [--query quality=high] [--runs 3] [--portrait]` |
 | The music sounds and the announcers talk (web) | `node tools/radio-check.mjs [--backend webgl2]` |
 | The announcers' script as JSON (after editing `sb_radio/src/script.rs`) | `cargo run -p sb_radio --example script > tools/announcers/lines.json` |
 | Record the announcers' new or changed lines; check them by ASR | `/mnt/carson/qwen3-speech-bench/tts-venv/bin/python tools/announcers/render.py`, then `.../asr-venv/bin/python tools/announcers/check.py --model /mnt/carson/qwen3-speech-bench/models/Qwen3-ASR-1.7B` |
@@ -84,6 +94,69 @@ Toolchain: Rust 1.99.0 with `wasm32-unknown-unknown` (`rust-toolchain.toml`),
   never in a generic one.
 - Audio is presentation: the announcers' director draws its own random
   numbers, never the session's.
+
+## Low-end Android: the quality tiers
+
+`crates/sb_game/src/quality.rs` has three tiers (its table says what each
+draws) and picks one for the device. **High is the game as it was tuned on
+the owner's iPhone and on desktops, and everything that is not an Android
+phone gets it: nothing may change what High draws.** Medium and Low are for
+Android phones, picked by the GPU's name, then memory and cores
+(`quality::pick`); a picked tier steps down by itself when frames stay over
+36 ms (`quality::Governor`). Anyone can ask for a tier instead: the title
+menu's QUALITY row (AUTO, the pick, is where it starts; the web keeps the
+choice in `localStorage`, `sb.quality`), or `?quality=auto|low|medium|high`,
+which overrides what the menu kept. An asked tier stays, on any device.
+
+- **Measure before and after** with `tools/perf-phone.mjs` (its header says
+  what a desktop standing in for a phone can and cannot show). On the
+  hardware GPU it measures the CPU's frame; with `--gpu software` on two
+  cores (`taskset -c 0,1`), the pixels'. Other work on the machine slows a
+  run: use `--runs 3` and compare against a baseline taken the same hour.
+- **A real phone has the last word.** The page reports to
+  `logs/client.jsonl`: `start` has the `device` it saw (cores, memory, the
+  GPU's name), `quality` the tier it began on and every step down with the
+  frame time that asked for it, `perf` the tier, pixel ratio and frame time
+  30 s and 120 s in (with `sound`: the device's audio buffers, and its
+  count of drop-outs, each one a crackle). Read those before guessing.
+  The public site keeps no log: there `?stats=1` shows the same figures
+  over the game, for the tester to read out, and `?latency=<s>` and
+  `?rate=<Hz>` ask the browser for a sound buffer that long and that
+  sample rate (0: the browser's own).
+- **The music is the sound thread's work, and a cheap phone has little to
+  spare.** An Android phone picked below High gets a 0.1 s buffer and
+  24 kHz (Low) or 32 kHz (Medium) sound unasked (`quality::sound`; the
+  module's notes have the figures). The announcers crackled on a cheap
+  one, and those defaults were set on 2026-12-26 from desktop measurements,
+  with no phone at hand and no drop-out count from one. If a phone's
+  `?stats=1` shows drop-outs at 0 while it still crackles, they are not
+  the cure: look elsewhere (the speaker, the clips' level), and take them
+  back out. High's sound, like its picture, is not to change.
+- **A thing drawn as its own entity costs the CPU every frame**, in sight or
+  not (Bevy's visibility, change checks, extraction): a course's 2300 trees
+  were over half the frame on a phone's cores. Below High they are entities
+  only near the camera and one mesh a stretch beyond (`world::Forest`). A
+  new thing there is one per course or per stretch, never one per tree.
+- **The far snow is the same snow**: a coarser level of detail takes every
+  2nd or 4th of the course's own rows and columns (`world::SnowGrid::mesh`),
+  never heights of its own, and hangs a skirt where levels meet.
+- The lower tiers' pixel ratio is the page's own cap turned down
+  (`__sb.setDpr`, `web::pixel_ratio`): winit reads `devicePixelRatio`, so
+  the canvas, touches and clicks all follow. Not Bevy's scale factor
+  override, which leaves winit's pointer positions at the old ratio.
+  Where the page had left the browser's own ratio alone (a desktop under
+  the cap), the menu's QUALITY row turns it down with the game running:
+  the page then answers winit's device-pixel box itself (`hideRealDpr`'s
+  `late`) rather than deleting it, which winit would crash on.
+
+## The headset
+
+`sb_quest` has not been worn by anyone yet (2026-12-25): before asking the
+owner to try a change to it, ride it with `snowboarding-quest-play` and
+look at it with `snowboarding-quest-shot`, and say what only the headset
+can show (its README, "Not yet seen in a headset"). Every feel number is
+in `sb_quest/src/tuning.rs` and can be set in the headset's `dev.txt`
+without a rebuild: tune there first, then move the default.
 
 ## The owner's phone
 

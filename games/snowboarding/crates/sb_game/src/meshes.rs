@@ -7,7 +7,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use std::f32::consts::TAU;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct MeshBuilder {
     pub pos: Vec<[f32; 3]>,
     pub nor: Vec<[f32; 3]>,
@@ -32,6 +32,43 @@ pub fn mix(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
 }
 
 impl MeshBuilder {
+    /// An empty builder with room for `vertices` and `indices`.
+    pub fn with_capacity(vertices: usize, indices: usize) -> MeshBuilder {
+        MeshBuilder {
+            pos: Vec::with_capacity(vertices),
+            nor: Vec::with_capacity(vertices),
+            col: Vec::with_capacity(vertices),
+            idx: Vec::with_capacity(indices),
+        }
+    }
+
+    /// Recolours every vertex from its colour and its normal (lighting
+    /// worked out once, for a mesh drawn unlit).
+    pub fn shade(&mut self, f: impl Fn([f32; 4], Vec3) -> [f32; 4]) {
+        for (c, n) in self.col.iter_mut().zip(&self.nor) {
+            *c = f(*c, Vec3::from(*n));
+        }
+    }
+
+    /// Adds all of `other`, moved by `t`.
+    pub fn append(&mut self, other: &MeshBuilder, t: &Transform) {
+        let at = self.pos.len() as u32;
+        self.pos.extend(
+            other
+                .pos
+                .iter()
+                .map(|p| <[f32; 3]>::from(t.transform_point(Vec3::from(*p)))),
+        );
+        self.nor.extend(
+            other
+                .nor
+                .iter()
+                .map(|n| <[f32; 3]>::from(t.rotation * Vec3::from(*n))),
+        );
+        self.col.extend(&other.col);
+        self.idx.extend(other.idx.iter().map(|i| i + at));
+    }
+
     pub fn vertex(&mut self, p: Vec3, n: Vec3, c: [f32; 4]) -> u32 {
         self.pos.push(p.into());
         self.nor.push(n.into());

@@ -34,7 +34,8 @@ sister games build on one library instead of copies (`docs/PLAN.md` there):
 | `pk_xr` | 1 | the headset shell for a game's own GLES renderer: OpenXR on a standalone Quest with no loader, the eyes' multiview swapchain, the Touch controllers, a headless GLES context for pictures; the APK script (`apk.sh`) |
 | `pk_xtask` | tools | the library behind each game's `cargo xtask`: web build, size, profiling build, check-deps, imgdiff |
 
-Midnight Playground uses all of them. Snowboarding uses the patches today;
+Midnight Playground uses all of them. Snowboarding's web client uses the
+patches today (its headset client is on `pk_xr` and `pk_canvas`);
 its adoption of `pk_shell` is planned (`crates/engine/docs/handoff-snowboarding.md`,
 now simply a task for whichever session does it).
 
@@ -54,7 +55,9 @@ game passes in); its redesign is `crates/music/PLAN.md`.
   `docs/rust-port/SPEC.md`, `ROADMAP.md`, `DECISIONS.md` there.
 - **games/snowboarding** — the 1080°-style snowboarding game: `sb_sim`
   (simulation), `sb_radio` (announcers), `sb_game` (Bevy client; its radio is the
-  shared music engine).
+  shared music engine) and `sb_quest` (the headset client: the same
+  simulation in first person on `pk_xr`, its words drawn with `pk_canvas`,
+  its radio the music engine too).
 - **games/mech-works** — a mech game whose mech walks on a learned,
   damage-tolerant locomotion policy (Rapier sim, PPO training through
   PyO3, a hand-rolled MLP in the browser). Spec only so far:

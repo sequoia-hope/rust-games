@@ -14,7 +14,7 @@ use hd_sim::level::{self, *};
 use hd_sim::lines::Speaker;
 use pk_xr::view::Eye;
 use vp_quest::draw;
-use vp_quest::render::{Item, Light, MeshId, Portal, Renderer};
+use vp_quest::render::{Item, Light, MeshId, MeshStore, Portal};
 use vp_quest::scene::{self, Part, Shape};
 use vp_quest::text::{PanelSpec, build_panel_mesh};
 use vp_sim::facing;
@@ -91,7 +91,7 @@ pub struct Stage {
 }
 
 impl Stage {
-    pub fn new(r: &mut Renderer) -> Result<Stage, String> {
+    pub fn new(r: &mut dyn MeshStore) -> Result<Stage, String> {
         let empty = vp_quest::mesh::Mesh::default();
         Ok(Stage {
             base: draw::Scene::for_level(r, &meshes::statics())?,
@@ -138,7 +138,7 @@ impl Stage {
     }
 
     /// The range seen through Deck 7's open arch, this frame, by `eyes`
-    /// into a view `w`×`h`: for [`Renderer::draw_portal`]. `None` when
+    /// into a view `w`×`h`: for the renderer's `draw_portal`. `None` when
     /// the arch shows nothing of it.
     pub fn portal(&self, eyes: &[Eye], w: i32, h: i32) -> Option<Portal<'_>> {
         if self.portal_items.is_empty() {
@@ -153,7 +153,12 @@ impl Stage {
     }
 
     /// Panel `k` with `spec`'s text, rebuilt if that changed.
-    fn panel(&mut self, r: &mut Renderer, k: usize, spec: &PanelSpec) -> Result<MeshId, String> {
+    fn panel(
+        &mut self,
+        r: &mut dyn MeshStore,
+        k: usize,
+        spec: &PanelSpec,
+    ) -> Result<MeshId, String> {
         let key = format!("{}\n{}\n{}", spec.title, spec.body, spec.footer);
         if self.keys[k] != key {
             r.replace(self.panels[k], &build_panel_mesh(spec))?;
@@ -165,7 +170,7 @@ impl Stage {
     /// What this frame draws, and its soft shadows.
     pub fn frame(
         &mut self,
-        r: &mut Renderer,
+        r: &mut dyn MeshStore,
         play: &Play,
     ) -> Result<(Vec<Item>, Vec<Vec4>), String> {
         let g = &play.game;

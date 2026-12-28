@@ -27,11 +27,35 @@ Land with the board along your direction of travel (forwards or switch) and
 level. If you land sideways or upside down, you crash. Let go of the grab
 before you land.
 
+**Grabs.** There are eight, and the one you get is where the stick (or the
+arrows, or the drag) points at the moment the grab button goes down. Its
+name shows while you hold it; the longer the hold, the more it scores, and
+the harder ones start higher.
+
+| stick as GRAB goes down | grab | | stick | grab |
+|---|---|---|---|---|
+| let go | Indy | | ↑ | Nose Grab |
+| ← | Melon | | ↓ | Tail Grab |
+| → or ↗ | Mute | | ↖ | Japan |
+| ↙ | Method | | ↘ | Stalefish |
+
+The stick still spins and flips while it points, so a grab off-centre comes
+with the start of a spin or a flip: let the stick go once the hand is on
+the board for a straight grab, or keep it over for a Backside 360 Method.
+
 **Landing assist** (the menu's fourth row; on by default once the screen is
 touched): just before you touch down with the stick let go, the rider
 squares the board up, levels a flip and lets go of the grab. Landings are a
 little more forgiving too. It nudges rather than taking over; the CPU riders
 never use it.
+
+## In a headset
+
+`crates/sb_quest` is the same mountain in a standalone Quest, in first
+person: you stand on the board, lean to carve, crouch and spring up to
+jump, and squeeze a grip to grab (or ride sitting down on the sticks).
+`./quest.sh --install` builds and installs it; its README has the controls
+and what is done for comfort.
 
 ## Ten-Eighty FM
 
@@ -74,7 +98,16 @@ cargo xtask check             # the test suite; --web adds the browser checks (s
 URL options: `?course=crystal|timber|avalanche|pipe&mode=race|time|trick&rider=0..3`,
 `go` (skip the menu), `assist=0|1`, `radio=all|music|voices|off`, `auto` (the player's
 rider rides itself), `skip=<s>` (fast-forward the first run), `touch=1`, `backend=webgl2`,
-`dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere).
+`dpr=<n>` (the most pixels per CSS pixel the canvas draws: 1.5 on a touch screen, 2 elsewhere),
+`quality=auto|low|medium|high` (unset: what the menu's QUALITY row was left on, which starts
+on auto: high, except on an Android phone, where it is picked by the GPU, memory and cores and
+steps down if frames stay slow; `crates/sb_game/src/quality.rs`), `stats=1` (two lines over
+the game: the quality tier, pixel ratio and frame time, and the sound's buffers and how often
+the device ran out of sound to play), `latency=<s>` (asks the browser for a sound buffer that
+long, at most 0.5) and `rate=<Hz>` (asks for that sample rate, 16000 to 48000): for a phone
+whose sound breaks up. Unset, an Android phone picked below high gets a 0.1 s buffer and
+24000 Hz (low) or 32000 Hz (medium), which halves or cuts by a third what the music costs it,
+and everything else gets the browser's own; 0 asks for the browser's own anywhere.
 
 On a phone, open the https address (`proj list` shows it:
 `https://<machine>.<tailnet>.ts.net/snowboarding/`): over plain http, Safari
@@ -105,13 +138,20 @@ the GPU, drives the real page:
 - `tools/radio-check.mjs` confirms the music sounds and the announcers
   talk, on a secure page and on a plain-http one.
 
+`tools/perf-phone.mjs` is not a check but a measurement: a cheap Android
+phone stood in for (its user agent, screen, memory and GPU name, the main
+thread slowed six times), every course ridden, with the frame time, draw
+calls, triangles, canvas size and heap at the quality tier the game picks.
+It needs no server.
+
 Crashes show a WIPEOUT screen with a reload button, rather than a frozen
 picture. The page also reports to the server, which appends to
 `logs/client.jsonl` and prints a line: what it started on (browser, backend,
 pixel ratio, whether it had AudioWorklet), every crash with the console's last
 lines, and a tab that vanished (the page is killed without leaving, as a
 phone does when it runs out of memory), with the screen and heap it was last
-seen on.
+seen on; and how it runs: the quality tier it began on, each step down, and
+the frame time half a minute and two minutes in.
 
 ## Layout
 
@@ -129,6 +169,9 @@ seen on.
   wind streaks, the HUD and menus, input (keyboard, gamepad, touch),
   captions, and Web Audio sound (effects, the music worklet and the
   announcers' clips, ducking the music under them).
+  `quality.rs` has the quality tiers: what a cheap Android phone is spared
+  (pixels, MSAA, shadows, per-pixel lighting of the snow, far detail), the
+  pick for a device, and the step down when frames stay slow.
 - `xtask`: `cargo xtask web` builds the WebGPU and WebGL2 wasm files,
   wasm-opt, precompression and `build.json`.
 
