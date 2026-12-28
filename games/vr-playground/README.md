@@ -34,11 +34,12 @@ the game alone (the lower one under the bow hand's thumb makes a rope arrow,
 the pistol hand's drops the magazine): **no face button leaves a game or
 changes station.**
 
-Everything else is in the **menu**: press the **menu button** (left hand)
-and a small panel opens in front of you; point either hand at an item and
+Everything else is in the **menu**: press the **menu button** (left hand),
+or click the left stick without pushing it (P37: SteamVR keeps the menu
+button), and a small panel opens in front of you; point either hand at an item and
 pull its trigger (the trigger fires nothing while the menu is open). Back to
 the hub, next or previous station, put the props back (outside a game), or
-repeat the instructions and restart the game (inside one); the menu button
+repeat the instructions and restart the game (inside one); the same press
 again, or Close, shuts it.
 
 The two minigames need no buttons either: **picking up the bow (or the

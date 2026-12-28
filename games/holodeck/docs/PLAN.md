@@ -66,7 +66,7 @@ checkpoint. M3 to M5 are the last item above.
   35 s of nothing, the river's current, the log taken by the mouth, the
   water (240 s to the hut's floor, 30 s to drain), the form's way back.
 - `hd_quest`: the client. Teleport and snap turn as in the playground; a
-  menu on the menu button; subtitles beside the gaze; the objective and
+  menu on the menu button and the left stick's click; subtitles beside the gaze; the objective and
   the water's clock on a raised wrist; a marker on the objective; the
   deck's grid of light, steady, guttering, then emergency red; the
   threshold's sheet of light; the guide's projection; water in the river,
@@ -352,6 +352,12 @@ the arch is drawn with the range seen through it. After the program the
 room is entered by an arc as it is left. Tested headless (the story, the
 client's controls, the arc's drawing); the scripted days now go in by
 the arrow's last hop. Not yet worn.
+
+**The menu opens on a click of the left stick too** (2026-12-28, H53;
+the owner, wearing the Linux program: the menu button opened SteamVR's
+dashboard, so the skips could not be reached). The stick has to be at
+rest, so a click while aiming a teleport is not the menu. Tested
+headless (both clients' controls); not yet worn.
 
 **Known gaps**: the changes made after the blind round have been played
 by the scripts but not by a second blind round; leaving Deck 6 sets the

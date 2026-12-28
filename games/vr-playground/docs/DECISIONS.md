@@ -645,3 +645,21 @@ only the tower's three plates (`room::ANCHORS`).
 
 A `Level` built field by field needs the new field (or
 `..Level::default()`).
+
+## P37. A click of the left stick at rest is the menu's too (2026-12-28)
+
+The owner, in Holodeck's Linux program on a Quest 1 under SteamVR: the
+menu button opened SteamVR's dashboard and the game's menu never came.
+That system's driver gives the left menu button to a program only while
+one of its Android games runs; for any other program the press is the
+system's, and the game is never told. A runtime is free to do that with
+a menu button (the right one has always been the system's), so the menu
+needs a second way in that no runtime takes.
+
+`play::controls` now also opens (and shuts) the menu on a click of the
+**left stick while it is within `MENU_CLICK_REST` (0.3) of its middle**.
+The left stick only aims a teleport, forward, so a click at rest means
+nothing else; a click with the stick pushed out is a thumb bearing down
+on an aim and is ignored. The right stick's click stays nobody's (P24).
+The menu button still works wherever the runtime passes it on. Holodeck
+has it through the same function (its H53).

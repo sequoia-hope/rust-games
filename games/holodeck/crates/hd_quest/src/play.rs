@@ -1061,6 +1061,37 @@ mod tests {
         assert!(p.menu.is_none());
     }
 
+    /// SteamVR keeps the menu button from a native program (H53): the left
+    /// stick's click, as the app reads it, opens the same menu.
+    #[test]
+    fn a_click_of_the_left_stick_opens_the_menu_with_its_skips() {
+        use vp_quest::play::controls;
+        let mut p = Play::new(Tuning::default());
+        p.stand(level::START, 0.0, head());
+        let click = Touch {
+            buttons: button::LEFT_STICK,
+            ..Touch::default()
+        };
+        let rest = Touch::default();
+        frames(&mut p, 1, &controls(&click, &rest), &click);
+        let m = p.menu.clone().expect("the menu");
+        assert_eq!(m.title, "MENU");
+        assert!(
+            m.rows.iter().any(|r| r.pick == Some(Pick::DayThree)),
+            "the skips"
+        );
+        frames(&mut p, 1, &controls(&rest, &click), &rest);
+        frames(&mut p, 1, &controls(&click, &rest), &click);
+        assert!(p.menu.is_none(), "and shuts it");
+        // Bearing down on a stick that aims a teleport is not a request.
+        let mut aiming = click;
+        aiming.hands[LEFT].stick = glam::Vec2::new(0.0, 1.0);
+        let mut pushed = rest;
+        pushed.hands[LEFT].stick = glam::Vec2::new(0.0, 1.0);
+        frames(&mut p, 1, &controls(&aiming, &pushed), &aiming);
+        assert!(p.menu.is_none());
+    }
+
     /// Picks the row of the open panel that does `pick`, with the right
     /// hand.
     fn choose(p: &mut Play, pick: Pick) {

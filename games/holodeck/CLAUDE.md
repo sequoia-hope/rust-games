@@ -39,8 +39,8 @@ a choice the code can't explain.
    (DECISIONS H28). `tests/sightlines.rs` computes it for every beat:
    when a beat has the player look at something new, give it a step
    there and name the thing in `Play::task_points`. System actions are
-   in the menu (the menu button, never a gameplay button); B and Y only
-   hide the words.
+   in the menu (the menu button or the left stick's click, never a
+   gameplay button); B and Y only hide the words.
 5. **Budget for a Quest 1**: `meshes.rs` has a test on its triangle
    counts; the picture tool prints draw calls and triangles.
 6. **Play it before asking anyone to wear it.** A change to the story, the

@@ -1017,3 +1017,26 @@ cannot take it.
   its door is open (it was out only).
 
 Not changed: a shut door still refuses an arc both ways (H18).
+
+## H53. The menu opens on a click of the left stick too (2026-12-28)
+
+The owner, in the Linux program on the Quest 1 under SteamVR: "start"
+(the left menu button) "launches the SteamOS menu", so the game's own
+menu, and with it the skips to Deck 5 and Deck 6, could not be reached.
+It is not a binding of ours gone wrong: that system's SteamVR driver
+gives the left menu button to a program only while one of its Android
+games runs, and to SteamVR's dashboard at all other times. The APK got
+the button there; the Linux program never will, and a Steam Frame's own
+menu buttons may be kept the same way.
+
+So the menu has a second way in that no runtime takes: a click of the
+left stick while it is at rest (the playground's P37, in
+`vp_quest::play::controls`, which this game reads its controls through).
+Pushed forward the left stick aims a teleport, and a click then is
+ignored, so a hard thumb on an arc does not pop the menu. The menu
+button stays, for Horizon OS and for the APK anywhere.
+
+Considered and left: asking the driver for the button (it decides by
+the name of the Android layer's process, which is not ours to wear), and
+a chord of face buttons (X and A are the bow's and the pistol's, B and Y
+hide the words: design rule 7 keeps system actions off them).
