@@ -304,9 +304,8 @@ fn deck_7_is_shut_until_the_player_is_due_there() {
     assert!(g.door() > 0.0 && g.door() < 1.0, "on its way");
     h.run(&mut g, hd_sim::DOOR_SECS);
     assert_eq!(g.door(), 1.0);
-    // An open arch is walked through, not teleported through: what is
-    // past it is the program's.
-    assert!(!g.may_land(level::ROOM_MIDDLE));
+    // An open arch takes an arc as it takes a step (H52).
+    assert!(g.may_land(level::ROOM_MIDDLE));
     let slab = g.sim.prop_pose(g.props.door).position;
     assert!(slab.z < level::ARCH_Z.0 - 0.5, "slid into the wall: {slab}");
     // It stays open for someone who steps back to look at it.
@@ -454,4 +453,33 @@ fn the_pilot_lets_the_player_look_before_speaking() {
         last_end < down - 1.0,
         "the pilot talks until {last_end} s; the shuttle is down at {down} s"
     );
+}
+
+#[test]
+fn an_arc_through_the_open_arch_lands_in_the_program() {
+    let (mut g, mut h) = at(Beat::FindDeck);
+    h.stand(&mut g, OUTSIDE, -std::f32::consts::FRAC_PI_2);
+    h.run(&mut g, hd_sim::DOOR_SECS + 0.5);
+    assert_eq!(g.door(), 1.0);
+    assert!(!g.program());
+    // What is past the arch is the range: no landing where its bench
+    // stands, though the room's floor is bare there.
+    let bench = level::BENCH - level::PROGRAM;
+    let under_bench = Vec3::new(bench.x, 0.0, bench.z);
+    assert!(level::in_deck(under_bench + Vec3::Y));
+    assert!(!g.may_land(under_bench), "a landing in the bench");
+    // The arc, thrown west from outside, comes down in the room.
+    let aimed = Vec3::new(level::THRESHOLD_X - 2.0, 0.0, 1.0);
+    let to = h.teleport(&mut g, aimed).expect("an arc through the arch");
+    assert!(level::in_deck(to + Vec3::Y), "it came down outside: {to}");
+    assert!((to - aimed).length() < 1.0, "nowhere near: {to}");
+    // And the program starts round whoever landed, where they landed.
+    h.run(&mut g, 0.1);
+    assert!(h.saw(|e| matches!(e, GameEvent::ProgramStarted)));
+    assert!(g.program());
+    assert_eq!(g.beat(), Beat::Arrive);
+    let feet = h.feet - level::PROGRAM;
+    assert!((feet - to).length() < 1e-3, "moved off the landing: {feet}");
+    assert!(level::in_program(g.sim.head().position));
+    assert_eq!(g.door(), 0.0, "the door is shut behind them");
 }

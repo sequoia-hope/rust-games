@@ -1254,6 +1254,38 @@ mod tests {
     }
 
     #[test]
+    fn an_arc_through_the_open_arch_is_good_and_lands_in_the_program() {
+        let mut p = Play::new(Tuning::default());
+        p.skip_to(Beat::FindDeck, head());
+        // Outside the arch, facing it, the door open.
+        let outside = Vec3::new(level::THRESHOLD_X + 1.6, 0.0, 1.0);
+        p.stand(outside, -std::f32::consts::FRAC_PI_2, head());
+        frames(
+            &mut p,
+            (hd_sim::DOOR_SECS / DT) as usize + 30,
+            &Controls::default(),
+            &Touch::default(),
+        );
+        assert_eq!(p.game.door(), 1.0);
+        // Thrown level, the arc goes through the arch and comes down on
+        // the room's floor: blue.
+        let (c, t) = throw(&p, 0.0);
+        frames(&mut p, 3, &c, &t);
+        let aim = p.aim.clone().expect("an arc");
+        let l = aim.arc.landing.expect("it comes down");
+        assert!(level::in_deck(l.at + Vec3::Y), "outside the deck: {}", l.at);
+        assert!(l.ok(), "refused: {:?}", l.refusal);
+        // Let go: the blink, the move, and the program round them.
+        let t = point(&p, p.head.position, p.head.position + Vec3::NEG_X, 0.0);
+        frames(&mut p, 40, &Controls::default(), &t);
+        assert!(p.in_program(), "into the range");
+        assert_eq!(p.game.beat(), Beat::Arrive);
+        let feet = p.head.position - level::PROGRAM;
+        let off = Vec3::new(feet.x - l.at.x, 0.0, feet.z - l.at.z).length();
+        assert!(off < 0.05, "{off} m from where the arc came down");
+    }
+
+    #[test]
     fn the_days_card_comes_up_once_when_lunch_is_eaten() {
         let mut p = Play::new(Tuning::default());
         p.skip_to(Beat::DayDone, head());

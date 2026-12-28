@@ -549,8 +549,10 @@ the move to its rig, the way a teleport does, and the eye sees the same
 arch behind it, now standing in a meadow. When the program ends the
 player is moved back to the middle of the room (`ROOM_MIDDLE`),
 wherever on the range they were: the treadmill is implied by that and
-never said. A teleport into the deck from outside is refused (the arch
-must be walked), as is one out of the range's bounds (`RANGE`); props
+never said. A teleport into the deck from outside was refused at first
+(the arch had to be walked); since H52 an arc through the open arch
+lands in the program. One out of the range's bounds (`RANGE`) is
+refused; props
 that leave it are put back (`keep_in`). Not chosen: drawing the range
 over the room and fading the walls (H29: two worlds' triangles, and
 every collider of the room still in the way of a 70 m walk); a portal
@@ -985,3 +987,33 @@ Played by the scripted body from the ground to the card
 edge, `heave`, `let go`, `fire`; then by two agents who had not read
 the code (PLAYTESTS, *Deck 6, round 1 blind*), whose findings the
 entries above already carry.
+
+## H52. An arc goes through Deck 7's open arch (2026-12-27)
+
+The owner, in the headset: at the first deck the walking teleport would
+not go inside, "which makes it awkward". It was a rule, not a bug
+(H18's and the program's notes: "the arch must be walked"), made when
+the only way to start the program was a head crossing the arch's plane.
+A player who moves by the stick everywhere else has no reason to guess
+that this one doorway wants a step of their own feet, and a seated one
+cannot take it.
+
+- **The landing is the room's, judged as the range's.** The arc is cast
+  in the room (it has to pass the arch, which only the room's walls
+  prove), and `Game::may_land` then asks whether the same spot of the
+  program is somewhere to stand (`stands_in_program`: an arc dropped on
+  it there): the room's floor is bare where the range has its bench and
+  its gate's posts.
+- **The program starts where they land**: `Game::story` starts it for a
+  head anywhere in the room while the door is open, not only one just
+  past the arch, and moves the player by `PROGRAM` as it always did. The
+  blink of the teleport covers the move.
+- **The arc is drawn with the range.** The room past the arch is hidden
+  by the portal's plug (H42), and the arc with it: what of the arc is
+  past the arch's plane, and its mark, are drawn solid in the portal's
+  pass (`stage::arc_through_arch`), over the range's ground, which is
+  where they will be.
+- **After the program the room is a room**: in and out by an arc while
+  its door is open (it was out only).
+
+Not changed: a shut door still refuses an arc both ways (H18).

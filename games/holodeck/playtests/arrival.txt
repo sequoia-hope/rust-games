@@ -24,7 +24,8 @@ follow
 follow
 follow
 follow
-# Through the arch, on foot (a teleport into the deck is refused).
+# Into the deck: the last hop of the arrow lands through the arch (H52),
+# and a step on to the bench.
 step ahead 1.5
 call left bow
 wait 12

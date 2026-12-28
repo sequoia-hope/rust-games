@@ -344,6 +344,15 @@ eyes, worn by nobody):
 - Not done: the native program played by a person since the fix; a
   Frame's answers (does GLES draw there, how fast is Vulkan).
 
+**An arc goes through Deck 7's open arch** (2026-12-27, H52; the owner,
+wearing the native build: the walking teleport would not go inside).
+`Game::may_land` takes a landing in the room where the range has ground
+to stand on, the program starts where it comes down, and the arc past
+the arch is drawn with the range seen through it. After the program the
+room is entered by an arc as it is left. Tested headless (the story, the
+client's controls, the arc's drawing); the scripted days now go in by
+the arrow's last hop. Not yet worn.
+
 **Known gaps**: the changes made after the blind round have been played
 by the scripts but not by a second blind round; leaving Deck 6 sets the
 player down at lunch as Deck 5 does, with nothing said; the plateau

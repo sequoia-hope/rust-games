@@ -1862,6 +1862,17 @@ impl Body {
             }
             hops += 1;
             self.counts.hops += 1;
+            // Into Deck 7 by the arc: the program starts round whoever
+            // lands there and they are in its range, a kilometre from
+            // where they aimed. Nothing more to hop toward.
+            let now = feet(self);
+            if level::in_program(now) != level::in_program(here) {
+                self.look_to(self.turn, 0.0);
+                return Ok(format!(
+                    "You teleport {:.1} m in {hops} hop(s), and the place is another place.",
+                    flat(land - start).length()
+                ));
+            }
         }
         // Eyes up on arriving: at the thing, not at the ground under it;
         // standing on the place itself, level, the way they came.

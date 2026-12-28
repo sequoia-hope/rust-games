@@ -711,9 +711,10 @@ impl Game {
 
     /// Whether a teleport from where the head is may land at `at` (a
     /// landing `vp_sim`'s arc found good): not across Deck 7's door while
-    /// it is anything but open, in or out; not through the gate the wrong
-    /// way; not on the clerk; nowhere while [`Game::may_teleport`] is
-    /// false.
+    /// it is anything but open, in or out; into the deck before its
+    /// program only where the program has ground to stand on (the spot
+    /// is the range's a frame later); not on the clerk; nowhere while
+    /// [`Game::may_teleport`] is false.
     pub fn may_land(&self, at: Vec3) -> bool {
         if !self.may_teleport() {
             return false;
@@ -730,13 +731,31 @@ impl Game {
         if self.door < 1.0 && level::in_deck(head) != level::in_deck(there) {
             return false;
         }
-        // Into the room by an arc, not through its arch: the arch is
-        // walked through (or teleported to just short of).
-        if !self.program && !level::in_deck(head) && level::in_deck(there) {
+        // Through the open arch by an arc, as on foot (DECISIONS H52):
+        // once the program has ended the room is a room; before it, what
+        // is past the arch is the range, and the landing must be good
+        // there too (not under its bench, not in a post of its gate).
+        if !self.program
+            && !self.ended
+            && !level::in_deck(head)
+            && level::in_deck(there)
+            && !self.stands_in_program(at)
+        {
             return false;
         }
         let clerk = at - level::CLERK;
         Vec2::new(clerk.x, clerk.z).length() >= CLERK_ROOM
+    }
+
+    /// Whether the spot of Deck 7's room at `at` is somewhere to stand in
+    /// its program: an arc dropped on the same spot of the range comes
+    /// down on its ground, at the room's level, with room for a body.
+    fn stands_in_program(&self, at: Vec3) -> bool {
+        let over = at + level::PROGRAM + Vec3::Y * 1.2;
+        self.sim
+            .teleport_arc(over, Vec3::NEG_Y)
+            .landing
+            .is_some_and(|l| l.ok() && (l.at.y - at.y).abs() < 0.05)
     }
 
     /// The shuttle's hatch: 0 shut, 1 open (eased over [`HATCH_SECS`]).
@@ -1534,7 +1553,12 @@ impl Game {
         let head = self.sim.head().position;
         // Through the arch, into the program; a program that is ending,
         // gone.
-        if !self.program && !self.ended && self.beat == Beat::FindDeck && level::through_arch(head)
+        // (On foot, the head past the arch's plane; by an arc through the
+        // open arch, wherever in the room it came down.)
+        if !self.program
+            && !self.ended
+            && self.beat == Beat::FindDeck
+            && (level::through_arch(head) || (self.door >= 1.0 && level::in_deck(head)))
         {
             self.start_program();
             return;

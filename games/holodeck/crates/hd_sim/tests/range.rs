@@ -135,6 +135,18 @@ fn the_range_is_played_with_hands_alone() {
     assert_eq!(g.door(), 1.0);
     let way = g.waypoint().expect("the watch points to lunch");
     assert_eq!(way.name, "CAFETERIA");
+    // The room is a room now: out by an arc through its arch, and back
+    // in by one.
+    let outside = Vec3::new(level::THRESHOLD_X + 1.2, 0.0, 1.0);
+    h.go(&mut g, outside, 0.8);
+    assert!(!level::in_deck(h.head().position));
+    assert!(g.may_land(level::ROOM_MIDDLE));
+    let back = h
+        .teleport(&mut g, level::ROOM_MIDDLE)
+        .expect("an arc back in");
+    assert!(level::in_deck(back + Vec3::Y));
+    h.run(&mut g, 0.5);
+    assert!(!g.program(), "the program does not start again");
 }
 
 #[test]
