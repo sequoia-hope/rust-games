@@ -8,19 +8,42 @@ migrate; notable additions too. Newest first.
 
 ### pk_xr: the hands on SteamVR (2026-12-27)
 
-The first worn try of a native client on SteamVR (a Quest 1 running
-SteamOS) had no controllers.
+The first worn tries of a native client on SteamVR (a Quest 1 running
+SteamOS) had no hands: nothing drawn, no teleport (its arc starts at a
+hand), though the sticks and buttons answered.
 
-- **The hands' pose actions are kept for as long as the session.** They
-  were let go once their spaces were made, which destroys the handles;
-  OpenXR says the spaces stay locatable, and a Quest's runtime and
-  Monado agree, but SteamVR is the likely exception. Nothing changes
-  for a client's code. Not yet confirmed in a hand: the controllers
-  were out of the cameras' sight when it was run again.
+- **A hand has a pose when the runtime gives its orientation and writes
+  a position, vouched for or not** (`Headset::touch`). SteamVR answers
+  `xrLocateSpace` with flags 5 of 15 (orientation valid and tracked, the
+  position not valid) for every controller whose driver says it drifts
+  in yaw, with the driver's own position in the answer all the same;
+  that system's driver said so of every Touch controller (its own notes
+  of the same day name it, and fix it in a later version). The binding's
+  `locate` blanks whatever a flag does not vouch for, so pk_xr reads the
+  location raw. A position that was not written (zeros, or not finite)
+  is still no hand. A client's code does not change; one that wanted
+  `None` for a hand the runtime only guesses at no longer gets it.
 - **`Headset::input_report(time, space)`** (new): the controllers as the
   runtime has them, in a line (input focus; each hand's interaction
-  profile, whether its pose is bound, whether it is located). Log it
-  when it changes: it is the first thing to read when hands do nothing.
+  profile, whether its pose is bound, and whether it is *located*,
+  *located (the position not vouched for)*, *turned but not placed* or
+  *not located*). Log it when it changes: it is the first thing to read
+  when hands do nothing.
+- **`Headset::hands_raw(time)`** (new): each hand's flags and the
+  position the runtime wrote, in the play area's space and the seated
+  one, for finding out why hands are not where they should be.
+- **`quest1-bench.sh`** (new, beside `linux.sh`): a bench for a client
+  on that system with nobody in the headset. It copies a build over,
+  starts it with SteamVR's input focus, plays controllers that the
+  system's driver simulates (held or moving in front of the head; any
+  trigger, grip, stick or button, timed), and brings back the client's
+  log and SteamVR's count of presented and reprojected frames; `apk`
+  does the same for an APK in Encore, and `worn on` holds the panels and
+  cameras on for it. `README.md`, "On a Quest 1 running SteamOS".
+- The hands' pose actions are kept for as long as the session (they
+  were let go once their spaces were made). That was the first guess at
+  the cause and was not it; it stays, as what OpenXR's wording is
+  surest about.
 
 ### pk_xr: the eyes on Vulkan, on Linux (additive, 2026-12-27)
 

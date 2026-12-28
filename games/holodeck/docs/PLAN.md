@@ -286,16 +286,21 @@ eyes, worn by nobody):
   `app.rs`'s loop takes a `Screen`, OpenGL ES's or Vulkan's
   (`vp_quest::render_vk` on `pk_xr::vulkan`), Vulkan first on Linux,
   `gfx=` to say. On the Quest 1 the native program now runs under
-  SteamVR, from Steam's library, at half the panels' rate at
-  `scale=0.7` (the launcher's default there), as fast as that system
-  runs the APK. Checked by its own picture and SteamVR's counts with
-  the panels forced on; worn by nobody.
-- The first worn try found no controllers and choppy sound (D15): the
-  sound's buffer is fixed and measured clean; the hands' pose actions
-  are now kept alive, the likely cause, unconfirmed in a hand. The log
-  has a `controllers:` line whenever what the runtime says of them
-  changes.
-- Not done: the hands of the native program confirmed in a headset; a
+  SteamVR, from Steam's library, at the panels' 72 frames a second at
+  `scale=0.7` (the launcher's default there) in every beat tried, where
+  the APK in Encore, at 1216 × 1344, has over half its frames
+  reprojected; at that size the native one matches it with `ffr=3`.
+  Measured with the panels held on and the dashboard hidden (the first
+  figure, half rate, was taken with the dashboard up).
+- The first worn tries found choppy sound and no hands (D15). The
+  sound's buffer is fixed and measured clean. The hands: SteamVR there
+  writes a controller's position without vouching for it, and the game
+  dropped it; `pk_xr` takes it now. Proved unworn with the driver's
+  simulated controllers (`crates/engine/pk_xr/quest1-bench.sh`, and
+  `hands=1` here): hands located and following, a teleport from each
+  hand, trigger, grip, a button and a snap turn, and a picture with both
+  hands and the arc.
+- Not done: the native program played by a person since the fix; a
   Frame's answers (does GLES draw there, how fast is Vulkan).
 
 **Known gaps**: walkers go round the pad while the shuttle is still

@@ -127,11 +127,38 @@ driver's, SteamVR's manifest as the runtime). `--quest1-steamos
 that, starts the program with the options given (a smaller `scale=`,
 say) and then its own arguments, and keeps what the program says in
 `<name>.log` beside it. Start it over ssh, or add it to Steam's library
-as a non-Steam game. With nobody wearing the headset SteamVR shows 9
-frames a second: a frame rate read then says nothing (D15 has how it was
-measured, and the numbers). The session has the controllers only while
-SteamVR's dashboard is hidden; `Headset::input_report` in a client's log
-says what the runtime makes of each hand.
+as a non-Steam game.
+
+`quest1-bench.sh` is the bench for it, with nobody in the headset (its
+head has the commands and the press lines):
+
+```sh
+quest1-bench.sh put <the folder linux.sh made>
+quest1-bench.sh worn on                 # panels and cameras on, hand tracking off; `worn off` undoes it
+quest1-bench.sh run <folder> <bin> --seconds 24 \
+    --press "left connected 30" --press "right moving 30" \
+    --press "right stick-y 1 3 5" --press "right trigger 1 1 12" -- <the program's options>
+quest1-bench.sh apk <package>           # the same game as an APK in Encore, to compare
+```
+
+`run` starts the program, hides SteamVR's dashboard (a session has the
+controllers only then, and the dashboard takes GPU time a frame rate
+must not be measured with), plays the controllers that system's driver
+simulates, and prints the program's log and SteamVR's count of presented
+and reprojected frames. It reaches the headset with `$PK_XR_QUEST1_SSH`,
+a command that runs its arguments there as root.
+
+Three things about that system that a client meets:
+
+- With nobody wearing the headset SteamVR shows 9 frames a second and no
+  controller has a place: a frame rate read then says nothing. `worn on`
+  holds the panels on.
+- Its driver (to 2026-12-27 at least) tells SteamVR that the Touch
+  controllers drift in yaw, and SteamVR then gives a hand's position
+  without vouching for it. `Headset::touch` takes it all the same;
+  `Headset::input_report` in a client's log says what the runtime makes
+  of each hand, and `Headset::hands_raw` the flags and the numbers.
+- `docs/DECISIONS.md`, D15, has what was measured there.
 
 ## Not covered
 

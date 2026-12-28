@@ -533,17 +533,37 @@ Vulkan 1.1.128):
 - `VK_EXT_fragment_density_map` is there, on images that are not
   subsampled, and the picture shows it (coarse toward the edges); it
   buys 3 to 5 ms of some 25.
-- **Speed, with the panels on** (nobody wearing it: that system's bench
-  drop-in, `QUEST1_IGNORE_PROX=1` for Monado; without it SteamVR shows 9
-  frames a second and every number is meaningless). Holodeck's first
-  scene, 4 samples, foveation 2: 0.82 of the recommended size
-  (1228 × 1364) 24 to 29 frames a second; 0.7 (1048 × 1164) a steady 35,
-  half the panels' 72; 0.6 no better (37). SteamVR counts 23 to 33 ms of
-  GPU a frame at every size: its compositor and Monado's warp share the
-  GPU each refresh, and what is left does not fit a frame in one. The
-  APK in Encore, on Qualcomm's own GLES at 1216 × 1344, is counted
-  20 ms. So half rate is this system's speed for this game either way,
-  and Holodeck's launcher there starts it at 0.7.
+- **Speed, with the panels on and the dashboard hidden** (nobody
+  wearing it: `quest1-bench.sh worn on`, which sets
+  `QUEST1_IGNORE_PROX=1` for Monado; without it SteamVR shows 9 frames a
+  second and every number is meaningless). Holodeck's first scene, the
+  shuttle's descent, 4 samples, for some 45 s from the start; the frame
+  rate is the client's own once loaded, the reprojected share SteamVR's
+  count over the whole run, loading included:
+
+  | Eyes | Foveation | Frames a second | Reprojected |
+  |---|---|---|---|
+  | 0.7 of the recommended size, 1048 × 1164 | 2 | 71.8 | 22 % |
+  | 0.7 | 3 | 71.8 | 18 % |
+  | 0.76, 1136 × 1264 | 2 | 68 | 44 % |
+  | 0.76 | 3 | 71.8 | 21 % |
+  | 0.82, 1228 × 1364 | 0 | 37 | 60 % |
+  | 0.82 | 2 | 47 | 66 % |
+  | 0.82 | 3 | 66 | 55 % |
+  | 0.82, 2 samples | 2 | 49 | 64 % |
+  | 1.0, 1496 × 1664 | 2 | 36 | not kept |
+  | the APK in Encore, 1216 × 1344 | its own | not said | 54 to 55 % |
+
+  So at the APK's size the Vulkan client with foveation 3 is as smooth
+  as the APK, and at 0.7, where Holodeck's launcher starts it, it holds
+  the panels' 72 where the APK does not: from the beats `descent`,
+  `arrive`, `finddeck`, `ledge` and `birds`, 0 to 3 late frames in 360
+  once loaded. From `arrive` it holds 72 at 0.82 too.
+- **The first measurements were wrong by half**, and this entry said for
+  some hours that half rate was this system's speed: they were taken
+  with SteamVR's dashboard up, which is drawn over the scene with GPU
+  time the game needs. A player does not have it up while playing. The
+  bench hides it before it measures.
 - **The first worn try** (the owner, the same evening): no
   controllers, and choppy sound.
   - The sound was measured from a recording of the headset's output:
@@ -551,19 +571,44 @@ Vulkan 1.1.128):
     ALSA's default through PipeWire; 1024 frames has no gaps (512 has
     them all), so `vp_audio` asks for that on Linux.
   - The controllers: SteamVR had the right profile and bindings and gave
-    the session the input focus. What stands out on our side is that
-    the hands' pose actions were destroyed once their spaces were made
-    (allowed, but the spaces then depend on the runtime honouring it).
-    They are kept now, and `Headset::input_report` says in the log what
-    the runtime makes of each hand. Run again with nobody holding them,
-    it reads the Touch profile and an active pose for both hands, not
-    located (the driver had lost both controllers on the table): the fix
-    waits for a hand.
+    the session the input focus. The first guess was the hands' pose
+    actions, destroyed once their spaces were made (allowed, but the
+    spaces then depend on the runtime honouring it). They are kept now;
+    it was not that.
   - A session has the input focus only while SteamVR's dashboard is
     hidden: a script gets there through Steam's own interface,
-    `SteamClient.OpenVR.VROverlay.HideDashboard()` (`vrcmd` lists a
-    `--hidedashboard` too, untried).
-- Not known: the controllers in a hand, how it looks through the lenses.
+    `SteamClient.OpenVR.VROverlay.HideDashboard()`.
+- **The second worn try**: "no hands or tracking and no ability to use
+  the stick to walk, though I can snap turn". The log's
+  `Headset::input_report` line read *turned but not placed* for both
+  hands with the controllers held: SteamVR gave each hand's orientation
+  as valid and tracked and its position as not valid (flags 5). That
+  system's driver told SteamVR that every Touch controller drifts in
+  yaw, and SteamVR's OpenXR then withholds the position's flag while
+  still writing the driver's position (the project's own notes of that
+  day say so, for the games it runs in Encore, and its next version
+  stops saying it). The `openxr` crate's `locate` blanks a position
+  without its flag, so the game had none, and without a hand there is
+  no teleport arc: the stick "did not walk". `Headset::touch` reads the
+  location raw now and takes a written position with a valid
+  orientation as the hand's. A runtime's best guess at a hand is worth
+  more to a player than no hand, so this is not only for that driver.
+- **Proved with nobody in the headset** (`quest1-bench.sh`, with the
+  driver's simulated controllers; Holodeck's `hands=1` logs what it
+  gets): both hands *located (the position not vouched for)*; the
+  game's right hand follows the simulated one's swing (x from -0.10 to
+  +0.02 m, y from 0.46 to 0.55); a stick pushed forward on either hand
+  aims *at a good spot* and letting go moves the rig (z 1002.0, 1001.3,
+  1000.5); trigger, grip, A and a snap turn (the rig's facing -145 to
+  -115 degrees) arrive; the picture of the last frame has both hands
+  and the arc in it. The owner's real controllers, lying in the
+  cameras' sight, read at the table's height (0.69 m) the same way.
+  - What the bench needs of that system: the panels held on (unworn, no
+    controller has a place), and its hand tracking off (with it on,
+    controllers that lie still are given up for hands nobody shows, and
+    a simulated controller gets no pose either). `worn on` does both
+    and `worn off` undoes both; each restarts SteamVR.
+- Not known: how it all feels in real hands and through the lenses.
 
 **Not done.** Vulkan on Android (the module is Linux's; an APK that
 draws with Vulkan is the next step if a Frame wants one); a scale that

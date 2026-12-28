@@ -46,7 +46,9 @@ options for a run, one `key=value` a line: `beat=` to start at one
 (`descent`, `disembark`, `signin`, `watch`, `finddeck`, `arrive`,
 `balloons`, `drift`, `ledge`, `birds`, `bell`, `reveal`, `lunch`,
 `serve`, `eat`, `daydone`); `stats=1`,
-`scale=`, `msaa=`, `ffr=`; `xr_loader=meta|khronos|system` (the way
+`scale=`, `msaa=`, `ffr=`; `hands=1` (logs each hand as the runtime
+gives it, and a line at each change of what the game has from the
+controllers and where it put the player); `xr_loader=meta|khronos|system` (the way
 to the runtime tried first) and `eyes=msaa|multiview|each` (the way the
 eyes are drawn, if the driver can), to try on a Quest what another
 headset will need; and any of the playground's `Tuning` numbers.
@@ -88,15 +90,37 @@ gets a session there and no images. Start `./holodeck-quest1-steamos.sh`
 (native)" on the owner's headset): it sets what a SteamVR client needs
 on that system, starts the game at `scale=0.7` and keeps its log in
 `holodeck.log` beside it; more options go after its name. At that size
-(1048 × 1164 an eye, 4 samples, foveated) it held 35 frames a second
-with the panels on, half their 72, which is that system's speed for this
-game: the APK in its Encore (`./quest.sh`, the APK copied to
-`~/Downloads`, added in Encore, started from Steam) costs the GPU about
-the same. The owner's first try of the native one (2026-12-27) had no
-controllers and choppy sound: the sound is fixed (measured from the
-headset's output), the controllers have a likely fix that no hand has
-confirmed, and the log's `controllers:` lines say what SteamVR makes of
-each hand.
+(1048 × 1164 an eye, 4 samples, foveated) it holds the panels' 72 frames
+a second in every beat tried, with the panels on and SteamVR's dashboard
+hidden (the first figure here, 35, was measured with the dashboard up).
+The APK in that system's Encore (`./quest.sh`, the APK copied to
+`~/Downloads`, added in Encore, started from Steam) draws 1216 × 1344
+and has over half its frames reprojected in the opening scene; the
+native one at that size is as smooth with `scale=0.82 ffr=3`
+(`crates/engine/docs/DECISIONS.md`, D15, has the table).
+
+The owner's first tries of the native one (2026-12-27) had choppy sound
+and no hands. The sound is fixed (measured from the headset's output).
+The hands: that system's SteamVR gives a controller's position without
+vouching for it, and the game threw it away, so nothing was drawn and no
+teleport arc had a hand to start from; `pk_xr` takes it now. Proved with
+nobody in the headset, on controllers its driver simulates:
+
+```sh
+B=../../crates/engine/pk_xr/quest1-bench.sh
+$B put dist/linux/holodeck-aarch64
+$B worn on
+$B run holodeck-aarch64 holodeck --seconds 24 \
+    --press "left connected 28" --press "right moving 28" \
+    --press "left stick-y 1 3 3" --press "right stick-y 1 3 9" \
+    --press "right trigger 1 1 14" --press "left grip 1 1 16" -- hands=1 beat=arrive
+$B worn off
+```
+
+The log then has both hands *located*, the right one following the
+simulated swing, each stick push *aiming at a good spot* and the rig
+moved when it is let go, and the trigger and grip. The log's
+`controllers:` lines say what SteamVR makes of each hand in any run.
 `./linux.sh --arch x86_64` is the same folder for a desktop.
 
 Without a headset: `frames=<n>` ends the run after that many frames and
@@ -105,7 +129,8 @@ runtime's own image, so a simulated headset will do (Monado's:
 `crates/engine/pk_xr/README.md`, *On Linux*). Tried that way only
 (2026-12-27): the picture is right, drawn each of the three GLES ways
 and with Vulkan (the same scenes side by side, the doorway into a
-program among them); no controller has been in its hands.
+program among them). Monado's simulated headset has no controllers:
+the hands were proved on the Quest 1 (above).
 
 ## Without a headset
 
