@@ -5799,11 +5799,13 @@ dependencies = [
 name = "pk_xr"
 version = "0.1.0"
 dependencies = [
+ "ash",
  "glam 0.32.1",
  "glow",
  "khronos-egl",
  "libc",
  "libloading 0.9.1",
+ "naga",
  "openxr",
  "png",
 ]

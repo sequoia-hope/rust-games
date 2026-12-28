@@ -4,13 +4,18 @@
 #
 #   linux.sh --package <cargo package> --bin <name> --out <dir> \
 #            [--arch aarch64|x86_64] [--assets <dir>] [--probe]
+#            [--quest1-steamos "<options>"]
 #
 # Run it from anywhere in the workspace. --arch is aarch64 unless said:
 # the headsets' (SteamOS on a Quest 1, a Steam Frame); x86_64 is a
 # desktop's. The folder gets the program, with --assets a copy of that
 # folder under its own name beside it, and with --probe pk_xr's `probe`
 # example as `xr-probe`: what to run first on a machine this has not met
-# (it says what the OpenXR runtime there is and offers).
+# (it says what the OpenXR runtime there is and offers). With
+# --quest1-steamos, `<name>-quest1-steamos.sh` too: what starts the program
+# on a Quest 1 running SteamOS (Quest1-SteamOS), with the environment a
+# SteamVR client needs there and the options given before any of its own
+# (README, "On a Quest 1 running SteamOS").
 #
 # Needs: the Rust target (`rustup target add aarch64-unknown-linux-gnu`),
 # cargo-zigbuild (`cargo install cargo-zigbuild --locked`) and pkg-config.
@@ -20,7 +25,7 @@
 # aarch64, ALSA's library and headers (Debian 12's), which the games' sound
 # links.
 set -euo pipefail
-package= bin= out= assets= arch=aarch64 probe=0
+package= bin= out= assets= arch=aarch64 probe=0 quest1=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --package) package=$2; shift 2 ;;
@@ -28,8 +33,9 @@ while [ $# -gt 0 ]; do
     --out) out=$(realpath -m "$2"); shift 2 ;;
     --assets) assets=$(realpath "$2"); shift 2 ;;
     --arch) arch=$2; shift 2 ;;
+    --quest1-steamos) quest1=$2; shift 2 ;;
     --probe) probe=1; shift ;;
-    *) echo "usage: $0 --package <p> --bin <name> --out <dir> [--arch aarch64|x86_64] [--assets <dir>] [--probe]" >&2; exit 2 ;;
+    *) echo "usage: $0 --package <p> --bin <name> --out <dir> [--arch aarch64|x86_64] [--assets <dir>] [--probe] [--quest1-steamos \"<options>\"]" >&2; exit 2 ;;
   esac
 done
 [ -n "$package" ] && [ -n "$bin" ] && [ -n "$out" ] || {
@@ -111,5 +117,30 @@ cp "$target/$triple/release/$bin" "$out/"
 if [ -n "$assets" ]; then
   rm -rf "${out:?}/$(basename "$assets")"
   cp -r "$assets" "$out/"
+fi
+if [ "$quest1" != no ]; then
+  [ "$arch" = aarch64 ] || { echo "--quest1-steamos is for --arch aarch64" >&2; exit 2; }
+  # The environment is what that system's own launchers give a SteamVR
+  # client: its bionic thread-local shim, its Vulkan in front of the
+  # Android driver's, SteamVR as the OpenXR runtime.
+  cat > "$out/$bin-quest1-steamos.sh" <<LAUNCHER
+#!/bin/sh
+# Starts $bin on a Quest 1 running SteamOS (Quest1-SteamOS), as a native
+# SteamVR program. Options after the name are the program's own, after
+# the ones it is built to start with here. What it says is in $bin.log
+# beside this file (the last start's).
+here=\$(cd "\$(dirname "\$0")" && pwd)
+if [ "\$(id -u)" = 0 ]; then
+  exec runuser -u steamos -- "\$0" "\$@"
+fi
+export XDG_RUNTIME_DIR=\${XDG_RUNTIME_DIR:-/run/user/\$(id -u)}
+export DISPLAY=\${DISPLAY:-:1}
+export LD_PRELOAD=/opt/hybris/lib/libbionictls.so
+export LD_LIBRARY_PATH=/usr/local/lib/quest1-vk-steam:/opt/hybris/lib:/opt/steamvr/bin/linuxarm64
+export QUEST1_STEAMVR_COMPAT=1 QUEST1_VKSHIM_EMULATE=1
+export XR_RUNTIME_JSON=/opt/steamvr/steamxr_linuxarm64.json
+cd "\$here" && exec ./$bin $quest1 "\$@" > "\$here/$bin.log" 2>&1
+LAUNCHER
+  chmod +x "$out/$bin-quest1-steamos.sh"
 fi
 ls -lh "$out"

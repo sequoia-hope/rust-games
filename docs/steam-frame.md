@@ -25,6 +25,20 @@ surveys of retail units [C]; where only the community says so, it is marked.
   (Quest and Frame), a desktop OpenXR build that can be tested on a PC and
   streamed to a Frame from SteamVR, and a native Linux ARM64 build.
 
+## 2026-12-27, later: the native program draws with Vulkan
+
+The main risk above no longer decides anything for the native route:
+`pk_xr::vulkan` draws the eyes with Vulkan 1.1 and multiview, and
+Holodeck's Linux program uses it first and OpenGL ES second
+(`crates/engine/docs/DECISIONS.md`, D15). On the Quest 1 with SteamOS it
+runs under SteamVR 2.19.3 from Steam's library; the speed there (half
+the panels' rate at 0.7 of the recommended eye size) is that system's
+GPU sharing, the same for the APK in its Encore, and says nothing about
+a Frame's. For a Frame it leaves: run the arm64 folder there (`./holodeck`
+needs none of the Quest 1's launcher), read which graphics its first
+lines name and what `stats=1` says, and decide then whether the APK
+needs Vulkan too.
+
 ## 2026-12-27: the headset module builds for Linux (route B, begun)
 
 The owner is putting SteamOS on a Quest 1 with

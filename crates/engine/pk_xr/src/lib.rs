@@ -39,6 +39,8 @@ pub mod headset;
 mod manifest;
 #[cfg(target_os = "android")]
 mod runtime;
+#[cfg(target_os = "linux")]
+pub mod vulkan;
 
 /// The OpenXR bindings this crate speaks, for what a game does beyond it.
 #[cfg(any(target_os = "android", target_os = "linux"))]
@@ -53,6 +55,10 @@ pub(crate) fn note(s: &str) {
     #[cfg(not(target_os = "android"))]
     eprintln!("pk_xr: {s}");
 }
+
+/// The Vulkan bindings [`vulkan`] speaks.
+#[cfg(target_os = "linux")]
+pub use ash;
 
 /// The GLES bindings the contexts here are made for.
 #[cfg(not(target_arch = "wasm32"))]

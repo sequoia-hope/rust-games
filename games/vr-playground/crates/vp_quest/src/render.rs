@@ -15,6 +15,20 @@ use crate::mesh::Mesh;
 
 const COMMON: &str = include_str!("glsl/common.glsl");
 
+/// The programs' sources, each a vertex and a fragment stage after
+/// `COMMON`: one text for GLES and for Vulkan ([`crate::render_vk`]).
+pub(crate) const WORLD: [&str; 2] = [
+    include_str!("glsl/world.vert"),
+    include_str!("glsl/world.frag"),
+];
+pub(crate) const SKY: [&str; 2] = [include_str!("glsl/sky.vert"), include_str!("glsl/sky.frag")];
+
+/// A stage's whole source for Vulkan.
+#[cfg(target_os = "linux")]
+pub(crate) fn vulkan_source(vertex: bool, body: &str) -> String {
+    format!("{}{COMMON}{body}", pk_xr::vulkan::header(vertex))
+}
+
 /// How near the eyes see: a worn bucket is a few centimetres away.
 pub const NEAR: f32 = 0.03;
 
@@ -53,7 +67,7 @@ impl Default for Light {
 
 /// A mesh on the GPU.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct MeshId(usize);
+pub struct MeshId(pub(crate) usize);
 
 /// Draw-call and triangle counts recorded for one rendered frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -63,7 +77,26 @@ pub struct RenderStats {
 }
 
 /// Distance beyond which inactive areas' meshes and props are culled (m).
-const CULL_DISTANCE: f32 = 85.0;
+pub(crate) const CULL_DISTANCE: f32 = 85.0;
+
+/// Where a frame's meshes are kept on the GPU: this renderer, or its
+/// Vulkan twin (`render_vk`). What builds a scene takes this, so that it
+/// serves either.
+pub trait MeshStore {
+    fn upload(&mut self, m: &Mesh) -> Result<MeshId, String>;
+    /// Puts `m` in `id`'s place (the ink, which changes as it is drawn).
+    fn replace(&mut self, id: MeshId, m: &Mesh) -> Result<(), String>;
+}
+
+impl MeshStore for Renderer {
+    fn upload(&mut self, m: &Mesh) -> Result<MeshId, String> {
+        Renderer::upload(self, m)
+    }
+
+    fn replace(&mut self, id: MeshId, m: &Mesh) -> Result<(), String> {
+        Renderer::replace(self, id, m)
+    }
+}
 
 /// One thing drawn.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,18 +257,9 @@ impl Renderer {
             )
         };
         unsafe {
-            let world = pk_xr::gl::program(
-                &gl,
-                "world",
-                &src(true, include_str!("glsl/world.vert")),
-                &src(false, include_str!("glsl/world.frag")),
-            )?;
-            let sky = pk_xr::gl::program(
-                &gl,
-                "sky",
-                &src(true, include_str!("glsl/sky.vert")),
-                &src(false, include_str!("glsl/sky.frag")),
-            )?;
+            let world =
+                pk_xr::gl::program(&gl, "world", &src(true, WORLD[0]), &src(false, WORLD[1]))?;
+            let sky = pk_xr::gl::program(&gl, "sky", &src(true, SKY[0]), &src(false, SKY[1]))?;
             for p in [world, sky] {
                 if let Some(b) = gl.get_uniform_block_index(p, "Frame") {
                     gl.uniform_block_binding(p, b, 0);
@@ -327,7 +351,7 @@ impl Renderer {
     /// in this one ([`Portal`]).
     pub fn draw_portal(&mut self, f: &Frame, portal: Option<&Portal>) -> RenderStats {
         let gl = &self.gl;
-        let data = frame_data(f);
+        let data = frame_data(f, Mat4::IDENTITY);
         let cam = f.eyes.first().map_or(Vec3::ZERO, |e| e.pose.position);
         let visible = |it: &Item| {
             let p = it
@@ -440,12 +464,16 @@ impl Renderer {
 }
 
 /// The `Frame` block's floats (std140: mat4 is 16, vec4 is 4).
-const FRAME_FLOATS: usize = 4 * 16 + 2 * 4 + 6 * 4 + BLOBS * 4;
+pub(crate) const FRAME_FLOATS: usize = 4 * 16 + 2 * 4 + 6 * 4 + BLOBS * 4;
 
-fn frame_data(f: &Frame) -> Vec<f32> {
+/// `clip` turns GL's clip space, which the eyes' projections are in, into
+/// the one drawn in (the identity for GLES).
+pub(crate) fn frame_data(f: &Frame, clip: Mat4) -> Vec<f32> {
     let mut d = Vec::with_capacity(FRAME_FLOATS);
     let eye = |i: usize| f.eyes[i.min(f.eyes.len() - 1)];
-    let vp: Vec<Mat4> = (0..2).map(|i| eye(i).view_projection(NEAR)).collect();
+    let vp: Vec<Mat4> = (0..2)
+        .map(|i| clip * eye(i).view_projection(NEAR))
+        .collect();
     for m in &vp {
         d.extend_from_slice(&m.to_cols_array());
     }
@@ -476,4 +504,19 @@ fn frame_data(f: &Frame) -> Vec<f32> {
     }
     debug_assert_eq!(d.len(), FRAME_FLOATS);
     d
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_stage_compiles_for_vulkan() {
+        for (name, [vertex, fragment]) in [("world", WORLD), ("sky", SKY)] {
+            for (is_vertex, body) in [(true, vertex), (false, fragment)] {
+                let words = pk_xr::vulkan::spirv(name, is_vertex, &vulkan_source(is_vertex, body));
+                assert!(words.is_ok(), "{}", words.unwrap_err());
+            }
+        }
+    }
 }

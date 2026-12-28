@@ -66,11 +66,39 @@ frame back as the runtime got it. Holodeck's `holodeck` binary is a whole
 client (`games/holodeck/crates/hd_quest/src/app.rs`: one loop, and what
 Android and Linux each bring to it).
 
+### On Vulkan
+
+Where the runtime gives a GLES client nothing to draw into (below), or
+simply by choice: `pk_xr::vulkan`. `Headset::vulkan(app)` makes the
+session on a Vulkan device the runtime had its say in
+(`XR_KHR_vulkan_enable2`), and `vulkan::Eyes` is the eyes' swapchain
+with a render pass over both eyes (multiview), multisampled, foveated
+where the device can.
+
+```rust
+let (mut hs, gpu) = Headset::vulkan("my game")?;       // Headset<xr::Vulkan>
+let mut eyes = vulkan::Eyes::new(&hs, &gpu, &vulkan::EyesInfo::default())?;
+// ... pipelines for eyes.pass, eyes.samples ...
+let cmd = eyes.acquire()?;      // inside the pass, viewport and scissor set
+// ... gpu.device.cmd_draw(cmd, ...) ...
+eyes.submit()?;
+eyes.release()?;
+hs.end_frame(t, Space::Stage, Some((&eyes, &views)))?;
+```
+
+The rest of the loop is the one above. A renderer keeps one GLSL source
+for both graphics: `vulkan::shader::header` goes before a stage's text,
+`spirv` compiles it when the program starts, and each eye's matrix is
+multiplied by `clip()` (y down, depth 0 to 1; the winding stays). The
+playground's `vp_quest::render_vk` is a whole renderer on it. Linux
+only for now (the kit's DECISIONS, D15).
+
 ### A folder for the headset
 
 ```sh
 crates/engine/pk_xr/linux.sh --package <cargo package> --bin <name> \
-    --out <dir> [--arch aarch64|x86_64] [--assets <dir>] [--probe]
+    --out <dir> [--arch aarch64|x86_64] [--assets <dir>] [--probe] \
+    [--quest1-steamos "<options>"]
 ```
 
 The program built for a headset's processor (arm64 unless said), with a
@@ -87,12 +115,25 @@ Run `xr-probe` first on a headset. Beyond a session, a GLES client needs
 the runtime to be able to hand the GL driver its images: where the
 compositor is Vulkan's (SteamVR), the probe's four `GL sharing:` lines
 must all say *listed*. On a Quest 1 with SteamOS two do not, and a
-native client stops at its swapchain; the APK runs there instead, in
-that system's own Android layer (`docs/DECISIONS.md`, D14).
+native GLES client stops at its swapchain (`docs/DECISIONS.md`, D14): a
+client draws there on Vulkan.
+
+### On a Quest 1 running SteamOS
+
+A SteamVR client there needs that system's environment (its shim for
+Android's thread-local storage, its Vulkan in front of the Android
+driver's, SteamVR's manifest as the runtime). `--quest1-steamos
+"<options>"` writes `<name>-quest1-steamos.sh` into the folder: it sets
+that, starts the program with the options given (a smaller `scale=`,
+say) and then its own arguments, and keeps what the program says in
+`<name>.log` beside it. Start it over ssh, or add it to Steam's library
+as a non-Steam game. With nobody wearing the headset SteamVR shows 9
+frames a second: a frame rate read then says nothing (D15 has how it was
+measured, and the numbers).
 
 ## Not covered
 
-A runtime that takes Vulkan or desktop OpenGL only; Windows; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
+Vulkan on Android; a runtime that takes desktop OpenGL only; Windows; hand tracking; the Steam Frame controller's own interaction profile (its runtime maps Touch bindings onto it).
 
 ## Passthrough
 

@@ -40,7 +40,7 @@ use crate::view::{Eye, Fov, Pose};
 
 /// The GLES context a session is made on, current on this thread.
 #[cfg(target_os = "linux")]
-struct Gles {
+pub(crate) struct Gles {
     egl: crate::headless::Egl,
     display: egl::Display,
     config: egl::Config,
@@ -49,7 +49,7 @@ struct Gles {
 
 /// The GLES context a session is made on, current on this thread.
 #[cfg(target_os = "android")]
-struct Gles {
+pub(crate) struct Gles {
     egl: crate::egl_android::Egl,
     display: crate::egl_android::Handle,
     config: crate::egl_android::Handle,
@@ -98,7 +98,36 @@ struct Controls {
     grip: [xr::Space; 2],
 }
 
-pub struct Headset {
+/// What a session is made on, kept as long as it.
+pub(crate) enum Backing {
+    Gles(Box<Gles>),
+    /// Held, not used: the device must outlive the session.
+    #[cfg(target_os = "linux")]
+    Vulkan {
+        _device: std::sync::Arc<crate::vulkan::Gpu>,
+    },
+}
+
+/// The graphics a runtime's instance is asked for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Api {
+    Gles,
+    #[cfg(target_os = "linux")]
+    Vulkan,
+}
+
+/// A runtime's instance and what it said of itself.
+pub(crate) struct Runtime {
+    pub instance: xr::Instance,
+    pub system: xr::SystemId,
+    pub extensions: Vec<String>,
+    pub name: String,
+}
+
+/// The headset, its session drawn with `G`: OpenGL ES where nothing is
+/// said ([`Headset::new`]), or Vulkan (`Headset::vulkan`, in
+/// [`crate::vulkan`]). All but the making and the eyes is the same.
+pub struct Headset<G: xr::Graphics = xr::OpenGlEs> {
     /// The passthrough feature and its layer, once started (dropped before
     /// the session).
     passthrough: Option<(xr::Passthrough, xr::PassthroughLayerFB)>,
@@ -111,9 +140,9 @@ pub struct Headset {
     /// 2.19.3", "Monado(XRT) 25.0.0").
     pub runtime: String,
     pub instance: xr::Instance,
-    pub session: xr::Session<xr::OpenGlEs>,
+    pub session: xr::Session<G>,
     pub waiter: xr::FrameWaiter,
-    pub stream: xr::FrameStream<xr::OpenGlEs>,
+    pub stream: xr::FrameStream<G>,
     /// Seated space: its origin where the head was at the start (or the
     /// last recentre), its height unknown.
     pub local: xr::Space,
@@ -127,10 +156,10 @@ pub struct Headset {
     controls: Controls,
     events: xr::EventDataBuffer,
     /// The last field: dropped after the session made on it.
-    gles: Gles,
+    backing: Backing,
 }
 
-fn e<T, E: std::fmt::Display>(what: &str, r: Result<T, E>) -> Result<T, String> {
+pub(crate) fn e<T, E: std::fmt::Display>(what: &str, r: Result<T, E>) -> Result<T, String> {
     r.map_err(|e| format!("{what}: {e}"))
 }
 
@@ -280,7 +309,7 @@ unsafe fn session(
     }
 }
 
-impl Headset {
+impl Headset<xr::OpenGlEs> {
     /// The runtime, a GLES 3 context for it (current on this thread from
     /// here on), a session, its spaces and the controllers.
     ///
@@ -339,62 +368,134 @@ impl Headset {
                     .map_or(std::ptr::null(), |f| f as *const _)
             })
         };
-        let have = e("extensions", entry.enumerate_extensions())?;
-        if !have.khr_opengl_es_enable {
-            return Err("the runtime can't show OpenGL ES".into());
-        }
-        let extensions: Vec<String> = have
-            .names()
-            .iter()
-            .map(|n| {
-                String::from_utf8_lossy(n)
-                    .trim_end_matches('\0')
-                    .to_string()
-            })
-            .collect();
-        let mut ext = xr::ExtensionSet::default();
-        ext.khr_opengl_es_enable = true;
-        // Enabled where offered; it costs nothing until started.
-        ext.fb_passthrough = have.fb_passthrough;
-        #[cfg(target_os = "android")]
-        {
-            ext.khr_android_create_instance = true;
-        }
-        #[cfg(target_os = "linux")]
-        {
-            ext.mndx_egl_enable = true;
-        }
-        ext.ext_performance_settings = have.ext_performance_settings;
-        ext.fb_swapchain_update_state = have.fb_swapchain_update_state;
-        ext.fb_foveation = have.fb_foveation && have.fb_foveation_configuration;
-        ext.fb_foveation_configuration = ext.fb_foveation;
-        let info = xr::ApplicationInfo {
-            application_name: app.name,
-            application_version: app.version,
-            engine_name: "pk_xr",
-            engine_version: 1,
-            api_version: xr::Version::new(1, 0, 0),
-        };
-        let instance = e(
-            "xrCreateInstance",
-            entry.create_instance(&info, &ext, &[], platform),
-        )?;
-        let runtime = instance.properties().map_or_else(
-            |_| "?".into(),
-            |p| format!("{} {}", p.runtime_name, p.runtime_version),
-        );
-        note(&format!("the runtime is {runtime}"));
-        let system = e(
-            "xrGetSystem",
-            instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY),
-        )?;
+        let rt = runtime(&entry, platform, app, Api::Gles)?;
         // Asking is compulsory before a session.
         e(
             "graphics requirements",
-            instance.graphics_requirements::<xr::OpenGlEs>(system),
+            rt.instance.graphics_requirements::<xr::OpenGlEs>(rt.system),
         )?;
         // SAFETY: the context is current here and is kept in the headset.
-        let (session, waiter, stream) = unsafe { session(&instance, system, &g)? };
+        let (session, waiter, stream) = unsafe { session(&rt.instance, rt.system, &g)? };
+        let hs = Headset::assemble(rt, session, waiter, stream, Backing::Gles(Box::new(g)))?;
+        Ok((hs, gl))
+    }
+
+    /// A function of the GL extensions `glow` has no name for.
+    pub fn proc(&self, name: &str) -> Option<extern "system" fn()> {
+        match &self.backing {
+            Backing::Gles(g) => g.egl.get_proc_address(name),
+            #[cfg(target_os = "linux")]
+            Backing::Vulkan { .. } => None,
+        }
+    }
+
+    /// Ends the frame: shows the eyes' images drawn for `views`, or nothing
+    /// (when the runtime said not to render).
+    pub fn end_frame(
+        &mut self,
+        time: xr::Time,
+        space: Space,
+        shown: Option<(&Eyes, &[xr::View])>,
+    ) -> Result<(), String> {
+        self.end_with(
+            time,
+            space,
+            shown.map(|(eyes, views)| (&eyes.swapchain, eyes.w, eyes.h, views)),
+        )
+    }
+}
+
+/// The runtime's instance for `api`, with what this crate uses of it
+/// enabled where offered.
+pub(crate) fn runtime(
+    entry: &xr::Entry,
+    platform: &impl xr::PlatformInfo,
+    app: AppInfo,
+    api: Api,
+) -> Result<Runtime, String> {
+    let have = e("extensions", entry.enumerate_extensions())?;
+    let mut ext = xr::ExtensionSet::default();
+    match api {
+        Api::Gles => {
+            if !have.khr_opengl_es_enable {
+                return Err("the runtime can't show OpenGL ES".into());
+            }
+            ext.khr_opengl_es_enable = true;
+            #[cfg(target_os = "linux")]
+            {
+                ext.mndx_egl_enable = true;
+            }
+            // The eyes' sharpness by region: GLES's swapchain asks for it.
+            ext.fb_swapchain_update_state = have.fb_swapchain_update_state;
+            ext.fb_foveation = have.fb_foveation && have.fb_foveation_configuration;
+            ext.fb_foveation_configuration = ext.fb_foveation;
+        }
+        #[cfg(target_os = "linux")]
+        Api::Vulkan => {
+            if !have.khr_vulkan_enable2 {
+                return Err(format!(
+                    "the runtime offers no Vulkan session (XR_KHR_vulkan_enable2); \
+                     for graphics it offers: {}",
+                    graphics_offered(&have).join(" ")
+                ));
+            }
+            ext.khr_vulkan_enable2 = true;
+        }
+    }
+    let extensions: Vec<String> = have
+        .names()
+        .iter()
+        .map(|n| {
+            String::from_utf8_lossy(n)
+                .trim_end_matches('\0')
+                .to_string()
+        })
+        .collect();
+    // Enabled where offered; it costs nothing until started.
+    ext.fb_passthrough = have.fb_passthrough;
+    #[cfg(target_os = "android")]
+    {
+        ext.khr_android_create_instance = true;
+    }
+    ext.ext_performance_settings = have.ext_performance_settings;
+    let info = xr::ApplicationInfo {
+        application_name: app.name,
+        application_version: app.version,
+        engine_name: "pk_xr",
+        engine_version: 1,
+        api_version: xr::Version::new(1, 0, 0),
+    };
+    let instance = e(
+        "xrCreateInstance",
+        entry.create_instance(&info, &ext, &[], platform),
+    )?;
+    let name = instance.properties().map_or_else(
+        |_| "?".into(),
+        |p| format!("{} {}", p.runtime_name, p.runtime_version),
+    );
+    note(&format!("the runtime is {name}"));
+    let system = e(
+        "xrGetSystem",
+        instance.system(xr::FormFactor::HEAD_MOUNTED_DISPLAY),
+    )?;
+    Ok(Runtime {
+        instance,
+        system,
+        extensions,
+        name,
+    })
+}
+
+impl<G: xr::Graphics> Headset<G> {
+    /// The headset around a session just made: its spaces and the
+    /// controllers.
+    pub(crate) fn assemble(
+        rt: Runtime,
+        session: xr::Session<G>,
+        waiter: xr::FrameWaiter,
+        stream: xr::FrameStream<G>,
+        backing: Backing,
+    ) -> Result<Headset<G>, String> {
         let local = e(
             "xrCreateReferenceSpace",
             session.create_reference_space(xr::ReferenceSpaceType::LOCAL, xr::Posef::IDENTITY),
@@ -408,27 +509,24 @@ impl Headset {
                     .create_reference_space(xr::ReferenceSpaceType::STAGE, xr::Posef::IDENTITY)
                     .ok()
             });
-        let controls = e("the controllers", controls(&instance, &session))?;
-        Ok((
-            Headset {
-                passthrough: None,
-                passthrough_on: false,
-                extensions,
-                runtime,
-                instance,
-                session,
-                waiter,
-                stream,
-                local,
-                stage,
-                running: false,
-                focused: false,
-                controls,
-                events: xr::EventDataBuffer::new(),
-                gles: g,
-            },
-            gl,
-        ))
+        let controls = e("the controllers", controls(&rt.instance, &session))?;
+        Ok(Headset {
+            passthrough: None,
+            passthrough_on: false,
+            extensions: rt.extensions,
+            runtime: rt.name,
+            instance: rt.instance,
+            session,
+            waiter,
+            stream,
+            local,
+            stage,
+            running: false,
+            focused: false,
+            controls,
+            events: xr::EventDataBuffer::new(),
+            backing,
+        })
     }
 
     /// The runtime's space for `s` (the stage falls back to the local one).
@@ -437,11 +535,6 @@ impl Headset {
             Space::Stage => self.stage.as_ref().unwrap_or(&self.local),
             Space::Local => &self.local,
         }
-    }
-
-    /// A function of the GL extensions `glow` has no name for.
-    pub fn proc(&self, name: &str) -> Option<extern "system" fn()> {
-        self.gles.egl.get_proc_address(name)
     }
 
     /// The CPU's clocks held high (`busy`) or low; the GPU's high.
@@ -523,20 +616,26 @@ impl Headset {
         Ok((views, eyes))
     }
 
-    /// Ends the frame: shows the eyes' images drawn for `views`, or nothing
-    /// (when the runtime said not to render).
-    pub fn end_frame(
+    /// Ends a frame with nothing shown (the runtime said not to render):
+    /// `end_frame` with no eyes, whatever the session draws with.
+    pub fn skip_frame(&mut self, time: xr::Time, space: Space) -> Result<(), String> {
+        self.end_with(time, space, None)
+    }
+
+    /// Ends the frame: shows the images of this swapchain (of this width
+    /// and height) drawn for the views, or nothing.
+    pub(crate) fn end_with(
         &mut self,
         time: xr::Time,
         space: Space,
-        shown: Option<(&Eyes, &[xr::View])>,
+        shown: Option<(&xr::Swapchain<G>, i32, i32, &[xr::View])>,
     ) -> Result<(), String> {
         // The fields themselves, not `space()`: the stream is borrowed too.
         let space = match (space, &self.stage) {
             (Space::Stage, Some(s)) => s,
             _ => &self.local,
         };
-        let Some((eyes, views)) = shown else {
+        let Some((swapchain, width, height, views)) = shown else {
             return e(
                 "xrEndFrame",
                 self.stream.end(time, xr::EnvironmentBlendMode::OPAQUE, &[]),
@@ -544,10 +643,7 @@ impl Headset {
         };
         let rect = xr::Rect2Di {
             offset: xr::Offset2Di { x: 0, y: 0 },
-            extent: xr::Extent2Di {
-                width: eyes.w,
-                height: eyes.h,
-            },
+            extent: xr::Extent2Di { width, height },
         };
         let layers: Vec<_> = views
             .iter()
@@ -558,7 +654,7 @@ impl Headset {
                     .fov(v.fov)
                     .sub_image(
                         xr::SwapchainSubImage::new()
-                            .swapchain(&eyes.swapchain)
+                            .swapchain(swapchain)
                             .image_array_index(i as u32)
                             .image_rect(rect),
                     )
@@ -584,7 +680,7 @@ impl Headset {
                 // SAFETY: `CompositionLayerBase` is a transparent wrapper of
                 // the header every layer struct starts with; `raw` outlives
                 // the call.
-                let under: &xr::CompositionLayerBase<'_, xr::OpenGlEs> =
+                let under: &xr::CompositionLayerBase<'_, G> =
                     unsafe { &*(&raw as *const _ as *const xr::CompositionLayerBase<'_, _>) };
                 let eyes_layer =
                     eyes_layer.layer_flags(xr::CompositionLayerFlags::BLEND_TEXTURE_SOURCE_ALPHA);
@@ -718,7 +814,7 @@ impl Headset {
     }
 }
 
-fn controls(i: &xr::Instance, s: &xr::Session<xr::OpenGlEs>) -> xr::Result<Controls> {
+fn controls<G: xr::Graphics>(i: &xr::Instance, s: &xr::Session<G>) -> xr::Result<Controls> {
     let set = i.create_action_set("play", "Play", 0)?;
     macro_rules! pair {
         ($ty:ty, $name:literal, $label:literal) => {

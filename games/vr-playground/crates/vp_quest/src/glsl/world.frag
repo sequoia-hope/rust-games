@@ -1,14 +1,10 @@
-in vec3 v_world;
-in vec3 v_rel;
-in vec3 v_normal;
-in vec3 v_albedo;
-flat in int v_look;
+VARYING(0) in vec3 v_world;
+VARYING(1) in vec3 v_rel;
+VARYING(2) in vec3 v_normal;
+VARYING(3) in vec3 v_albedo;
+VARYING(4) flat in int v_look;
 
-uniform vec3 u_color;       // multiplies the albedo (linear)
-uniform vec4 u_tint;        // rgb: light added (highlights); a: opacity
-uniform float u_keep;       // 1: stays when the room fades (the orb, hands)
-
-out vec4 o_color;
+layout(location = 0) out vec4 o_color;
 
 // The looks (`mesh::Look`).
 #define PLAIN 0

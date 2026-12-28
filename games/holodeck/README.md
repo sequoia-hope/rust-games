@@ -69,29 +69,40 @@ Its arguments are `dev.txt`'s settings as `key=value` (a `dev.txt` in the
 folder it is started in is read too), and `assets=<dir>`, the folder of
 the recorded lines and sounds (`audio/` here): by default `audio` beside
 the program, else in the folder it is started in. It writes what the APK
-writes to logcat on standard error. The runtime must offer an OpenGL ES
-session on EGL (`XR_MNDX_egl_enable`: Monado does); if it does not, the
-first line says what it offers, and `cargo run -p pk_xr --example probe`
-lists everything about it.
+writes to logcat on standard error. It draws with Vulkan where the
+runtime gives a Vulkan session (1.1 with multiview), and else with
+OpenGL ES, on EGL (`XR_MNDX_egl_enable`: Monado has both); `gfx=vulkan`
+or `gfx=gles` asks for one and stops without it. `cargo run -p pk_xr
+--example probe` lists everything about a runtime.
 
 For a headset (arm64: SteamOS on a Quest 1, a Steam Frame),
 `./linux.sh` builds `dist/linux/holodeck-aarch64/`: the program, its
-`audio/` and `xr-probe`. Copy the folder over and run `./xr-probe` there
-first, then `./holodeck` from inside it; what the first says decides
-whether the second can draw (`docs/steam-frame.md` at the repo root).
-On a Quest 1 with SteamOS it cannot (2026-12-27: SteamVR gives the
-session and then no images, for want of a GL extension in Qualcomm's
-driver). There the game is the APK: `./quest.sh`, the APK copied to the
-headset's `~/Downloads`, added in that system's Encore and started from
-Steam's library, where it runs.
+`audio/`, `xr-probe` and `holodeck-quest1-steamos.sh`. Copy the folder
+over and run `./xr-probe` there first on a headset this has not met
+(`docs/steam-frame.md` at the repo root), then `./holodeck` from inside
+it.
+
+On a Quest 1 with SteamOS (2026-12-27) it draws, on Vulkan: OpenGL ES
+gets a session there and no images. Start `./holodeck-quest1-steamos.sh`
+(over ssh, or as a non-Steam game in Steam's library: "Holodeck
+(native)" on the owner's headset): it sets what a SteamVR client needs
+on that system, starts the game at `scale=0.7` and keeps its log in
+`holodeck.log` beside it; more options go after its name. At that size
+(1048 × 1164 an eye, 4 samples, foveated) it held 35 frames a second
+with the panels on, half their 72, which is that system's speed for this
+game: the APK in its Encore (`./quest.sh`, the APK copied to
+`~/Downloads`, added in Encore, started from Steam) costs the GPU about
+the same. Nobody has worn either yet; the sound and the controllers of
+the native one are untried.
 `./linux.sh --arch x86_64` is the same folder for a desktop.
 
 Without a headset: `frames=<n>` ends the run after that many frames and
 `shot=<file.png>` writes the last one's two eyes, read back from the
 runtime's own image, so a simulated headset will do (Monado's:
 `crates/engine/pk_xr/README.md`, *On Linux*). Tried that way only
-(2026-12-27): the picture is right, drawn each of the three ways; no
-controller has been in its hands, and it has drawn in no headset.
+(2026-12-27): the picture is right, drawn each of the three GLES ways
+and with Vulkan (the same scenes side by side, the doorway into a
+program among them); no controller has been in its hands.
 
 ## Without a headset
 
