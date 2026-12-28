@@ -51,6 +51,15 @@ and no OpenGL ES for a Linux program.
   only, the eyes need a Vulkan way to be drawn; the GL code that would
   need a twin is small (about 250 calls over `pk_xr` and three
   renderers).
+- **The first session on that headset:** `games/holodeck/linux.sh`
+  builds a folder for it (arm64). Copy it over (ssh, or the headset's
+  share), and as its docs have it for a native program, with SteamVR
+  running:
+  `XR_RUNTIME_JSON=/opt/steamvr/steamxr_linuxarm64.json steamvr-q1 ./xr-probe`
+  (`steamvr-q1` is that project's launcher, which gives a program its
+  Vulkan; untried here). Its output is the answer to the question
+  above; `./holodeck frames=600` the same way is the next step if it
+  lists `XR_MNDX_egl_enable`.
 - **Android APKs there** run through that project's own engine (Encore),
   not Lepton: an APK working in one says nothing about the other.
 

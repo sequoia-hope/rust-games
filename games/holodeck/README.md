@@ -74,6 +74,13 @@ session on EGL (`XR_MNDX_egl_enable`: Monado does); if it does not, the
 first line says what it offers, and `cargo run -p pk_xr --example probe`
 lists everything about it.
 
+For a headset (arm64: SteamOS on a Quest 1, a Steam Frame),
+`./linux.sh` builds `dist/linux/holodeck-aarch64/`: the program, its
+`audio/` and `xr-probe`. Copy the folder over and run `./xr-probe` there
+first, then `./holodeck` from inside it; what the first says decides
+whether the second can draw (`docs/steam-frame.md` at the repo root).
+`./linux.sh --arch x86_64` is the same folder for a desktop.
+
 Without a headset: `frames=<n>` ends the run after that many frames and
 `shot=<file.png>` writes the last one's two eyes, read back from the
 runtime's own image, so a simulated headset will do (Monado's:

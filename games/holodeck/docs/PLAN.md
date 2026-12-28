@@ -274,9 +274,10 @@ eyes, worn by nobody):
   (`docs/steam-frame.md`).
 - `frames=<n>` and, on Linux, `shot=<file.png>`: a test run that ends by
   itself and leaves its last frame as the runtime got it.
-- Not done: a build for the headsets' processor (arm64 Linux), the hands
-  on a runtime that is not a Quest's, and SteamVR's answer to what
-  graphics it offers a native program.
+- `linux.sh` builds it for the headsets' processor (arm64 Linux) into a
+  folder to copy over, with `xr-probe`; that program has run nowhere yet.
+- Not done: the hands on a runtime that is not a Quest's, and SteamVR's
+  answer to what graphics it offers a native program.
 
 **Known gaps**: walkers go round the pad while the shuttle is still
 coming down onto it; the pavilion's people have no voices; the watch's

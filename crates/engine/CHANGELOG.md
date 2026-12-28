@@ -30,6 +30,14 @@ migrate; notable additions too. Newest first.
 - **`cargo run -p pk_xr --example probe`**: the runtime's name, every
   extension, the graphics it offers, and, where a session comes up, the
   eyes' sizes, the swapchain's formats and the GL driver.
+- **`pk_xr/linux.sh`**, beside `apk.sh`: builds a client's Linux binary
+  for a headset's processor (`--arch aarch64`, the default) or a
+  desktop's into a folder to copy over, with its assets and, with
+  `--probe`, the probe as `xr-probe`. It cross-links with Zig
+  (cargo-zigbuild) against glibc 2.36, with Zig and ALSA's arm64
+  library fetched once into `~/.cache/pk_xr` and hash-checked; no
+  cross compiler or root is needed. The arm64 programs have run
+  nowhere yet.
 - Tried on Monado 25.0's simulated headset with NVIDIA's GLES
   (2026-12-27): Holodeck's frames arrive in the runtime's images, drawn
   each of the three ways. Not yet on a headset: no controller that takes
