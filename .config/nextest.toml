@@ -21,3 +21,10 @@ slow-timeout = { period = "60s", terminate-after = 5 }
 [[profile.default.overrides]]
 filter = 'package(mp_host) & binary(http)'
 retries = 2
+
+# vp_audio's start-up test holds AudioEngine::new to 50 ms of wall clock,
+# and a whole-workspace run on a busy machine goes over it (57 ms with the
+# load at 30 on 2026-12-28; it passes alone): retried for the same reason.
+[[profile.default.overrides]]
+filter = 'package(vp_audio) & test(s1_audio_engine_new_fast_and_sfx_while_pending)'
+retries = 2
