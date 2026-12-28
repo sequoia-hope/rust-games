@@ -138,7 +138,7 @@ quest1-bench.sh worn on                 # panels and cameras on, hand tracking o
 quest1-bench.sh run <folder> <bin> --seconds 24 \
     --press "left connected 30" --press "right moving 30" \
     --press "right stick-y 1 3 5" --press "right trigger 1 1 12" -- <the program's options>
-quest1-bench.sh apk <package>           # the same game as an APK in Encore, to compare
+quest1-bench.sh apk <package> --tags "<the app's log tags>"   # the same game as an APK in Encore, to compare
 ```
 
 `run` starts the program, hides SteamVR's dashboard (a session has the

@@ -603,6 +603,9 @@ Vulkan 1.1.128):
   -115 degrees) arrive; the picture of the last frame has both hands
   and the arc in it. The owner's real controllers, lying in the
   cameras' sight, read at the table's height (0.69 m) the same way.
+  - The APK has the same code and had the same fault in Encore, which
+    passes SteamVR's answer on: rebuilt, its log reads *located (the
+    position not vouched for)* for both simulated hands too.
   - What the bench needs of that system: the panels held on (unworn, no
     controller has a place), and its hand tracking off (with it on,
     controllers that lie still are given up for hands nobody shows, and
