@@ -23,6 +23,11 @@ png = "0.18"
 # `eglGetProcAddress` for the runtime.
 openxr = "0.22"
 libloading = "0.9"
+# The Vulkan way to draw the eyes (`src/vulkan`): the versions wgpu brings
+# into the workspace. naga turns the games' GLSL into SPIR-V as a program
+# starts.
+ash = "0.38"
+naga = { version = "29", features = ["glsl-in", "spv-out"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 # Without a loader library: the headset's own runtime, through the system

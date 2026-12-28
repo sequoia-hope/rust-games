@@ -57,7 +57,7 @@ a choice the code can't explain.
 | `crates/hd_quest/src/body.rs`, `bin/holodeck_quest_play.rs` | the scripted body and the tool that plays the game with it, a verb at a time; `playtests/*.txt` are whole runs, `tests/playthrough.rs` plays them |
 | `tools/`, `audio/` | the voices and sounds: how they are made (`tools/voices`), and what the APK carries (`audio/`) |
 | `quest.sh` | builds `dist/quest/holodeck.apk` (`--install` puts it on the headset) |
-| `linux.sh` | builds `dist/linux/holodeck-aarch64/` (the Linux program for a headset's processor, its sounds, `xr-probe`) |
+| `linux.sh` | builds `dist/linux/holodeck-aarch64/` (the Linux program for a headset's processor, its sounds, `xr-probe`, and the launcher for a Quest 1 running SteamOS) |
 
 ## Checks
 

@@ -5,15 +5,18 @@
 
 use std::time::{Duration, Instant};
 
-use glam::Vec3;
+use glam::{Vec3, Vec4};
 use glow::HasContext as _;
 use hd_sim::Beat;
 use pk_xr::dev::Settings;
 use pk_xr::headset::{AppInfo, Draw, Eyes, Headset, Space};
+use pk_xr::openxr as xr;
 use pk_xr::touch::{LEFT, RIGHT, Touch};
 use pk_xr::view::{Eye, Pose};
 use vp_quest::play::{controls, to_sim, to_xr};
-use vp_quest::render::{Frame, Renderer};
+use vp_quest::render::{Frame, Item, Light, MeshStore, Renderer};
+#[cfg(target_os = "linux")]
+use vp_quest::render_vk::VkRenderer;
 use vp_sim::Tuning;
 
 use crate::play::Play;
@@ -44,8 +47,10 @@ struct Host<'a> {
     /// msaa=, ffr=, eyes=msaa|multiview|each (the way the eyes are drawn,
     /// if the driver can: the others a headset other than a Quest may
     /// need), frames=<n> (stop after that many were shown; on Linux with
-    /// shot=<file.png>, the last one's two eyes as a picture), and any
-    /// of vp_sim's tuning numbers. On Android also
+    /// shot=<file.png>, the last one's two eyes as a picture), on Linux
+    /// gfx=vulkan|gles (what the eyes are drawn with: Vulkan where the
+    /// runtime has it, if nothing is said), and any of vp_sim's tuning
+    /// numbers. On Android also
     /// xr_loader=meta|khronos|system (the way to the runtime tried first).
     dev: Settings,
     /// The headset, its session made.
@@ -195,12 +200,246 @@ fn head_of(eyes: &[Eye]) -> Pose {
     }
 }
 
+/// What a frame shows, whichever way it is drawn.
+struct Scene<'a> {
+    stage: &'a Stage,
+    items: &'a [Item],
+    blobs: &'a [Vec4],
+    light: &'a Light,
+    blink: f32,
+    time: f32,
+}
+
+impl<'a> Scene<'a> {
+    fn frame(&self, eyes: &'a [Eye]) -> Frame<'a> {
+        Frame {
+            eyes,
+            items: self.items,
+            light: self.light,
+            fade: 0.0,
+            blink: self.blink,
+            passthrough: false,
+            time: self.time,
+            blobs: self.blobs,
+        }
+    }
+}
+
+/// The eyes' images and what draws into them: OpenGL ES, or Vulkan.
+trait Screen {
+    /// The graphics the headset's session is on.
+    type G: xr::Graphics;
+    /// Where the meshes are kept.
+    fn meshes(&mut self) -> &mut dyn MeshStore;
+    /// Takes the next image and draws `scene` into it, as `eyes` (the
+    /// left, the right) see it.
+    fn draw<'a>(&mut self, eyes: &'a [Eye], scene: &Scene<'a>) -> Result<(), String>;
+    /// The image just drawn: its width and height, and each eye's pixels
+    /// as the runtime gets them (RGBA, the top row first).
+    #[cfg(target_os = "linux")]
+    fn read(&mut self) -> Result<(u32, u32, [Vec<u8>; 2]), String>;
+    /// Gives the image to the runtime and ends the frame with it.
+    fn show(
+        &mut self,
+        hs: &mut Headset<Self::G>,
+        time: xr::Time,
+        space: Space,
+        views: &[xr::View],
+    ) -> Result<(), String>;
+    /// Before the program ends by itself.
+    fn close(&mut self) {}
+}
+
+/// The eyes on OpenGL ES: a Quest's own way, and a desktop's.
+struct GlScreen {
+    r: Renderer,
+    eyes: Eyes,
+}
+
+impl GlScreen {
+    fn new(hs: &Headset, gl: glow::Context, dev: &Settings) -> Result<GlScreen, String> {
+        // SAFETY: a query on the current context.
+        log(&unsafe { gl.get_parameter_string(glow::RENDERER) });
+        // Which of the two-eye extensions the driver has: the first thing to
+        // know on a headset this has not run on.
+        let mut multiview: Vec<&str> = gl
+            .supported_extensions()
+            .iter()
+            .filter(|e| e.contains("multiview"))
+            .map(String::as_str)
+            .collect();
+        multiview.sort_unstable();
+        log(&format!("multiview: {}", multiview.join(" ")));
+        // Both eyes at once where the driver can; else each on its own.
+        let all = [Draw::MultiviewMsaa, Draw::Multiview, Draw::EachEye];
+        let ways: Vec<Draw> = match dev.get("eyes").and_then(Draw::named) {
+            Some(first) => std::iter::once(first)
+                .chain(all.into_iter().filter(|d| *d != first))
+                .collect(),
+            None => all.to_vec(),
+        };
+        // SAFETY: the context is current.
+        let eyes = unsafe {
+            Eyes::drawn(
+                hs,
+                &gl,
+                dev.num("scale", 1.0),
+                dev.num("msaa", 4),
+                dev.num("ffr", 2),
+                &ways,
+            )?
+        };
+        log(&format!(
+            "{} × {} an eye, drawn {:?}",
+            eyes.w, eyes.h, eyes.draw
+        ));
+        // SAFETY: the context is current and stays so.
+        let r = unsafe { Renderer::new(gl, eyes.draw.views())? };
+        Ok(GlScreen { r, eyes })
+    }
+}
+
+impl Screen for GlScreen {
+    type G = xr::OpenGlEs;
+
+    fn meshes(&mut self) -> &mut dyn MeshStore {
+        &mut self.r
+    }
+
+    fn draw<'a>(&mut self, placed: &'a [Eye], scene: &Scene<'a>) -> Result<(), String> {
+        let (r, eyes) = (&mut self.r, &mut self.eyes);
+        eyes.acquire()?;
+        // Both eyes at once, or each in turn with its own view.
+        let each = eyes.draw == Draw::EachEye;
+        for k in 0..(if each { 2 } else { 1 }) {
+            let fbo = eyes.eye(k);
+            // SAFETY: the context is current; the framebuffer is this image's.
+            unsafe {
+                r.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
+                r.gl.viewport(0, 0, eyes.w, eyes.h);
+            }
+            let seen = if each {
+                &placed[k.min(placed.len() - 1)..][..1]
+            } else {
+                placed
+            };
+            let portal = scene.stage.portal(seen, eyes.w, eyes.h);
+            r.draw_portal(&scene.frame(seen), portal.as_ref());
+            // SAFETY: as above. The depth never leaves the GPU's tiles.
+            unsafe {
+                r.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
+            }
+        }
+        // SAFETY: as above.
+        unsafe { r.gl.flush() };
+        Ok(())
+    }
+
+    #[cfg(target_os = "linux")]
+    fn read(&mut self) -> Result<(u32, u32, [Vec<u8>; 2]), String> {
+        let (gl, eyes) = (&self.r.gl, &self.eyes);
+        // SAFETY: the context is current; the image is still ours.
+        let both = unsafe { [eyes.read(gl, 0)?, eyes.read(gl, 1)?] };
+        Ok((eyes.w as u32, eyes.h as u32, both))
+    }
+
+    fn show(
+        &mut self,
+        hs: &mut Headset,
+        time: xr::Time,
+        space: Space,
+        views: &[xr::View],
+    ) -> Result<(), String> {
+        self.eyes.release()?;
+        hs.end_frame(time, space, Some((&self.eyes, views)))
+    }
+
+    fn close(&mut self) {
+        // SAFETY: the context is current; nothing is drawn after this.
+        unsafe { self.eyes.delete(&self.r.gl) };
+    }
+}
+
+/// The eyes on Vulkan: what SteamVR takes of a native program on a
+/// Quest 1 (the kit's DECISIONS, D14 and D15).
+#[cfg(target_os = "linux")]
+struct VkScreen {
+    /// Before the eyes: its pipelines are made for their pass.
+    r: VkRenderer,
+    eyes: pk_xr::vulkan::Eyes,
+}
+
+#[cfg(target_os = "linux")]
+impl VkScreen {
+    fn new(
+        hs: &Headset<xr::Vulkan>,
+        gpu: &std::sync::Arc<pk_xr::vulkan::Gpu>,
+        dev: &Settings,
+    ) -> Result<VkScreen, String> {
+        log(&gpu.name);
+        let mut info = pk_xr::vulkan::EyesInfo::default();
+        info.scale = dev.num("scale", 1.0);
+        info.samples = dev.num("msaa", 4);
+        info.foveation = dev.num("ffr", 2);
+        info.readable = dev.get("shot").is_some();
+        let eyes = pk_xr::vulkan::Eyes::new(hs, gpu, &info)?;
+        log(&format!(
+            "{} × {} an eye, drawn with Vulkan",
+            eyes.w, eyes.h
+        ));
+        let r = VkRenderer::new(&eyes)?;
+        Ok(VkScreen { r, eyes })
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Screen for VkScreen {
+    type G = xr::Vulkan;
+
+    fn meshes(&mut self) -> &mut dyn MeshStore {
+        &mut self.r
+    }
+
+    fn draw<'a>(&mut self, placed: &'a [Eye], scene: &Scene<'a>) -> Result<(), String> {
+        let cmd = self.eyes.acquire()?;
+        let portal = scene.stage.portal(placed, self.eyes.w, self.eyes.h);
+        self.r
+            .draw_portal(cmd, &self.eyes, &scene.frame(placed), portal.as_ref());
+        self.eyes.submit()
+    }
+
+    fn read(&mut self) -> Result<(u32, u32, [Vec<u8>; 2]), String> {
+        let both = [self.eyes.read(0)?, self.eyes.read(1)?];
+        Ok((self.eyes.w as u32, self.eyes.h as u32, both))
+    }
+
+    fn show(
+        &mut self,
+        hs: &mut Headset<xr::Vulkan>,
+        time: xr::Time,
+        space: Space,
+        views: &[xr::View],
+    ) -> Result<(), String> {
+        self.eyes.release()?;
+        hs.end_frame(time, space, Some((&self.eyes, views)))
+    }
+}
+
+/// What the loop is given besides the headset and its screen.
+struct Setup<'a> {
+    dev: Settings,
+    read: ReadAsset,
+    quit: Box<dyn FnMut(Duration) -> bool + 'a>,
+    tuning: Tuning,
+    first: Option<Beat>,
+}
+
 fn run(host: Host) -> Result<(), String> {
     let Host {
         dev,
         headset,
         read,
-        mut quit,
+        quit,
     } = host;
     let mut tuning = Tuning::default();
     let known = [
@@ -213,6 +452,7 @@ fn run(host: Host) -> Result<(), String> {
         "eyes",
         "frames",
         "shot",
+        "gfx",
     ];
     let unknown = tuning.apply(
         dev.0
@@ -237,53 +477,56 @@ fn run(host: Host) -> Result<(), String> {
         name: "Holodeck",
         version: 1,
     };
-    let (mut hs, gl) = headset(info)?;
-    log(&format!("the runtime is {}", hs.runtime));
-    // SAFETY: a query on the current context.
-    log(&unsafe { gl.get_parameter_string(glow::RENDERER) });
-    // Which of the two-eye extensions the driver has: the first thing to
-    // know on a headset this has not run on.
-    let mut multiview: Vec<&str> = gl
-        .supported_extensions()
-        .iter()
-        .filter(|e| e.contains("multiview"))
-        .map(String::as_str)
-        .collect();
-    multiview.sort_unstable();
-    log(&format!("multiview: {}", multiview.join(" ")));
-    // SAFETY: the context is current.
-    // Both eyes at once where the driver can; else each on its own.
-    let all = [Draw::MultiviewMsaa, Draw::Multiview, Draw::EachEye];
-    let ways: Vec<Draw> = match dev.get("eyes").and_then(Draw::named) {
-        Some(first) => std::iter::once(first)
-            .chain(all.into_iter().filter(|d| *d != first))
-            .collect(),
-        None => all.to_vec(),
-    };
-    let mut eyes = unsafe {
-        Eyes::drawn(
-            &hs,
-            &gl,
-            dev.num("scale", 1.0),
-            dev.num("msaa", 4),
-            dev.num("ffr", 2),
-            &ways,
-        )?
-    };
-    log(&format!(
-        "{} × {} an eye, drawn {:?}; {}",
-        eyes.w,
-        eyes.h,
-        eyes.draw,
-        if hs.stage.is_some() {
-            "standing in the play area"
-        } else {
-            "no play area: seated, eyes taken as 1.6 m up"
+    // On Linux, Vulkan where the runtime and the GPU have it: it is what a
+    // runtime with a Vulkan compositor takes without the GL driver's help.
+    #[cfg(target_os = "linux")]
+    if dev.get("gfx") != Some("gles") {
+        match Headset::vulkan(info) {
+            Ok((hs, gpu)) => {
+                log(&format!("the runtime is {}", hs.runtime));
+                let screen = VkScreen::new(&hs, &gpu, &dev)?;
+                drop(gpu);
+                let setup = Setup {
+                    dev,
+                    read,
+                    quit,
+                    tuning,
+                    first,
+                };
+                return play_on(hs, screen, setup);
+            }
+            Err(e) if dev.get("gfx") == Some("vulkan") => return Err(e),
+            Err(e) => log(&format!("not on Vulkan ({e}): on OpenGL ES")),
         }
-    ));
-    // SAFETY: the context is current and stays so.
-    let mut r = unsafe { Renderer::new(gl, eyes.draw.views())? };
-    let mut stage = Stage::new(&mut r)?;
+    }
+    let (hs, gl) = headset(info)?;
+    log(&format!("the runtime is {}", hs.runtime));
+    let screen = GlScreen::new(&hs, gl, &dev)?;
+    let setup = Setup {
+        dev,
+        read,
+        quit,
+        tuning,
+        first,
+    };
+    play_on(hs, screen, setup)
+}
+
+/// The game, on a headset and its screen, until the session ends.
+fn play_on<S: Screen>(mut hs: Headset<S::G>, mut screen: S, setup: Setup) -> Result<(), String> {
+    let Setup {
+        dev,
+        read,
+        mut quit,
+        tuning,
+        first,
+    } = setup;
+    log(if hs.stage.is_some() {
+        "standing in the play area"
+    } else {
+        "no play area: seated, eyes taken as 1.6 m up"
+    });
+    let mut stage = Stage::new(screen.meshes())?;
     let mut audio = vp_audio::AudioEngine::with_clip_slots(hd_sim::lines::LINES.len());
     let mut play = Play::new(tuning);
     // The recorded lines, from what the app carries (`audio/`), decoded on a
@@ -372,50 +615,25 @@ fn run(host: Host) -> Result<(), String> {
         let t1 = Instant::now();
 
         if !state.should_render {
-            hs.end_frame(now, space, None)?;
+            hs.skip_frame(now, space)?;
             continue;
         }
         // The eyes as located, without the lift (it is in the poses given
         // to the game) and placed by the rig.
         let placed_eyes = Eye::placed(to_xr(play.rig), &located);
-        let (items, blobs) = stage.frame(&mut r, &play)?;
+        let (items, blobs) = stage.frame(screen.meshes(), &play)?;
         let light = stage::light(&play);
-        eyes.acquire()?;
-        // Both eyes at once, or each in turn with its own view.
-        let each = eyes.draw == Draw::EachEye;
-        for k in 0..(if each { 2 } else { 1 }) {
-            let fbo = eyes.eye(k);
-            // SAFETY: the context is current; the framebuffer is this image's.
-            unsafe {
-                r.gl.bind_framebuffer(glow::FRAMEBUFFER, Some(fbo));
-                r.gl.viewport(0, 0, eyes.w, eyes.h);
-            }
-            let seen = if each {
-                &placed_eyes[k.min(placed_eyes.len() - 1)..][..1]
-            } else {
-                &placed_eyes[..]
-            };
-            let portal = stage.portal(seen, eyes.w, eyes.h);
-            r.draw_portal(
-                &Frame {
-                    eyes: seen,
-                    items: &items,
-                    light: &light,
-                    fade: 0.0,
-                    blink: play.blink(),
-                    passthrough: false,
-                    time: play.time,
-                    blobs: &blobs,
-                },
-                portal.as_ref(),
-            );
-            // SAFETY: as above. The depth never leaves the GPU's tiles.
-            unsafe {
-                r.gl.invalidate_framebuffer(glow::FRAMEBUFFER, &[glow::DEPTH_ATTACHMENT]);
-            }
-        }
-        // SAFETY: as above.
-        unsafe { r.gl.flush() };
+        screen.draw(
+            &placed_eyes,
+            &Scene {
+                stage: &stage,
+                items: &items,
+                blobs: &blobs,
+                light: &light,
+                blink: play.blink(),
+                time: play.time,
+            },
+        )?;
         #[cfg(target_os = "linux")]
         if frames > 0
             && shown + 1 >= frames
@@ -423,25 +641,17 @@ fn run(host: Host) -> Result<(), String> {
         {
             // A test run's last frame as a picture: both eyes as the
             // runtime gets them, the left one first.
-            // SAFETY: the context is current; the image is still ours.
-            let both = unsafe { (eyes.read(&r.gl, 0)?, eyes.read(&r.gl, 1)?) };
-            let row = eyes.w as usize * 4;
-            let side: Vec<u8> = both
-                .0
+            let (w, h, both) = screen.read()?;
+            let row = w as usize * 4;
+            let side: Vec<u8> = both[0]
                 .chunks(row)
-                .zip(both.1.chunks(row))
+                .zip(both[1].chunks(row))
                 .flat_map(|(l, r)| l.iter().chain(r).copied())
                 .collect();
-            pk_xr::headless::save_png(
-                std::path::Path::new(path),
-                eyes.w as u32 * 2,
-                eyes.h as u32,
-                &side,
-            )?;
+            pk_xr::headless::save_png(std::path::Path::new(path), w * 2, h, &side)?;
             log(&format!("the last frame's eyes are in {path}"));
         }
-        eyes.release()?;
-        hs.end_frame(now, space, Some((&eyes, &views)))?;
+        screen.show(&mut hs, now, space, &views)?;
         shown += 1;
         if frames > 0 && shown >= frames {
             log(&format!("{shown} frames shown: the test run ends"));
@@ -459,8 +669,10 @@ fn run(host: Host) -> Result<(), String> {
             stats = Stats::default();
         }
     }
-    // SAFETY: the context is current; nothing is drawn after this.
-    unsafe { eyes.delete(&r.gl) };
+    // What was made on the session goes before it does.
+    screen.close();
+    drop(screen);
+    drop(hs);
     Ok(())
 }
 

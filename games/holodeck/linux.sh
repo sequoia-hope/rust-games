@@ -16,4 +16,5 @@ exec "$here/../../crates/engine/pk_xr/linux.sh" \
   --out "$here/dist/linux/holodeck-$arch" \
   --assets "$here/audio" \
   --probe \
+  --quest1-steamos "scale=0.7" \
   "$@"

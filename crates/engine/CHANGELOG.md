@@ -6,6 +6,44 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_xr: the eyes on Vulkan, on Linux (additive, 2026-12-27)
+
+What a native program needs on a Quest 1 running SteamOS, where SteamVR
+cannot give Qualcomm's GL driver its images (D14), and what every APK
+reported working on a Steam Frame draws with. Android is as it was.
+
+- **`Headset` has a graphics parameter, OpenGL ES by default:**
+  `Headset<G: xr::Graphics = xr::OpenGlEs>`. `Headset` alone still names
+  the one there was, and `Headset::new`, `open`, `proc` and
+  `end_frame(time, space, Option<(&Eyes, &[xr::View])>)` are its own, so
+  a client's code does not change. Everything else (`poll`,
+  `begin_frame`, `locate`, `touch`, `rumble`, passthrough) is on every
+  `Headset<G>`. New on all of them: `skip_frame(time, space)`, a frame
+  ended with nothing drawn (`end_frame(.., None)` without naming an
+  `Eyes` type).
+- **`pk_xr::vulkan`** (Linux): `Headset::vulkan(app)` gives a
+  `Headset<xr::Vulkan>` and its `Arc<Gpu>` (the instance and device the
+  runtime asked for, through `XR_KHR_vulkan_enable2`; Vulkan 1.1 with
+  multiview is the least it takes). `Eyes::new(&hs, &gpu, &EyesInfo)` is
+  the eyes' swapchain and its render pass: both eyes in one pass
+  (multiview), multisampled into the swapchain's image, foveated where
+  the device has `VK_EXT_fragment_density_map`. `acquire()` gives the
+  frame's command buffer inside the pass, `submit()` and `release()` end
+  it, `read(eye)` gives a test run its picture, and
+  `hs.end_frame(time, space, Some((&eyes, &views)))` shows it.
+- **`pk_xr::vulkan::shader`**: one GLSL source for both graphics.
+  `header(vertex)` is what goes before a stage's text for Vulkan
+  (`VULKAN` defined, `VIEW` for the eye, `VARYING(n)` for a location),
+  `spirv(name, vertex, source)` compiles it at program start (naga), and
+  `clip()` is the matrix that makes a GL projection Vulkan's.
+- **`pk_xr::ash`** is the Vulkan binding the module speaks, for a
+  renderer's pipelines.
+- **`linux.sh --quest1-steamos "<options>"`** also writes
+  `<name>-quest1-steamos.sh` into an arm64 folder: the program started
+  with the environment a SteamVR client needs on that system.
+- New dependencies on Linux only: `ash` 0.38 and `naga` 29 (GLSL in,
+  SPIR-V out), both already in the workspace's lock for wgpu.
+
 ### pk_xr: an EGL that is not the whole of EGL (2026-12-27)
 
 Found on a Quest 1 running SteamOS (Quest1-SteamOS), the first headset

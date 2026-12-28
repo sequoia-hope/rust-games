@@ -480,3 +480,73 @@ client.
   native program on this headset, and what every APK reported working
   on a Frame uses. It waits for a Frame's own answer to the probe: if
   GLES draws there, Vulkan buys only the Quest 1, which the APK serves.
+
+## D15 (2026-12-27). pk_xr: a Vulkan way to draw the eyes, on Linux
+
+D14 left it undecided until a Frame answered. The owner asked for the
+native program on the Quest 1 now, and that is the one way there; it is
+also what removes the main risk `docs/steam-frame.md` names (no GLES
+client is known to draw on a Frame). So it is built, beside OpenGL ES
+and not in its place.
+
+- **`Headset<G>`, OpenGL ES by default.** The session, the frame stream
+  and a swapchain carry their graphics in the type; everything else in
+  the module does not care. A default parameter keeps every client's
+  `Headset` meaning what it meant. The graphics-specific half is small:
+  how the session is made and which `Eyes` `end_frame` takes.
+- **The runtime makes the device.** `XR_KHR_vulkan_enable2`: the runtime
+  is handed our create-infos and adds what it needs, so nothing here
+  lists SteamVR's extensions. Refused below Vulkan 1.1 or without
+  multiview: one pass for both eyes is the only way written.
+- **`ash` and `naga`, not wgpu.** wgpu cannot be given a runtime's
+  instance and device together with multiview and a multisampled
+  resolve into somebody else's image without its unstable half. The raw
+  binding is some 1000 lines for the session and the eyes. Both crates
+  were already built for every game (wgpu's own dependencies), so the
+  lock did not grow.
+- **One shader source.** A renderer's GLSL stays one text: a header per
+  graphics turns the few differences into macros (`VARYING`, the eye's
+  index, the loose uniforms of a draw becoming a push-constant block).
+  naga compiles it when the program starts, 4 stages in well under a
+  frame's time, which keeps a shader compiler out of the build. naga's
+  GLSL has no `gl_ViewIndex`: the header declares a stand-in vertex
+  input and `spirv()` rebinds it to the built-in.
+- **Clip space is fixed on the CPU.** `clip()` flips y and halves depth
+  into 0..1, multiplied into each eye's matrix. The picture is then the
+  right way up with the winding it had: front faces stay
+  counter-clockwise (the first try reversed them and drew rooms
+  inside out).
+- **A game's renderer is its own.** The playground's is
+  `vp_quest::render_vk` (four pipelines, the same draw order and the
+  portal's scissor and depth clear), behind a `MeshStore` trait the
+  scene code uploads through, so `draw.rs` and Holodeck's stage do not
+  know which one they fill. Holodeck's loop takes a `Screen`; on Linux
+  it tries Vulkan first and falls back to OpenGL ES (`gfx=` says which).
+
+**On the Quest 1 with SteamOS** (2026-12-27, SteamVR 2.19.3, Adreno 540,
+Vulkan 1.1.128):
+
+- It draws: a session, 1496 × 1664 an eye recommended, format
+  `R8G8B8A8_SRGB`, depth `X8_D24`, 4 samples, both eyes read back from
+  SteamVR's own image and right. Started from Steam's library as a
+  non-Steam shortcut on the launcher `linux.sh` writes.
+- `VK_EXT_fragment_density_map` is there, on images that are not
+  subsampled, and the picture shows it (coarse toward the edges); it
+  buys 3 to 5 ms of some 25.
+- **Speed, with the panels on** (nobody wearing it: that system's bench
+  drop-in, `QUEST1_IGNORE_PROX=1` for Monado; without it SteamVR shows 9
+  frames a second and every number is meaningless). Holodeck's first
+  scene, 4 samples, foveation 2: 0.82 of the recommended size
+  (1228 × 1364) 24 to 29 frames a second; 0.7 (1048 × 1164) a steady 35,
+  half the panels' 72; 0.6 no better (37). SteamVR counts 23 to 33 ms of
+  GPU a frame at every size: its compositor and Monado's warp share the
+  GPU each refresh, and what is left does not fit a frame in one. The
+  APK in Encore, on Qualcomm's own GLES at 1216 × 1344, is counted
+  20 ms. So half rate is this system's speed for this game either way,
+  and Holodeck's launcher there starts it at 0.7.
+- Not known: the sound (the program said nothing against it), the
+  controllers in a hand, how it looks through the lenses.
+
+**Not done.** Vulkan on Android (the module is Linux's; an APK that
+draws with Vulkan is the next step if a Frame wants one); a scale that
+follows the measured frame time; the other games' renderers.
