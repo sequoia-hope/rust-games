@@ -22,7 +22,10 @@ pub fn build(b: &mut Builder) {
     // The slab, a finger proud of the yard, and the apron down from the door.
     let floor = paint(Look::Slab, 158, 156, 150);
     // In two: the lounge's half is under its boards, and needs no detail.
-    for (z0, z1, cell) in [(-WALL, PARTITION, 0.25), (PARTITION, DEPTH + WALL, 2.0)] {
+    for (z0, z1, cell) in [
+        (-WALL, PARTITION + 0.1, 0.25),
+        (PARTITION + 0.1, DEPTH + WALL, 2.0),
+    ] {
         b.slab(
             [0.0, -0.25, 0.5 * (z0 + z1)],
             [2.0 * out, 0.5, z1 - z0],
@@ -129,7 +132,7 @@ pub fn build(b: &mut Builder) {
         &[gap],
         paint(Look::Plain, 112, 130, 106),
     );
-    for x in [gap[0] - 0.04, gap[1] + 0.04] {
+    for x in [gap[0] + 0.035, gap[1] - 0.035] {
         b.stand(
             [x, 0.0, PARTITION],
             [0.08, PASSAGE_HEIGHT + 0.08, 0.26],
@@ -137,7 +140,7 @@ pub fn build(b: &mut Builder) {
         );
     }
     b.slab(
-        [PASSAGE_X, PASSAGE_HEIGHT + 0.04, PARTITION],
+        [PASSAGE_X, PASSAGE_HEIGHT - 0.035, PARTITION],
         [PASSAGE_WIDTH, 0.08, 0.26],
         OAK,
     );
