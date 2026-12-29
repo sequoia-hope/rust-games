@@ -42,7 +42,7 @@ headset must be in developer mode; the app is in the library under
 | Right grip, held | Crawl: a third of the speed |
 | A | Stand or ride |
 | B | Steering mode: skid, front, four-wheel |
-| X | The next spot: workshop, yard, lounge, then the test pad's start, ramp, ledges, rocks, bumps, wall |
+| X | The next spot: workshop, yard, lounge, rock garden, forest road, grove, highway gate, then the test pad's start, ramp, ledges, rocks, bumps, wall |
 | Y | Back to the spot |
 | Menu | Pause |
 | Right stick, left or right | Turn 30° |

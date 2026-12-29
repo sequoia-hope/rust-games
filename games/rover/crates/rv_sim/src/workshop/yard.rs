@@ -1,5 +1,6 @@
-//! The yard: a levelled pad of decomposed granite, fenced, with a covered
-//! bench, a container, stacks of things kept in case, and robots.
+//! The yard: a rounded pad of decomposed granite in front of the workshop
+//! and down its sides, with a covered bench, a container, stacks of things
+//! kept in case, and robots. The forest starts at its edge.
 
 use super::*;
 use rapier3d::math::Rotation;
@@ -8,43 +9,9 @@ use std::f32::consts::{FRAC_PI_2, PI};
 
 use crate::parts::V;
 
-/// The ground's height: level but not flat, worn into two shallow ruts from
-/// the door to the gate, and banked up at the fence.
+/// The ground's height: the land's.
 pub fn height(x: f32, z: f32) -> f32 {
-    let out = HALF_WIDTH + WALL;
-    // Flat beside the building and under it.
-    let dx = (x.abs() - out).max(0.0);
-    let dz = (-WALL - APRON - z).max(z - DEPTH - WALL).max(0.0);
-    let away = ((dx * dx + dz * dz).sqrt() / 1.5).min(1.0);
-    let lumps = 0.022 * (0.9 * x + 1.3).sin() * (0.7 * z + 0.4).cos()
-        + 0.012 * (2.3 * x - 1.7 * z).sin() * (1.1 * z).cos();
-    // The way to the gate, and its ruts either side.
-    let way = rut_middle(z);
-    let rut = |side: f32| {
-        let d = (x - way - side * 0.75) / 0.32;
-        (-d * d).exp()
-    };
-    let worn = if z < 0.0 {
-        0.035 * (rut(-1.0) + rut(1.0))
-    } else {
-        0.0
-    };
-    let edge = (x.abs() - (YARD_HALF - 1.6))
-        .max(YARD_Z[0] + 1.6 - z)
-        .max(z - (YARD_Z[1] - 1.6))
-        .max(0.0);
-    let gate = (-((x - GATE_X) / 2.6).powi(2)).exp();
-    let bank = 0.16 * edge * (1.0 - if z < YARD_Z[0] + 1.7 { gate } else { 0.0 });
-    YARD + away * (lumps - worn) + bank
-}
-
-/// The gate to the road, in the far fence: its middle (x) and half width.
-pub const GATE_X: f32 = 5.5;
-const GATE_HALF: f32 = 2.1;
-
-fn rut_middle(z: f32) -> f32 {
-    let t = ((-z - 3.0) / 17.0).clamp(0.0, 1.0);
-    DOOR_X + (GATE_X - DOOR_X) * t * t * (3.0 - 2.0 * t)
+    land::height(x, z)
 }
 
 /// `at` on the ground.
@@ -53,43 +20,19 @@ fn on(x: f32, z: f32) -> V {
 }
 
 pub fn build(b: &mut Builder) {
-    let (nx, nz) = (65, 85);
-    let size = [2.0 * YARD_HALF, YARD_Z[1] - YARD_Z[0]];
-    let mid = 0.5 * (YARD_Z[0] + YARD_Z[1]);
-    let mut heights = Vec::with_capacity(nx * nz);
-    for iz in 0..nz {
-        for ix in 0..nx {
-            let x = (ix as f32 / (nx - 1) as f32 - 0.5) * size[0];
-            let z = mid + (iz as f32 / (nz - 1) as f32 - 0.5) * size[1];
-            // Under the slab and the apron it stays out of their way.
-            let under = x.abs() < HALF_WIDTH && z > 0.0 && z < DEPTH;
-            heights.push(height(x, z) - if under { 0.1 } else { 0.0 });
-        }
-    }
-    b.field(
-        [0.0, 0.0, mid],
-        nx,
-        nz,
-        size,
-        heights,
-        paint(Look::Gravel, 176, 152, 116),
-    );
-
-    fence(b);
-
     // The robots being worked on.
     b.at(on(-7.4, -6.4), -0.7, robots::explorer);
     b.at(on(5.6, -4.6), 0.75, robots::walker);
-    b.at(on(-9.8, -14.2), -1.1, robots::digger);
-    b.at(on(9.4, -8.6), 0.9, robots::on_the_hoist);
+    b.at(on(-6.4, -11.4), -1.1, robots::digger);
+    b.at(on(10.4, -3.0), 0.9, robots::on_the_hoist);
     b.at(on(1.15, -0.85), 0.35, robots::little_one);
 
-    b.at(on(9.6, -14.8), -0.12, canopy);
-    b.at(on(-12.8, -4.0), 0.0, container);
-    b.at(on(12.6, 2.0), 0.0, tank);
+    b.at(on(7.6, -10.6), -0.12, canopy);
+    b.at(on(-10.6, 1.0), 0.0, container);
+    b.at(on(-8.0, 8.6), 0.0, tank);
     stacks(b);
     lamp_post(b, on(-4.6, -12.4));
-    lamp_post(b, on(12.9, -4.6));
+    lamp_post(b, on(11.6, -7.2));
 
     // A bench by the person door, and pots.
     b.at(on(4.6, -0.62), PI, |b| {
@@ -99,61 +42,6 @@ pub fn build(b: &mut Builder) {
         }
     });
     b.at(on(2.35, -0.62), 0.4, |b| lounge::plant(b, 0.9));
-}
-
-fn fence(b: &mut Builder) {
-    let post = paint(Look::Wood, 132, 112, 90);
-    let rail = paint(Look::Wood, 158, 136, 110);
-    let run = |b: &mut Builder, a: [f32; 2], c: [f32; 2]| {
-        let d = ((c[0] - a[0]).powi(2) + (c[1] - a[1]).powi(2)).sqrt();
-        let n = (d / 2.6).round().max(1.0) as usize;
-        let at = |k: usize| {
-            let t = k as f32 / n as f32;
-            on(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t)
-        };
-        for k in 0..=n {
-            let p = at(k);
-            b.stand([p[0], p[1] - 0.2, p[2]], [0.14, 1.4, 0.14], post);
-            if k < n {
-                let q = at(k + 1);
-                for y in [0.3, 0.68, 1.05] {
-                    b.beam(
-                        [p[0], p[1] + y, p[2]],
-                        [q[0], q[1] + y, q[2]],
-                        0.05,
-                        0.13,
-                        rail,
-                    );
-                }
-            }
-        }
-    };
-    let (x, [z0, z1]) = (YARD_HALF - 0.4, [YARD_Z[0] + 0.4, YARD_Z[1] - 0.4]);
-    run(b, [-x, z0], [GATE_X - GATE_HALF, z0]);
-    run(b, [GATE_X + GATE_HALF, z0], [x, z0]);
-    run(b, [-x, z0], [-x, z1]);
-    run(b, [x, z0], [x, z1]);
-    run(b, [-x, z1], [x, z1]);
-    // The gate, shut: the road beyond it isn't built yet.
-    let y = height(GATE_X, z0);
-    b.at([GATE_X, y, z0], 0.0, |b| {
-        for y in [0.2, 0.62, 1.05] {
-            b.slab([0.0, y, 0.0], [2.0 * GATE_HALF - 0.24, 0.05, 0.05], STEEL);
-        }
-        for k in 0..5 {
-            let px = (k as f32 - 2.0) * (GATE_HALF - 0.16) / 2.0;
-            b.slab([px, 0.62, 0.0], [0.05, 0.9, 0.05], STEEL);
-        }
-        for side in [-1.0f32, 1.0] {
-            b.stand([side * GATE_HALF, -0.2, 0.0], [0.22, 1.85, 0.22], post);
-        }
-        b.at([0.0, 0.84, 0.05], 0.0, |b| {
-            b.slab([0.0, 0.0, 0.0], [1.3, 0.3, 0.02], YELLOW);
-            b.at([0.0, 0.0, 0.012], 0.0, |b| {
-                letters(b, "ROAD CLOSED", 0.12, BLACK)
-            });
-        });
-    });
 }
 
 /// A tin-roofed shelter over an outdoor bench with an engine on it.
@@ -327,7 +215,7 @@ fn stacks(b: &mut Builder) {
         }
     }
     // The heap: a low cone Rover can try.
-    let g = on(-12.3, -19.3);
+    let g = on(-9.0, -14.2);
     let mut points = Vec::new();
     for ring in 0..4 {
         let t = ring as f32 / 3.0;
@@ -355,11 +243,11 @@ fn stacks(b: &mut Builder) {
         }
     });
     for (seed, x, z, r) in [
-        (11u64, -13.6, 9.0, 0.8),
-        (12, -12.4, 10.1, 0.5),
-        (13, 13.4, -19.5, 1.0),
-        (14, 12.0, -20.6, 0.55),
-        (15, 0.6, -20.4, 0.42),
+        (11u64, -14.6, 6.0, 0.8),
+        (12, -13.6, 7.3, 0.5),
+        (13, 13.6, -12.5, 1.0),
+        (14, 12.6, -14.0, 0.55),
+        (15, 0.6, -18.6, 0.42),
     ] {
         let [gx, gy, gz] = on(x, z);
         let pts: Vec<V> = crate::pad::rock_points(seed, [r, 0.6 * r, 0.85 * r])
@@ -370,11 +258,11 @@ fn stacks(b: &mut Builder) {
     }
     // A cone slalom down the middle: something to drive.
     for k in 0..5 {
-        let z = -9.0 - 2.4 * k as f32;
+        let z = -8.0 - 1.9 * k as f32;
         b.at(on(1.6 + 0.5 * k as f32, z), 0.3 * k as f32, shop::cone);
     }
     // Planks laid over blocks: a low teeter of a bridge.
-    b.at(on(-2.9, -17.6), FRAC_PI_2 + 0.25, |b| {
+    b.at(on(-3.4, -13.4), FRAC_PI_2 + 0.25, |b| {
         for z in [-0.75, 0.75] {
             b.stand(
                 [0.0, -0.05, z],

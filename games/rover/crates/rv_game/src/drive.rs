@@ -161,6 +161,10 @@ fn keys_and_buttons(
             d.go_to(i);
         }
     }
+    if keys.just_pressed(KeyCode::KeyN) {
+        let i = (d.spawn + 1) % SPOTS.len();
+        d.go_to(i);
+    }
     if (keys.just_pressed(KeyCode::KeyE) || pad.just_pressed(button::SOUTH))
         && d.sim.level() == Level::Workshop
     {

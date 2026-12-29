@@ -28,8 +28,18 @@ fn it_settles_on_its_wheels() {
     assert!(!o.belly_contact);
     // Each corner carries a quarter of the weight (it is symmetrical
     // front to back within a few per cent).
+    // Over a moment: the contacts' forces flicker from step to step.
     let weight = cfg.total_mass() * 9.81;
-    let total: f32 = o.wheel_load.iter().sum();
+    let n = 120;
+    let total: f32 = (0..n)
+        .map(|_| {
+            s.step_n(Action::default(), 1)
+                .wheel_load
+                .iter()
+                .sum::<f32>()
+        })
+        .sum::<f32>()
+        / n as f32;
     assert!(
         (total - weight).abs() < 0.05 * weight,
         "{total} N vs {weight} N"
@@ -42,8 +52,14 @@ fn it_settles_on_its_wheels() {
             "corner {w}: {c} m vs {expect} m"
         );
     }
-    // Still, and where it was put.
-    let v: f32 = o.linear_velocity.iter().map(|x| x * x).sum::<f32>().sqrt();
+    // Still, and where it was put. Still over that moment, not at one
+    // step: the contacts' flicker gives the chassis 2 cm/s of buzz.
+    let after = s.observe().position;
+    let v = (0..3)
+        .map(|k| (after[k] - o.position[k]).powi(2))
+        .sum::<f32>()
+        .sqrt()
+        / (n as f32 * cfg.dt());
     assert!(v < 0.01, "{v} m/s");
     assert!((o.position[0] - start[0]).abs() < 0.01);
     assert!((o.position[2] - start[2]).abs() < 0.01);
@@ -248,4 +264,20 @@ fn it_climbs_a_vertical_wall_until_it_flips() {
         o.tilt()
     );
     assert!(t < 6.0, "went over only at {t:.1} s");
+}
+
+#[test]
+fn parked_on_a_slope_it_stays() {
+    // On the forest's trail, 20% down: a speed loop alone lets it creep.
+    use rv_sim::Level;
+    let mut sim = Sim::in_level(Config::default(), Level::Workshop);
+    sim.place(41.0, -39.0, 0.31);
+    let a = sim.step_n(Action::default(), 2 * 240);
+    assert!(a.tilt() > 0.12, "not much of a slope: {a:?}");
+    let b = sim.step_n(Action::default(), 10 * 240);
+    let moved = (b.position[0] - a.position[0]).hypot(b.position[2] - a.position[2]);
+    assert!(moved < 0.01, "crept {moved} m in 10 s");
+    // And drives off when asked.
+    let c = sim.step_n(Action::drive(0.5, 0.0), 240);
+    assert!(c.forward_speed() > 0.6, "{c:?}");
 }

@@ -61,6 +61,8 @@ pub struct Drive {
     pub max_torque: f32,
     pub max_speed: f32,
     pub speed_gain: f32,
+    pub hold_gain: f32,
+    pub hold_speed: f32,
     pub ramp_time: f32,
     pub armature: f32,
 }
@@ -205,11 +207,15 @@ impl Config {
         positive("drive.max_speed", self.drive.max_speed);
         positive("drive.speed_gain", self.drive.speed_gain);
         positive("drive.ramp_time", self.drive.ramp_time);
+        positive("drive.hold_speed", self.drive.hold_speed);
         positive("drive.armature", self.drive.armature);
         positive("steering.max_angle", self.steering.max_angle);
         positive("steering.servo_stiffness", self.steering.servo_stiffness);
         positive("steering.servo_max_torque", self.steering.servo_max_torque);
         positive("tire.friction", self.tire.friction);
+        if !(self.drive.hold_gain >= 0.0 && self.drive.hold_gain.is_finite()) {
+            bad.push("drive.hold_gain must be zero (off) or more".into());
+        }
         if self.tire.edge_radius * 2.0 >= self.wheels.width
             || self.tire.edge_radius >= self.wheels.radius
         {

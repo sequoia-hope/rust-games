@@ -124,3 +124,73 @@ vertex attributes. Tracing in the headset at start would take many seconds.
 so). Shadows are as fine as the mesh's corners, 25 to 50 cm on floors and
 walls. Nothing that moves casts a lamp's shadow, and rain or night will want
 bakes of their own (milestone 4).
+
+## R6. The workshop stands on a ridge in a foggy redwood forest (2026-12-29)
+
+**The owner's direction, for milestone 3.** The place is Skyline Boulevard
+(CA 35) in the Santa Cruz Mountains, near 37.405 N, 122.301 W, not to be
+copied exactly: the highway runs along the ridge behind the workshop and a
+little above it, and in front the hillside falls away under damp, foggy
+second-growth redwoods. No fence round the yard; the gravel is a rounded
+pad in front of the building and down its sides, and the forest starts at
+its edge. "It should capture the feeling of being in the forest." The
+owner's own fisheye footage of such a slope was the reference for the look:
+many straight, thin trunks close together with a few big ones, a floor of
+grey-tan litter with little undergrowth, fallen logs, sword ferns, the sky
+bright only through high gaps.
+
+**Decided.**
+- *One height field for all the ground* (`workshop::land`, 1 m cells, 152 m
+  by 172 m): the bench the building and pad stand on, the hillside (15 to
+  35 % down from the pad), the driveway up to the highway, the dirt road and
+  the trail graded into it. Its corners carry paints; a cell takes the look
+  most of its corners have. Rover's world ends at walls nobody sees, inside
+  the field's edges and at the highway's gate; past them the same slopes go
+  on as a coarse picture.
+- *The highway is scenery*: level asphalt along the ridge behind a wire
+  fence and a shut gate at the top of the driveway.
+- *Trees are a foot to hit and a picture above*: about 2,350 of them (1,150
+  on the map), placed by a hash of their cell so they never move. Only the
+  first 2.4 m of a trunk (3.4 m of an old one's flared foot) is a collider.
+  Crowns are whorls of drooping two-sided triangles with a spire above: the
+  sky shows between them from below, as it does in the footage.
+- *Trees and ferns are not baked* (290,000 triangles): each corner takes the
+  light of the air it stands in (a coarse grid of probes over the whole
+  field, added to `light.bin`) and its height up the tree. The ground is
+  baked as before, with the crowns as shade that lets 42 % through.
+- *Fog does the forest's work and the headset's.* What is `d` m off shows
+  through by exp(-(d/52)^2): clear across the pad, grey by 60 m, gone by
+  105 m, where the headset stops drawing. Past 48 m the headset draws a tree
+  as a pole and a cone. The fog's sky is the main light; the sun is a pale
+  warmth.
+- *The road and the trail have the forest floor's look*, paler: a look
+  changes by the cell, and two looks would show the cells along a curve.
+
+**Costs.** The headset draws 45,000 to 130,000 triangles a view (most from
+inside the shop looking out), on a renderer not yet tried on a headset. The
+bake takes a minute on three cores, not five seconds. Stepping is about a
+fifth slower in the forest than on the pad (31x real time against 41x, on a
+loaded machine). The fog is always on: milestone 4's weather has it to
+vary. Crowns far off are cones, and the change at 48 m can be seen by
+looking for it.
+
+## R7. The speed controller holds Rover where it stops (2026-12-29)
+
+**Decided.** With no throttle and a side's wheels slower than
+`drive.hold_speed`, the controller adds torque for how far that side has
+crept since (`drive.hold_gain`, N·m/rad, within the torque limit): the
+integral term a real velocity-mode controller has. It lets go the moment a
+speed is asked for.
+
+**Why.** The first slopes showed it: a speed loop alone needs an error to
+make a torque, so Rover parked on the trail (20 % down) rolled away at 3 cm
+a second. On the flat nothing changes: top speed, the stop from it
+(0.44 m), the turns and the ledges measure the same.
+
+**Why by the side, not the wheel.** As the suspension settles, front and
+rear wheels turn a little against each other; held one by one they stay
+wound up against the ground.
+
+**Costs.** Two more numbers in `rover.toml` (a config from before must add
+them). The same actions give different bits than before milestone 3, on the
+pad too.

@@ -58,6 +58,12 @@ max_speed = 2.2
 # How hard the speed controller tracks its target (N·m per rad/s of error,
 # before the torque limit). A real robot's ESC in velocity mode.
 speed_gain = 18.0
+# Stopped with no throttle, the controller holds each side where it is: the
+# torque it adds per radian the side's wheels have crept, N·m/rad (up to the torque
+# limit), once the tire is slower than hold_speed, m/s. Without it Rover
+# rolls slowly down any slope it is parked on. 0 turns it off.
+hold_gain = 90.0
+hold_speed = 0.12
 # Seconds for the commanded speed to ramp from stop to full: the motor
 # controller's acceleration limit.
 ramp_time = 0.35

@@ -7,15 +7,19 @@ use rv_sim::{Config, Level, Sim};
 
 use crate::mesh::{self, Mesh};
 use crate::play::Play;
-use crate::render::{Item, Lit, MeshId, Renderer};
+use crate::render::{FOG_HIDES, Item, Lit, MeshId, Renderer};
 use crate::scene::{self, Part, Shadow};
 
 pub struct Scene {
     pad: MeshId,
     pad_land: MeshId,
-    /// The workshop, in pieces.
+    /// The workshop and its hillside, in pieces.
     shop: Vec<MeshId>,
-    shop_land: MeshId,
+    /// The trees, each square's from near and from far and where it is;
+    /// the ferns; and the hillside past the map.
+    trees: Vec<(MeshId, bool, Vec3)>,
+    ferns: Vec<MeshId>,
+    shop_land: Vec<MeshId>,
     curtain: MeshId,
     chassis: MeshId,
     wheel: MeshId,
@@ -46,14 +50,36 @@ impl Scene {
         }
         let rover = mesh::rover(play.sim.config());
         let from = |m| mesh::from_level(&m);
+        let mut pieces = |m: Mesh, size: f32| {
+            mesh::split(&m, size)
+                .iter()
+                .map(|m| r.upload(m))
+                .collect::<Result<Vec<_>, _>>()
+        };
+        let flora = from(workshop::mesh::flora());
+        let frond = rv_sim::parts::Look::Frond as u8;
+        // Small pieces where the building and the yard's things are, large
+        // ones of the open hillside: few to draw, little drawn unseen.
+        let level = from(workshop::mesh::level());
+        let (x, z) = ([-21.0, 21.0], [-28.0, 21.0]);
+        let mut shop = pieces(mesh::within(&level, x, z, true), 7.0)?;
+        shop.extend(pieces(mesh::within(&level, x, z, false), 28.0)?);
+        let ferns = pieces(mesh::only(&flora, |look| look == frond), 21.0)?;
+        let shop_land = pieces(from(workshop::mesh::land()), 48.0)?;
+        let mut trees = Vec::new();
+        let near = mesh::only(&flora, |look| look != frond);
+        for (m, far) in [(near, false), (from(workshop::mesh::far_flora()), true)] {
+            for ([x, z], m) in mesh::cells(&m, 21.0) {
+                trees.push((r.upload(&m)?, far, Vec3::new(x, 0.0, z)));
+            }
+        }
         Ok(Scene {
             pad: r.upload(&pad)?,
             pad_land: r.upload(&mesh::skirt(600.0))?,
-            shop: mesh::split(&from(workshop::mesh::level()), 7.0)
-                .iter()
-                .map(|m| r.upload(m))
-                .collect::<Result<_, _>>()?,
-            shop_land: r.upload(&from(workshop::mesh::land()))?,
+            shop,
+            trees,
+            ferns,
+            shop_land,
             curtain: r.upload(&from(workshop::mesh::curtain()))?,
             chassis: r.upload(&rover.chassis)?,
             wheel: r.upload(&rover.wheel)?,
@@ -78,18 +104,30 @@ impl Scene {
                 } else {
                     -0.9
                 };
-                let mut v: Vec<Item> = self.shop.iter().map(|&m| still(m)).collect();
-                v.extend([
-                    still(self.shop_land),
-                    Item {
-                        below: workshop::DOOR_HEIGHT + 0.02,
-                        ..Item::new(
-                            self.curtain,
-                            Mat4::from_translation(Vec3::new(at.x, at.y, at.z)),
-                            Some(lit(level, workshop::DOOR_X, z, open)),
-                        )
-                    },
-                ]);
+                // What the fog hides is not drawn, nor ferns too far to see.
+                let within = |far: f32| move |&m: &MeshId| Item { far, ..still(m) };
+                let mut v: Vec<Item> = self.shop.iter().map(within(FOG_HIDES)).collect();
+                // Trees whole close by, plain past where the fog thickens.
+                let swap = 48.0;
+                v.extend(self.trees.iter().map(|&(m, far, at)| Item {
+                    far: FOG_HIDES,
+                    ring: Some(if far {
+                        (at, swap, f32::MAX)
+                    } else {
+                        (at, 0.0, swap)
+                    }),
+                    ..still(m)
+                }));
+                v.extend(self.ferns.iter().map(within(40.0)));
+                v.extend(self.shop_land.iter().map(within(FOG_HIDES)));
+                v.extend([Item {
+                    below: workshop::DOOR_HEIGHT + 0.02,
+                    ..Item::new(
+                        self.curtain,
+                        Mat4::from_translation(Vec3::new(at.x, at.y, at.z)),
+                        Some(lit(level, workshop::DOOR_X, z, open)),
+                    )
+                }]);
                 v
             }
         };

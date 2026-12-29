@@ -116,6 +116,9 @@ pub struct Sim {
     /// The speed targets the motor controller is ramping toward, and where
     /// it has got to, m/s at the tire.
     ramped: [f32; 4],
+    /// How far each wheel's side has crept since it was stopped to be held,
+    /// rad.
+    crept: [f32; 4],
     targets: WheelTargets,
     steps: u64,
 }
@@ -176,6 +179,7 @@ impl Sim {
             corners,
             statics,
             ramped: [0.0; 4],
+            crept: [0.0; 4],
             targets: WheelTargets::default(),
             steps: 0,
         };
@@ -355,6 +359,7 @@ impl Sim {
             }
         }
         self.ramped = [0.0; 4];
+        self.crept = [0.0; 4];
         self.targets = WheelTargets::default();
     }
 
@@ -379,12 +384,32 @@ impl Sim {
         let r = self.cfg.wheels.radius;
         let gain = self.cfg.drive.speed_gain;
         let torque = self.cfg.drive.max_torque;
+        // Stopped and told to stay, the controller holds each side where it
+        // is, as a speed loop alone can't on a slope. By the side, not the
+        // wheel: front and rear wheels turn against each other a little as
+        // the suspension settles, and holding that would wind them up.
+        let (hold, slow) = (self.cfg.drive.hold_gain, self.cfg.drive.hold_speed);
+        let rates = self.corners.map(|c| self.wheel_rate(&c));
+        for side in 0..2 {
+            let (f, b) = (side, side + 2);
+            let rate = 0.5 * (rates[f] + rates[b]);
+            let stay = [f, b]
+                .iter()
+                .all(|&w| self.targets.speed[w] == 0.0 && self.ramped[w] == 0.0);
+            let crept = if stay && hold > 0.0 && (rate * r).abs() < slow {
+                (self.crept[f] + rate * dt).clamp(-torque / hold, torque / hold)
+            } else {
+                0.0
+            };
+            (self.crept[f], self.crept[b]) = (crept, crept);
+        }
+        let back = self.crept.map(|c| -c * hold / gain);
         let st = self.cfg.steering.clone();
         let (ramped, angles, corners) = (self.ramped, self.targets.angle, self.corners);
         for (w, c) in corners.iter().enumerate() {
             let axle = self.world.impulse_joints.get_mut(c.axle, true).unwrap();
             axle.data
-                .set_motor_velocity(JointAxis::AngX, ramped[w] / r, gain);
+                .set_motor_velocity(JointAxis::AngX, ramped[w] / r + back[w], gain);
             axle.data.set_motor_max_force(JointAxis::AngX, torque);
         }
         let mb = self.mb_mut();
