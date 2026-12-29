@@ -1,8 +1,9 @@
 //! The headset's frames on a Linux desktop, headless: pictures to look at
 //! without a headset.
 //!
-//! `rover-quest-shot <out.png> [spawn=start] [stance=stand|ride] [secs=2]
+//! `rover-quest-shot <out.png> [spawn=workshop] [stance=stand|ride] [secs=2]
 //! [drive=<throttle>,<steer>] [mode=skid|front|four_wheel] [tilt=1]
+//! [door=0|1] [eye=<x>,<y>,<z>]
 //! [look=<yaw>,<pitch>] [head=<x>,<y>,<z>] [w=1280] [h=960] [fov=90]`
 //!
 //! The head stands 1.6 m up in the room (`head=` moves it) and looks
@@ -18,9 +19,9 @@ mod shot {
     use pk_xr::headless::{Headless, Picture, save_png};
     use pk_xr::view::{Eye, Fov, Pose};
     use rv_quest::draw::Scene;
-    use rv_quest::play::{Controls, Play, SPAWNS, Stance};
+    use rv_quest::play::{Controls, Play, Stance};
     use rv_quest::render::{Frame, Light, Renderer};
-    use rv_sim::{Config, SteerMode};
+    use rv_sim::{Config, SteerMode, spot_named};
 
     fn pair(s: Option<&String>, d: [f32; 2]) -> [f32; 2] {
         s.and_then(|s| {
@@ -47,10 +48,7 @@ mod shot {
                 .set_mode(SteerMode::parse(m).ok_or(format!("no steering mode {m}"))?);
         }
         if let Some(s) = o.get("spawn") {
-            let i = SPAWNS
-                .iter()
-                .position(|x| x.0 == s)
-                .ok_or(format!("no spawn {s}"))?;
+            let i = spot_named(s).ok_or(format!("no spawn {s}"))?;
             play.go_to(i);
         }
         let head_at = o.get("head").map_or(Ok(Vec3::new(0.0, 1.6, 0.0)), |s| {
@@ -61,6 +59,9 @@ mod shot {
         })?;
         let head = Pose::new(head_at, Quat::IDENTITY);
         play.come(head);
+        if let Some(d) = o.get("door") {
+            play.sim.put_door(d != "0");
+        }
         let stance = o
             .get("stance")
             .map_or(Some(Stance::Stand), |s| Stance::parse(s))
@@ -87,8 +88,17 @@ mod shot {
         let [yaw, pitch] = pair(o.get("look"), [0.0, 0.0]);
         let look =
             Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians());
+        // `eye=x,y,z`: from there in the world instead.
+        let from: Vec<f32> = o.get("eye").map_or(Vec::new(), |s| {
+            s.split(',').filter_map(|x| x.trim().parse().ok()).collect()
+        });
+        let pose = match from[..] {
+            [x, y, z] => Pose::new(Vec3::new(x, y, z), look),
+            _ => rig.then(Pose::new(head_at, look)),
+        };
+        play.eye = pose.position;
         let eye = Eye {
-            pose: rig.then(Pose::new(head_at, look)),
+            pose,
             fov: Fov::symmetric(num("fov", 90.0).to_radians(), w as f32 / h as f32),
         };
 
@@ -98,13 +108,15 @@ mod shot {
         let scene = Scene::new(&mut r, &play)?;
         let (items, shadow) = scene.frame(&play);
         let light = Light::default();
+        let mut triangles = 0;
         // SAFETY: plain GL on the current context.
         let px = unsafe {
             let pic = Picture::new(&r.gl, w, h)?;
             pic.bind(&r.gl);
-            r.draw(&Frame {
+            triangles += r.draw(&Frame {
                 eyes: &[eye],
                 items: &items,
+                door: play.sim.door(),
                 shadow: Some(shadow),
                 light: &light,
             });
@@ -124,7 +136,7 @@ mod shot {
         };
         let o = play.obs;
         println!(
-            "{out}: Rover at ({:.2}, {:.2}, {:.2}) {:.2} m/s, {} steps; {two}",
+            "{out}: Rover at ({:.2}, {:.2}, {:.2}) {:.2} m/s, {} steps; {triangles} triangles; {two}",
             o.position[0],
             o.position[1],
             o.position[2],

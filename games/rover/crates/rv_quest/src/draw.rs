@@ -1,34 +1,60 @@
-//! The game's frame for the renderer: the pad and Rover's parts, uploaded
-//! once, placed each frame.
+//! The game's frame for the renderer: both levels and Rover's parts,
+//! uploaded once, placed each frame.
 
-use glam::Mat4;
+use glam::{Mat4, Vec3};
+use rv_sim::workshop::{self, light};
+use rv_sim::{Config, Level, Sim};
 
 use crate::mesh::{self, Mesh};
 use crate::play::Play;
-use crate::render::{MeshId, Renderer};
+use crate::render::{Item, Lit, MeshId, Renderer};
 use crate::scene::{self, Part, Shadow};
 
 pub struct Scene {
     pad: MeshId,
-    land: MeshId,
+    pad_land: MeshId,
+    /// The workshop, in pieces.
+    shop: Vec<MeshId>,
+    shop_land: MeshId,
+    curtain: MeshId,
     chassis: MeshId,
     wheel: MeshId,
     knuckle: MeshId,
     shock: MeshId,
 }
 
+/// The light in the air at (x, z) in `level`, with its door `open`.
+fn lit(level: Level, x: f32, z: f32, open: f32) -> Lit {
+    let l = match level {
+        Level::Pad => light::Light::DAY,
+        Level::Workshop => light::probe(x, z),
+    };
+    Lit {
+        lamps: Vec3::from(l.lamps),
+        sky: l.sky_at(open),
+        sun: l.sun,
+    }
+}
+
 impl Scene {
-    /// Uploads the pad (the simulation's colliders, as one mesh), the land
-    /// round it and Rover's parts.
+    /// Uploads the levels (the pad from the simulation's colliders, the
+    /// workshop from the parts its colliders are made of) and Rover.
     pub fn new(r: &mut Renderer, play: &Play) -> Result<Scene, String> {
         let mut pad = Mesh::default();
-        for s in play.sim.static_meshes() {
+        for s in Sim::new(Config::default()).static_meshes() {
             pad.append(&mesh::from_static(&s));
         }
         let rover = mesh::rover(play.sim.config());
+        let from = |m| mesh::from_level(&m);
         Ok(Scene {
             pad: r.upload(&pad)?,
-            land: r.upload(&mesh::skirt(600.0))?,
+            pad_land: r.upload(&mesh::skirt(600.0))?,
+            shop: mesh::split(&from(workshop::mesh::level()), 7.0)
+                .iter()
+                .map(|m| r.upload(m))
+                .collect::<Result<_, _>>()?,
+            shop_land: r.upload(&from(workshop::mesh::land()))?,
+            curtain: r.upload(&from(workshop::mesh::curtain()))?,
             chassis: r.upload(&rover.chassis)?,
             wheel: r.upload(&rover.wheel)?,
             knuckle: r.upload(&rover.knuckle)?,
@@ -37,10 +63,38 @@ impl Scene {
     }
 
     /// What to draw, where, and Rover's shadow.
-    pub fn frame(&self, play: &Play) -> (Vec<(MeshId, Mat4)>, Shadow) {
+    pub fn frame(&self, play: &Play) -> (Vec<Item>, Shadow) {
         let cfg = play.sim.config();
         let (a, b, t) = (&play.prev_pose, &play.pose, play.alpha);
-        let mut items = vec![(self.land, Mat4::IDENTITY), (self.pad, Mat4::IDENTITY)];
+        let (level, open) = (play.sim.level(), play.sim.door());
+        let still = |m| Item::new(m, Mat4::IDENTITY, None);
+        let mut items = match level {
+            Level::Pad => vec![still(self.pad), still(self.pad_land)],
+            Level::Workshop => {
+                let at = workshop::door_pose(open * workshop::DOOR_HEIGHT).translation;
+                // Lit from inside or out by which side it is seen from.
+                let z = if play.eye.z > workshop::DOOR_Z {
+                    0.7
+                } else {
+                    -0.9
+                };
+                let mut v: Vec<Item> = self.shop.iter().map(|&m| still(m)).collect();
+                v.extend([
+                    still(self.shop_land),
+                    Item {
+                        below: workshop::DOOR_HEIGHT + 0.02,
+                        ..Item::new(
+                            self.curtain,
+                            Mat4::from_translation(Vec3::new(at.x, at.y, at.z)),
+                            Some(lit(level, workshop::DOOR_X, z, open)),
+                        )
+                    },
+                ]);
+                v
+            }
+        };
+        let [x, _, z] = play.pose.chassis.position;
+        let here = lit(level, x, z, open);
         for (part, m) in scene::parts(cfg, a, b, t) {
             let id = match part {
                 Part::Chassis => self.chassis,
@@ -48,7 +102,7 @@ impl Scene {
                 Part::Knuckle(_) => self.knuckle,
                 Part::Shock(_) => self.shock,
             };
-            items.push((id, m));
+            items.push(Item::new(id, m, Some(here)));
         }
         (items, scene::shadow(cfg, a, b, t))
     }

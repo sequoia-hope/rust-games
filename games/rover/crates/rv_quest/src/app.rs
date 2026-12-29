@@ -10,10 +10,10 @@ use pk_xr::dev::Settings;
 use pk_xr::headset::{Activity, AppInfo, Eyes, Headset, Space};
 use pk_xr::touch::{LEFT, RIGHT, Touch};
 use pk_xr::view::{Eye, Pose};
-use rv_sim::{Config, SteerMode};
+use rv_sim::{Config, SteerMode, spot_named};
 
 use crate::draw::Scene;
-use crate::play::{Play, SPAWNS, Stance, controls};
+use crate::play::{Play, Stance, controls};
 use crate::render::{Frame, Light, Renderer};
 
 fn log(s: &str) {
@@ -105,10 +105,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
     if let Some(m) = dev.get("mode").and_then(SteerMode::parse) {
         play.sim.set_mode(m);
     }
-    if let Some(i) = dev
-        .get("spawn")
-        .and_then(|s| SPAWNS.iter().position(|x| x.0 == s))
-    {
+    if let Some(i) = dev.get("spawn").and_then(spot_named) {
         play.go_to(i);
     }
     let scene = Scene::new(&mut r, &play)?;
@@ -206,6 +203,7 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         r.draw(&Frame {
             eyes: &placed_eyes,
             items: &items,
+            door: play.sim.door(),
             shadow: Some(shadow),
             light: &light,
         });

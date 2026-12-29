@@ -91,3 +91,36 @@ on a headset by this session (none was connected): the pictures from
 `rover-quest-shot` and the multiview programs compiled on the desktop are
 what was checked.
 
+## R4. Two levels, and the workshop as one list of parts (2026-12-29)
+
+**Decided.** A `Sim` is in a `Level`: the test pad (`Sim::new`, unchanged, bit
+for bit) or the workshop (`Sim::in_level`). The workshop is a list of simple
+solids with paints (`rv_sim::workshop::parts`), built in code; every solid one
+is a collider, and both clients draw the one mesh made of all of them. The
+roll-up door is a kinematic body moved inside `Sim::step`, part of the state's
+hash, and goes back up by itself rather than close on Rover.
+
+**Why.** The owner tuned the feel on the pad and trains on it: nothing about
+the workshop may move it. One list keeps the picture and the physics the same
+without an asset pipeline, diffs as text, and costs little to step: about 1300
+colliders slow a step by some 5 %, since only those near Rover are looked at.
+
+**Costs.** Detail is what boxes, rounds and hulls can say. A modelled prop
+(Acorn, Rover's own STEP mesh) will need a mesh part beside them.
+
+## R5. The workshop's lamps are baked at the mesh's corners (2026-12-29)
+
+**Decided.** `examples/bake` traces, for every corner of the mesh, the lamps
+(with shadows), the sky it sees with the door shut and open, the sun, and one
+bounce; six bytes a corner in `light.bin`, built in. A grid of probes at
+Rover's height lights Rover by the same numbers. The headset uses all of it;
+the desktop takes the sun's shadows from Bevy instead.
+
+**Why.** Fourteen lamps with shadows are out of a Quest 1's reach live, and
+this look (dim shop, warm lounge) is the milestone. Baked, they cost a few
+vertex attributes. Tracing in the headset at start would take many seconds.
+
+**Costs.** The file must be made again when the level changes (a test says
+so). Shadows are as fine as the mesh's corners, 25 to 50 cm on floors and
+walls. Nothing that moves casts a lamp's shadow, and rain or night will want
+bakes of their own (milestone 4).

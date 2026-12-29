@@ -3,37 +3,17 @@
 //!
 //! Keys: W/S or ↑/↓ throttle (Shift: crawl at a third), A/D or ←/→ steer,
 //! Space holds still, M changes the steering mode, R back to the start,
-//! 1–6 the pad's spots, P pauses, F5 reads the config again (native).
+//! 1–9 the spots, E the workshop's door, P pauses, F5 reads the config again (native).
 //! Gamepad: right trigger forward, left trigger reverse (or the left stick
-//! up and down), left stick steers, RB crawls; X changes the steering mode,
+//! up and down), left stick steers, RB crawls; X changes the steering mode, A works the
+//! door,
 //! Back/Select starts over, Start pauses.
 
 use bevy::prelude::*;
 use pk_shell::gamepad::{PadFrame, button};
-use rv_sim::{Action, Config, Observation, RoverPose, Sim, SteerMode};
+use rv_sim::{Action, Config, Level, Observation, RoverPose, SPOTS, Sim, SteerMode, spot_named};
 
 use crate::Launch;
-
-/// The places on the pad worth starting from: name, (x, z), heading
-/// (positive turns right from -Z), and what is there.
-pub const SPAWNS: [(&str, [f32; 2], f32, &str); 6] = [
-    ("start", rv_sim::pad::START, 0.0, "the open pad"),
-    ("ramp", [5.0, 1.8], 0.0, "the ramp up to the deck"),
-    ("ledges", [0.8, -5.0], 0.0, "8 to 32 cm ledges"),
-    (
-        "rocks",
-        [3.0, 6.2],
-        std::f32::consts::FRAC_PI_2,
-        "the rocks",
-    ),
-    ("bumps", [-6.0, 1.8], 0.0, "the bump field"),
-    (
-        "wall",
-        [rv_sim::pad::WALL[0], rv_sim::pad::WALL[1] + 2.5],
-        0.0,
-        "the wall: drive into it and climb",
-    ),
-];
 
 /// The simulation and its clock.
 #[derive(Resource)]
@@ -60,7 +40,10 @@ pub struct Driver {
 
 impl Driver {
     fn new(cfg: Config, mode: SteerMode) -> Self {
-        let mut sim = Sim::new(cfg);
+        // The game starts at its first spot, the workshop, its door on the way
+        // up.
+        let mut sim = Sim::in_level(cfg, SPOTS[0].level);
+        sim.set_door(true);
         sim.set_mode(mode);
         let obs = sim.observe();
         let pose = sim.pose();
@@ -84,14 +67,20 @@ impl Driver {
         self.notice = Some((text.into(), 3.0));
     }
 
-    /// Puts Rover at one of [`SPAWNS`].
+    /// Puts Rover at one of [`SPOTS`], in its level.
     pub fn go_to(&mut self, i: usize) {
-        let (name, [x, z], yaw, what) = SPAWNS[i];
-        self.sim.place(x, z, yaw);
+        let s = &SPOTS[i];
+        if s.level != self.sim.level() {
+            let mode = self.sim.mode();
+            self.sim = Sim::in_level(self.sim.config().clone(), s.level);
+            self.sim.set_mode(mode);
+            self.sim.set_door(true);
+        }
+        self.sim.place(s.at[0], s.at[1], s.yaw);
         self.spawn = i;
         self.refresh();
         self.prev_pose = self.pose;
-        self.notify(format!("{name}: {what}"));
+        self.notify(format!("{}: {}", s.name, s.what));
     }
 
     fn refresh(&mut self) {
@@ -103,8 +92,10 @@ impl Driver {
     pub fn swap_config(&mut self, cfg: Config) {
         let o = self.obs;
         let mode = self.sim.mode();
-        self.sim = Sim::new(cfg);
+        let up = self.sim.door_opening();
+        self.sim = Sim::in_level(cfg, self.sim.level());
         self.sim.set_mode(mode);
+        self.sim.put_door(up);
         self.sim.place(o.position[0], o.position[2], o.yaw());
         self.refresh();
         self.prev_pose = self.pose;
@@ -126,10 +117,13 @@ fn setup(mut commands: Commands, launch: Res<Launch>) {
     let mode = launch.mode.unwrap_or(cfg.steering.mode);
     let mut d = Driver::new(cfg, mode);
     if let Some(name) = &launch.spawn {
-        match SPAWNS.iter().position(|s| s.0 == name) {
+        match spot_named(name) {
             Some(i) => d.go_to(i),
             None => warn!("no spawn called {name}"),
         }
+    }
+    if let Some(up) = launch.door {
+        d.sim.put_door(up);
     }
     d.notice = None;
     commands.insert_resource(d);
@@ -158,11 +152,21 @@ fn keys_and_buttons(
         KeyCode::Digit4,
         KeyCode::Digit5,
         KeyCode::Digit6,
+        KeyCode::Digit7,
+        KeyCode::Digit8,
+        KeyCode::Digit9,
     ];
     for (i, k) in spots.iter().enumerate() {
         if keys.just_pressed(*k) {
             d.go_to(i);
         }
+    }
+    if (keys.just_pressed(KeyCode::KeyE) || pad.just_pressed(button::SOUTH))
+        && d.sim.level() == Level::Workshop
+    {
+        let up = !d.sim.door_opening();
+        d.sim.set_door(up);
+        d.notify(if up { "door: up" } else { "door: down" });
     }
     if keys.just_pressed(KeyCode::KeyP) || pad.just_pressed(button::START) {
         d.paused = !d.paused;
@@ -287,10 +291,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_spawn_is_on_the_pad_and_settles() {
-        for (i, (name, ..)) in SPAWNS.iter().enumerate() {
+    fn every_spot_settles() {
+        for (i, s) in SPOTS.iter().enumerate() {
+            let name = s.name;
             let mut d = Driver::new(Config::default(), SteerMode::Skid);
             d.go_to(i);
+            assert_eq!(d.sim.level(), s.level);
             let o = d.sim.step_n(Action::default(), 480);
             assert!(!o.rolled_over(), "{name}");
             assert!(o.wheel_contact.iter().all(|&c| c), "{name}: {o:?}");
@@ -300,6 +306,7 @@ mod tests {
     #[test]
     fn a_new_config_keeps_rover_where_it_was() {
         let mut d = Driver::new(Config::default(), SteerMode::Front);
+        d.go_to(spot_named("start").unwrap());
         d.sim.step_n(Action::drive(1.0, 0.5), 480);
         d.refresh();
         let before = d.obs;

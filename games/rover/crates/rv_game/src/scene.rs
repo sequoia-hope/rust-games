@@ -1,5 +1,5 @@
-//! What is drawn: the sun and sky, the test pad (the simulation's own
-//! colliders, as triangles), and Rover's parts placed from the simulation
+//! What is drawn: the sun and sky, the level (the workshop, or the test pad
+//! from the simulation's own colliders), and Rover's parts placed from the simulation
 //! each frame, between its last two steps.
 
 use bevy::asset::RenderAssetUsages;
@@ -8,11 +8,25 @@ use bevy::light::{CascadeShadowConfigBuilder, GlobalAmbientLight, NotShadowCaste
 use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
-use rv_sim::{BodyPose, Surface};
+use rv_sim::{BodyPose, Level, Surface};
 
 use crate::drive::Driver;
+use crate::workshop::{self, Baked, Lit, RoverPaint};
 
 pub const SKY: Color = Color::srgb(0.62, 0.74, 0.86);
+
+/// Anything that belongs to the level, and goes with it.
+#[derive(Component)]
+pub struct LevelPiece;
+
+/// The sun.
+#[derive(Component)]
+struct Sun;
+
+/// The second, unshadowed sun: the test pad's only (the workshop's sky is
+/// baked, and a light with no shadow would come through its roof).
+#[derive(Component)]
+struct Fill;
 
 /// One of Rover's parts, placed from the simulation.
 #[derive(Component, Clone, Copy, Debug)]
@@ -25,14 +39,15 @@ pub enum Part {
 }
 
 pub fn plugin(app: &mut App) {
-    app.add_systems(Startup, (lights, pad, rover))
-        .add_systems(Update, place_parts.after(crate::drive::Stepped));
+    app.add_systems(Startup, (lights, rover))
+        .add_systems(Update, (place_parts, level).after(crate::drive::Stepped));
 }
 
 fn lights(mut commands: Commands, mut ambient: ResMut<GlobalAmbientLight>) {
     ambient.color = Color::srgb(0.78, 0.84, 0.95);
     ambient.brightness = if cfg!(pk_webgl2) { 900.0 } else { 600.0 };
     commands.spawn((
+        Sun,
         DirectionalLight {
             color: Color::srgb(1.0, 0.95, 0.86),
             illuminance: 16_000.0,
@@ -47,11 +62,13 @@ fn lights(mut commands: Commands, mut ambient: ResMut<GlobalAmbientLight>) {
             overlap_proportion: 0.25,
         }
         .build(),
-        Transform::from_xyz(-30.0, 60.0, 25.0).looking_at(Vec3::ZERO, Vec3::Y),
+        Transform::from_translation(Vec3::from(rv_sim::workshop::light::SUN))
+            .looking_at(Vec3::ZERO, Vec3::Y),
     ));
     if !cfg!(pk_webgl2) {
         // A cool fill from the sky opposite the sun.
         commands.spawn((
+            Fill,
             DirectionalLight {
                 color: Color::srgb(0.66, 0.76, 0.95),
                 illuminance: 2_500.0,
@@ -140,12 +157,67 @@ fn flat_mesh(positions: &[[f32; 3]], indices: &[u32], uv_scale: f32) -> Mesh {
     mesh
 }
 
-fn pad(
+/// Draws the level the simulation is in, whenever that changes.
+#[allow(clippy::too_many_arguments)] // A Bevy system.
+fn level(
     mut commands: Commands,
     driver: Res<Driver>,
+    mut drawn: Local<Option<Level>>,
+    old: Query<Entity, With<LevelPiece>>,
+    mut fill: Query<&mut Visibility, With<Fill>>,
+    mut sun: Query<&mut DirectionalLight, With<Sun>>,
+    mut fog: Query<&mut bevy::pbr::DistanceFog>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
+    mut lit: ResMut<Assets<Lit>>,
     mut images: ResMut<Assets<Image>>,
+) {
+    let now = driver.sim.level();
+    if *drawn == Some(now) {
+        return;
+    }
+    *drawn = Some(now);
+    for e in &old {
+        commands.entity(e).despawn();
+    }
+    let workshop = now == Level::Workshop;
+    for mut v in &mut fill {
+        *v = if workshop {
+            Visibility::Hidden
+        } else {
+            Visibility::Inherited
+        };
+    }
+    for mut s in &mut sun {
+        // The yard's pale ground wants less of it than the pad's concrete.
+        s.illuminance = if workshop { 9_000.0 } else { 16_000.0 };
+    }
+    for mut f in &mut fog {
+        f.falloff = bevy::pbr::FogFalloff::Linear {
+            start: 25.0,
+            // The workshop has hills to see; the pad ends.
+            end: if workshop { 330.0 } else { 110.0 },
+        };
+    }
+    if workshop {
+        workshop::spawn(&mut commands, driver.sim.door(), &mut meshes, &mut lit);
+    } else {
+        pad(
+            &mut commands,
+            &driver,
+            &mut meshes,
+            &mut materials,
+            &mut images,
+        );
+    }
+}
+
+fn pad(
+    commands: &mut Commands,
+    driver: &Driver,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    images: &mut Assets<Image>,
 ) {
     // Concrete with a line every metre: what the eye reads speed from.
     let concrete = materials.add(StandardMaterial {
@@ -175,8 +247,11 @@ fn pad(
             Surface::Dirt => (dirt.clone(), 0.5),
             Surface::Wood => (wood.clone(), 1.0),
             Surface::Rock => (rock.clone(), 0.7),
+            // Nothing on the pad is these.
+            Surface::Gravel | Surface::Metal => (dirt.clone(), 0.5),
         };
         let mut e = commands.spawn((
+            LevelPiece,
             Mesh3d(meshes.add(flat_mesh(&m.positions, &m.indices, uv_scale))),
             MeshMaterial3d(material),
         ));
@@ -191,32 +266,41 @@ fn rover(
     mut commands: Commands,
     driver: Res<Driver>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut materials: ResMut<Assets<Lit>>,
+    mut paints: ResMut<RoverPaint>,
 ) {
+    let mut paint_of = |base: StandardMaterial| {
+        let h = materials.add(Lit {
+            base,
+            extension: Baked::moving(),
+        });
+        paints.0.push(h.clone());
+        h
+    };
     let cfg = driver.sim.config();
     let [hx, hy, hz] = cfg.chassis.half_extents;
-    let paint = materials.add(StandardMaterial {
+    let paint = paint_of(StandardMaterial {
         base_color: Color::srgb(0.93, 0.55, 0.12),
         perceptual_roughness: 0.55,
         ..default()
     });
-    let dark = materials.add(StandardMaterial {
+    let dark = paint_of(StandardMaterial {
         base_color: Color::srgb(0.13, 0.14, 0.15),
         perceptual_roughness: 0.7,
         ..default()
     });
-    let metal = materials.add(StandardMaterial {
+    let metal = paint_of(StandardMaterial {
         base_color: Color::srgb(0.62, 0.64, 0.66),
         metallic: 0.8,
         perceptual_roughness: 0.35,
         ..default()
     });
-    let rubber = materials.add(StandardMaterial {
+    let rubber = paint_of(StandardMaterial {
         base_color: Color::srgb(0.07, 0.07, 0.075),
         perceptual_roughness: 0.95,
         ..default()
     });
-    let lamp = materials.add(StandardMaterial {
+    let lamp = paint_of(StandardMaterial {
         base_color: Color::srgb(1.0, 0.96, 0.85),
         emissive: LinearRgba::rgb(6.0, 5.6, 4.6),
         ..default()

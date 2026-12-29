@@ -1,7 +1,7 @@
 //! The renderer: GLES 3.0, forward, both eyes in one multiview pass on the
 //! headset (one view for a picture on the desktop). The scene is small: the
-//! pad, the land round it and Rover's thirteen parts, lit by the sun and the
-//! sky, with Rover's shadow on the ground worked out in the shader.
+//! level, the land round it and Rover's thirteen parts, lit by the sun, the
+//! sky and the workshop's baked lamps, with Rover's shadow on the ground worked out in the shader.
 
 use glam::{Mat4, Vec3, Vec4};
 use glow::HasContext as _;
@@ -48,6 +48,53 @@ pub struct MeshId(usize);
 struct Gpu {
     vao: glow::VertexArray,
     count: i32,
+    /// A ball round all of it, in its own frame.
+    middle: Vec3,
+    radius: f32,
+}
+
+/// Whether any eye could see a ball at `c`, `r` round.
+fn in_view(vp: &[Mat4], c: Vec3, r: f32) -> bool {
+    vp.iter().any(|m| {
+        let (x, y, w) = (m.row(0), m.row(1), m.row(3));
+        // Left, right, below, above, behind.
+        [w + x, w - x, w + y, w - y, w].iter().all(|p| {
+            let n = p.truncate();
+            n.dot(c) + p.w > -r * n.length()
+        })
+    })
+}
+
+/// One thing drawn: its mesh, where, and the light on it.
+#[derive(Clone, Copy, Debug)]
+pub struct Item {
+    pub mesh: MeshId,
+    pub model: Mat4,
+    /// The light where it is, for what moves; `None` where its own corners
+    /// carry it (the level).
+    pub lit: Option<Lit>,
+    /// Nothing of it above this height is drawn (the door's curtain, which
+    /// rolls up there).
+    pub below: f32,
+}
+
+/// The light on a moving thing: the lamps', and how much sky and sun.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Lit {
+    pub lamps: Vec3,
+    pub sky: f32,
+    pub sun: f32,
+}
+
+impl Item {
+    pub fn new(mesh: MeshId, model: Mat4, lit: Option<Lit>) -> Self {
+        Self {
+            mesh,
+            model,
+            lit,
+            below: 1.0e4,
+        }
+    }
 }
 
 /// What a frame draws.
@@ -55,7 +102,9 @@ pub struct Frame<'a> {
     /// One eye (a picture) or two (the headset), as many as the renderer's
     /// views.
     pub eyes: &'a [Eye],
-    pub items: &'a [(MeshId, Mat4)],
+    pub items: &'a [Item],
+    /// How far the workshop's door is open, 0 to 1.
+    pub door: f32,
     pub shadow: Option<Shadow>,
     pub light: &'a Light,
 }
@@ -65,6 +114,8 @@ pub struct Renderer {
     world: glow::Program,
     sky: glow::Program,
     u_model: Option<glow::UniformLocation>,
+    u_lamps: Option<glow::UniformLocation>,
+    u_item: Option<glow::UniformLocation>,
     ubo: glow::Buffer,
     empty: glow::VertexArray,
     meshes: Vec<Gpu>,
@@ -102,6 +153,8 @@ impl Renderer {
                 }
             }
             let u_model = gl.get_uniform_location(world, "u_model");
+            let u_lamps = gl.get_uniform_location(world, "u_lamps");
+            let u_item = gl.get_uniform_location(world, "u_item");
             let ubo = gl.create_buffer()?;
             gl.bind_buffer(glow::UNIFORM_BUFFER, Some(ubo));
             gl.buffer_data_size(
@@ -115,6 +168,8 @@ impl Renderer {
                 world,
                 sky,
                 u_model,
+                u_lamps,
+                u_item,
                 ubo,
                 empty,
                 meshes: Vec::new(),
@@ -138,21 +193,33 @@ impl Renderer {
             gl.vertex_attrib_pointer_f32(1, 3, glow::FLOAT, false, stride, 12);
             gl.enable_vertex_attrib_array(2);
             gl.vertex_attrib_pointer_f32(2, 4, glow::UNSIGNED_BYTE, true, stride, 24);
+            gl.enable_vertex_attrib_array(3);
+            gl.vertex_attrib_pointer_f32(3, 4, glow::UNSIGNED_BYTE, true, stride, 28);
+            gl.enable_vertex_attrib_array(4);
+            gl.vertex_attrib_pointer_f32(4, 2, glow::UNSIGNED_BYTE, true, stride, 32);
             let ibo = gl.create_buffer()?;
             gl.bind_buffer(glow::ELEMENT_ARRAY_BUFFER, Some(ibo));
             let idx: Vec<u8> = m.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
             gl.buffer_data_u8_slice(glow::ELEMENT_ARRAY_BUFFER, &idx, glow::STATIC_DRAW);
             gl.bind_vertex_array(None);
+            let at = |v: &crate::mesh::Vertex| Vec3::from(v.pos);
+            let lo = m.vertices.iter().map(at).fold(Vec3::MAX, Vec3::min);
+            let hi = m.vertices.iter().map(at).fold(Vec3::MIN, Vec3::max);
             self.meshes.push(Gpu {
                 vao,
                 count: m.indices.len() as i32,
+                middle: 0.5 * (lo + hi),
+                radius: 0.5 * (hi - lo).length(),
             });
         }
         Ok(MeshId(self.meshes.len() - 1))
     }
 
     /// Draws the frame into the framebuffer bound, over its viewport.
-    pub fn draw(&mut self, f: &Frame) {
+    /// Returns how many triangles that took, an eye.
+    pub fn draw(&mut self, f: &Frame) -> usize {
+        let vp: Vec<Mat4> = f.eyes.iter().map(|e| e.view_projection(NEAR)).collect();
+        let mut triangles = 0;
         let gl = &self.gl;
         let data = frame_data(f);
         // SAFETY: the context is current; every name is this renderer's.
@@ -182,14 +249,38 @@ impl Renderer {
             gl.cull_face(glow::BACK);
             gl.front_face(glow::CCW);
             gl.use_program(Some(self.world));
-            for (id, m) in f.items {
-                let mesh = &self.meshes[id.0];
-                gl.uniform_matrix_4_f32_slice(self.u_model.as_ref(), false, &m.to_cols_array());
+            for i in f.items {
+                let mesh = &self.meshes[i.mesh.0];
+                // Only the level stands still: its pieces' balls are the world's.
+                if i.lit.is_none() && !in_view(&vp, mesh.middle, mesh.radius) {
+                    continue;
+                }
+                triangles += mesh.count as usize / 3;
+                gl.uniform_matrix_4_f32_slice(
+                    self.u_model.as_ref(),
+                    false,
+                    &i.model.to_cols_array(),
+                );
+                let l = i.lit.unwrap_or(Lit {
+                    lamps: Vec3::ZERO,
+                    sky: 0.0,
+                    sun: 0.0,
+                });
+                let moves = f32::from(u8::from(i.lit.is_some()));
+                gl.uniform_4_f32(
+                    self.u_lamps.as_ref(),
+                    l.lamps.x,
+                    l.lamps.y,
+                    l.lamps.z,
+                    l.sky,
+                );
+                gl.uniform_4_f32(self.u_item.as_ref(), l.sun, moves, i.below, f.door);
                 gl.bind_vertex_array(Some(mesh.vao));
                 gl.draw_elements(glow::TRIANGLES, mesh.count, glow::UNSIGNED_INT, 0);
             }
             gl.bind_vertex_array(None);
         }
+        triangles
     }
 }
 
@@ -224,4 +315,24 @@ fn frame_data(f: &Frame) -> Vec<f32> {
     }
     debug_assert_eq!(d.len(), FRAME_FLOATS);
     d
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pk_xr::view::{Fov, Pose};
+
+    #[test]
+    fn only_what_is_in_view_is_drawn() {
+        let eye = Eye {
+            pose: Pose::new(Vec3::Y, glam::Quat::IDENTITY),
+            fov: Fov::symmetric(90f32.to_radians(), 1.0),
+        };
+        let vp = [eye.view_projection(NEAR)];
+        assert!(in_view(&vp, Vec3::new(0.0, 1.0, -5.0), 1.0));
+        assert!(!in_view(&vp, Vec3::new(0.0, 1.0, 5.0), 1.0));
+        assert!(in_view(&vp, Vec3::new(0.0, 1.0, 5.0), 6.0), "round the eye");
+        assert!(!in_view(&vp, Vec3::new(20.0, 1.0, -5.0), 2.0));
+        assert!(in_view(&vp, Vec3::new(6.0, 1.0, -5.0), 2.0), "its edge");
+    }
 }
