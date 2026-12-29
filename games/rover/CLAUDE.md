@@ -22,8 +22,12 @@ ends with something the owner can drive and look at.
 3. **Every vehicle number is in `assets/rover.toml`.** No dimension, mass,
    spring, motor or tire figure in code. The real robot's numbers and STEP
    geometry drop in there (`docs/STEP-IMPORT.md`).
-4. **What you see is what the wheels touch**: the scene draws the sim's own
-   colliders (`Sim::static_meshes`), in both clients.
+4. **What you see is what the wheels touch**: the test pad is drawn from the
+   sim's own colliders (`Sim::static_meshes`); the workshop is one list of
+   parts (`rv_sim::workshop::parts`) that is both the colliders and the
+   picture, in both clients.
+   **After changing the workshop, bake its light again** (Commands): a test
+   fails until you do.
 5. Why the physics is built as it is: `docs/DECISIONS.md` (R1 the choice of
    Rapier and the multibody, R2 the wheels as rigid bodies). Add an entry
    when you make a choice the code can't explain.
@@ -36,10 +40,10 @@ ends with something the owner can drive and look at.
 | Where | What |
 |---|---|
 | `assets/rover.toml` | the vehicle model's numbers, embedded as the default config |
-| `crates/rv_sim` | the simulation: `sim.rs` (the Rapier world and Rover's bodies and joints), `drive.rs` (throttle and steer to wheel speeds and angles: skid, front, four-wheel), `pad.rs` (the test pad and surfaces), `obs.rs` (the observation), `config.rs` |
-| `crates/rv_sim/tests` | `vehicle.rs` (how it sits, drives, turns, climbs, stops), `headless.rs` (stepping, reset, determinism, observations) |
-| `crates/rv_sim/examples` | `probe` (the model's numbers and headless speed; run after changing `rover.toml`), `wall` (a drive into the wall, step by step) |
-| `crates/rv_game` | the Bevy client: `drive.rs` (inputs, the fixed-rate stepping, spawns), `camera.rs` (chase, orbit, ride), `scene.rs` (what is drawn), `hud.rs`, `web.rs` (the page's glue, status global `__rover`); `web/` the kit's loader page |
+| `crates/rv_sim` | the simulation: `sim.rs` (the Rapier world and Rover's bodies and joints), `drive.rs` (throttle and steer to wheel speeds and angles: skid, front, four-wheel), `level.rs` (the two levels and every spot to start from, in the clients' order), `pad.rs` (the test pad and surfaces), `parts.rs` (the solids and paints a level is built of), `workshop/` (milestone 2: `building`, `shop`, `lounge`, `yard`, `robots`; `mesh` the clients' one mesh of it; `light` its lamps, the baked `light.bin` and the probes that light Rover), `obs.rs` (the observation), `config.rs` |
+| `crates/rv_sim/tests` | `vehicle.rs` (how it sits, drives, turns, climbs, stops), `headless.rs` (stepping, reset, determinism, observations), `workshop.rs` (the door, the fence, every spot, the floor, the bake is current) |
+| `crates/rv_sim/examples` | `probe` (the model's numbers and headless speed; run after changing `rover.toml`), `wall` (a drive into the wall, step by step), `bake` (the workshop's light) |
+| `crates/rv_game` | the Bevy client: `drive.rs` (inputs, the fixed-rate stepping, spawns), `camera.rs` (chase, orbit, ride), `scene.rs` (what is drawn), `workshop.rs` + `lit.wgsl` (the workshop's material: baked light under Bevy's sun; the looks are `rv_quest`'s `world.frag`'s, keep them alike), `hud.rs`, `web.rs` (the page's glue, status global `__rover`); `web/` the kit's loader page |
 | `crates/rv_quest` | the headset client on `pk_xr` (the kit's OpenXR shell), no Bevy: `play.rs` (controllers to an action, stepping, where the player stands or rides), `mesh.rs` (the pad from the colliders, Rover's parts), `scene.rs` (the parts placed), `render.rs` + `glsl/` (GLES 3, both eyes in one multiview pass), `app.rs` (Android's loop); `bin/rover_quest_shot.rs` pictures of it on the desktop; `android/` the manifest; its README |
 | `quest.sh` | the headset's APK (`pk_xr/apk.sh`): `./quest.sh --install` |
 | `xtask/` | `cargo xtask` here: the web build (`pk_xtask`) |
@@ -51,12 +55,13 @@ ends with something the owner can drive and look at.
 |---|---|
 | Tests | `cargo nextest run -p rv_sim -p rv_game -p rv_quest` |
 | The model's numbers | `cargo run --release -p rv_sim --example probe [-- other.toml]` |
-| Native client | `cargo run --release -p rv_game -- [--mode skid\|front\|four_wheel] [--spawn start\|ramp\|ledges\|rocks\|bumps\|wall] [--camera chase\|orbit\|ride] [--config file.toml]` |
+| The workshop's light, after changing its parts or lamps | `~/.claude/bin/reserve -c 12 -- cargo run --release -p rv_sim --example bake` (5 s; writes `light.bin`, commit it) |
+| Native client | `cargo run --release -p rv_game -- [--mode skid\|front\|four_wheel] [--spawn workshop\|yard\|lounge\|start\|ramp\|ledges\|rocks\|bumps\|wall] [--door 0\|1] [--eye x,y,z,yaw,pitch] [--camera chase\|orbit\|ride] [--config file.toml]` |
 | Web build into `dist/web/` | `cargo xtask web --release` |
 | Pictures of the web build | `npm install` once, then `node tools/shot.mjs --query "spawn=ramp&drive=0.5,0" --name x` (into `shots/`) |
 | Serve | `./serve.sh` (registered as `rover`) |
 | The headset's APK, installed | `./quest.sh --install` (`crates/rv_quest/README.md`) |
-| Pictures of the headset's frames | `cargo run --release -p rv_quest --bin rover-quest-shot -- out.png spawn=rocks stance=ride drive=0.5,0` |
+| Pictures of the headset's frames | `cargo run --release -p rv_quest --bin rover-quest-shot -- out.png spawn=rocks stance=ride drive=0.5,0` (`eye=x,y,z look=yaw,pitch` from anywhere; it prints the triangles drawn) |
 
 The page takes the same options as the native client as a query string
 (`?mode=front&spawn=rocks&camera=ride&drive=0.4,0`).

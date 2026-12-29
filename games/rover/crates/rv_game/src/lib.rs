@@ -1,4 +1,5 @@
-//! Rover, the client: drive the robot on the test pad. The simulation is
+//! Rover, the client: drive the robot in the workshop's yard and
+//! on the test pad. The simulation is
 //! `rv_sim`, stepped at its fixed rate from the frame's time; everything
 //! here only reads it (to draw) and hands it the driver's inputs.
 //!
@@ -9,6 +10,7 @@ pub mod camera;
 pub mod drive;
 pub mod hud;
 pub mod scene;
+pub mod workshop;
 
 #[cfg(target_arch = "wasm32")]
 pub mod web;
@@ -27,11 +29,16 @@ pub struct Launch {
     /// Where the config came from, to read again on F5 (native).
     pub config_path: Option<String>,
     pub mode: Option<SteerMode>,
-    /// A named place on the pad to start at (`drive::SPAWNS`).
+    /// The spot to start at, by name (`rv_sim::SPOTS`).
     pub spawn: Option<String>,
     /// A fixed action instead of the driver's (for pictures and checks).
     pub autodrive: Option<(f32, f32)>,
     pub camera: Option<camera::CameraMode>,
+    /// The camera held still: where it is (x, y, z), its yaw and pitch in
+    /// degrees (pictures).
+    pub eye: Option<[f32; 5]>,
+    /// The workshop's door already up, or down.
+    pub door: Option<bool>,
 }
 
 impl Launch {
@@ -50,6 +57,17 @@ impl Launch {
                     camera::CameraMode::parse(value)
                         .ok_or(format!("camera is chase, orbit or ride (not {value})"))?,
                 )
+            }
+            "door" => self.door = Some(value != "0"),
+            "eye" => {
+                let v: Vec<f32> = value
+                    .split(',')
+                    .filter_map(|v| v.trim().parse().ok())
+                    .collect();
+                self.eye = Some(
+                    v.try_into()
+                        .map_err(|_| format!("eye is x,y,z,yaw,pitch (not {value})"))?,
+                );
             }
             "drive" => {
                 let mut it = value.split(',').map(|v| v.trim().parse::<f32>());
@@ -94,6 +112,7 @@ pub fn game(app: &mut App, launch: Launch) {
         .insert_resource(launch);
     drive::plugin(app);
     scene::plugin(app);
+    workshop::plugin(app);
     camera::plugin(app);
     hud::plugin(app);
 }

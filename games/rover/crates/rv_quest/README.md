@@ -1,6 +1,6 @@
 # rv_quest: Rover in the headset
 
-Rover on the test pad in a standalone Quest (made for the Quest 1: a
+Rover in its workshop and yard, or on the test pad, in a standalone Quest (made for the Quest 1: a
 Snapdragon 835, 72 Hz), the same simulation as the desktop client and the
 training environment (`rv_sim`), drawn by a small GLES renderer in both eyes
 at once on `pk_xr`, the kit's headset shell. No Bevy: the headset's GPU is a
@@ -38,10 +38,11 @@ headset must be in developer mode; the app is in the library under
 |---|---|
 | Right trigger, left trigger | Forward, back (proportional) |
 | Left stick | Steer (and drive, up and down, with no trigger held) |
+| Left grip | The workshop's door, up or down |
 | Right grip, held | Crawl: a third of the speed |
 | A | Stand or ride |
 | B | Steering mode: skid, front, four-wheel |
-| X | The next spot: start, ramp, ledges, rocks, bumps, wall |
+| X | The next spot: workshop, yard, lounge, then the test pad's start, ramp, ledges, rocks, bumps, wall |
 | Y | Back to the spot |
 | Menu | Pause |
 | Right stick, left or right | Turn 30° |

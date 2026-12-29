@@ -2,7 +2,11 @@ in vec3 v_world;
 in vec3 v_rel;
 in vec3 v_normal;
 in vec3 v_albedo;
+in vec3 v_lamps;
+in vec2 v_day;
 flat in int v_look;
+
+uniform vec4 u_item;
 
 out vec4 o_color;
 
@@ -14,6 +18,13 @@ out vec4 o_color;
 #define ROCK 4
 #define GRASS 5
 #define GLOW 6
+#define BLOCK 7
+#define TIN 8
+#define GRAVEL 9
+#define METAL 10
+#define FABRIC 11
+#define SLAB 12
+#define TIMBER 13
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -63,6 +74,45 @@ vec3 detail(vec3 albedo, vec3 p, vec3 n) {
     if (v_look == GRASS) {
         return albedo * (0.7 + 0.6 * fbm(uv * 0.6)) * (0.9 + 0.2 * noise(uv * 9.0));
     }
+    if (v_look == BLOCK) {
+        // Cinder blocks 40 by 20 cm, laid half over half.
+        float row = floor(uv.y / 0.2);
+        float x = uv.x / 0.4 + 0.5 * mod(row, 2.0);
+        float joint = max(lines(x, 0.012), lines(uv.y / 0.2, 0.024));
+        float k = 0.9 + 0.14 * hash(vec2(floor(x), row));
+        return albedo * k * (0.92 + 0.16 * noise(uv * 38.0)) * (1.0 - 0.3 * joint);
+    }
+    if (v_look == TIN) {
+        // Ribs every 8 cm, down the slope or up the wall, and some rust.
+        float along = abs(n.y) > 0.3 ? p.z : (abs(n.x) > abs(n.z) ? p.z : p.x);
+        float rib = 0.5 + 0.5 * sin(along * 78.54);
+        float w = clamp(fwidth(along) * 14.0, 0.0, 1.0);
+        float rust = smoothstep(0.62, 0.85, fbm(uv * 1.3 + 4.0));
+        return mix(albedo, vec3(0.22, 0.09, 0.04), 0.45 * rust) * mix(0.68 + 0.44 * rib, 0.9, w);
+    }
+    if (v_look == GRAVEL) {
+        float stones = noise(uv * 26.0);
+        float fine = clamp(1.0 - 9.0 * fwidth(uv.x), 0.0, 1.0);
+        float c = 0.78 + 0.42 * fbm(uv * 0.9);
+        return albedo * c * mix(1.0, 0.72 + 0.5 * stones + 0.25 * step(0.8, stones), fine);
+    }
+    if (v_look == METAL) {
+        return albedo * (0.93 + 0.12 * noise(uv * vec2(3.0, 9.0)));
+    }
+    if (v_look == FABRIC) {
+        float fine = clamp(1.0 - 60.0 * fwidth(uv.x), 0.0, 1.0);
+        float weave = sin(uv.x * 700.0) * sin(uv.y * 700.0);
+        return albedo * (0.9 + 0.16 * noise(uv * 11.0) + 0.12 * weave * fine);
+    }
+    if (v_look == TIMBER) {
+        return albedo * (0.86 + 0.2 * noise(vec2(uv.x * 9.0, uv.y * 9.0)) + 0.08 * noise(uv * 41.0));
+    }
+    if (v_look == SLAB) {
+        // Trowelled, stained, a joint every 3 m.
+        float joint = max(lines(uv.x / 3.0 + 0.5, 0.0015), lines(uv.y / 3.0, 0.0015));
+        float stain = smoothstep(0.55, 0.8, fbm(uv * 0.8 + 11.0));
+        return albedo * (0.9 + 0.2 * fbm(uv * 2.2)) * (1.0 - 0.22 * stain) * (1.0 - 0.45 * joint);
+    }
     return albedo;
 }
 
@@ -78,21 +128,32 @@ float footprint(vec2 xz, float soft) {
 }
 
 void main() {
+    if (v_world.y > u_item.z) {
+        discard;
+    }
     vec3 n = normalize(v_normal);
     vec3 albedo = detail(v_albedo, v_world, n);
-    float sun = max(dot(n, u_sun.xyz), 0.0);
+    float sun = max(dot(n, u_sun.xyz), 0.0) * v_day.y;
     float ao = 1.0;
     // Rover's shadow and the dark under it, on the world (not on itself).
     float h = u_shadow_pos.y - v_world.y;
-    if (v_look >= CONCRETE && v_look <= GRASS && u_shadow_pos.w > 0.0 && h > 0.0) {
+    if (u_item.y < 0.5 && u_shadow_pos.w > 0.0 && h > 0.0) {
         vec2 lit = v_world.xz + u_sun.xz * (h / max(u_sun.y, 0.2));
         sun *= 1.0 - 0.85 * footprint(lit, 0.05 + 0.12 * h) * (1.0 - smoothstep(0.6, 2.0, h));
         ao = 1.0 - 0.6 * footprint(v_world.xz, 0.18) * (1.0 - smoothstep(0.3, 1.0, h));
     }
     vec3 sky = mix(u_ground.rgb, u_zenith.rgb, 0.5 * n.y + 0.5);
-    vec3 c = albedo * (u_sun_color.rgb * sun + sky * ao);
+    vec3 c = albedo * (u_sun_color.rgb * sun + (sky * v_day.x + v_lamps) * ao);
+    // Metal and glaze catch what light is about.
+    if (v_look == METAL) {
+        vec3 e = normalize(-v_rel);
+        float edge = pow(1.0 - max(dot(n, e), 0.0), 4.0);
+        vec3 half_way = normalize(e + u_sun.xyz);
+        float glint = pow(max(dot(n, half_way), 0.0), 60.0) * v_day.y;
+        c += 0.35 * edge * (u_horizon.rgb * v_day.x + v_lamps) + 0.5 * glint * u_sun_color.rgb;
+    }
     if (v_look == GLOW) {
-        c = albedo * 4.0;
+        c = albedo * 3.2;
     }
     float f = 1.0 - exp(-u_horizon.w * length(v_rel));
     c = mix(c, u_horizon.rgb, f);

@@ -28,8 +28,10 @@ use rapier3d::prelude::*;
 
 use crate::config::{Config, SteerMode};
 use crate::drive::{self, Action, WheelTargets, is_front, is_left};
+use crate::level::Level;
 use crate::obs::Observation;
 use crate::pad::{self, ROVER, Surface, WORLD};
+use crate::workshop;
 
 /// One corner's bodies, colliders and degrees of freedom.
 #[derive(Clone, Copy, Debug)]
@@ -85,10 +87,25 @@ pub struct RoverPose {
     pub wheels: [BodyPose; 4],
 }
 
-/// Rover on the test pad.
+/// The workshop's roll-up door: a curtain that slides up out of its opening
+/// at a fixed speed, part of the simulation like everything the wheels meet.
+#[derive(Clone, Copy, Debug)]
+struct Door {
+    body: RigidBodyHandle,
+    /// How far up it is, m, and whether it is going up (or staying there).
+    lift: f32,
+    open: bool,
+}
+
+/// The door's speed, m/s.
+const DOOR_SPEED: f32 = 0.55;
+
+/// Rover in one of the levels.
 pub struct Sim {
     pub world: PhysicsWorld,
     cfg: Config,
+    level: Level,
+    door: Option<Door>,
     mode: SteerMode,
     chassis: RigidBodyHandle,
     chassis_collider: ColliderHandle,
@@ -106,6 +123,11 @@ pub struct Sim {
 impl Sim {
     /// Rover at the start of the test pad, with `cfg`'s numbers.
     pub fn new(cfg: Config) -> Self {
+        Self::in_level(cfg, Level::Pad)
+    }
+
+    /// Rover at the start of `level`; the workshop's door is shut.
+    pub fn in_level(cfg: Config, level: Level) -> Self {
         let mut world = PhysicsWorld::new();
         world.gravity = Vector::new(0.0, -9.81, 0.0);
         world.integration_parameters.dt = cfg.dt();
@@ -119,7 +141,11 @@ impl Sim {
 
         let ground = world.insert_body(RigidBodyBuilder::fixed());
         let mut statics = Vec::new();
-        for p in pad::pieces() {
+        let pieces = match level {
+            Level::Pad => pad::pieces(),
+            Level::Workshop => workshop::pieces(),
+        };
+        for p in pieces {
             let h = world.insert_collider(
                 p.collider
                     .friction(p.surface.grip())
@@ -130,11 +156,19 @@ impl Sim {
             statics.push((h, p.surface));
         }
 
+        let door = (level == Level::Workshop).then(|| Door {
+            body: insert_door(&mut world),
+            lift: 0.0,
+            open: false,
+        });
+
         let mode = cfg.steering.mode;
         let (chassis, chassis_collider, multibody, corners) = build_rover(&mut world, &cfg);
         let mut sim = Self {
             world,
             cfg,
+            level,
+            door,
             mode,
             chassis,
             chassis_collider,
@@ -146,12 +180,79 @@ impl Sim {
             steps: 0,
         };
         sim.apply_mode();
-        sim.place(pad::START[0], pad::START[1], 0.0);
+        let [x, z] = level.start();
+        sim.place(x, z, 0.0);
         sim
     }
 
     pub fn config(&self) -> &Config {
         &self.cfg
+    }
+
+    pub fn level(&self) -> Level {
+        self.level
+    }
+
+    /// How far the workshop's door is open, 0 to 1 (0 where there is none).
+    pub fn door(&self) -> f32 {
+        self.door.map_or(0.0, |d| d.lift / workshop::DOOR_HEIGHT)
+    }
+
+    /// Whether the door is open or opening.
+    pub fn door_opening(&self) -> bool {
+        self.door.is_some_and(|d| d.open)
+    }
+
+    /// Sends the door up or down. It goes back up by itself rather than
+    /// close on Rover.
+    pub fn set_door(&mut self, open: bool) {
+        if let Some(d) = &mut self.door {
+            d.open = open;
+        }
+    }
+
+    /// Puts the door where it was going at once (a reload, a picture).
+    pub fn put_door(&mut self, open: bool) {
+        let Some(d) = &mut self.door else { return };
+        d.open = open;
+        d.lift = if open { workshop::DOOR_HEIGHT } else { 0.0 };
+        let pose = workshop::door_pose(d.lift);
+        self.world.bodies[d.body].set_position(pose, true);
+        for &c in self.world.bodies[d.body].colliders() {
+            self.world.colliders[c].set_position(pose);
+        }
+    }
+
+    /// Moves the door through one step.
+    fn step_door(&mut self) {
+        let dt = self.cfg.dt();
+        let Some(mut d) = self.door else { return };
+        if !d.open && d.lift > 0.0 {
+            // The eye across the doorway: Rover's any part of the way in.
+            let p = self.world.bodies[self.chassis].translation();
+            let reach = 0.5 * self.cfg.wheels.wheelbase + self.cfg.wheels.radius + 0.2;
+            let across = 0.5 * workshop::DOOR_WIDTH + reach;
+            if (p.z - workshop::DOOR_Z).abs() < reach && (p.x - workshop::DOOR_X).abs() < across {
+                d.open = true;
+            }
+        }
+        let go = if d.open { DOOR_SPEED } else { -DOOR_SPEED };
+        d.lift = (d.lift + go * dt).clamp(0.0, workshop::DOOR_HEIGHT);
+        self.world.bodies[d.body].set_next_kinematic_position(workshop::door_pose(d.lift));
+        self.door = Some(d);
+    }
+
+    /// How far a ray from `from` toward `dir` (a unit vector) goes before it
+    /// meets the world, m, up to `max`: a camera's way back to Rover.
+    pub fn clear(&self, from: [f32; 3], dir: [f32; 3], max: f32) -> f32 {
+        let ray = Ray::new(
+            Vector::new(from[0], from[1], from[2]),
+            Vector::new(dir[0], dir[1], dir[2]),
+        );
+        let filter = QueryFilter::exclude_dynamic();
+        self.world
+            .cast_ray(&ray, max, true, filter)
+            .map_or(max, |(_, t)| t)
     }
 
     pub fn mode(&self) -> SteerMode {
@@ -202,7 +303,7 @@ impl Sim {
         }
     }
 
-    /// Puts Rover at rest at (x, z) on the ground, facing `yaw` from -Z
+    /// Puts Rover at rest at (x, z) on the floor there, facing `yaw` from -Z
     /// (positive turns it right), its suspension at its static sag.
     pub fn place(&mut self, x: f32, z: f32, yaw: f32) {
         let cfg = self.cfg.clone();
@@ -219,7 +320,8 @@ impl Sim {
         mb.apply_displacements(&disp);
         mb.generalized_velocity_mut().fill(0.0);
         // The root, by its body.
-        let height = cfg.wheels.radius + cfg.wheels.mount_drop - sag + 0.002;
+        let height =
+            self.level.floor(x, z) + (cfg.wheels.radius + cfg.wheels.mount_drop - sag + 0.002);
         let pose = Pose::from_parts(Vector::new(x, height, z), Rotation::from_rotation_y(-yaw));
         self.world.bodies[self.chassis].set_position(pose, true);
         self.world.bodies[self.chassis].set_linvel(Vector::ZERO, true);
@@ -256,11 +358,11 @@ impl Sim {
         self.targets = WheelTargets::default();
     }
 
-    /// Back to the start, as if new (the step count too).
+    /// Back to the start, as if new (the step count and the door too).
     pub fn reset(&mut self) {
         let cfg = self.cfg.clone();
         let mode = self.mode;
-        *self = Sim::new(cfg);
+        *self = Sim::in_level(cfg, self.level);
         self.set_mode(mode);
     }
 
@@ -295,6 +397,7 @@ impl Sim {
                 st.servo_damping,
             );
         }
+        self.step_door();
         self.world.step();
         self.steps += 1;
     }
@@ -419,6 +522,10 @@ impl Sim {
                 eat(v.z);
             }
         }
+        if let Some(d) = &self.door {
+            eat(d.lift);
+            eat(if d.open { 1.0 } else { 0.0 });
+        }
         h
     }
 
@@ -449,6 +556,24 @@ impl Sim {
     pub fn chassis_height(&self) -> f32 {
         self.world.bodies[self.chassis].translation().y
     }
+}
+
+/// The door's curtain: one flat plate the height of its opening.
+fn insert_door(world: &mut PhysicsWorld) -> RigidBodyHandle {
+    let body = world
+        .insert_body(RigidBodyBuilder::kinematic_position_based().pose(workshop::door_pose(0.0)));
+    world.insert_collider(
+        ColliderBuilder::cuboid(
+            0.5 * workshop::DOOR_WIDTH,
+            0.5 * workshop::DOOR_HEIGHT,
+            0.5 * workshop::DOOR_THICK,
+        )
+        .friction(Surface::Metal.grip())
+        .friction_combine_rule(CoefficientCombineRule::Multiply)
+        .collision_groups(pad::world_groups()),
+        Some(body),
+    );
+    body
 }
 
 /// The triangles of a shape, in its own frame.

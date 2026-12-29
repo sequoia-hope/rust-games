@@ -18,11 +18,11 @@ pub fn run() {
         .unwrap_or_default();
     let q = pk_shell::params::Params::from_query(&search);
     let mut launch = Launch::default();
-    for key in ["mode", "spawn", "camera", "drive"] {
-        if let Some(v) = q.get(key) {
-            if let Err(e) = launch.apply(key, v) {
-                web_sys::console::warn_1(&e.into());
-            }
+    for key in ["mode", "spawn", "camera", "drive", "eye", "door"] {
+        if let Some(v) = q.get(key)
+            && let Err(e) = launch.apply(key, v)
+        {
+            web_sys::console::warn_1(&e.into());
         }
     }
     let mut app = crate::app(launch);

@@ -69,6 +69,8 @@ pub struct View {
     /// The heading the chase camera has swung round to.
     heading: f32,
     focus: Vec3,
+    /// How far back the walls let it be now.
+    room: f32,
 }
 
 impl Default for View {
@@ -80,6 +82,7 @@ impl Default for View {
             distance: 3.4,
             heading: 0.0,
             focus: Vec3::ZERO,
+            room: 3.4,
         }
     }
 }
@@ -137,6 +140,7 @@ fn wrap(a: f32) -> f32 {
 fn follow(
     time: Res<Time>,
     d: Res<Driver>,
+    launch: Res<Launch>,
     keys: Res<ButtonInput<KeyCode>>,
     pad: Res<PadFrame>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -174,6 +178,12 @@ fn follow(
     let Ok(mut tf) = cam.single_mut() else {
         return;
     };
+    if let Some([x, y, z, yaw, pitch]) = launch.eye {
+        *tf = Transform::from_xyz(x, y, z).with_rotation(
+            Quat::from_rotation_y(-yaw.to_radians()) * Quat::from_rotation_x(pitch.to_radians()),
+        );
+        return;
+    }
     if view.mode == CameraMode::Ride {
         // On the mast, a little above the sensor head.
         let hy = d.sim.config().chassis.half_extents[1];
@@ -207,7 +217,19 @@ fn follow(
         view.pitch.sin(),
         around.cos() * view.pitch.cos(),
     );
-    let mut eye = view.focus + dir * view.distance;
-    eye.y = eye.y.max(0.15);
+    // Not through a wall: as far back as there is room for, in at once and
+    // out again gently.
+    let room = d
+        .sim
+        .clear(view.focus.to_array(), dir.to_array(), view.distance + 0.2);
+    let room = (room - 0.2).clamp(0.5, view.distance);
+    let k = if room < view.room {
+        1.0
+    } else {
+        1.0 - (-dt * 3.0).exp()
+    };
+    view.room += (room - view.room) * k;
+    let mut eye = view.focus + dir * view.room;
+    eye.y = eye.y.max(d.sim.level().floor(eye.x, eye.z) + 0.15);
     *tf = Transform::from_translation(eye).looking_at(view.focus, Vec3::Y);
 }

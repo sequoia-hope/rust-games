@@ -13,6 +13,9 @@ pub enum Surface {
     Dirt,
     Wood,
     Rock,
+    /// Decomposed granite and gravel: the yard.
+    Gravel,
+    Metal,
 }
 
 impl Surface {
@@ -22,6 +25,8 @@ impl Surface {
             Surface::Dirt => 0.8,
             Surface::Wood => 0.9,
             Surface::Rock => 1.05,
+            Surface::Gravel => 0.85,
+            Surface::Metal => 0.75,
         }
     }
 }
@@ -64,7 +69,7 @@ impl Rng {
 
 /// A rock: a convex hull of points on a squashed, lumpy ellipsoid, sunk a
 /// little into the ground. `half` is its size before lumps.
-fn rock_points(seed: u64, half: [f32; 3]) -> Vec<Vector> {
+pub(crate) fn rock_points(seed: u64, half: [f32; 3]) -> Vec<Vector> {
     let mut rng = Rng(seed);
     let mut pts = Vec::new();
     let n = 28;

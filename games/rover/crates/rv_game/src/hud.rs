@@ -4,7 +4,7 @@
 use bevy::prelude::*;
 
 use crate::camera::View;
-use crate::drive::{Driver, SPAWNS, Stepped};
+use crate::drive::{Driver, Stepped};
 
 #[derive(Component)]
 struct Readout;
@@ -22,8 +22,8 @@ pub fn plugin(app: &mut App) {
 
 const HELP: &str = "W/S or Up/Down drive | A/D or Left/Right steer | Shift crawl | Space stop\n\
 M steering mode | C camera | drag to look | wheel zoom | V look ahead\n\
-1-6 spots | R back to the spot | P pause | F5 read rover.toml again | H hide\n\
-Pad: RT/LT or left stick drive | left stick steer | RB crawl | X mode | Y camera | Back reset";
+E the workshop's door | 1-3 workshop, yard, lounge | 4-9 test pad | R back to the spot | P pause | F5 read rover.toml again | H hide\n\
+Pad: RT/LT or left stick drive | left stick steer | RB crawl | A door | X mode | Y camera | Back reset";
 
 fn spawn(mut commands: Commands) {
     let font = TextFont {
@@ -138,7 +138,7 @@ fn update(
         if d.paused { "   PAUSED" } else { "" },
         d.sim.mode().name(),
         view.mode.name(),
-        SPAWNS[d.spawn].0,
+        rv_sim::SPOTS[d.spawn].name,
         pitch_roll.0,
         pitch_roll.1,
         if o.belly_contact { "   belly down" } else { "" },

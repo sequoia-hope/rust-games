@@ -1,5 +1,5 @@
-//! Rover's simulation: the robot as a Rapier multibody on the test pad,
-//! deterministic and independent of any renderer, so the same code drives
+//! Rover's simulation: the robot as a Rapier multibody on the test pad
+//! or in the workshop, deterministic and independent of any renderer, so the same code drives
 //! the game and a headless, faster-than-real-time environment.
 //!
 //! ```no_run
@@ -15,12 +15,16 @@
 
 pub mod config;
 pub mod drive;
+pub mod level;
 pub mod obs;
 pub mod pad;
+pub mod parts;
 pub mod sim;
+pub mod workshop;
 
 pub use config::{Config, SteerMode};
 pub use drive::{Action, WHEEL_NAMES};
+pub use level::{Level, SPOTS, Spot, spot_named};
 pub use obs::Observation;
 pub use pad::Surface;
 pub use sim::{BodyPose, RoverPose, Sim, StaticMesh};

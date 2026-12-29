@@ -15,24 +15,9 @@
 use glam::{Quat, Vec3};
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose;
-use rv_sim::{Action, Config, Observation, RoverPose, Sim};
+use rv_sim::{Action, Config, Observation, RoverPose, SPOTS, Sim};
 
 use crate::mesh::sensor_head;
-
-/// The places worth starting from: name, (x, z), heading (positive turns
-/// right from -Z). The desktop client's, in the same order.
-pub const SPAWNS: [(&str, [f32; 2], f32); 6] = [
-    ("start", rv_sim::pad::START, 0.0),
-    ("ramp", [5.0, 1.8], 0.0),
-    ("ledges", [0.8, -5.0], 0.0),
-    ("rocks", [3.0, 6.2], std::f32::consts::FRAC_PI_2),
-    ("bumps", [-6.0, 1.8], 0.0),
-    (
-        "wall",
-        [rv_sim::pad::WALL[0], rv_sim::pad::WALL[1] + 2.5],
-        0.0,
-    ),
-];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stance {
@@ -64,6 +49,8 @@ pub struct Controls {
     pub pause: bool,
     pub come: bool,
     pub tilt: bool,
+    /// The workshop's door, up or down.
+    pub door: bool,
     /// A snap turn: -1 left, 1 right.
     pub turn: i32,
 }
@@ -79,7 +66,8 @@ fn curve(x: f32) -> f32 {
 /// Right trigger forward, left trigger back (or the left stick up and
 /// down); the left stick steers; the right grip crawls at a third. A stands
 /// or rides, B changes the steering mode, X the spot, Y starts it again,
-/// the menu button pauses. The right stick flicks a turn, its click brings
+/// the menu button pauses, the left grip works the workshop's door. The
+/// right stick flicks a turn, its click brings
 /// you to Rover; the left stick's click tilts the ride with Rover.
 pub fn controls(now: &Touch, before: &Touch) -> Controls {
     let (l, r) = (&now.hands[LEFT], &now.hands[RIGHT]);
@@ -102,6 +90,7 @@ pub fn controls(now: &Touch, before: &Touch) -> Controls {
         pause: now.pressed(before, button::MENU),
         come: now.pressed(before, button::RIGHT_STICK),
         tilt: now.pressed(before, button::LEFT_STICK),
+        door: now.hands[LEFT].squeeze > 0.6 && before.hands[LEFT].squeeze <= 0.6,
         turn: now.flick(before, RIGHT, 0, 0.6),
     }
 }
@@ -156,6 +145,8 @@ pub struct Play {
     ride_turn: f32,
     /// The seat's smoothed height (the suspension's chatter taken out).
     seat_y: Option<f32>,
+    /// Where the player's head was last, in the world.
+    pub eye: Vec3,
     /// A note for the log after something changed.
     pub notice: Option<String>,
     /// The last frame's for the rumble: belly touching, vertical speed.
@@ -164,8 +155,10 @@ pub struct Play {
 }
 
 impl Play {
+    /// The game at its first spot, the workshop, its door on the way up.
     pub fn new(cfg: Config) -> Self {
-        let sim = Sim::new(cfg);
+        let mut sim = Sim::in_level(cfg, SPOTS[0].level);
+        sim.set_door(true);
         let obs = sim.observe();
         let pose = sim.pose();
         Self {
@@ -184,22 +177,30 @@ impl Play {
             anchor: None,
             ride_turn: 0.0,
             seat_y: None,
+            eye: Vec3::ZERO,
             notice: None,
             was: (false, 0.0),
             rumble: 0.0,
         }
     }
 
-    /// Rover to one of [`SPAWNS`].
+    /// Rover to one of [`SPOTS`], in its level.
     pub fn go_to(&mut self, i: usize) {
-        let (name, [x, z], yaw) = SPAWNS[i % SPAWNS.len()];
-        self.sim.place(x, z, yaw);
-        self.spawn = i % SPAWNS.len();
+        let i = i % SPOTS.len();
+        let s = &SPOTS[i];
+        if s.level != self.sim.level() {
+            let mode = self.sim.mode();
+            self.sim = Sim::in_level(self.sim.config().clone(), s.level);
+            self.sim.set_mode(mode);
+            self.sim.set_door(true);
+        }
+        self.sim.place(s.at[0], s.at[1], s.yaw);
+        self.spawn = i;
         self.obs = self.sim.observe();
         self.pose = self.sim.pose();
         self.prev_pose = self.pose;
         self.seat_y = None;
-        self.notice = Some(format!("spot: {name}"));
+        self.notice = Some(format!("spot: {}", s.name));
     }
 
     /// Rover's position and flat heading, as drawn this frame.
@@ -216,7 +217,8 @@ impl Play {
         let (p, q) = self.rover_now();
         let yaw = yaw_of(q);
         let at = p + facing(yaw) * Vec3::new(1.0, 0.0, 1.8);
-        self.stand = rig_putting(head, at, yaw, 0.0);
+        let floor = self.sim.level().floor(at.x, at.z);
+        self.stand = rig_putting(head, at, yaw, floor);
     }
 
     /// One frame: `dt` seconds of the controls `c`, with the head at `head`
@@ -257,6 +259,11 @@ impl Play {
                 if self.tilt { "tilt" } else { "level" }
             ));
         }
+        if c.door && self.sim.level() == rv_sim::Level::Workshop {
+            let up = !self.sim.door_opening();
+            self.sim.set_door(up);
+            self.notice = Some(format!("door: {}", if up { "up" } else { "down" }));
+        }
         if c.come && self.stance == Stance::Stand {
             self.come(head);
         }
@@ -283,6 +290,7 @@ impl Play {
 
         self.action = Action::drive(c.throttle, c.steer);
         self.step(dt);
+        self.eye = self.rig(0.0).then(head).position;
     }
 
     /// The simulation stepped through `dt` at its own rate.
@@ -364,6 +372,13 @@ mod tests {
     use super::*;
     use glam::Vec2;
 
+    /// On the test pad, where there is room.
+    fn on_the_pad() -> Play {
+        let mut p = Play::new(Config::default());
+        p.go_to(rv_sim::spot_named("start").unwrap());
+        p
+    }
+
     fn near(a: Vec3, b: Vec3, tol: f32) -> bool {
         (a - b).length() < tol
     }
@@ -409,7 +424,7 @@ mod tests {
     #[test]
     fn standing_puts_the_player_beside_rover_facing_its_way() {
         let mut p = Play::new(Config::default());
-        p.go_to(3); // the rocks: facing +X
+        p.go_to(rv_sim::spot_named("rocks").unwrap()); // the rocks: facing +X
         // Wherever the head happens to be in the room, and however it faces.
         let head = head_at(1.3, -0.7, 2.0);
         p.come(head);
@@ -454,7 +469,7 @@ mod tests {
     #[test]
     fn riding_puts_the_head_on_the_mast_facing_ahead() {
         let mut p = Play::new(Config::default());
-        p.go_to(3);
+        p.go_to(rv_sim::spot_named("rocks").unwrap());
         // The head's pose in the room when A is pressed: that becomes the seat.
         let head = head_at(-0.5, 0.8, -1.0);
         let c = Controls {
@@ -481,7 +496,7 @@ mod tests {
 
     #[test]
     fn the_ride_keeps_up_as_rover_drives() {
-        let mut p = Play::new(Config::default());
+        let mut p = on_the_pad();
         let head = head_at(0.0, 0.0, 0.0);
         let mut c = Controls {
             switch_stance: true,
@@ -508,7 +523,7 @@ mod tests {
     #[test]
     fn frames_step_the_simulation_at_its_own_rate() {
         // 72 frames of 1/72 s are 240 steps, as the simulation alone does it.
-        let mut p = Play::new(Config::default());
+        let mut p = on_the_pad();
         let c = Controls {
             throttle: 0.6,
             steer: 0.3,
@@ -533,15 +548,43 @@ mod tests {
             next_spot: true,
             ..Controls::default()
         };
-        for k in 1..=SPAWNS.len() {
+        for k in 1..=SPOTS.len() {
             p.update(0.0, &next, head);
-            assert_eq!(p.spawn, k % SPAWNS.len());
+            assert_eq!(p.spawn, k % SPOTS.len());
         }
-        let [x, z] = SPAWNS[0].1;
+        let [x, z] = SPOTS[0].at;
         assert!(near(
             Vec3::from(p.obs.position) * Vec3::new(1.0, 0.0, 1.0),
             Vec3::new(x, 0.0, z),
             1e-3
         ));
+    }
+
+    #[test]
+    fn it_starts_in_the_workshop_and_the_left_grip_works_the_door() {
+        let mut p = Play::new(Config::default());
+        assert_eq!(p.sim.level(), rv_sim::Level::Workshop);
+        let none = Controls::default();
+        for _ in 0..72 * 6 {
+            p.update(1.0 / 72.0, &none, Pose::IDENTITY);
+        }
+        assert_eq!(p.sim.door(), 1.0, "it rolls up by itself at the start");
+        let mut t = Touch::default();
+        t.hands[LEFT].squeeze = 1.0;
+        let c = controls(&t, &Touch::default());
+        assert!(c.door && !controls(&t, &t).door);
+        p.update(1.0 / 72.0, &c, Pose::IDENTITY);
+        assert!(!p.sim.door_opening());
+    }
+
+    #[test]
+    fn the_player_stands_on_the_yards_ground() {
+        let mut p = Play::new(Config::default());
+        p.go_to(rv_sim::spot_named("yard").unwrap());
+        let head = head_at(0.2, 0.1, 0.4);
+        p.come(head);
+        let eye = p.rig(0.0).then(head).position;
+        let ground = p.sim.level().floor(eye.x, eye.z);
+        assert!(ground < -0.01 && (eye.y - ground - 1.6).abs() < 1e-4);
     }
 }

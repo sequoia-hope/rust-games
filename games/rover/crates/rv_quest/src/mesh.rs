@@ -2,46 +2,52 @@
 //! Rover's parts in their own frames. Plain data, built once on the CPU.
 
 use glam::{Mat4, Vec3};
+use rv_sim::workshop::light::Light;
+use rv_sim::workshop::mesh::LevelMesh;
 use rv_sim::{Config, StaticMesh, Surface};
 
 /// What a surface is drawn as: the shader picks its detail by this.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Look {
-    /// Its colour, lit.
-    Plain = 0,
-    Concrete = 1,
-    Dirt = 2,
-    Wood = 3,
-    Rock = 4,
-    /// The land past the pad's edge.
-    Grass = 5,
-    /// Lit from within (lamps).
-    Glow = 6,
-}
+pub use rv_sim::parts::Look;
 
-impl Look {
-    pub fn of(s: Surface) -> Self {
-        match s {
-            Surface::Concrete => Look::Concrete,
-            Surface::Dirt => Look::Dirt,
-            Surface::Wood => Look::Wood,
-            Surface::Rock => Look::Rock,
-        }
+/// The look of one of the pad's surfaces.
+pub fn look_of(s: Surface) -> Look {
+    match s {
+        Surface::Concrete => Look::Concrete,
+        Surface::Dirt => Look::Dirt,
+        Surface::Wood => Look::Wood,
+        Surface::Rock => Look::Rock,
+        Surface::Gravel => Look::Gravel,
+        Surface::Metal => Look::Metal,
     }
 }
 
-/// One vertex: 28 bytes. The colour is sRGB, its alpha the [`Look`].
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+/// One vertex: 36 bytes. The colour is sRGB, its alpha the [`Look`].
+#[derive(Clone, Copy, Debug, PartialEq)]
 #[repr(C)]
 pub struct Vertex {
     pub pos: [f32; 3],
     pub normal: [f32; 3],
     pub color: [u8; 4],
+    /// The light baked there (`Light::encode`), and two bytes of nothing.
+    pub light: [u8; 8],
 }
 
 impl Vertex {
-    pub const SIZE: usize = 28;
+    pub const SIZE: usize = 36;
+
+    /// A white corner in the open, by day.
+    pub fn new(pos: Vec3, normal: Vec3) -> Self {
+        Self {
+            pos: pos.to_array(),
+            normal: normal.to_array(),
+            color: [255, 255, 255, 0],
+            light: light_bytes(Light::DAY.encode()),
+        }
+    }
+}
+
+fn light_bytes([a, b, c, d, e, f]: [u8; 6]) -> [u8; 8] {
+    [a, b, c, d, e, f, 0, 0]
 }
 
 #[derive(Clone, Debug, Default)]
@@ -64,6 +70,7 @@ impl Mesh {
                 out.extend_from_slice(&x.to_le_bytes());
             }
             out.extend_from_slice(&v.color);
+            out.extend_from_slice(&v.light);
         }
         out
     }
@@ -88,7 +95,7 @@ impl Mesh {
                         .transform_vector3(Vec3::from(v.normal))
                         .normalize_or_zero()
                         .to_array(),
-                    color: v.color,
+                    ..*v
                 })
                 .collect(),
             indices: self.indices.clone(),
@@ -106,11 +113,7 @@ impl Mesh {
     fn quad(&mut self, corners: [Vec3; 4], normal: Vec3) {
         let base = self.vertices.len() as u32;
         for c in corners {
-            self.vertices.push(Vertex {
-                pos: c.to_array(),
-                normal: normal.to_array(),
-                color: [255, 255, 255, 0],
-            });
+            self.vertices.push(Vertex::new(c, normal));
         }
         self.indices
             .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
@@ -153,28 +156,16 @@ impl Mesh {
                 (b * radius + Vec3::Y * y, b),
                 (a * radius + Vec3::Y * y, a),
             ] {
-                m.vertices.push(Vertex {
-                    pos: p.to_array(),
-                    normal: n.to_array(),
-                    color: [255, 255, 255, 0],
-                });
+                m.vertices.push(Vertex::new(p, n));
             }
             m.indices
                 .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         }
         for (sign, n) in [(1.0f32, Vec3::Y), (-1.0, Vec3::NEG_Y)] {
             let base = m.vertices.len() as u32;
-            m.vertices.push(Vertex {
-                pos: (n * y).to_array(),
-                normal: n.to_array(),
-                color: [255, 255, 255, 0],
-            });
+            m.vertices.push(Vertex::new(n * y, n));
             for k in 0..=segments {
-                m.vertices.push(Vertex {
-                    pos: (at(k) * radius + n * y).to_array(),
-                    normal: n.to_array(),
-                    color: [255, 255, 255, 0],
-                });
+                m.vertices.push(Vertex::new(at(k) * radius + n * y, n));
             }
             for k in 0..segments {
                 let (a, b) = (base + 1 + k, base + 2 + k);
@@ -197,11 +188,7 @@ impl Mesh {
             for s in 0..=segs {
                 let a = s as f32 / segs as f32 * std::f32::consts::TAU;
                 let n = Vec3::new(t.sin() * a.cos(), t.cos(), -t.sin() * a.sin());
-                m.vertices.push(Vertex {
-                    pos: (n * radius).to_array(),
-                    normal: n.to_array(),
-                    color: [255, 255, 255, 0],
-                });
+                m.vertices.push(Vertex::new(n * radius, n));
             }
         }
         for r in 0..rings {
@@ -228,6 +215,8 @@ pub fn surface_color(s: Surface) -> [u8; 3] {
         Surface::Dirt => rgb(0.50, 0.39, 0.28),
         Surface::Wood => rgb(0.69, 0.53, 0.35),
         Surface::Rock => rgb(0.48, 0.46, 0.43),
+        Surface::Gravel => rgb(0.69, 0.60, 0.45),
+        Surface::Metal => rgb(0.62, 0.64, 0.66),
     }
 }
 
@@ -265,7 +254,7 @@ pub fn from_static(s: &StaticMesh) -> Mesh {
     let unit: Vec<Vec3> = faces.iter().map(|n| n.normalize_or_zero()).collect();
     let crease = 40f32.to_radians().cos();
     let color = surface_color(s.surface);
-    let look = Look::of(s.surface) as u8;
+    let look = look_of(s.surface) as u8;
     let mut m = Mesh::default();
     for (k, face) in unit.iter().enumerate() {
         if *face == Vec3::ZERO {
@@ -282,13 +271,63 @@ pub fn from_static(s: &StaticMesh) -> Mesh {
                 .normalize_or(*face);
             m.indices.push(m.vertices.len() as u32);
             m.vertices.push(Vertex {
-                pos: p(i).to_array(),
-                normal: normal.to_array(),
                 color: [color[0], color[1], color[2], look],
+                ..Vertex::new(p(i), normal)
             });
         }
     }
     m
+}
+
+/// The workshop's mesh, as it comes: its colours, looks and baked light.
+pub fn from_level(l: &LevelMesh) -> Mesh {
+    Mesh {
+        vertices: l
+            .verts
+            .iter()
+            .map(|v| Vertex {
+                pos: v.pos,
+                normal: v.normal,
+                color: [v.color[0], v.color[1], v.color[2], v.look],
+                light: light_bytes(v.light),
+            })
+            .collect(),
+        indices: l.indices.clone(),
+    }
+}
+
+/// A mesh cut into the pieces of it in each `size` m square of the ground, so
+/// that what is behind the player needn't be drawn.
+pub fn split(m: &Mesh, size: f32) -> Vec<Mesh> {
+    let mut cells: std::collections::BTreeMap<(i32, i32), Vec<[u32; 3]>> = Default::default();
+    for t in m.indices.as_chunks::<3>().0 {
+        let mid = |k: usize| {
+            t.iter()
+                .map(|&i| m.vertices[i as usize].pos[k])
+                .sum::<f32>()
+                / 3.0
+        };
+        let cell = |x: f32| (x / size).floor() as i32;
+        cells
+            .entry((cell(mid(0)), cell(mid(2))))
+            .or_default()
+            .push(*t);
+    }
+    cells
+        .into_values()
+        .map(|tris| {
+            let mut out = Mesh::default();
+            let mut at = std::collections::HashMap::new();
+            for i in tris.into_iter().flatten() {
+                let n = *at.entry(i).or_insert_with(|| {
+                    out.vertices.push(m.vertices[i as usize]);
+                    out.vertices.len() as u32 - 1
+                });
+                out.indices.push(n);
+            }
+            out
+        })
+        .collect()
 }
 
 /// The land round the pad, past its edge: a wide, flat field a little
@@ -498,7 +537,19 @@ mod tests {
     }
 
     #[test]
-    fn vertex_bytes_are_28_each() {
+    fn a_split_mesh_loses_nothing() {
+        let m = from_level(&rv_sim::workshop::mesh::level());
+        let parts = split(&m, 7.0);
+        assert!((10..60).contains(&parts.len()), "{} pieces", parts.len());
+        let n: usize = parts.iter().map(|p| p.indices.len()).sum();
+        assert_eq!(n, m.indices.len());
+        for p in &parts {
+            assert!(p.indices.iter().all(|&i| (i as usize) < p.vertices.len()));
+        }
+    }
+
+    #[test]
+    fn vertex_bytes_are_36_each() {
         let m = Mesh::cuboid(Vec3::ONE).painted([1, 2, 3], Look::Wood);
         let b = m.vertex_bytes();
         assert_eq!(b.len(), m.vertices.len() * Vertex::SIZE);
