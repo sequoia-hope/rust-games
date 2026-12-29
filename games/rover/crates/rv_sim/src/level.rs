@@ -82,8 +82,9 @@ pub const SPOTS: [Spot; 9] = [
     spot(
         "lounge",
         Level::Workshop,
-        [2.2, 10.2],
-        std::f32::consts::PI,
+        // Facing the couch and the stove, down the room.
+        [1.7, 11.3],
+        -std::f32::consts::FRAC_PI_2,
         "the lounge behind the shop",
     ),
     spot("start", Level::Pad, pad::START, 0.0, "the open test pad"),
