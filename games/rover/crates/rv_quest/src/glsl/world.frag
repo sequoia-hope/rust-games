@@ -116,9 +116,9 @@ vec3 detail(vec3 albedo, vec3 p, vec3 n) {
         // Needles gone brown, with pale leaves and twigs lying on them.
         float fine = clamp(1.0 - 9.0 * fwidth(uv.x), 0.0, 1.0);
         float litter = noise(uv * 17.0);
-        vec3 c = albedo * (0.7 + 0.55 * fbm(uv * 0.45));
-        c = mix(c, c * vec3(1.35, 1.28, 1.05), fine * step(0.74, litter));
-        return c * mix(1.0, 0.78 + 0.44 * noise(uv * 43.0), fine);
+        vec3 c = albedo * (0.8 + 0.4 * fbm(uv * 0.45));
+        c = mix(c, c * vec3(1.2, 1.16, 1.02), fine * step(0.74, litter));
+        return c * mix(1.0, 0.82 + 0.36 * noise(uv * 43.0), fine);
     }
     if (v_look == BARK) {
         // Deep furrows up and down the trunk.

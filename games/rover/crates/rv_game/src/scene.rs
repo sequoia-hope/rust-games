@@ -15,7 +15,7 @@ use crate::workshop::{self, Baked, Lit, RoverPaint};
 
 pub const SKY: Color = Color::srgb(0.62, 0.74, 0.86);
 /// The forest's fog, and the sky seen through it.
-pub const FOG: Color = Color::srgb(0.69, 0.73, 0.72);
+pub const FOG: Color = Color::srgb(0.80, 0.84, 0.83);
 
 /// Anything that belongs to the level, and goes with it.
 #[derive(Component)]
@@ -193,11 +193,11 @@ fn level(
     for mut s in &mut sun {
         // In the forest's fog the sun is a pale warmth, most of the light
         // the grey sky's.
-        s.illuminance = if workshop { 2_000.0 } else { 16_000.0 };
+        s.illuminance = if workshop { 1_600.0 } else { 16_000.0 };
     }
     let bright = if cfg!(pk_webgl2) { 1.5 } else { 1.0 };
     (ambient.color, ambient.brightness) = if workshop {
-        (Color::srgb(0.84, 0.9, 0.9), 2_000.0 * bright)
+        (Color::srgb(0.84, 0.9, 0.9), 3_400.0 * bright)
     } else {
         (Color::srgb(0.78, 0.84, 0.95), 600.0 * bright)
     };
