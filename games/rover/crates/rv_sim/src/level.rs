@@ -1,5 +1,5 @@
-//! The places Rover can be: the workshop and its yard (where the game
-//! starts) and the test pad. Each is fixed geometry; a [`crate::Sim`] is in
+//! The places Rover can be: the workshop, its yard and the forest round
+//! them (where the game starts), and the test pad. Each is fixed geometry; a [`crate::Sim`] is in
 //! one of them.
 
 use crate::{pad, workshop};
@@ -10,7 +10,8 @@ pub enum Level {
     /// what [`crate::Sim::new`] gives a headless run.
     #[default]
     Pad,
-    /// The workshop, its lounge and the yard (milestone 2).
+    /// The workshop, its lounge and the yard (milestone 2), and the forest
+    /// hillside they stand on (milestone 3).
     Workshop,
 }
 
@@ -64,7 +65,7 @@ const fn spot(
 
 /// Every spot, in the order the clients offer them; the game starts at the
 /// first.
-pub const SPOTS: [Spot; 9] = [
+pub const SPOTS: [Spot; 13] = [
     spot(
         "workshop",
         Level::Workshop,
@@ -86,6 +87,34 @@ pub const SPOTS: [Spot; 9] = [
         [1.7, 11.3],
         -std::f32::consts::FRAC_PI_2,
         "the lounge behind the shop",
+    ),
+    spot(
+        "garden",
+        Level::Workshop,
+        [16.2, -15.2],
+        std::f32::consts::FRAC_PI_2,
+        "the rock garden, round the corner from the door",
+    ),
+    spot(
+        "road",
+        Level::Workshop,
+        [-29.0, -20.0],
+        -0.4,
+        "the dirt road down into the forest",
+    ),
+    spot(
+        "grove",
+        Level::Workshop,
+        [41.0, -39.0],
+        0.31,
+        "the trail, at the ring of old trees",
+    ),
+    spot(
+        "gate",
+        Level::Workshop,
+        [30.0, 26.0],
+        std::f32::consts::PI,
+        "the top of the driveway, at the highway",
     ),
     spot("start", Level::Pad, pad::START, 0.0, "the open test pad"),
     spot(

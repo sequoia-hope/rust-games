@@ -11,12 +11,14 @@
 //! `RESERVED_CORES` sets its threads, `RAYS` the rays a corner (128).
 
 use rapier3d::prelude::*;
-use rv_sim::parts::{Look, Part};
+use rv_sim::parts::{Look, Part, Shape};
 use rv_sim::workshop::{self, light, light::Light, mesh::LevelMesh};
 
 struct Tracer {
     /// The level with the door shut and open.
     worlds: [PhysicsWorld; 2],
+    /// The trees' crowns, which let some of the light through.
+    crowns: PhysicsWorld,
     /// Each collider's colour, linear, by its user data.
     albedo: Vec<Vector>,
     lamps: Vec<light::Lamp>,
@@ -24,12 +26,13 @@ struct Tracer {
     rays: usize,
 }
 
-fn world(parts: &[Part], door: bool) -> PhysicsWorld {
+fn world(parts: &[&Part], door: bool) -> PhysicsWorld {
     let mut w = PhysicsWorld::new();
     let body = w.insert_body(RigidBodyBuilder::fixed());
     for (i, p) in parts.iter().enumerate() {
-        // Lamps' glass lets their own light out.
-        if p.paint.look != Look::Glow {
+        // Lamps' glass lets their own light out; foliage is the crowns'.
+        let sheet = matches!(p.shape, Shape::Sheet { .. });
+        if !sheet && !matches!(p.paint.look, Look::Glow | Look::Frond | Look::Needles) {
             w.insert_collider(p.collider().user_data(i as u128), Some(body));
         }
     }
@@ -51,10 +54,22 @@ fn world(parts: &[Part], door: bool) -> PhysicsWorld {
 
 const FAR: f32 = 80.0;
 /// The sun and the sky as the bounce sees them, linear: the clients' light.
-const SUNLIGHT: Vector = Vector::new(2.2, 2.05, 1.8);
-const SKYLIGHT: Vector = Vector::new(0.28, 0.42, 0.72);
+const SUNLIGHT: Vector = Vector::new(1.35, 1.2, 0.95);
+const SKYLIGHT: Vector = Vector::new(0.63, 0.68, 0.69);
+
+/// How much of the light a tree's crown lets through.
+const THROUGH: f32 = 0.42;
 
 impl Tracer {
+    /// How much light gets along a ray nothing solid is in the way of.
+    fn through(&self, from: Vector, dir: Vector) -> f32 {
+        let ray = Ray::new(from, dir);
+        let hit = self
+            .crowns
+            .cast_ray(&ray, FAR, true, QueryFilter::default());
+        if hit.is_some() { THROUGH } else { 1.0 }
+    }
+
     fn blocked(&self, w: usize, from: Vector, dir: Vector, max: f32) -> bool {
         let ray = Ray::new(from, dir);
         self.worlds[w]
@@ -82,15 +97,19 @@ impl Tracer {
     /// `soft` rays at the sun's disc, a little widened.
     fn sun(&self, p: Vector, soft: usize) -> f32 {
         let (u, v) = basis(self.sun);
-        let seen = (0..soft)
-            .filter(|&k| {
+        let seen: f32 = (0..soft)
+            .map(|k| {
                 let a = k as f32 * 2.399_963;
-                let r = 0.02 * ((k as f32 + 0.5) / soft as f32).sqrt();
+                let r = 0.05 * ((k as f32 + 0.5) / soft as f32).sqrt();
                 let d = (self.sun + u * (r * a.cos()) + v * (r * a.sin())).normalize();
-                !self.blocked(1, p, d, FAR)
+                if self.blocked(1, p, d, FAR) {
+                    0.0
+                } else {
+                    self.through(p, d)
+                }
             })
-            .count();
-        seen as f32 / soft as f32
+            .sum();
+        seen / soft as f32
     }
 
     fn light(&self, p: Vector, n: Option<Vector>) -> Light {
@@ -111,6 +130,7 @@ impl Tracer {
                 let r = (1.0 - y * y).max(0.0).sqrt();
                 u * (r * a.cos()) + v * (r * a.sin()) + up * y
             };
+            let through = self.through(p, d);
             for (w, sky) in sky.iter_mut().enumerate() {
                 let hit = self.worlds[w].cast_ray_and_get_normal(
                     &Ray::new(p, d),
@@ -119,7 +139,7 @@ impl Tracer {
                     QueryFilter::default(),
                 );
                 let Some((h, hit)) = hit else {
-                    *sky += 1.0;
+                    *sky += through;
                     continue;
                 };
                 if w == 1 && hit.time_of_impact > 0.0 {
@@ -128,11 +148,11 @@ impl Tracer {
                     let sun = hit.normal.dot(self.sun).max(0.0);
                     let mut e = self.lamplight(at, Some(hit.normal));
                     if sun > 0.0 && !self.blocked(1, at, self.sun, FAR) {
-                        e += SUNLIGHT * sun;
+                        e += SUNLIGHT * sun * self.through(at, self.sun);
                     }
                     // And a little of the sky, where the sky is over it.
                     if !self.blocked(1, at, Vector::Y, FAR) {
-                        e += SKYLIGHT * 0.7;
+                        e += SKYLIGHT * 0.7 * self.through(at, Vector::Y);
                     }
                     bounce += self.albedo[i] * e;
                 }
@@ -166,10 +186,25 @@ fn main() {
             .unwrap_or(d)
     };
     let start = std::time::Instant::now();
-    let parts = workshop::parts();
-    let mesh = LevelMesh::of(&parts);
+    let mesh = LevelMesh::of(workshop::parts());
+    // The trees shade the ground, though their own light is not baked.
+    let parts: Vec<&Part> = workshop::parts()
+        .iter()
+        .chain(workshop::forest::flora())
+        .collect();
+    let shade = workshop::forest::shade();
+    let crowns = {
+        let mut w = PhysicsWorld::new();
+        let body = w.insert_body(RigidBodyBuilder::fixed());
+        for p in &shade {
+            w.insert_collider(p.collider(), Some(body));
+        }
+        w.step();
+        w
+    };
     let t = Tracer {
         worlds: [world(&parts, true), world(&parts, false)],
+        crowns,
         albedo: parts
             .iter()
             .map(|p| {
@@ -190,6 +225,11 @@ fn main() {
     for iz in 0..light::PROBES[1] {
         for ix in 0..light::PROBES[0] {
             points.push((v(light::probe_at(ix, iz)), None));
+        }
+    }
+    for iz in 0..light::FAR[1] {
+        for ix in 0..light::FAR[0] {
+            points.push((v(light::far_at(ix, iz)), None));
         }
     }
     let threads = num("RESERVED_CORES", 4);

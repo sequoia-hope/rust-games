@@ -6,6 +6,7 @@
 //! `light.bin`, which is built in. A test fails when the level has changed
 //! and the file has not.
 
+use super::land;
 use super::mesh::LevelMesh;
 
 /// What a lamp hangs in: the rooms draw its stand or shade by this.
@@ -117,19 +118,29 @@ impl Light {
     }
 }
 
-/// The probes: light in the air Rover moves through, on a grid every half
-/// metre at its height, for lighting Rover itself.
+/// The probes: light in the air Rover moves through, at its height, for
+/// lighting Rover itself and the trees. Round the building they are on a
+/// grid every half metre; out on the hillside, every two.
 pub const PROBE_STEP: f32 = 0.5;
 pub const PROBE_HEIGHT: f32 = 0.45;
 pub const PROBES: [usize; 2] = [
     (2.0 * super::YARD_HALF / PROBE_STEP) as usize + 1,
     ((super::YARD_Z[1] - super::YARD_Z[0]) / PROBE_STEP) as usize + 1,
 ];
+pub const FAR_STEP: f32 = 2.0;
+pub const FAR: [usize; 2] = [(land::NX - 1) / 2 + 1, (land::NZ - 1) / 2 + 1];
 
 /// Where probe (ix, iz) is.
 pub fn probe_at(ix: usize, iz: usize) -> [f32; 3] {
     let x = -super::YARD_HALF + ix as f32 * PROBE_STEP;
     let z = super::YARD_Z[0] + iz as f32 * PROBE_STEP;
+    [x, super::floor(x, z) + PROBE_HEIGHT, z]
+}
+
+/// Where the hillside's probe (ix, iz) is.
+pub fn far_at(ix: usize, iz: usize) -> [f32; 3] {
+    let x = land::X[0] + ix as f32 * FAR_STEP;
+    let z = land::Z[0] + iz as f32 * FAR_STEP;
     [x, super::floor(x, z) + PROBE_HEIGHT, z]
 }
 
@@ -141,7 +152,7 @@ pub const HEAD: usize = 16;
 pub fn baked(m: &LevelMesh) -> Option<&'static [u8]> {
     let head = BAKED.get(..HEAD)?;
     let n = u64::from_le_bytes(head[8..].try_into().ok()?) as usize;
-    (n == m.verts.len() && BAKED.len() == HEAD + 6 * (n + PROBES[0] * PROBES[1]))
+    (n == m.verts.len() && BAKED.len() == HEAD + 6 * (n + probes()))
         .then(|| &BAKED[HEAD..HEAD + 6 * n])
 }
 
@@ -150,24 +161,47 @@ pub fn baked_for() -> Option<u64> {
     Some(u64::from_le_bytes(BAKED.get(..8)?.try_into().ok()?))
 }
 
+/// How many probes the file ends with: the near grid, then the far one.
+fn probes() -> usize {
+    PROBES[0] * PROBES[1] + FAR[0] * FAR[1]
+}
+
 /// The light in the air at (x, z), at Rover's height.
 pub fn probe(x: f32, z: f32) -> Light {
-    let Some(from) = BAKED.len().checked_sub(6 * PROBES[0] * PROBES[1]) else {
+    let Some(from) = BAKED.len().checked_sub(6 * probes()) else {
         return Light::DAY;
     };
-    let at = |ix: usize, iz: usize| {
-        let i = from + 6 * (iz * PROBES[0] + ix);
-        Light::decode(BAKED[i..i + 6].try_into().expect("six bytes"))
+    // One grid's light at (u, w) cells into it.
+    let read = |from: usize, n: [usize; 2], u: f32, w: f32| {
+        let at = |ix: usize, iz: usize| {
+            let i = from + 6 * (iz * n[0] + ix);
+            Light::decode(BAKED[i..i + 6].try_into().expect("six bytes"))
+        };
+        let grid = |v: f32, n: usize| {
+            let v = v.clamp(0.0, (n - 1) as f32 - 1e-3);
+            (v as usize, v.fract())
+        };
+        let ((ix, fx), (iz, fz)) = (grid(u, n[0]), grid(w, n[1]));
+        Light::mix(
+            Light::mix(at(ix, iz), at(ix + 1, iz), fx),
+            Light::mix(at(ix, iz + 1), at(ix + 1, iz + 1), fx),
+            fz,
+        )
     };
-    let grid = |v: f32, n: usize| {
-        let v = v.clamp(0.0, (n - 1) as f32 - 1e-3);
-        (v as usize, v.fract())
-    };
-    let (ix, fx) = grid((x + super::YARD_HALF) / PROBE_STEP, PROBES[0]);
-    let (iz, fz) = grid((z - super::YARD_Z[0]) / PROBE_STEP, PROBES[1]);
-    Light::mix(
-        Light::mix(at(ix, iz), at(ix + 1, iz), fx),
-        Light::mix(at(ix, iz + 1), at(ix + 1, iz + 1), fx),
-        fz,
-    )
+    let near = x.abs() <= super::YARD_HALF && (super::YARD_Z[0]..=super::YARD_Z[1]).contains(&z);
+    if near {
+        read(
+            from,
+            PROBES,
+            (x + super::YARD_HALF) / PROBE_STEP,
+            (z - super::YARD_Z[0]) / PROBE_STEP,
+        )
+    } else {
+        read(
+            from + 6 * PROBES[0] * PROBES[1],
+            FAR,
+            (x - land::X[0]) / FAR_STEP,
+            (z - land::Z[0]) / FAR_STEP,
+        )
+    }
 }

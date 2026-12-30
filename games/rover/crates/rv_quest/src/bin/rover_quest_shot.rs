@@ -107,7 +107,7 @@ mod shot {
         let mut r = unsafe { Renderer::new(ctx.gl, 1)? };
         let scene = Scene::new(&mut r, &play)?;
         let (items, shadow) = scene.frame(&play);
-        let light = Light::default();
+        let light = Light::of(play.sim.level());
         let mut triangles = 0;
         // SAFETY: plain GL on the current context.
         let px = unsafe {
@@ -136,12 +136,13 @@ mod shot {
         };
         let o = play.obs;
         println!(
-            "{out}: Rover at ({:.2}, {:.2}, {:.2}) {:.2} m/s, {} steps; {triangles} triangles; {two}",
+            "{out}: Rover at ({:.2}, {:.2}, {:.2}) {:.2} m/s, {} steps; {triangles} triangles in {} meshes; {two}",
             o.position[0],
             o.position[1],
             o.position[2],
             o.forward_speed(),
-            play.sim.steps()
+            play.sim.steps(),
+            r.drawn
         );
         Ok(())
     }

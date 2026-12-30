@@ -22,7 +22,7 @@ pub fn plugin(app: &mut App) {
 
 const HELP: &str = "W/S or Up/Down drive | A/D or Left/Right steer | Shift crawl | Space stop\n\
 M steering mode | C camera | drag to look | wheel zoom | V look ahead\n\
-E the workshop's door | 1-3 workshop, yard, lounge | 4-9 test pad | R back to the spot | P pause | F5 read rover.toml again | H hide\n\
+E the workshop's door | 1-7 workshop, yard, lounge, rock garden, road, grove, gate | 8-9 test pad | N next spot | R back to the spot | P pause | F5 read rover.toml again | H hide\n\
 Pad: RT/LT or left stick drive | left stick steer | RB crawl | A door | X mode | Y camera | Back reset";
 
 fn spawn(mut commands: Commands) {

@@ -36,14 +36,24 @@ pub enum Look {
     Slab = 12,
     /// One piece of wood: grain, no planks.
     Timber = 13,
+    /// The forest's floor: needles, leaves and twigs.
+    Duff = 14,
+    /// A redwood's bark: deep furrows up and down.
+    Bark = 15,
+    /// Foliage seen from afar: sprays of needles.
+    Needles = 16,
+    /// A road's blacktop.
+    Asphalt = 17,
+    /// A frond, or a leaf.
+    Frond = 18,
 }
 
 impl Look {
     /// What a tire finds it to be.
     pub fn surface(self) -> Surface {
         match self {
-            Look::Dirt | Look::Grass => Surface::Dirt,
-            Look::Wood | Look::Timber => Surface::Wood,
+            Look::Dirt | Look::Grass | Look::Duff | Look::Needles | Look::Frond => Surface::Dirt,
+            Look::Wood | Look::Timber | Look::Bark => Surface::Wood,
             Look::Rock => Surface::Rock,
             Look::Gravel => Surface::Gravel,
             Look::Metal | Look::Tin => Surface::Metal,
@@ -80,11 +90,20 @@ pub enum Shape {
     /// The convex hull of these.
     Hull(Vec<Vector>),
     /// Heights on a grid: `nx` by `nz` points over `size` (x, z), centred.
+    /// `paints`, if any, is each point's own: the colours blend across a
+    /// cell, which takes the look most of its corners have.
     Field {
         nx: usize,
         nz: usize,
         size: [f32; 2],
         heights: Vec<f32>,
+        paints: Vec<Paint>,
+    },
+    /// Loose triangles: fronds (seen from `both` sides), a path's surface
+    /// laid on the ground. Picture only.
+    Sheet {
+        tris: Vec<[Vector; 3]>,
+        both: bool,
     },
 }
 
@@ -98,6 +117,10 @@ pub struct Part {
     /// The longest triangle edge to draw it with, m: the light is baked at
     /// the corners.
     pub cell: f32,
+    /// How many sides to draw a round with: 0 for as many as its size asks.
+    pub sides: u8,
+    /// A round drawn without its ends: a trunk, whose ends nobody sees.
+    pub open: bool,
 }
 
 impl Part {
@@ -116,15 +139,26 @@ impl Part {
                     })
                 };
                 let p: Vec<_> = ring(*bottom, -half).chain(ring(*top, *half)).collect();
-                ColliderBuilder::convex_hull(&p).expect("a frustum")
+                // A long thin one is past what the hull maker can do: a
+                // cylinder round it will serve.
+                ColliderBuilder::convex_hull(&p)
+                    .unwrap_or_else(|| ColliderBuilder::cylinder(*half, bottom.max(*top)))
             }
             Shape::Ball(r) => ColliderBuilder::ball(*r),
             Shape::Hull(p) => ColliderBuilder::convex_hull(p).expect("a hull"),
+            Shape::Sheet { tris: t, .. } => {
+                let points = t.iter().flatten().copied().collect();
+                let tris = (0..t.len() as u32)
+                    .map(|k| [3 * k, 3 * k + 1, 3 * k + 2])
+                    .collect();
+                ColliderBuilder::trimesh(points, tris).expect("a sheet")
+            }
             Shape::Field {
                 nx,
                 nz,
                 size,
                 heights,
+                ..
             } => {
                 let mut h = Array2::zeros(*nz, *nx);
                 for iz in 0..*nz {
@@ -136,6 +170,38 @@ impl Part {
             }
         }
         .position(self.pose)
+    }
+}
+
+impl Part {
+    /// Its lowest point's height and the half of its longest side, near
+    /// enough to say whether a wheel could find it.
+    fn reach(&self) -> (f32, f32) {
+        let boxed = |h: Vector| {
+            let r = self.pose.rotation;
+            let w = (r * Vector::X).abs() * h.x
+                + (r * Vector::Y).abs() * h.y
+                + (r * Vector::Z).abs() * h.z;
+            (self.pose.translation.y - w.y, w.max_element())
+        };
+        match &self.shape {
+            Shape::Box([x, y, z]) => boxed(Vector::new(*x, *y, *z)),
+            Shape::Round { bottom, top, half } => {
+                let r = bottom.max(*top);
+                boxed(Vector::new(r, *half, r))
+            }
+            Shape::Ball(r) => boxed(Vector::splat(*r)),
+            Shape::Hull(points) => {
+                let (mut lo, mut hi) = (Vector::splat(f32::MAX), Vector::splat(f32::MIN));
+                for &q in points {
+                    let w = self.pose.transform_point(q);
+                    (lo, hi) = (lo.min(w), hi.max(w));
+                }
+                (lo.y, 0.5 * (hi - lo).max_element())
+            }
+            Shape::Field { .. } => (f32::MIN, f32::MAX),
+            Shape::Sheet { .. } => (f32::MAX, 0.0),
+        }
     }
 }
 
@@ -183,12 +249,13 @@ impl Builder {
             paint,
             solid: true,
             cell: 0.5,
+            sides: 0,
+            open: false,
         });
         let i = self.parts.len() - 1;
-        let aabb = self.parts[i].collider().build().compute_aabb();
-        let half = 0.5 * (aabb.maxs - aabb.mins);
         // Rover's head is 0.7 m up, and it can climb onto things.
-        self.parts[i].solid = aabb.mins.y < 1.9 && half.x.max(half.y).max(half.z) > 0.035;
+        let (low, size) = self.parts[i].reach();
+        self.parts[i].solid = low < 1.9 && size > 0.035;
         &mut self.parts[i]
     }
 
@@ -266,14 +333,14 @@ impl Builder {
         self.push(Shape::Hull(pts), [0.0; 3], Rotation::IDENTITY, p)
     }
 
-    /// Ground: heights on a grid, centred at `at`.
+    /// Ground: heights on a grid of `nx` by `nz` points, centred at `at`.
     pub fn field(
         &mut self,
         at: V,
-        nx: usize,
-        nz: usize,
+        [nx, nz]: [usize; 2],
         size: [f32; 2],
         heights: Vec<f32>,
+        paints: Vec<Paint>,
         p: Paint,
     ) {
         self.push(
@@ -282,12 +349,21 @@ impl Builder {
                 nz,
                 size,
                 heights,
+                paints,
             },
             at,
             Rotation::IDENTITY,
             p,
         )
         .solid = true;
+    }
+
+    /// Loose triangles, in the frame: picture only.
+    pub fn sheet(&mut self, tris: Vec<[V; 3]>, both: bool, p: Paint) -> &mut Part {
+        let tris = tris.into_iter().map(|t| t.map(v)).collect();
+        let part = self.push(Shape::Sheet { tris, both }, [0.0; 3], Rotation::IDENTITY, p);
+        part.solid = false;
+        part
     }
 
     /// A tire and its rim lying on its side at `at` (its bottom's middle).

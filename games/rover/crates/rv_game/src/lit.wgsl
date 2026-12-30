@@ -117,6 +117,32 @@ fn detail(albedo: vec3<f32>, look: i32, p: vec3<f32>, n: vec3<f32>, dp: vec3<f32
         case 13: {
             return albedo * (0.86 + 0.2 * noise(uv * 9.0) + 0.08 * noise(uv * 41.0));
         }
+        case 14: {
+            // Needles gone brown, with pale leaves and twigs lying on them.
+            let near = clamp(1.0 - 9.0 * dw.x, 0.0, 1.0);
+            let c = albedo * (0.8 + 0.4 * fbm(uv * 0.45));
+            let litter = step(0.74, noise(uv * 17.0));
+            return mix(c, c * vec3(1.2, 1.16, 1.02), near * litter)
+                * mix(1.0, 0.82 + 0.36 * noise(uv * 43.0), near);
+        }
+        case 15: {
+            // Deep furrows up and down the trunk.
+            let near = clamp(1.0 - 16.0 * dw.x, 0.0, 1.0);
+            let ridge = noise(vec2(uv.x * 17.0, uv.y * 0.9 + 3.0));
+            let band = 0.88 + 0.24 * noise(vec2(uv.x * 2.5, uv.y * 0.35));
+            return albedo * band * mix(0.86, 0.5 + 0.8 * ridge, near);
+        }
+        case 16: {
+            let near = clamp(1.0 - 4.0 * dp.x, 0.0, 1.0);
+            return albedo * (0.62 + 0.7 * fbm(p.xz * 1.6 + p.y * 0.9))
+                * mix(1.0, 0.8 + 0.4 * noise(p.xz * 7.0 + p.y * 5.0), near);
+        }
+        case 17: {
+            let near = clamp(1.0 - 9.0 * dw.x, 0.0, 1.0);
+            return albedo * (0.88 + 0.24 * fbm(uv * 0.7))
+                * mix(1.0, 0.86 + 0.28 * noise(uv * 31.0), near);
+        }
+        case 18: { return albedo * (0.78 + 0.44 * noise(p.xz * 11.0 + p.y * 7.0)); }
         default: { return albedo; }
     }
 }

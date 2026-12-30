@@ -296,9 +296,52 @@ pub fn from_level(l: &LevelMesh) -> Mesh {
     }
 }
 
+/// The triangles of `m` whose look `keep` takes.
+pub fn only(m: &Mesh, keep: impl Fn(u8) -> bool) -> Mesh {
+    sift(m, |m, t| keep(m.vertices[t[0] as usize].color[3]))
+}
+
+/// The triangles of `m` whose middles are (`inside` true) or are not within
+/// `x` and `z`, from and to.
+pub fn within(m: &Mesh, x: [f32; 2], z: [f32; 2], inside: bool) -> Mesh {
+    sift(m, |m, t| {
+        let mid = |k: usize| {
+            t.iter()
+                .map(|&i| m.vertices[i as usize].pos[k])
+                .sum::<f32>()
+                / 3.0
+        };
+        let (mx, mz) = (mid(0), mid(2));
+        (mx >= x[0] && mx < x[1] && mz >= z[0] && mz < z[1]) == inside
+    })
+}
+
+fn sift(m: &Mesh, keep: impl Fn(&Mesh, &[u32; 3]) -> bool) -> Mesh {
+    let mut out = Mesh::default();
+    let mut at = std::collections::HashMap::new();
+    for t in m.indices.as_chunks::<3>().0 {
+        if !keep(m, t) {
+            continue;
+        }
+        for &i in t {
+            let n = *at.entry(i).or_insert_with(|| {
+                out.vertices.push(m.vertices[i as usize]);
+                out.vertices.len() as u32 - 1
+            });
+            out.indices.push(n);
+        }
+    }
+    out
+}
+
 /// A mesh cut into the pieces of it in each `size` m square of the ground, so
 /// that what is behind the player needn't be drawn.
 pub fn split(m: &Mesh, size: f32) -> Vec<Mesh> {
+    cells(m, size).into_iter().map(|(_, m)| m).collect()
+}
+
+/// [`split`], with where each square's middle is (x, z).
+pub fn cells(m: &Mesh, size: f32) -> Vec<([f32; 2], Mesh)> {
     let mut cells: std::collections::BTreeMap<(i32, i32), Vec<[u32; 3]>> = Default::default();
     for t in m.indices.as_chunks::<3>().0 {
         let mid = |k: usize| {
@@ -314,8 +357,8 @@ pub fn split(m: &Mesh, size: f32) -> Vec<Mesh> {
             .push(*t);
     }
     cells
-        .into_values()
-        .map(|tris| {
+        .into_iter()
+        .map(|((cx, cz), tris)| {
             let mut out = Mesh::default();
             let mut at = std::collections::HashMap::new();
             for i in tris.into_iter().flatten() {
@@ -325,7 +368,8 @@ pub fn split(m: &Mesh, size: f32) -> Vec<Mesh> {
                 });
                 out.indices.push(n);
             }
-            out
+            let mid = |c: i32| (c as f32 + 0.5) * size;
+            ([mid(cx), mid(cz)], out)
         })
         .collect()
 }
@@ -539,8 +583,12 @@ mod tests {
     #[test]
     fn a_split_mesh_loses_nothing() {
         let m = from_level(&rv_sim::workshop::mesh::level());
-        let parts = split(&m, 7.0);
-        assert!((10..60).contains(&parts.len()), "{} pieces", parts.len());
+        // As the scene cuts it: small pieces where the building is, large
+        // ones of the open hillside.
+        let (x, z) = ([-21.0, 21.0], [-28.0, 21.0]);
+        let mut parts = split(&within(&m, x, z, true), 7.0);
+        parts.extend(split(&within(&m, x, z, false), 28.0));
+        assert!((40..110).contains(&parts.len()), "{} pieces", parts.len());
         let n: usize = parts.iter().map(|p| p.indices.len()).sum();
         assert_eq!(n, m.indices.len());
         for p in &parts {

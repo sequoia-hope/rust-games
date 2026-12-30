@@ -109,7 +109,6 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
         play.go_to(i);
     }
     let scene = Scene::new(&mut r, &play)?;
-    let light = Light::default();
     let want_ride = dev.get("stance").and_then(Stance::parse) == Some(Stance::Ride);
     hs.clocks(true);
 
@@ -193,6 +192,8 @@ fn run(app: &AndroidApp, activity: Activity) -> Result<(), String> {
                 })
                 .collect::<Vec<_>>(),
         );
+        // The pad's open sky, or the forest's fog.
+        let light = Light::of(play.sim.level());
         let (items, shadow) = scene.frame(&play);
         let fbo = eyes.acquire()?;
         // SAFETY: the context is current; the framebuffer is this image's.

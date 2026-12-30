@@ -158,6 +158,15 @@ pub fn spawn(
         MeshMaterial3d(still.clone()),
     ));
     commands.insert_resource(Source(level));
+    // The trees and ferns, whose light the door doesn't change; and the
+    // hillside past the map. In this fog the sun is too weak for the trees'
+    // shadows to be worth drawing: their shade is in the ground's baked sky.
+    commands.spawn((
+        LevelPiece,
+        Mesh3d(meshes.add(mesh_of(&workshop::mesh::flora(), 1.0))),
+        MeshMaterial3d(still.clone()),
+        NotShadowCaster,
+    ));
     commands.spawn((
         LevelPiece,
         Mesh3d(meshes.add(mesh_of(&workshop::mesh::land(), 1.0))),

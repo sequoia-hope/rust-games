@@ -1,13 +1,17 @@
-//! The workshop and its yard (milestone 2). The front shop opens onto the
-//! yard through a roll-up door in its -Z wall; behind the shop, through a
-//! passage, is the lounge. Fenced round: the roads and the forest beyond
-//! come with milestone 3.
+//! The workshop, its yard (milestone 2) and the forest it stands in
+//! (milestone 3). The front shop opens onto the yard through a roll-up door
+//! in its -Z wall; behind the shop, through a passage, is the lounge. The
+//! building sits on a bench cut just under a ridge ([`land`]): the highway
+//! is behind it, and in front the hillside falls away under redwoods
+//! ([`forest`]).
 //!
 //! Everything is a [`Part`]: the simulation collides with the solid ones and
 //! the clients draw them all ([`mesh`]), lit by light worked out ahead
 //! ([`light`]).
 
 pub mod building;
+pub mod forest;
+pub mod land;
 pub mod light;
 pub mod lounge;
 pub mod mesh;
@@ -47,7 +51,13 @@ pub const PASSAGE_HEIGHT: f32 = 2.2;
 /// The yard's height below the slab, and how far the apron slopes down to it.
 pub const YARD: f32 = -0.06;
 pub const APRON: f32 = 1.4;
-/// The yard's edges: half its width (x), and z from and to.
+/// The fog: what is `d` m off shows through it by exp(-(FOG d)^2), thin
+/// close by and closing in, so that past [`FOG_HIDES`] nothing does.
+pub const FOG: f32 = 1.0 / 52.0;
+pub const FOG_HIDES: f32 = 105.0;
+
+/// Round the building and its pad, where the light in the air is kept
+/// finely ([`light::probe`]): half its width (x), and z from and to.
 pub const YARD_HALF: f32 = 16.0;
 pub const YARD_Z: [f32; 2] = [-24.0, 18.0];
 
@@ -63,7 +73,7 @@ pub fn floor(x: f32, z: f32) -> f32 {
     if (x - DOOR_X).abs() < 0.5 * DOOR_WIDTH + 0.4 && z < -WALL && z > -WALL - APRON {
         return YARD * (-WALL - z) / APRON;
     }
-    yard::height(x, z)
+    land::height(x, z)
 }
 
 // The colours used all over.
@@ -92,25 +102,59 @@ pub const WARM: Paint = paint(Look::Glow, 255, 196, 112);
 pub const COOL: Paint = paint(Look::Glow, 255, 244, 222);
 pub const SCREEN: Paint = paint(Look::Glow, 40, 92, 104);
 
-/// Every part of the level.
-pub fn parts() -> Vec<Part> {
-    let mut b = Builder::default();
-    building::build(&mut b);
-    shop::build(&mut b);
-    lounge::build(&mut b);
-    yard::build(&mut b);
-    b.parts
+/// Every part of the level whose light is baked: all but the trees and
+/// ferns ([`forest::flora`]).
+pub fn parts() -> &'static [Part] {
+    static PARTS: std::sync::OnceLock<Vec<Part>> = std::sync::OnceLock::new();
+    PARTS.get_or_init(|| {
+        let mut b = Builder::default();
+        let l = land::get();
+        b.field(
+            [
+                0.5 * (land::X[0] + land::X[1]),
+                0.0,
+                0.5 * (land::Z[0] + land::Z[1]),
+            ],
+            [land::NX, land::NZ],
+            [land::X[1] - land::X[0], land::Z[1] - land::Z[0]],
+            l.heights.clone(),
+            l.paints.clone(),
+            land::DUFF,
+        );
+        building::build(&mut b);
+        shop::build(&mut b);
+        lounge::build(&mut b);
+        yard::build(&mut b);
+        forest::build(&mut b);
+        b.parts
+    })
 }
 
-/// The solid ones, as the simulation takes them.
+/// The solid ones, as the simulation takes them, and what keeps Rover on
+/// the map: nothing to see, along its edges and the highway's near side.
 pub fn pieces() -> Vec<Piece> {
+    let ([x0, x1], [z0, z1]) = (land::EDGE_X, land::EDGE_Z);
+    let wall = |x: f32, z: f32, hx: f32, hz: f32| Piece {
+        collider: rapier3d::prelude::ColliderBuilder::cuboid(hx, 30.0, hz)
+            .translation(Vector::new(x, 0.0, z)),
+        surface: crate::pad::Surface::Wood,
+    };
+    let (mx, mz) = (0.5 * (x0 + x1), 0.5 * (z0 + z1));
+    let (hx, hz) = (0.5 * (x1 - x0) + 1.0, 0.5 * (z1 - z0) + 1.0);
     parts()
         .iter()
+        .chain(forest::flora())
         .filter(|p| p.solid)
         .map(|p| Piece {
             collider: p.collider(),
             surface: p.paint.look.surface(),
         })
+        .chain([
+            wall(x0 - 0.5, mz, 0.5, hz),
+            wall(x1 + 0.5, mz, 0.5, hz),
+            wall(mx, z0 - 0.5, hx, 0.5),
+            wall(mx, z1 + 0.5, hx, 0.5),
+        ])
         .collect()
 }
 

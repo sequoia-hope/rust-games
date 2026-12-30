@@ -1,7 +1,7 @@
 //! The workshop as the simulation has it: Rover can drive about in it, the
 //! door works, and the light baked for it is this level's.
 
-use rv_sim::workshop::{self, light, mesh};
+use rv_sim::workshop::{self, forest, land, light, mesh};
 use rv_sim::{Action, Config, Level, SPOTS, Sim};
 
 fn shop() -> Sim {
@@ -19,7 +19,9 @@ fn every_spot_is_clear_and_rover_settles_on_its_wheels() {
         assert!(!o.rolled_over() && !o.belly_contact, "{}: {o:?}", s.name);
         assert!(o.wheel_contact.iter().all(|&c| c), "{}: {o:?}", s.name);
         let moved = (o.position[0] - s.at[0]).hypot(o.position[2] - s.at[1]);
-        assert!(moved < 0.05, "{} pushed Rover {moved} m", s.name);
+        // On a slope its middle leans downhill as it settles.
+        let lean = 0.3 * o.tilt();
+        assert!(moved < 0.05 + lean, "{} pushed Rover {moved} m", s.name);
     }
 }
 
@@ -62,24 +64,85 @@ fn rover_can_drive_through_to_the_lounge() {
     assert!(!o.rolled_over());
 }
 
+/// A place `x` along the map, near `z`, with no tree within reach.
+fn clear_near(x: f32, z: f32) -> f32 {
+    (0..40)
+        .map(|k| z + 0.5 * k as f32)
+        .find(|&z| {
+            land::room(x, z) > 1.5
+                && forest::trees()
+                    .iter()
+                    .all(|t| (t.at[0] - x).hypot(t.at[1] - z) > t.radius + 1.6)
+        })
+        .expect("somewhere clear")
+}
+
 #[test]
-fn the_fence_and_the_gate_keep_rover_in() {
+fn the_maps_edge_and_the_highways_gate_keep_rover_in() {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let ([x0, x1], [z0, z1]) = (land::EDGE_X, land::EDGE_Z);
     for (x, z, yaw) in [
-        (0.0, -20.0, 0.0f32),
-        (workshop::yard::GATE_X, -20.0, 0.0),
-        (13.0, -12.0, std::f32::consts::FRAC_PI_2),
-        (-13.0, -8.5, -std::f32::consts::FRAC_PI_2),
+        (30.0, 27.5, PI),
+        (x1 - 1.2, clear_near(x1 - 1.2, -40.0), FRAC_PI_2),
+        (x0 + 1.2, clear_near(x0 + 1.2, -30.0), -FRAC_PI_2),
+        (33.0, z0 + 1.2, 0.0),
     ] {
         let mut sim = shop();
         sim.place(x, z, yaw);
-        for _ in 0..8 {
+        for _ in 0..6 {
             let o = sim.step_n(Action::drive(0.5, 0.0), HZ);
             let [px, py, pz] = o.position;
             assert!(
-                px.abs() < workshop::YARD_HALF && pz > workshop::YARD_Z[0] && py > -0.5,
+                px > x0 - 0.2 && px < x1 + 0.2 && pz > z0 - 0.2 && pz < z1 + 0.2,
                 "out at {px} {py} {pz}"
             );
+            assert!(py > Level::Workshop.floor(px, pz) - 0.3, "under the ground");
         }
+    }
+}
+
+#[test]
+fn the_roads_and_the_trail_can_be_driven() {
+    // Each from one end to the other, steering at a point a little ahead.
+    use std::f32::consts::PI;
+    let l = land::get();
+    for (name, path, back) in [
+        ("the driveway", &l.drive, false),
+        ("the road", &l.road, false),
+        ("the road, back up", &l.road, true),
+        ("the trail", &l.trail, false),
+    ] {
+        let len = path.length();
+        let along = |s: f32| path.along(if back { len - s } else { s });
+        let mut sim = shop();
+        let (start, dir) = along(3.0);
+        let sign = if back { -1.0 } else { 1.0 };
+        sim.place(start[0], start[1], (sign * dir[0]).atan2(-sign * dir[1]));
+        let (mut s, mut worst) = (3.0f32, 0.0f32);
+        for _ in 0..(120 * HZ / 24) {
+            let o = sim.observe();
+            let [x, _, z] = o.position;
+            // How far along it is: the farthest point reached, near here.
+            while s < len - 2.5 {
+                let (p, _) = along(s + 0.5);
+                if (p[0] - x).hypot(p[1] - z) > 1.4 {
+                    break;
+                }
+                s += 0.5;
+            }
+            if s >= len - 4.0 {
+                break;
+            }
+            let (aim, _) = along(s + 1.2);
+            let (dx, dz) = (aim[0] - x, aim[1] - z);
+            // Headings turn right from -Z.
+            let turn = (dx.atan2(-dz) - o.yaw() + 3.0 * PI).rem_euclid(2.0 * PI) - PI;
+            assert!(!o.rolled_over(), "{name}: over at {s} m");
+            worst = worst.max(path.near(x, z, 9.0).map_or(9.0, |n| n.0));
+            sim.step_n(Action::drive(0.7, (1.6 * turn).clamp(-1.0, 1.0)), 24);
+        }
+        assert!(s >= len - 4.0, "{name}: stuck {s} m along of {len}");
+        assert!(worst < path.half + 1.2, "{name}: {worst} m off it");
     }
 }
 
@@ -124,6 +187,10 @@ fn the_floor_is_where_the_level_says() {
         [-1.4, -6.1],
         [-3.1, -8.2],
         [0.6, -14.3],
+        [-29.3, -20.4],
+        [41.2, -39.3],
+        [10.3, -69.6],
+        [29.6, 24.3],
     ] {
         let from = Level::Workshop.floor(x, z) + 0.5;
         let down = sim.clear([x, from, z], [0.0, -1.0, 0.0], 5.0);
@@ -133,7 +200,7 @@ fn the_floor_is_where_the_level_says() {
 
 #[test]
 fn the_light_was_baked_for_this_level() {
-    let m = mesh::LevelMesh::of(&workshop::parts());
+    let m = mesh::LevelMesh::of(workshop::parts());
     assert!(
         light::baked(&m).is_some() && light::baked_for() == Some(m.fingerprint()),
         "the level changed: cargo run --release -p rv_sim --example bake"
@@ -148,7 +215,13 @@ fn it_is_bright_out_dim_in_and_warm_in_the_lounge() {
         light::probe(sx, sz),
         light::probe(-1.6, 12.6),
     );
-    assert!(yard.sun > 0.95 && yard.sky[1] > 0.8, "{yard:?}");
+    // The yard is a clearing among tall trees: brighter than under them,
+    // darker than open country.
+    let trees = light::probe(-3.0, -44.5);
+    assert!(
+        yard.sky[1] > 0.3 && yard.sky[1] > 1.5 * trees.sky[1],
+        "{yard:?} {trees:?}"
+    );
     assert!(shop.sky[1] < 0.4 && shop.sky[1] >= shop.sky[0], "{shop:?}");
     assert!(lounge.sky[0] < 0.1 && lounge.sun < 0.2, "{lounge:?}");
     assert!(lounge.lamps[0] > 2.0 * lounge.lamps[2], "{lounge:?}");
@@ -156,7 +229,7 @@ fn it_is_bright_out_dim_in_and_warm_in_the_lounge() {
 
 #[test]
 fn the_mesh_is_whole() {
-    for m in [mesh::level(), mesh::curtain(), mesh::land()] {
+    for m in [mesh::level(), mesh::curtain(), mesh::land(), mesh::flora()] {
         assert!(m.indices.iter().all(|&i| (i as usize) < m.verts.len()));
         for t in m.indices.as_chunks::<3>().0 {
             let v = t.map(|i| m.verts[i as usize]);

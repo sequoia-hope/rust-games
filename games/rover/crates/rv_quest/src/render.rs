@@ -22,10 +22,36 @@ pub struct Light {
     pub sun_color: Vec3,
     pub exposure: f32,
     pub zenith: Vec3,
+    /// How strong the sky's light is, beside its picture: fog scatters the
+    /// sun's into it.
+    pub sky_light: f32,
     pub horizon: Vec3,
     pub fog: f32,
     pub ground: Vec3,
 }
+
+impl Light {
+    /// A level's own: open country over the test pad, fog in the forest.
+    pub fn of(level: rv_sim::Level) -> Self {
+        match level {
+            rv_sim::Level::Pad => Self::default(),
+            // A bright fog: the sun a pale warmth through it, the sky and
+            // the far trees the same grey.
+            rv_sim::Level::Workshop => Self {
+                sun_color: Vec3::new(0.55, 0.5, 0.42),
+                sky_light: 2.3,
+                exposure: 0.62,
+                zenith: Vec3::new(0.60, 0.66, 0.68),
+                horizon: Vec3::new(0.66, 0.71, 0.70),
+                fog: rv_sim::workshop::FOG,
+                ground: Vec3::new(0.2, 0.19, 0.17),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+pub use rv_sim::workshop::FOG_HIDES;
 
 impl Default for Light {
     fn default() -> Self {
@@ -34,8 +60,9 @@ impl Default for Light {
             sun_color: Vec3::new(2.2, 2.05, 1.8),
             exposure: 0.55,
             zenith: Vec3::new(0.28, 0.42, 0.72),
+            sky_light: 1.0,
             horizon: Vec3::new(0.62, 0.70, 0.80),
-            fog: 0.009,
+            fog: 0.0066,
             ground: Vec3::new(0.16, 0.15, 0.12),
         }
     }
@@ -76,6 +103,12 @@ pub struct Item {
     /// Nothing of it above this height is drawn (the door's curtain, which
     /// rolls up there).
     pub below: f32,
+    /// Not drawn from farther off than this: the fog has it, or it is too
+    /// small to see.
+    pub far: f32,
+    /// Drawn only with the eye this far (from, to) over the ground from a
+    /// point: one of two meshes of the same thing, the plainer from afar.
+    pub ring: Option<(Vec3, f32, f32)>,
 }
 
 /// The light on a moving thing: the lamps', and how much sky and sun.
@@ -93,6 +126,8 @@ impl Item {
             model,
             lit,
             below: 1.0e4,
+            far: f32::MAX,
+            ring: None,
         }
     }
 }
@@ -119,6 +154,8 @@ pub struct Renderer {
     ubo: glow::Buffer,
     empty: glow::VertexArray,
     meshes: Vec<Gpu>,
+    /// How many meshes the last frame drew.
+    pub drawn: usize,
 }
 
 impl Renderer {
@@ -173,6 +210,7 @@ impl Renderer {
                 ubo,
                 empty,
                 meshes: Vec::new(),
+                drawn: 0,
             })
         }
     }
@@ -220,6 +258,8 @@ impl Renderer {
     pub fn draw(&mut self, f: &Frame) -> usize {
         let vp: Vec<Mat4> = f.eyes.iter().map(|e| e.view_projection(NEAR)).collect();
         let mut triangles = 0;
+        let mut drawn = 0;
+        let eye = f.eyes[0].pose.position;
         let gl = &self.gl;
         let data = frame_data(f);
         // SAFETY: the context is current; every name is this renderer's.
@@ -252,10 +292,19 @@ impl Renderer {
             for i in f.items {
                 let mesh = &self.meshes[i.mesh.0];
                 // Only the level stands still: its pieces' balls are the world's.
-                if i.lit.is_none() && !in_view(&vp, mesh.middle, mesh.radius) {
+                let hidden = !in_view(&vp, mesh.middle, mesh.radius)
+                    || mesh.middle.distance(eye) - mesh.radius > i.far;
+                if i.lit.is_none() && hidden {
                     continue;
                 }
+                if let Some((at, from, to)) = i.ring {
+                    let d = (at - eye).with_y(0.0).length();
+                    if d < from || d >= to {
+                        continue;
+                    }
+                }
                 triangles += mesh.count as usize / 3;
+                drawn += 1;
                 gl.uniform_matrix_4_f32_slice(
                     self.u_model.as_ref(),
                     false,
@@ -280,6 +329,7 @@ impl Renderer {
             }
             gl.bind_vertex_array(None);
         }
+        self.drawn = drawn;
         triangles
     }
 }
@@ -305,7 +355,7 @@ fn frame_data(f: &Frame) -> Vec<f32> {
     for v in [
         l.sun.extend(0.0),
         l.sun_color.extend(l.exposure),
-        l.zenith.extend(0.0),
+        l.zenith.extend(l.sky_light),
         l.horizon.extend(l.fog),
         l.ground.extend(0.0),
         s.centre.extend(if f.shadow.is_some() { 1.0 } else { 0.0 }),

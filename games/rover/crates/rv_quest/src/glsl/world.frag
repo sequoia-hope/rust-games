@@ -25,6 +25,11 @@ out vec4 o_color;
 #define FABRIC 11
 #define SLAB 12
 #define TIMBER 13
+#define DUFF 14
+#define BARK 15
+#define NEEDLES 16
+#define ASPHALT 17
+#define FROND 18
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -107,6 +112,33 @@ vec3 detail(vec3 albedo, vec3 p, vec3 n) {
     if (v_look == TIMBER) {
         return albedo * (0.86 + 0.2 * noise(vec2(uv.x * 9.0, uv.y * 9.0)) + 0.08 * noise(uv * 41.0));
     }
+    if (v_look == DUFF) {
+        // Needles gone brown, with pale leaves and twigs lying on them.
+        float fine = clamp(1.0 - 9.0 * fwidth(uv.x), 0.0, 1.0);
+        float litter = noise(uv * 17.0);
+        vec3 c = albedo * (0.8 + 0.4 * fbm(uv * 0.45));
+        c = mix(c, c * vec3(1.2, 1.16, 1.02), fine * step(0.74, litter));
+        return c * mix(1.0, 0.82 + 0.36 * noise(uv * 43.0), fine);
+    }
+    if (v_look == BARK) {
+        // Deep furrows up and down the trunk.
+        float fine = clamp(1.0 - 16.0 * fwidth(uv.x), 0.0, 1.0);
+        float ridge = noise(vec2(uv.x * 17.0, uv.y * 0.9 + 3.0));
+        float band = 0.88 + 0.24 * noise(vec2(uv.x * 2.5, uv.y * 0.35));
+        return albedo * band * mix(0.86, 0.5 + 0.8 * ridge, fine);
+    }
+    if (v_look == NEEDLES) {
+        float sprays = fbm(p.xz * 1.6 + p.y * 0.9);
+        float fine = clamp(1.0 - 4.0 * fwidth(p.x), 0.0, 1.0);
+        return albedo * (0.62 + 0.7 * sprays) * mix(1.0, 0.8 + 0.4 * noise(p.xz * 7.0 + p.y * 5.0), fine);
+    }
+    if (v_look == ASPHALT) {
+        float fine = clamp(1.0 - 9.0 * fwidth(uv.x), 0.0, 1.0);
+        return albedo * (0.88 + 0.24 * fbm(uv * 0.7)) * mix(1.0, 0.86 + 0.28 * noise(uv * 31.0), fine);
+    }
+    if (v_look == FROND) {
+        return albedo * (0.78 + 0.44 * noise(p.xz * 11.0 + p.y * 7.0));
+    }
     if (v_look == SLAB) {
         // Trowelled, stained, a joint every 3 m.
         float joint = max(lines(uv.x / 3.0 + 0.5, 0.0015), lines(uv.y / 3.0, 0.0015));
@@ -142,7 +174,7 @@ void main() {
         sun *= 1.0 - 0.85 * footprint(lit, 0.05 + 0.12 * h) * (1.0 - smoothstep(0.6, 2.0, h));
         ao = 1.0 - 0.6 * footprint(v_world.xz, 0.18) * (1.0 - smoothstep(0.3, 1.0, h));
     }
-    vec3 sky = mix(u_ground.rgb, u_zenith.rgb, 0.5 * n.y + 0.5);
+    vec3 sky = mix(u_ground.rgb, u_zenith.rgb, 0.5 * n.y + 0.5) * u_zenith.w;
     vec3 c = albedo * (u_sun_color.rgb * sun + (sky * v_day.x + v_lamps) * ao);
     // Metal and glaze catch what light is about.
     if (v_look == METAL) {
@@ -155,7 +187,9 @@ void main() {
     if (v_look == GLOW) {
         c = albedo * 3.2;
     }
-    float f = 1.0 - exp(-u_horizon.w * length(v_rel));
+    // Thin close by, then closing in: the square of the distance.
+    float far = u_horizon.w * length(v_rel);
+    float f = 1.0 - exp(-far * far);
     c = mix(c, u_horizon.rgb, f);
     o_color = vec4(tonemap(c), 1.0);
 }

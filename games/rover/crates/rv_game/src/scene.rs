@@ -14,6 +14,8 @@ use crate::drive::Driver;
 use crate::workshop::{self, Baked, Lit, RoverPaint};
 
 pub const SKY: Color = Color::srgb(0.62, 0.74, 0.86);
+/// The forest's fog, and the sky seen through it.
+pub const FOG: Color = Color::srgb(0.80, 0.84, 0.83);
 
 /// Anything that belongs to the level, and goes with it.
 #[derive(Component)]
@@ -43,9 +45,7 @@ pub fn plugin(app: &mut App) {
         .add_systems(Update, (place_parts, level).after(crate::drive::Stepped));
 }
 
-fn lights(mut commands: Commands, mut ambient: ResMut<GlobalAmbientLight>) {
-    ambient.color = Color::srgb(0.78, 0.84, 0.95);
-    ambient.brightness = if cfg!(pk_webgl2) { 900.0 } else { 600.0 };
+fn lights(mut commands: Commands) {
     commands.spawn((
         Sun,
         DirectionalLight {
@@ -167,6 +167,8 @@ fn level(
     mut fill: Query<&mut Visibility, With<Fill>>,
     mut sun: Query<&mut DirectionalLight, With<Sun>>,
     mut fog: Query<&mut bevy::pbr::DistanceFog>,
+    mut clear: ResMut<ClearColor>,
+    mut ambient: ResMut<GlobalAmbientLight>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut lit: ResMut<Assets<Lit>>,
@@ -189,14 +191,30 @@ fn level(
         };
     }
     for mut s in &mut sun {
-        // The yard's pale ground wants less of it than the pad's concrete.
-        s.illuminance = if workshop { 9_000.0 } else { 16_000.0 };
+        // In the forest's fog the sun is a pale warmth, most of the light
+        // the grey sky's.
+        s.illuminance = if workshop { 1_600.0 } else { 16_000.0 };
     }
+    let bright = if cfg!(pk_webgl2) { 1.5 } else { 1.0 };
+    (ambient.color, ambient.brightness) = if workshop {
+        (Color::srgb(0.84, 0.9, 0.9), 3_400.0 * bright)
+    } else {
+        (Color::srgb(0.78, 0.84, 0.95), 600.0 * bright)
+    };
+    clear.0 = if workshop { FOG } else { SKY };
     for mut f in &mut fog {
-        f.falloff = bevy::pbr::FogFalloff::Linear {
-            start: 25.0,
-            // The workshop has hills to see; the pad ends.
-            end: if workshop { 330.0 } else { 110.0 },
+        (f.color, f.falloff) = if workshop {
+            // Thin close by, then closing in.
+            let density = rv_sim::workshop::FOG;
+            (FOG, bevy::pbr::FogFalloff::ExponentialSquared { density })
+        } else {
+            (
+                SKY,
+                bevy::pbr::FogFalloff::Linear {
+                    start: 25.0,
+                    end: 110.0,
+                },
+            )
         };
     }
     if workshop {
