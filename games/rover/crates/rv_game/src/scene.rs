@@ -435,7 +435,7 @@ fn lerp_pose(a: &BodyPose, b: &BodyPose, t: f32) -> Transform {
 }
 
 fn place_parts(driver: Res<Driver>, mut parts: Query<(&Part, &mut Transform)>) {
-    let (a, b, t) = (&driver.prev_pose, &driver.pose, driver.alpha);
+    let (a, b, t) = driver.between();
     let cfg = driver.sim.config();
     let chassis = lerp_pose(&a.chassis, &b.chassis, t);
     let knuckles: [Transform; 4] =

@@ -6736,6 +6736,7 @@ dependencies = [
  "bevy",
  "js-sys",
  "log",
+ "pk_lockstep",
  "pk_shell",
  "rv_sim",
  "serde_json",
@@ -6752,6 +6753,7 @@ dependencies = [
  "glam 0.32.1",
  "glow",
  "jni 0.21.1",
+ "pk_lockstep",
  "pk_xr",
  "rv_sim",
 ]

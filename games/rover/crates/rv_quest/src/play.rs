@@ -13,6 +13,7 @@
 //!   what makes people sick.
 
 use glam::{Quat, Vec3};
+use pk_lockstep::pacing::{Pacing, Tween};
 use pk_xr::touch::{LEFT, RIGHT, Touch, button};
 use pk_xr::view::Pose;
 use rv_sim::{Action, Config, Observation, RoverPose, SPOTS, Sim};
@@ -122,8 +123,9 @@ fn rig_putting(head: Pose, at: Vec3, yaw: f32, floor: f32) -> Pose {
 /// The game.
 pub struct Play {
     pub sim: Sim,
-    /// Unstepped time, s.
-    acc: f32,
+    /// The frame loop: the unstepped time, and the two poses, one step
+    /// apart, that a frame is drawn between ([`Play::between`]).
+    tween: Tween<RoverPose>,
     pub paused: bool,
     pub stance: Stance,
     /// Ride with Rover's pitch and roll, not level.
@@ -132,10 +134,6 @@ pub struct Play {
     pub action: Action,
     pub obs: Observation,
     pub pose: RoverPose,
-    /// The pose before the last step, and how far into the next step the
-    /// frame's time is: what is drawn is between them.
-    pub prev_pose: RoverPose,
-    pub alpha: f32,
     /// Where the tracking space stands while standing.
     stand: Pose,
     /// The head's pose when the ride began, flattened to its yaw: it is put
@@ -161,9 +159,11 @@ impl Play {
         sim.set_door(true);
         let obs = sim.observe();
         let pose = sim.pose();
+        // At most a tenth of a second of catching up a frame.
+        let step = f64::from(sim.config().dt());
         Self {
+            tween: Tween::new(Pacing::new(step, (0.1 / step) as u32, 0.1), pose),
             sim,
-            acc: 0.0,
             paused: false,
             stance: Stance::Stand,
             tilt: false,
@@ -171,8 +171,6 @@ impl Play {
             action: Action::default(),
             obs,
             pose,
-            prev_pose: pose,
-            alpha: 1.0,
             stand: Pose::IDENTITY,
             anchor: None,
             ride_turn: 0.0,
@@ -198,17 +196,29 @@ impl Play {
         self.spawn = i;
         self.obs = self.sim.observe();
         self.pose = self.sim.pose();
-        self.prev_pose = self.pose;
+        self.tween.cut(self.pose);
         self.seat_y = None;
         self.notice = Some(format!("spot: {}", s.name));
     }
 
     /// Rover's position and flat heading, as drawn this frame.
     fn rover_now(&self) -> (Vec3, Quat) {
-        let (a, b) = (&self.prev_pose.chassis, &self.pose.chassis);
-        let p = Vec3::from(a.position).lerp(Vec3::from(b.position), self.alpha);
-        let q = Quat::from_array(a.rotation).slerp(Quat::from_array(b.rotation), self.alpha);
+        let (a, b, t) = self.between();
+        let (a, b) = (&a.chassis, &b.chassis);
+        let p = Vec3::from(a.position).lerp(Vec3::from(b.position), t);
+        let q = Quat::from_array(a.rotation).slerp(Quat::from_array(b.rotation), t);
         (p, q)
+    }
+
+    /// What a frame draws Rover between: the pose one step before the
+    /// latest, the latest, and how far from the one to the other. (While
+    /// paused it stays where it was.)
+    pub fn between(&self) -> (&RoverPose, &RoverPose, f32) {
+        (
+            self.tween.prev(),
+            self.tween.curr(),
+            self.tween.alpha() as f32,
+        )
     }
 
     /// Stands the player beside Rover: a little behind it and to its right,
@@ -296,28 +306,19 @@ impl Play {
     /// The simulation stepped through `dt` at its own rate.
     pub fn step(&mut self, dt: f32) {
         if self.paused {
-            self.alpha = 1.0;
             return;
         }
-        let step = self.sim.config().dt();
-        self.acc += dt;
-        // At most a tenth of a second of catching up.
-        let mut budget = (0.1 / step) as usize;
-        let mut stepped = false;
-        while self.acc >= step && budget > 0 {
-            if !stepped {
-                self.prev_pose = self.pose;
-                stepped = true;
-            }
-            self.sim.step(self.action);
-            self.acc -= step;
-            budget -= 1;
-        }
-        if budget == 0 {
-            self.acc = 0.0;
-        }
-        if stepped {
-            self.pose = self.sim.pose();
+        let action = self.action;
+        let stepped = self.tween.frame(
+            f64::from(dt),
+            &mut self.sim,
+            |sim| {
+                sim.step(action);
+            },
+            Sim::pose,
+        );
+        if stepped > 0 {
+            self.pose = *self.tween.curr();
             self.obs = self.sim.observe();
             let vy = self.obs.linear_velocity[1];
             let thump = (self.was.1 - vy).max(0.0);
@@ -331,7 +332,6 @@ impl Play {
         } else {
             self.rumble = 0.0;
         }
-        self.alpha = (self.acc / step).clamp(0.0, 1.0);
     }
 
     /// The tracking space's pose in the world, for a frame lasting `dt`.
@@ -385,6 +385,39 @@ mod tests {
 
     fn head_at(x: f32, z: f32, yaw: f32) -> Pose {
         Pose::new(Vec3::new(x, 1.6, z), facing(yaw))
+    }
+
+    /// What is in the eyes moves as evenly as Rover does, at a headset's
+    /// rates and with ragged frames (R8). The ride's seat is on this pose:
+    /// when it was drawn unevenly, so was the whole world.
+    #[test]
+    fn rover_is_drawn_moving_evenly_whatever_the_frame_times() {
+        use pk_lockstep::pacing::{Evenness, frames};
+        for hz in [72.0, 90.0, 120.0] {
+            let mut p = on_the_pad();
+            p.action = Action::drive(0.6, 0.0);
+            for _ in 0..120 {
+                p.step(1.0 / 60.0);
+            }
+            let mut last = p.rover_now().0;
+            let mut moves = Vec::new();
+            for dt in frames(hz, 0.002, 11).take(160) {
+                p.step(dt as f32);
+                let at = p.rover_now().0;
+                moves.push((dt, f64::from(at.distance(last))));
+                last = at;
+            }
+            let (time, way) = moves
+                .iter()
+                .fold((0.0, 0.0), |(t, w), (dt, m)| (t + dt, w + m));
+            let speed = way / time;
+            assert!(speed > 1.0, "{hz} Hz: {speed} m/s");
+            let mut even = Evenness::default();
+            for (dt, moved) in moves {
+                even.frame(dt, moved, speed);
+            }
+            assert!(even.worst() < 0.05, "{hz} Hz: {even:?}");
+        }
     }
 
     #[test]

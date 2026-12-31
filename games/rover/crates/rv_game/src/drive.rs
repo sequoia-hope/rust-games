@@ -10,17 +10,26 @@
 //! Back/Select starts over, Start pauses.
 
 use bevy::prelude::*;
+use pk_lockstep::pacing::{Pacing, Tween};
 use pk_shell::gamepad::{PadFrame, button};
 use rv_sim::{Action, Config, Level, Observation, RoverPose, SPOTS, Sim, SteerMode, spot_named};
 
 use crate::Launch;
 
+/// The frame loop's numbers for a simulation stepping at `cfg`'s rate: at
+/// most a tenth of a second of catching up a frame.
+fn pacing(cfg: &Config) -> Pacing {
+    let step = f64::from(cfg.dt());
+    Pacing::new(step, (0.1 / step) as u32, 0.1)
+}
+
 /// The simulation and its clock.
 #[derive(Resource)]
 pub struct Driver {
     pub sim: Sim,
-    /// Unstepped time, s.
-    acc: f32,
+    /// The frame loop: the unstepped time, and the two poses, one step
+    /// apart, that a frame is drawn between ([`Driver::between`]).
+    tween: Tween<RoverPose>,
     pub paused: bool,
     /// The driver's inputs this frame (after smoothing), and what went in.
     pub throttle: f32,
@@ -29,10 +38,6 @@ pub struct Driver {
     /// The latest observation and pose, for the HUD and the scene.
     pub obs: Observation,
     pub pose: RoverPose,
-    /// The last pose before this frame's steps, and how far through the
-    /// next step the frame's time is: the scene draws between them.
-    pub prev_pose: RoverPose,
-    pub alpha: f32,
     /// A line for the HUD after something changed (a reload, a mode).
     pub notice: Option<(String, f32)>,
     pub spawn: usize,
@@ -48,16 +53,14 @@ impl Driver {
         let obs = sim.observe();
         let pose = sim.pose();
         Self {
+            tween: Tween::new(pacing(sim.config()), pose),
             sim,
-            acc: 0.0,
             paused: false,
             throttle: 0.0,
             steer: 0.0,
             action: Action::default(),
             obs,
             pose,
-            prev_pose: pose,
-            alpha: 1.0,
             notice: None,
             spawn: 0,
         }
@@ -79,7 +82,7 @@ impl Driver {
         self.sim.place(s.at[0], s.at[1], s.yaw);
         self.spawn = i;
         self.refresh();
-        self.prev_pose = self.pose;
+        self.tween.cut(self.pose);
         self.notify(format!("{}: {}", s.name, s.what));
     }
 
@@ -98,7 +101,37 @@ impl Driver {
         self.sim.put_door(up);
         self.sim.place(o.position[0], o.position[2], o.yaw());
         self.refresh();
-        self.prev_pose = self.pose;
+        self.tween.set_pacing(pacing(self.sim.config()));
+        self.tween.cut(self.pose);
+    }
+
+    /// A frame of `dt` seconds: the simulation stepped at its own rate, as
+    /// many steps as came due, with the frame's action.
+    pub fn advance(&mut self, dt: f32) {
+        let action = self.action;
+        let n = self.tween.frame(
+            f64::from(dt),
+            &mut self.sim,
+            |sim| {
+                sim.step(action);
+            },
+            Sim::pose,
+        );
+        if n > 0 {
+            self.pose = *self.tween.curr();
+            self.obs = self.sim.observe();
+        }
+    }
+
+    /// What a frame draws Rover between: the pose one step before the
+    /// latest, the latest, and how far from the one to the other. (While
+    /// paused it stays where it was.)
+    pub fn between(&self) -> (&RoverPose, &RoverPose, f32) {
+        (
+            self.tween.prev(),
+            self.tween.curr(),
+            self.tween.alpha() as f32,
+        )
     }
 }
 
@@ -261,33 +294,9 @@ fn step(
     d.steer = steer;
     d.action = Action::drive(throttle, steer);
 
-    if d.paused {
-        d.alpha = 1.0;
-        return;
+    if !d.paused {
+        d.advance(dt);
     }
-    let step = d.sim.config().dt();
-    d.acc += dt;
-    // At most a tenth of a second of catching up a frame.
-    let mut budget = (0.1 / step) as usize;
-    let mut stepped = false;
-    while d.acc >= step && budget > 0 {
-        if !stepped {
-            d.prev_pose = d.pose;
-            stepped = true;
-        }
-        let a = d.action;
-        d.sim.step(a);
-        d.acc -= step;
-        budget -= 1;
-    }
-    if budget == 0 {
-        d.acc = 0.0;
-    }
-    if stepped {
-        d.pose = d.sim.pose();
-        d.obs = d.sim.observe();
-    }
-    d.alpha = (d.acc / step).clamp(0.0, 1.0);
 }
 
 #[cfg(test)]
@@ -304,6 +313,45 @@ mod tests {
             let o = d.sim.step_n(Action::default(), 480);
             assert!(!o.rolled_over(), "{name}");
             assert!(o.wheel_contact.iter().all(|&c| c), "{name}: {o:?}");
+        }
+    }
+
+    /// What is on screen moves as evenly as Rover does, whatever the
+    /// display's rate and however ragged its frames (R8: it did not, when
+    /// a frame was drawn between the poses before and after all its steps).
+    #[test]
+    fn rover_is_drawn_moving_evenly_whatever_the_frame_times() {
+        use pk_lockstep::pacing::{DISPLAYS, Evenness, frames};
+        for hz in DISPLAYS {
+            let mut d = Driver::new(Config::default(), SteerMode::Skid);
+            d.go_to(spot_named("start").unwrap());
+            d.action = Action::drive(0.6, 0.0);
+            let drawn = |d: &Driver| {
+                let (a, b, t) = d.between();
+                Vec3::from(a.chassis.position).lerp(Vec3::from(b.chassis.position), t)
+            };
+            // Up to speed first.
+            for _ in 0..120 {
+                d.advance(1.0 / 60.0);
+            }
+            let mut last = drawn(&d);
+            let mut moves = Vec::new();
+            for dt in frames(hz, 0.002, 11).take(160) {
+                d.advance(dt as f32);
+                let at = drawn(&d);
+                moves.push((dt, f64::from(at.distance(last))));
+                last = at;
+            }
+            let (time, way) = moves
+                .iter()
+                .fold((0.0, 0.0), |(t, w), (dt, m)| (t + dt, w + m));
+            let speed = way / time;
+            assert!(speed > 1.0, "{hz} Hz: {speed} m/s");
+            let mut even = Evenness::default();
+            for (dt, moved) in moves {
+                even.frame(dt, moved, speed);
+            }
+            assert!(even.worst() < 0.05, "{hz} Hz: {even:?}");
         }
     }
 

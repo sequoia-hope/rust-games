@@ -52,7 +52,7 @@ ends with something the owner can drive and look at.
 | `crates/rv_quest` | the headset client on `pk_xr` (the kit's OpenXR shell), no Bevy: `play.rs` (controllers to an action, stepping, where the player stands or rides), `mesh.rs` (the pad from the colliders, Rover's parts), `scene.rs` (the parts placed), `render.rs` + `glsl/` (GLES 3, both eyes in one multiview pass), `app.rs` (Android's loop); `bin/rover_quest_shot.rs` pictures of it on the desktop; `android/` the manifest; its README |
 | `quest.sh` | the headset's APK (`pk_xr/apk.sh`): `./quest.sh --install` |
 | `xtask/` | `cargo xtask` here: the web build (`pk_xtask`) |
-| `tools/` | `serve.py` (the registered server), `shot.mjs` (pictures of the web build, no server needed) |
+| `tools/` | `serve.py` (the registered server), `shot.mjs` (pictures of the web build, no server needed), `motion.mjs` (how evenly the web build moves what it draws) |
 
 ## Commands
 
@@ -64,6 +64,7 @@ ends with something the owner can drive and look at.
 | Native client | `cargo run --release -p rv_game -- [--mode skid\|front\|four_wheel] [--spawn workshop\|yard\|lounge\|garden\|road\|grove\|gate\|start\|ramp\|ledges\|rocks\|bumps\|wall] [--door 0\|1] [--eye x,y,z,yaw,pitch] [--camera chase\|orbit\|ride] [--config file.toml]` |
 | Web build into `dist/web/` | `cargo xtask web --release` |
 | Pictures of the web build | `npm install` once, then `node tools/shot.mjs --query "spawn=ramp&drive=0.5,0" --name x` (into `shots/`) |
+| Motion of the web build (run after any change to the frame loop, the camera or how Rover is drawn: pictures and tests cannot see a judder) | `node tools/motion.mjs --query "spawn=road&drive=0.8,0" --name road --limit 0.2`, and `--query "spawn=yard&pan=1" --name pan --limit 0.2` (R8) |
 | Serve | `./serve.sh` (registered as `rover`) |
 | The headset's APK, installed | `./quest.sh --install` (`crates/rv_quest/README.md`) |
 | Pictures of the headset's frames | `cargo run --release -p rv_quest --bin rover-quest-shot -- out.png spawn=rocks stance=ride drive=0.5,0` (`eye=x,y,z look=yaw,pitch` from anywhere; it prints the triangles drawn) |

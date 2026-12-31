@@ -163,6 +163,7 @@ fn follow(
         view.pitch = (view.pitch + motion.delta.y * 0.004).clamp(-0.1, 1.4);
     }
     view.yaw -= pad.right.x * 2.2 * dt;
+    view.yaw += launch.pan.unwrap_or(0.0) * dt;
     view.pitch = (view.pitch - pad.right.y * 1.5 * dt).clamp(-0.1, 1.4);
     let lines = match scroll.unit {
         MouseScrollUnit::Line => scroll.delta.y,
@@ -171,7 +172,8 @@ fn follow(
     view.distance = (view.distance * (-lines * 0.1).exp()).clamp(1.2, 30.0);
 
     // Where Rover is drawn this frame (between its last two steps).
-    let (a, b, t) = (&d.prev_pose.chassis, &d.pose.chassis, d.alpha);
+    let (a, b, t) = d.between();
+    let (a, b) = (&a.chassis, &b.chassis);
     let pos = Vec3::from(a.position).lerp(Vec3::from(b.position), t);
     let rot = Quat::from_array(a.rotation).slerp(Quat::from_array(b.rotation), t);
 
@@ -217,17 +219,16 @@ fn follow(
         view.pitch.sin(),
         around.cos() * view.pitch.cos(),
     );
-    // Not through a wall: as far back as there is room for, in at once and
-    // out again gently.
+    // Not through a wall: as far back as there is room for, in quickly and
+    // out again gently. Not in at once: a trunk or a post crossing the
+    // line behind Rover as the view turns would throw the eye a third of a
+    // metre in one frame (R8); in over a few frames it is a quick push in,
+    // and the eye is inside the thing no longer than that.
     let room = d
         .sim
         .clear(view.focus.to_array(), dir.to_array(), view.distance + 0.2);
     let room = (room - 0.2).clamp(0.5, view.distance);
-    let k = if room < view.room {
-        1.0
-    } else {
-        1.0 - (-dt * 3.0).exp()
-    };
+    let k = 1.0 - (-dt * if room < view.room { 14.0 } else { 3.0 }).exp();
     view.room += (room - view.room) * k;
     let mut eye = view.focus + dir * view.room;
     eye.y = eye.y.max(d.sim.level().floor(eye.x, eye.z) + 0.15);
