@@ -17,7 +17,11 @@ checkout and the `proj` registry name are `<repo>`.
    state, and every inexact math function through `pk_math`'s kernel.
    Never call `f64::sin` and friends, `powi`, or `mul_add` in the
    simulation (`cargo xtask check-deps` rejects them).
-4. **Only the client crate depends on Bevy.** Bevy is pinned exactly and
+4. **The frame loop is the kit's**: step with
+   `pk_lockstep::pacing::Tween` and draw between its two states, and keep
+   a `pacing::Evenness` test of the client's drawn motion. A hand-kept
+   "previous pose" is how a game comes to judder (the kit's D16).
+5. **Only the client crate depends on Bevy.** Bevy is pinned exactly and
    moves with the kit; no third-party Bevy plugins without a DECISIONS
    entry naming the alternative.
 

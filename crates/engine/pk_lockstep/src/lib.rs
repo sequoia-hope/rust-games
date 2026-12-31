@@ -37,7 +37,7 @@ pub mod rng;
 
 pub use check::{Divergence, Fuzz, FuzzFailure, assert_deterministic, check_determinism, fuzz};
 pub use hash::{Bytes, fnv1a64};
-pub use pacing::{Pacing, advance, alpha};
+pub use pacing::{Evenness, Pacing, Tween, advance, alpha};
 pub use recording::{DecodeError, Recording, ReplayError};
 pub use rng::{RngStreams, Stream};
 

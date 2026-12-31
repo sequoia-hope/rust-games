@@ -39,7 +39,9 @@ below (`~/Software/midnight-playground`; paths relative to it).
    `check-deps` fails.
 2. **One fixed tick** (1/120 s in Midnight) for everything. The client
    interpolates between the previous and current state; at most six ticks
-   a frame. Only `step` fixes the tick.
+   a frame. Only `step` fixes the tick. "Previous" is one tick before
+   current, not where the last frame ended: let `pacing::Tween` keep the
+   pair, and test the loop with `pacing::Evenness` (D16).
 3. **Exact math**: `+ - * /` and `sqrt` are exact; everything else goes
    through `pk_math::kernel` (`sin`, `cos`, `tan`, `asin`, `acos`, `atan`,
    `atan2`, `exp`, `log`, `log2`, `pow`, `tanh`, `hypot`) on `libm`, the

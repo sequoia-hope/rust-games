@@ -616,3 +616,118 @@ Vulkan 1.1.128):
 **Not done.** Vulkan on Android (the module is Linux's; an APK that
 draws with Vulkan is the next step if a Frame wants one); a scale that
 follows the measured frame time; the other games' renderers.
+
+## D16 (2026-12-30). pk_lockstep: the frame loop keeps the two states, and a test of even motion
+
+The owner found Rover's camera and motion jumpy, and asked why each new
+game has had glitchy camera views: what about the kit makes it an easy
+mistake.
+
+**What was wrong in Rover.** Its loop kept the pose from before the
+frame's first step and the pose after its last, and blended them by the
+accumulator's fraction of *one* step. Rover steps at 240 Hz, four steps a
+60 Hz frame, so the blend ran across four steps on a fraction that is in
+effect random from frame to frame: Rover was drawn anywhere between a
+frame ago and now. In a replay of the loop's arithmetic at a steady
+speed, with frame times a millisecond ragged, one frame in six moved
+less than half or more than one and a half times what it should (some
+not at all, some double); at 90 and 144 Hz one in three, with no
+raggedness at all. At an exact 60 Hz it is even, only late, which is how
+it passed for three milestones.
+
+**Why it is easy here.**
+
+- The kit has no frame loop. PLAN.md's `pk_play::Session` (accumulator,
+  previous and current state, alpha) and `ChaseRig` were never built, so
+  every game wrote its own: seven loops in five games (Midnight's
+  session, Snowboarding's and its headset's, Mech Works', the VR
+  playground's, Rover's and its headset's), each a different shape.
+- The one shared piece, `pacing::advance` and `alpha`, hands back a tick
+  count and a fraction and leaves "which two states" to the caller. No
+  game called it.
+- Nothing that is run sees it. The simulations are tested headless and
+  the clients by still pictures; neither looks at how far a drawn thing
+  moves from one frame to the next. Midnight has such checks (its
+  `PositionTracker` and stutter suite, D1236 and D1238 there), added
+  after the owner reported jumps, but they live in that game.
+
+**Chosen.**
+
+- `pacing::Tween<P>` holds the accumulator and the pair, so the pair
+  cannot be the wrong one: the previous state is taken just before the
+  frame's last tick (or is the state already held, when the frame has
+  one tick). `P` is whatever the drawing needs, taken by a `snap`
+  closure at most twice a frame; a simulation need not be a
+  `Simulation` (Rover's is a Rapier world, not a plain state).
+- `pacing::Evenness` with `pacing::frames` is the test: a game's own
+  loop over ragged frame times at 60, 90, 120 and 144 Hz, each frame's
+  drawn motion against steady motion. `Tween`'s own test holds it to a
+  millionth at tick rates from 60 to 1000 Hz, and a second test runs
+  the loop Rover had and requires the check to see it.
+- Rover's two clients moved onto `Tween` and have the test (its R8).
+
+**Not done.** The other games' loops are left as they are: each keeps
+its previous state per tick (read, not measured), and moving them is a
+change to working games for no seen fault. They should gain the
+`Evenness` test when next touched. `pk_play` (the session over a
+`Simulation`, the chase camera) is still the plan's; a shared camera
+would be the next thing worth taking out of the games, since each has
+its own smoothing and its own way of staying out of walls.
+
+## D17 (2026-12-30). pk_shell: the web's frame time is the display's; js/motion.mjs
+
+With Rover's loop mended (D16) the owner's other remark stood: a slight
+jumpiness even driving straight. `js/motion.mjs` (new) found it. It
+records, in headless Chrome on the GPU, each frame's time from
+`requestAnimationFrame` beside what the client says it drew that frame
+(the status global's `drawn`) and the frame time the game used.
+
+**Found.** At 60 Hz the display's intervals were within 0.1 ms of each
+other (16.6 to 16.8 ms, no late frame), and the game's `dt` ran from
+10.5 to 24.6 ms: more than 1 ms off on 28 % of frames, more than 3 ms on
+4 %. Bevy takes a frame's time from an `Instant` its render side stamps
+when it has finished drawing (`bevy_render`'s `send_time`). Natively,
+presenting waits for the display and the stamp keeps its pace; in a
+browser nothing waits, and the stamp lands wherever the frame's CPU work
+ends. So a thing moving steadily was drawn 5 % off steady on the average
+frame and half again too far, or too short, on the worst, on frames
+that were shown evenly. No frame-time measure sees it, since no frame is
+late. Every web client on Bevy has it, whatever its own loop does.
+
+**Chosen.** `pk_shell::clock::DisplayClockPlugin`, added by
+`ClientPlugins` on wasm: before Bevy's time system each frame it sets
+`TimeUpdateStrategy::ManualDuration` to the advance of
+`document.timeline.currentTime`, which is the time of the frame being
+produced (the number `requestAnimationFrame` hands its callbacks). The
+clock is locked to that time, not fed differences: each frame it is
+advanced to where the display's time says it should be, so an update
+that fell back to Bevy's stamp (the same display time twice, no
+timeline) is made up by the next and the total never drifts.
+
+**Measured** (Rover's web build, WebGPU, 8 s a run, by the display's
+clock; the mean frame's distance from steady motion, then the worst):
+
+| | Rover driving | the eye, driving | the eye, view panned at rest |
+|---|---|---|---|
+| as it was | 20.9 %, 99 % | 5.5 %, 70 % | 3.7 %, 58 % |
+| the loop mended (D16) | 5.2 %, 47 % | 5.7 %, 53 % | 5.0 %, 38 % |
+| and the display's clock | 0.3 %, 1 % | 0.2 %, 1 % | 0.1 %, 0 % |
+
+The two clocks then agree to the recording's precision (0.00 ms), with
+every frame but the first timed by the display. A real mouse drag turned
+the view by the same angle for each of 346 moves.
+
+**It is on by default for every web game**, which changes their feel
+without their being tried one by one: the total time is the same and
+each frame's share steadier, and a game can leave the plugin out.
+Snowboarding's web build was run with it as a smoke test. Midnight
+Playground and Mech Works were not run in a browser for this (the
+workspace's tests and wasm builds were).
+
+**Not known.** Other browsers and real devices: only headless Chrome at
+60 Hz on one machine was measured, and Safari's and Firefox's timelines
+are taken on the specification's word. Natively nothing was changed or
+measured.
+
+**For a new game:** publish `drawn` (the contract is at the top of
+`js/motion.mjs`) and keep a wrapper like Rover's `tools/motion.mjs`.
