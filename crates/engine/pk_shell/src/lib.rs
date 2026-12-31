@@ -19,6 +19,9 @@
 //! - [`native`] (not wasm): the window's saved state, F11, Ctrl+Q, the
 //!   icon, the log tally, `--smoke-test` and `--screenshot`, the title.
 //! - [`stations`]: screenshot stations, flown and saved (a native run).
+//! - [`clock`]: on the web, the frame's time from the display's clock
+//!   rather than from when the frame's work ended (`ClientPlugins` adds
+//!   it), so what moves by `dt` moves evenly.
 //! - [`bridge`], [`web`], [`worker`] (wasm): the status global, the page
 //!   glue (gestures, pixel ratio, split-screen camera, stage commands)
 //!   and the Web Worker executor.
@@ -27,6 +30,7 @@
 //! each; the `webgpu` and `webgl2` cargo features name which this is, and
 //! a game's wasm target tables turn one on.
 
+pub mod clock;
 pub mod debug;
 pub mod gamepad;
 pub mod params;

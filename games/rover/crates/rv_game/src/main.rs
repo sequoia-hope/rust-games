@@ -6,7 +6,8 @@
 //! - `--mode skid|front|four_wheel`, `--spawn workshop|yard|lounge|start|ramp|...`,
 //!   `--camera chase|orbit|ride`
 //! - `--drive <throttle>,<steer>`: drive with fixed inputs (pictures, checks)
-//! - `--door 0|1`, `--eye x,y,z,yaw,pitch` (the camera held still)
+//! - `--door 0|1`, `--eye x,y,z,yaw,pitch` (the camera held still),
+//!   `--pan <rad/s>` (the view turned steadily about Rover)
 //! - `--shot <png> [--after <secs>]`: save a screenshot and exit
 //!
 //! (On the web the library is the entry point; this binary is native only.)

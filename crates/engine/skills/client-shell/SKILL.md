@@ -30,8 +30,23 @@ time (phase 7's gate: a new game in an afternoon).**
 | `pk_input` | `trait Action`; `ActionState<A>`; `KeyMap<A>`; `Pads<A>` with `PadMap<A>` JSON and capture; `trait Rumble`; `TouchLayout<A>`; `TiltSteer` | the `Action` enum, default bindings, the touch layout, `quantise(&ActionState<A>) -> S::Input` |
 | `pk_ui` | `Theme`, `Bp` breakpoints, `T` text runs, `Control<A>` widgets, `Cx` + `screen()`, `ScreenHost<S, A>`, `MenuNav`, `PadSetupView<A>` | the screens (main menu, settings rows, pause, results) as functions of state |
 | `pk_play` | `Session<S: Simulation>` (accumulator, max ticks, interpolation alpha, per-tick sampler); `ChaseRig`, `Springs`; `Particles`, `TrailRing`; the SDF `UiMaterial`, `Gauge`, `Minimap`; `WorldLabel`, `BeaconMesh`; `SectionStreamer<K>` | the `Simulation` (see `lockstep-sim`), the camera modes as data, the HUD layout |
-| `pk_lockstep` | the `Simulation` trait, `RngStreams`, `Recording`, `fnv1a64`, `assert_deterministic`, `fuzz` | `step`, `hash`, `Input`, `Event` |
+| `pk_lockstep` | the `Simulation` trait, `RngStreams`, `Recording`, `fnv1a64`, `assert_deterministic`, `fuzz`; the frame loop until `pk_play` exists: `pacing::Tween<P>` (the accumulator and the two states a frame is drawn between) and `pacing::Evenness` + `pacing::frames` (the test that drawn motion is even) | `step`, `hash`, `Input`, `Event` |
 | `pk_xtask` + `template/` | `xtask web/size/prof/check-deps/imgdiff`, the loader page, `tools/serve.py`, `serve.sh`, CI, Pages | `xtask/main.rs` (about 40 lines of calls), branding, `deps.toml` rules |
+
+**The frame loop is not yours to write.** `pk_play` is not built; until
+it is, step the simulation with `pk_lockstep::pacing::Tween` and draw
+between its `prev()` and `curr()` at its `alpha()`. Do not keep "the
+previous pose" yourself: the pair must be one tick apart, and a loop
+that keeps the pose from before the frame's first tick draws everything
+that moves unevenly (the kit's DECISIONS D16). Give the client a test
+with `pacing::Evenness` over `pacing::frames` at `pacing::DISPLAYS`.
+Publish `drawn` on the status global each frame and keep a wrapper of
+the kit's `js/motion.mjs` (Rover's `tools/motion.mjs`), which records
+what the running build draws frame by frame against the display's
+clock: still pictures and headless tests cannot see motion (D17). On the
+web `ClientPlugins` already times frames by the display
+(`pk_shell::clock`); do not read `performance.now()` or an `Instant`
+for a frame's `dt`.
 
 ## Procedure (draft)
 

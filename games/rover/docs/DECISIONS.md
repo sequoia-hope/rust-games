@@ -194,3 +194,49 @@ wound up against the ground.
 **Costs.** Two more numbers in `rover.toml` (a config from before must add
 them). The same actions give different bits than before milestone 3, on the
 pad too.
+
+## R8. What is drawn moves evenly: the frame loop, the clock and the camera's boom (2026-12-30)
+
+The owner found the forest build's camera "extremely glitchy", driving
+and panning both, and a slight jumpiness in Rover itself. Three causes,
+found by measuring what the web build draws frame by frame
+(`tools/motion.mjs`, the kit's `js/motion.mjs`).
+
+- **The frame loop blended the wrong poses** (since milestone 1, in both
+  clients). It kept the pose from before the frame's first step and
+  blended to the latest by the fraction of one step; at 240 Hz a frame
+  is four steps, so Rover was drawn anywhere from a frame ago to now.
+  The loop is the kit's `pk_lockstep::pacing::Tween` now
+  (`Driver::between`, `Play::between`), which keeps two poses one step
+  apart. A pause leaves Rover where it was drawn, where it used to snap
+  to the latest pose. Each client has a test that drives the real loop
+  over ragged frame times at the displays' rates and holds the drawn
+  motion within 5 % of steady; the old loop fails it at 85 %.
+- **The game's frame time was not the display's** (every web game's; the
+  kit's D17). `pk_shell`'s display clock mends it.
+- **The camera's boom came in at once** when something solid crossed the
+  line behind Rover: a third of a metre in one frame as the view turned
+  past a big tree or a door post. It comes in at 14 a second now (most
+  of the way in 0.1 s) and still goes out at 3. For that tenth of a
+  second the eye can be inside the thing, which is seen through.
+
+**Measured** in headless Chrome at 60 Hz (WebGPU; the mean frame's
+distance from steady motion, and the worst, by the display's clock):
+Rover driving the forest road from 20.9 % and 99 % to 0.3 % and 1 %;
+the eye from 5.5 % and 70 % to 0.2 % and 1 %; the eye with the view
+panned at rest from 3.7 % and 58 % to 0.1 % and 0 %. The eye's largest
+jump panning in the grove from 0.39 m to under 0.1 m.
+
+**Looked at and left.** A mouse drag: each of 346 moves turned the view
+by the same 1.63 degrees, none doubled or dropped. The ride view's pitch
+while driving: it follows the ground (its changes keep their sign for
+many frames), not a chatter. The door is drawn at the latest step, not
+between two: it moves 3 mm a step.
+
+**Not known.** How it feels on the owner's screen: the measure is a
+headless Chrome on this machine, where no frame was late. The desktop
+client draws the whole forest every frame, and a device that cannot
+keep the display's rate will drop frames, which the display's clock
+makes even in time but not smooth. The headset client's loop is mended
+and tested the same way, but it has not run on a headset.
+

@@ -6,6 +6,49 @@ migrate; notable additions too. Newest first.
 
 ## Unreleased
 
+### pk_shell: on the web, the frame's time is the display's (2026-12-30)
+
+A change in behaviour for every web client on `ClientPlugins`; no API
+changes, and natively nothing changes.
+
+- **`clock::DisplayClockPlugin`** (new, added by `ClientPlugins` on
+  wasm): steps Bevy's `Time`, `Time<Real>` and `Time<Virtual>` by the
+  advance of `document.timeline.currentTime`, the time of the frame the
+  browser is producing, in place of Bevy's own stamp. That stamp is
+  taken when the frame's drawing ends on the CPU, so on the web it
+  wanders with each frame's work: in Rover, at a display steady to
+  0.1 ms, the game's `dt` ran from 10.5 to 24.6 ms, and whatever moved
+  by `dt` moved unevenly on evenly shown frames (D17). The clock is kept
+  locked to the display's time, so the total is the same as before and
+  only each frame's share of it is steadier. An update outside a frame,
+  and a browser without a document timeline, keep Bevy's stamp.
+- **`clock::DisplayClock`** (new, a resource): how many updates were
+  timed by the display and how many fell back.
+- **To leave it out:**
+  `ClientPlugins.build().disable::<pk_shell::clock::DisplayClockPlugin>()`.
+  A client that sets `TimeUpdateStrategy` itself on the web must: the
+  plugin writes it every frame.
+
+### pk_lockstep: the frame loop keeps its own two states (2026-12-30)
+
+Additions only; nothing that existed changes.
+
+- **`pacing::Tween<P>`** (new): a frame loop whole. It holds the
+  accumulator and the two states a frame is drawn between, which are
+  always one tick apart: `tween.frame(dt, &mut sim, step, snap)` runs the
+  ticks that came due and takes `snap` at most twice; `prev()`, `curr()`
+  and `alpha()` are what to draw; `cut(at)` is a reset or a teleport.
+  A game that keeps the pair itself can keep the wrong one: Rover kept
+  the state from before the frame's *first* tick (four ticks a frame at
+  its 240 Hz) and blended by the fraction of one tick, so what it drew
+  stood still on some frames and moved double on others (D16).
+- **`pacing::Evenness`, `pacing::frames(hz, jitter, seed)`,
+  `pacing::DISPLAYS`** (new): the test of it. Run a game's own loop over
+  ragged frame times at the displays' rates, tell `Evenness` each frame's
+  time and how far the drawn thing moved, and assert `worst()` is small.
+  A game with a hand-written loop should have this test whether or not
+  it moves to `Tween`.
+
 ### pk_xr: the hands on SteamVR (2026-12-27)
 
 The first worn tries of a native client on SteamVR (a Quest 1 running

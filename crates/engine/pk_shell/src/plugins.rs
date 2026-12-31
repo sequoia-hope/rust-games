@@ -33,7 +33,12 @@ impl PluginGroup for ClientPlugins {
             .add(bevy::log::LogPlugin::default())
             .add(bevy::app::TaskPoolPlugin::default())
             .add(bevy::diagnostic::FrameCountPlugin)
-            .add(bevy::time::TimePlugin)
+            .add(bevy::time::TimePlugin);
+        // The frame's time from the display, not from when the frame's
+        // work ended (`clock`).
+        #[cfg(target_arch = "wasm32")]
+        let group = group.add(crate::clock::DisplayClockPlugin);
+        let group = group
             .add(bevy::transform::TransformPlugin)
             .add(bevy::diagnostic::DiagnosticsPlugin)
             .add(bevy::input::InputPlugin)

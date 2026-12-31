@@ -233,13 +233,13 @@ banned = "sim"
 
 # The Bevy client.
 [crates.rv_game]
-allowed = ["rv_sim", "pk_shell"]
+allowed = ["rv_sim", "pk_shell", "pk_lockstep"]
 banned = []
 
 # The headset client: its own GLES renderer on pk_xr, no Bevy (a Quest's
 # GPU budget; Midnight Playground's D1258).
 [crates.rv_quest]
-allowed = ["rv_sim", "pk_xr"]
+allowed = ["rv_sim", "pk_xr", "pk_lockstep"]
 banned = "no_bevy"
 
 [crates.rv_xtask]

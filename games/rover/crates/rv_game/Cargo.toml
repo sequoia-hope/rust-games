@@ -16,6 +16,8 @@ path = "src/main.rs"
 
 [dependencies]
 rv_sim.workspace = true
+# The frame loop: the accumulator and the two poses a frame is drawn between.
+pk_lockstep.workspace = true
 # The sprite-free plugin group (and, on the web, the status global).
 pk_shell.workspace = true
 serde_json = "1"

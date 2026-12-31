@@ -91,7 +91,7 @@ impl Scene {
     /// What to draw, where, and Rover's shadow.
     pub fn frame(&self, play: &Play) -> (Vec<Item>, Shadow) {
         let cfg = play.sim.config();
-        let (a, b, t) = (&play.prev_pose, &play.pose, play.alpha);
+        let (a, b, t) = play.between();
         let (level, open) = (play.sim.level(), play.sim.door());
         let still = |m| Item::new(m, Mat4::IDENTITY, None);
         let mut items = match level {

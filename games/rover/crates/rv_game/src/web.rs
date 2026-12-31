@@ -1,7 +1,11 @@
 //! Web glue: the page (`web/index.html`) picks WebGPU or WebGL2, loads this
 //! module and calls [`run`]. The client publishes its state on the page's
 //! status global (`window.__rover`) each frame: the loader's contract
-//! (`state`, `frames`, `ready`) and the latest observation (`obs`, JSON).
+//! (`state`, `frames`, `ready`), the latest observation (`obs`, JSON) and
+//! what the frame drew (`drawn`, JSON: the frame's number and the time the
+//! game gave it, how many frames were timed by the display's clock and how
+//! many not, where Rover was drawn, the camera's eye and the way it looks),
+//! which `tools/motion.mjs` records to see how evenly things move.
 
 use bevy::prelude::*;
 use pk_shell::{Inbox, bridge};
@@ -18,7 +22,7 @@ pub fn run() {
         .unwrap_or_default();
     let q = pk_shell::params::Params::from_query(&search);
     let mut launch = Launch::default();
-    for key in ["mode", "spawn", "camera", "drive", "eye", "door"] {
+    for key in ["mode", "spawn", "camera", "drive", "eye", "door", "pan"] {
         if let Some(v) = q.get(key)
             && let Err(e) = launch.apply(key, v)
         {
@@ -57,8 +61,42 @@ fn take_screenshot(mut commands: Commands) {
         });
 }
 
-fn publish(d: Res<Driver>, mut frames: Local<u64>) {
+fn publish(
+    d: Res<Driver>,
+    time: Res<Time>,
+    camera: Query<&Transform, With<crate::camera::MainCamera>>,
+    clock: Option<Res<pk_shell::clock::DisplayClock>>,
+    mut frames: Local<u64>,
+) {
     *frames += 1;
+    if let Ok(eye) = camera.single() {
+        let (a, b, t) = d.between();
+        let at = Vec3::from(a.chassis.position).lerp(Vec3::from(b.chassis.position), t);
+        let turn = Quat::from_array(a.chassis.rotation)
+            .slerp(Quat::from_array(b.chassis.rotation), t)
+            * Vec3::NEG_Z;
+        let look = eye.forward();
+        // How many frames took their time from the display, how many not.
+        let (by_display, not) = clock.map_or((0, 0), |c| (c.display, c.fallback));
+        let drawn = format!(
+            "{{\"f\":{},\"dt\":{},\"clock\":[{},{}],\"rover\":[{},{},{},{}],\"eye\":[{},{},{}],\"look\":[{},{},{}]}}",
+            *frames,
+            time.delta_secs_f64(),
+            by_display,
+            not,
+            at.x,
+            at.y,
+            at.z,
+            turn.x.atan2(-turn.z),
+            eye.translation.x,
+            eye.translation.y,
+            eye.translation.z,
+            look.x,
+            look.y,
+            look.z
+        );
+        bridge::set("drawn", drawn.as_str());
+    }
     bridge::set("frames", *frames as f64);
     bridge::set("backend", pk_shell::backend());
     if *frames > 2 {

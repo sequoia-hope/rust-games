@@ -39,6 +39,9 @@ pub struct Launch {
     pub eye: Option<[f32; 5]>,
     /// The workshop's door already up, or down.
     pub door: Option<bool>,
+    /// The view turned about Rover at a steady rate, rad/s, as a drag
+    /// would (checks of how evenly the camera moves: `tools/motion.mjs`).
+    pub pan: Option<f32>,
 }
 
 impl Launch {
@@ -59,6 +62,13 @@ impl Launch {
                 )
             }
             "door" => self.door = Some(value != "0"),
+            "pan" => {
+                self.pan = Some(
+                    value
+                        .parse()
+                        .map_err(|_| format!("pan is a rate, rad/s (not {value})"))?,
+                )
+            }
             "eye" => {
                 let v: Vec<f32> = value
                     .split(',')

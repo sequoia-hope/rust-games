@@ -23,6 +23,7 @@ A game keeps thin wrappers that import these with its own defaults
 | `png.mjs` | the PNG codec `build-diff.mjs` uses |
 | `console.mjs` | the page's console for a build that does not come up, then the status global's state |
 | `shot.mjs` | pictures of the build (`G.screenshot` as a download), after a wait and a key sequence |
+| `motion.mjs` | how evenly a build moves what it draws: every frame's display time beside the client's `drawn` (the status global: what it drew that frame, and the frame time it used), each frame's motion against steady motion by the game's clock and by the display's, the two clocks' disagreement, jumps, a real mouse drag; `--limit` makes it a check. On the harness (no server). The contract is at the top of the file (D16, D17) |
 | `stress.mjs` | screen changes hammered in a seeded random walk over a step catalogue (a parameter; random menu keys by default), checking frames, errors and heap growth |
 
 The page side of `perf.mjs` is `template/web/perf.js`, which the game's
